@@ -247,21 +247,28 @@ const lastQuestion = 'That was the last written question of this room for today.
 /** The same words in any quote marks, emphasis or spacing. */
 const loosely = (words: string) => new RegExp((words.match(/[\p{L}\p{N}]+/gu) ?? []).join('[^\\p{L}\\p{N}]+'), 'iu');
 
-/** Where the tutor's own copy of the written question starts in its reply, or -1. The copy may hold the question's
- * sentences in another order (prod practice walk, 2026-12-18: "Next question:" and the two sentences swapped, so the
- * learner read the question twice). One sentence alone is not a copy: feedback may quote it. */
-function ownCopy(text: string, ending: string): number {
-	const whole = text.search(loosely(ending));
-	if (whole >= 0) return whole;
+type Stretch = [start: number, end: number];
+
+/** Where the tutor's own copy of the written question stands in its reply: each stretch of it, first to last, or none.
+ * The copy may hold the question's sentences in another order (prod practice walk, 2026-12-18: "Next question:" and the
+ * two sentences swapped, so the learner read the question twice). One sentence alone is not a copy: feedback may quote it. */
+function ownCopy(text: string, ending: string): Stretch[] | undefined {
+	const find = (words: string): Stretch | undefined => {
+		const found = loosely(words).exec(text);
+		return found ? [found.index, found.index + found[0].length] : undefined;
+	};
+	const whole = find(ending);
+	if (whole) return [whole];
 	const sentences = ending.match(/[^.?!]+[.?!]+/gu)?.map((sentence) => sentence.trim()).filter(Boolean) ?? [];
-	if (sentences.length < 2) return -1;
-	const starts = sentences.map((sentence) => text.search(loosely(sentence)));
-	return starts.some((start) => start < 0) ? -1 : Math.min(...starts);
+	if (sentences.length < 2) return undefined;
+	const found = sentences.map(find);
+	return found.every((stretch) => stretch !== undefined) ? found.sort(([a], [b]) => a - b) : undefined;
 }
 
 /** A room reply as the learner reads it: the tutor's feedback, then the room's next written question, word for word,
  * or the room's fixed ending. Code adds it, so no reply can change it or put words after it (runs 49613693899 and
- * 49622620089: 1 reply in 20 did). A copy the tutor wrote anyway is dropped, with what followed it. */
+ * 49622620089: 1 reply in 20 did). A copy the tutor wrote anyway is dropped, with what followed it. Words between the
+ * copy's sentences stay: they showed while the reply ran, before the copy was whole, and the grade reads this text. */
 export function withWrittenEnding(text: string, step: Step | undefined, card = false): string {
 	if (step?.kind === 'room-over') return withPracticeLabel(text, card);
 	const ending = writtenEnding(step);
@@ -275,10 +282,36 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
 	// A reply that asked only on a card, which goes (projection.ts), still shows the written question. A reply kept behind
 	// the See it card shows that card alone.
 	if (!text.trim()) return card ? text : shown;
-	const own = ownCopy(text, ending);
+	const copy = ownCopy(text, ending);
 	// A label the tutor put over its copy ("Next question:") goes with the copy.
-	const feedback = (own < 0 ? text : text.slice(0, own).replace(/\n[^\n.?!]{0,40}:[\s*_"“>]*$/u, '')).replace(/[\s*_"“>]+$/u, '');
+	const kept = [copy ? text.slice(0, copy[0]![0]).replace(/\n[^\n.?!]{0,40}:[\s*_"“>]*$/u, '') : text];
+	let end = copy?.[0]![1] ?? 0;
+	for (const [start, until] of copy?.slice(1) ?? []) {
+		// From its first word on: the marks before it closed the sentence of the copy that it follows.
+		kept.push(text.slice(end, Math.max(end, start)).replace(/^[^\p{L}\p{N}]+/u, ''));
+		end = Math.max(end, until);
+	}
+	const feedback = kept.map((words) => words.replace(/[\s*_"“>]+$/u, '')).filter(Boolean).join('\n\n');
 	return feedback ? `${feedback}\n\n${shown}` : shown;
+}
+
+/** A room reply while it still runs: it shows nothing that code drops when it ends (withWrittenEnding), so the learner
+ * reads no words that the grade of their next answer never sees. A reply that confirmed a right answer, wrote the next
+ * question itself and then gave its answer showed all of that, and the answer was stored as the learner's own work
+ * (review of PR 716, 2026-12-27). The copy itself still shows, so the text on the screen only ever grows. */
+export function withoutWordsAfterQuestion(text: string, step: Step | undefined): string {
+	if (step?.kind === 'room-over' || step?.kind === 'curated-start') return text;
+	// A first answer's reply may yet mark a hint, and then code shows its own question again (withRepairAsked).
+	const again = (step?.kind === 'room-start' || step?.kind === 'room-next') && step.repair === 'offer' ? writtenEnding({ ...step, repair: 'asked' }) : undefined;
+	let shown = text.length;
+	for (const ending of [writtenEnding(step), again]) {
+		const copy = ending ? ownCopy(text, ending) : undefined;
+		if (!copy) continue;
+		const end = Math.max(...copy.map(([, until]) => until));
+		// With the marks that close the copy: its question mark, quote or emphasis.
+		shown = Math.min(shown, end + /^[^\s\p{L}\p{N}]*/u.exec(text.slice(end))![0].length);
+	}
+	return text.slice(0, shown);
 }
 
 /** Whether a reveal in the reply to this step is kept behind the See it card until the learner chooses. After a room's

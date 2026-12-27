@@ -245,6 +245,55 @@ for (const [name, lost] of [['marks a hint', [{ calls: 'mark_reveal', input: { k
 	}));
 }
 
+// Failure cases (review of PR 716, 2026-12-27): code drops the tutor's own copy of the next written question "with what
+// followed it" once the reply ends, and the grade reads the finished reply. But the running reply showed all of it. A reply
+// that confirmed a right answer, wrote the next question itself and then gave its answer was read in full, and the answer
+// was stored as the learner's own work. So what follows the copy never shows. Words between the copy's sentences cannot be
+// held back, because the copy is not whole yet: they stay in the finished reply, where the grade counts them.
+const scene = 'A model has a token for “play” and a token for “ing”, but no token for the whole word “replaying”.';
+const asks = 'How can it still read “replaying”, and would this work for any word?';
+const answersIt = 'It reads the word as a row of smaller pieces that it does know. For replaying that is re, then play, then ing, three tokens in a row. '
+	+ 'The same trick works for every word, because the list of tokens also holds single letters, so a word it has never met is spelled out from short pieces. '
+	+ 'A rare word just costs more tokens than a common one, which is the reason no word is ever unreadable to the model.';
+const rightTokens = JSON.stringify({ roomId: 'tokens', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
+for (const [where, pieces, shows, help] of [
+	['after its own copy of the next written question', ['Yes, that is right.\n\n', `**${scene} ${asks}**`, `\n\n${answersIt}`], false, false],
+	['between the sentences of its own copy of it', [`Yes, that is right.\n\n${scene}`, `\n\n${answersIt}\n\n`, asks, ' I have noted your answer.'], true, true],
+	['before its own copy of it', ['Yes, that is right.\n\n', `${answersIt}\n\n`, `${scene} ${asks}`], true, true],
+]) {
+	test(`what a room reply writes ${where} ${shows ? 'shows, stays and counts as help' : 'never shows, live or finished'}`, () => engineFixture({ script: ['Let us start.', { streams: pieces }, 'Yes.'], judge: () => rightTokens }, async ({ options, settle }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true });
+		const chat = `${owner}:tail`;
+		const send = async (text) => { await engine.submit(chat, text); await settle(); };
+		const replyTo = (snapshot, at) => snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === snapshot.submissions[at]?.id)?.text ?? '';
+		try {
+			await send('I want to learn how a language model writes.');
+			assert.equal(curatedFor('I want to learn how a language model writes.').checks.get('tokens')[1].prompt, `${scene} ${asks}`, 'the room\'s second written question');
+			await engine.submit(chat, 'It makes the tokens The, cat and sat, and the full stop is a token too.');
+			let showed = false;
+			let whole = false;
+			for (;;) {
+				const snapshot = await engine.snapshot(chat);
+				if (snapshot.submissions[1]?.outcome) break;
+				showed ||= replyTo(snapshot, 1).includes('spelled out');
+				whole ||= replyTo(snapshot, 1).includes('work for any word');
+				await delay(20);
+			}
+			await settle();
+			assert.equal(whole, true, 'the test read the reply after its copy of the question was whole');
+			assert.equal(showed, shows, 'while the reply ran');
+			const finished = replyTo(await engine.snapshot(chat), 1);
+			assert.equal(finished.includes('spelled out'), shows, 'once it ended');
+			assert.ok(finished.endsWith(`${scene} ${asks}`) && !finished.slice(0, -asks.length).includes(asks) && !finished.includes('noted your answer'), 'the question shows once and last');
+			await send('It cuts the word into pieces it knows, re, play and ing, and any word can be built from pieces.');
+			const { submissions } = await engine.snapshot(chat);
+			assert.deepEqual((await store.mapChecks(chat, [owner])).map(({ submissionId, item, seenHelp }) => [submissionId, item, seenHelp]),
+				[[submissions[1].id, 0, false], [submissions[2].id, 1, help]]);
+		} finally { await engine.close(); await store.close(); }
+	}));
+}
+
 test('help that any failed or stopped opening had shown counts for the first written answer: a marked hint or an explanation at length', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
 	const explained = 'Every recursive function needs a case that it can answer without calling itself. That case is the base case. A countdown from n stops when n reaches zero and returns there. '

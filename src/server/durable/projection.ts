@@ -10,7 +10,7 @@ import { cardHelpReveal, invitesAnotherTry } from '../../learning/mark-reveal.ts
 import { questionnaireFromReplyData } from '../../questionnaire.ts';
 import { presentQuestionToolName } from '../../learning/present-question.ts';
 import { revealToolName } from '../../reveal.ts';
-import { holdsKey, seeItRetryBody, withRepairAsked, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
+import { holdsKey, seeItRetryBody, withoutWordsAfterQuestion, withRepairAsked, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
 import { withRevealConsent } from './reveal-consent.ts';
 import { projectCardHints, withoutRestoredQuestion } from './card-hint.ts';
 import { splitPage } from './learner-page.ts';
@@ -70,11 +70,13 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	const projected = withRevealConsent(snapshot, consentRequired);
 	// After the Try once more check, which reads the tutor's own words.
 	// A scripted room: code shows the next written question, or the room's ending, under the finished reply, and
-	// labels a question the tutor asks after the written ones ran out (step.ts).
+	// labels a question the tutor asks after the written ones ran out (step.ts). A reply that still runs shows none of
+	// the words that will go then. One that failed or was stopped keeps its words: the grade counts them as help.
 	for (const submission of projected.submissions) {
-		if (submission.outcome !== 'completed' || !submission.step) continue;
+		if (!submission.step || (submission.outcome && submission.outcome !== 'completed')) continue;
 		const reply = projected.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
-		if (reply) reply.text = withWrittenEnding(reply.text, submission.step, Boolean(reply.data?.questionnaire?.length));
+		if (reply) reply.text = submission.outcome ? withWrittenEnding(reply.text, submission.step, Boolean(reply.data?.questionnaire?.length))
+			: withoutWordsAfterQuestion(reply.text, submission.step);
 	}
 	withoutRestoredQuestion(projected, hintCards);
 	projected.messages = projected.messages.filter((message) => message.role === 'user'

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { formatQuestionnaireAnswers, questionnaireFromPresentQuestion } from '../questionnaire.ts';
-import { keepsRevealBack, nextStep, stepNote, withWrittenEnding, type Step, type StepState } from './step.ts';
+import { keepsRevealBack, nextStep, stepNote, withoutWordsAfterQuestion, withWrittenEnding, type Step, type StepState } from './step.ts';
 import { laterHelpLine } from './learner-text.ts';
 
 // Failure cases: a re-check never comes due, comes due too early, interrupts the
@@ -164,6 +164,51 @@ describe('withWrittenEnding', () => {
 			`Yes, that holds. You didn't mention a stopping point, but the question didn't ask for one.\n\n${counting.question}`);
 		const partly = 'Close. Say what the smaller problem is and how you use its answer, as you did for the string.';
 		assert.equal(withWrittenEnding(partly, step), `${partly}\n\n${counting.question}`, 'feedback that quotes one sentence of the question is kept whole');
+	});
+
+	// Failure case (review of PR 716, 2026-12-27): a reply confirmed a right answer, wrote the next question itself and then gave
+	// its answer in 70 words. They showed while the reply ran and went when it ended, so the grade of the next answer, which
+	// reads the finished reply, stored it as the learner's own work.
+	it('shows nothing after the tutor\'s own copy of the question while the reply runs, as when it has ended', () => {
+		const reply = `Yes, that holds.\n\n**${next.question}**\n\nA token is a piece of a word, so one word can take two or three of them.`;
+		const pieces = reply.split(/(?<=\s)/u);
+		for (let sent = 0; sent <= pieces.length; sent += 1) {
+			const running = pieces.slice(0, sent).join('');
+			const shown = withoutWordsAfterQuestion(running, asking);
+			assert.ok(running.startsWith(shown), 'a running reply only loses its end, so nothing on the screen moves');
+			assert.ok(!shown.includes('piece'), `after ${sent} pieces`);
+		}
+		assert.equal(withoutWordsAfterQuestion(reply, asking), `Yes, that holds.\n\n**${next.question}**`, 'the copy shows whole, with the marks that close it');
+		assert.equal(withoutWordsAfterQuestion('A token is a piece.\n\nWhat is a token? It is a piece.', { kind: 'room-over', roomTitle: 'Tokens' }), 'A token is a piece.\n\nWhat is a token? It is a piece.', 'a reply that code ends on no question keeps all its words');
+		assert.equal(withWrittenEnding(reply, asking), `Yes, that holds.\n\n${next.question}`);
+	});
+
+	it('keeps in the finished reply every word of the tutor\'s own that showed while it ran, wherever its copy of the question stands', () => {
+		const counting = { question: 'How would you count the items in a list recursively? Say what the smaller problem is and how you use its answer.', keyIdeas: ['count the rest'] };
+		const [how, say] = ['How would you count the items in a list recursively?', 'Say what the smaller problem is and how you use its answer.'];
+		const step: Step = { kind: 'room-next', roomTitle: 'Recursive step', open, next: counting };
+		// A first answer: its reply may mark a hint, and then code shows its own question again (withRepairAsked).
+		const first: Step = { ...step, repair: 'offer' };
+		const told = 'alpha bravo charlie delta echo';
+		const shapes: [where: string, reply: string, running: Step, ended?: Step][] = [
+			['after the copy', `Good. ${counting.question} ${told}`, step],
+			['between its sentences', `Good. ${how} ${told} ${say} And more.`, step],
+			['between its sentences, the other way round', `Good.\n\nNext question:\n\n${say} ${told}. ${how}`, step],
+			['before the copy', `Good. ${told}\n\nNext question:\n\n${counting.question}`, step],
+			['beside one sentence of it', `Close. ${say} ${told}`, step],
+			['after a copy of the question just answered, when the reply marks a hint', `Close. ${open.question} ${told}`, first, { ...first, repair: 'asked' }],
+			['after a copy of the question just answered, when it marks none', `Close. ${open.question} ${told}`, first],
+		];
+		for (const [where, reply, running, ended = running] of shapes) {
+			const finished = withWrittenEnding(reply, ended);
+			const pieces = reply.split(/(?<=\s)/u);
+			for (let sent = 0; sent <= pieces.length; sent += 1) {
+				const shown = withoutWordsAfterQuestion(pieces.slice(0, sent).join(''), running);
+				for (const word of told.split(' ')) assert.ok(!shown.includes(word) || finished.includes(word), `${where}: "${word}" showed after ${sent} pieces and is not in the finished reply`);
+			}
+		}
+		assert.equal(withWrittenEnding(`Good. ${how} ${told} ${say} And more.`, step), `Good.\n\n${told}\n\n${counting.question}`, 'words between the sentences stay, above the question');
+		assert.equal(withWrittenEnding(`Good. ${counting.question} ${told}`, step), `Good.\n\n${counting.question}`, 'words after the copy go, as before');
 	});
 
 	it('ends the room in fixed words after the last written question', () => {

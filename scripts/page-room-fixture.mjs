@@ -80,6 +80,13 @@ export async function engineFixture({ script = [], judge = () => undefined, pick
 			for (const words of [reply.holds].flat()) { emit({ role: 'assistant', content: words }); await delay(300); }
 			return;
 		}
+		// A reply that comes in pieces and then ends, so a test can read it while it runs.
+		if (reply.streams) {
+			for (const words of reply.streams) { emit({ role: 'assistant', content: words }); await delay(300); }
+			emit({}, 'stop');
+			response.end('data: [DONE]\n\n');
+			return;
+		}
 		if (reply.calls) emit({ role: 'assistant', tool_calls: [{ index: 0, id: 'call-1', type: 'function', function: { name: reply.calls, arguments: JSON.stringify(reply.input) } }] });
 		else emit({ role: 'assistant', content: reply });
 		emit({}, reply.calls ? 'tool_calls' : 'stop');
