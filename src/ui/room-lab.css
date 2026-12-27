@@ -44,7 +44,6 @@ body.room-lab-page {
 
 .room-lab-state {
 	color: var(--muted);
-	white-space: nowrap;
 }
 
 /* Through the door is ink, not moss: moss is a cleared room, and the gauntlet clears it. */
@@ -86,10 +85,6 @@ body.room-lab-page {
 }
 
 .room-lab-missed-words {
-	display: -webkit-box;
-	overflow: hidden;
-	-webkit-box-orient: vertical;
-	-webkit-line-clamp: 4;
 	font: 400 calc(var(--text-reading) * var(--type-scale)) / var(--leading-reading) var(--font-sans);
 	white-space: pre-line;
 	overflow-wrap: anywhere;
@@ -190,9 +185,10 @@ body.room-lab-page {
 
 .room-lab-meta {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: var(--space-4);
+	gap: var(--space-1) var(--space-4);
 	margin: 0;
 	color: var(--quiet);
 	font-size: var(--text-label);

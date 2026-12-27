@@ -59,15 +59,15 @@ export type LabRecord = {
 	talk?: { by: string; at: string; before?: string }[];
 	teach?: { turns: StoredTurn[]; worked: number[] };
 };
-/** What the page gets: no key idea, no mark, the learner's own words on a question they missed, and the door's questions only while a try is in progress. */
+/** What the page gets: no key idea, no mark, the learner's own words on a question they just missed, and the door's questions only while a try is in progress. */
 export type LabView = { title: string; goal: string; topic: string; count: number; questions?: string[]; door?: number;
-	tries: { day: string; passed: boolean; gaps: { prompt: string; answer: string }[] }[]; teach?: { turns: StoredTurn[]; worked: number[] } };
+	tries: { day: string; passed: boolean; gaps: { prompt: string; answer?: string }[] }[]; teach?: { turns: StoredTurn[]; worked: number[] } };
 
 export function labView(room: LabRoom, record: LabRecord): LabView {
 	const set = doorSet(room, record.tries.length);
 	return { title: room.title, goal: room.goal, topic: room.topic, count: set.length,
 		...(record.door ? { questions: set.map((check) => check.prompt), door: record.door.length } : {}),
-		tries: record.tries.map(({ day, passed, gaps }) => ({ day, passed, gaps: gaps.map(({ prompt, answer }) => ({ prompt, answer })) })),
+		tries: record.tries.map(({ day, passed, gaps }, at) => ({ day, passed, gaps: gaps.map(({ prompt, answer }) => ({ prompt, ...(at === record.tries.length - 1 ? { answer } : {}) })) })),
 		...(record.teach ? { teach: record.teach } : {}) };
 }
 

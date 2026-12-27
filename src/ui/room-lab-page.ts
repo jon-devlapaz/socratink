@@ -96,9 +96,13 @@ async function start() {
 		input.value = options.words ?? '';
 		written();
 		hint();
-		// On a phone the keyboard would cover the question before it is read, so the question gets the focus there.
+		settle();
+	};
+	/** Focus rests where the next key press is safe, never on Hand in: an answer at the door is final. On a phone the keyboard
+	 * would cover the question before it is read, so the question gets the focus there. */
+	const settle = () => {
 		if (mode === 'paper' && !matchMedia('(pointer: fine)').matches) stage.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
-		else input.focus();
+		else writing().input.focus();
 	};
 	const next = (...buttons: HTMLElement[]) => {
 		$('next').replaceChildren(...buttons);
@@ -217,7 +221,7 @@ async function start() {
 		sheet.dataset.under = '0';
 		show(stamp('Through'), heading('You showed every idea.'),
 			el('p', 'room-lab-lead', 'Passing the door alone does not clear the room.'));
-		const map = el('a', 'gauntlet-button is-primary', 'See it on your map');
+		const map = el('a', 'gauntlet-button is-primary', 'See your map');
 		map.href = $<HTMLAnchorElement>('back-map').href;
 		next(map);
 	}
@@ -232,15 +236,16 @@ async function start() {
 			const gaps = last.gaps.filter((gap) => gap.prompt === prompt);
 			const words = gaps[0]?.answer;
 			const row = el('li', '');
-			row.append(el('span', '', prompt.match(/^.*?[.?!](?=\s)/)?.[0] ?? prompt), el('span', 'room-lab-missed-words', words || `${dontKnowWords}.`),
+			row.append(el('span', '', prompt.match(/^.*?[.?!](?=\s)/)?.[0] ?? prompt), el('span', 'room-lab-missed-words', words || 'You said you didn’t know yet.'),
 				el('span', 'room-lab-missed-n', `${gaps.length} ${gaps.length === 1 ? 'idea' : 'ideas'} not seen`));
 			return row;
 		}));
 		const teach = state.teach ?? { turns: [], worked: [] };
-		const done = teach.worked.length >= last.gaps.length;
+		const left = last.gaps.length - teach.worked.length;
+		const done = left <= 0;
 		setMode('threshold');
 		sheet.dataset.under = '0';
-		show(stamp('Not through'), heading(done ? 'You worked on every missing idea.' : `${last.gaps.length} ${last.gaps.length === 1 ? 'idea' : 'ideas'} to work on.`), list,
+		show(stamp('Not through'), heading(done ? 'You worked on every missing idea.' : `${left} ${left === 1 ? 'idea' : 'ideas'} to work on.`), list,
 			el('p', 'room-lab-lead', `${done ? 'That was with the tutor, so it does not open the door.' : 'The tutor can work on these with you now.'} The door opens again tomorrow with the other set of questions.`));
 		next(button(teach.turns.length === 0 ? 'Go to the tutor' : done ? 'Read the session again' : 'Back to the tutor', true, () => void teachView(last)));
 	}
@@ -338,7 +343,7 @@ async function start() {
 		});
 	}
 	paper.input.addEventListener('input', edited);
-	dontKnow.addEventListener('click', () => { paper.input.value = dontKnowWords; edited(); paper.send.focus(); });
+	dontKnow.addEventListener('click', () => { paper.input.value = dontKnowWords; edited(); settle(); });
 	$('reset').addEventListener('click', async () => { if (take(await call({ action: 'reset' }))) home(); });
 
 	$('reset').hidden = true;

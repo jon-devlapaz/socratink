@@ -150,7 +150,7 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 			const words = await missed.nth(at).innerText();
 			assert.ok(words.startsWith(check.prompt.slice(0, 24)), `the row names its question (${words})`);
 			assert.ok(!words.includes(check.prompt), 'the row holds the start of its question, not the whole of it');
-			assert.ok(words.includes(at ? 'I don’t know yet.' : 'the first one'), `the row keeps the learner's own words (${words})`);
+			assert.ok(words.includes(at ? 'You said you didn’t know yet.' : 'the first one'), `the row keeps the learner's own words (${words})`);
 			assert.match(words, new RegExp(`${check.keyIdeas.length} ideas? not seen`));
 		}
 		await shot('door-missed');
@@ -513,6 +513,21 @@ test('words on the sheet outlive a reload, and hide the key that would replace t
 	await expect(page.locator('#room-state')).toContainText('2 of 2');
 	await expect(page.locator('#door-answer')).toHaveValue('', 'the next question starts on a clean sheet');
 	assert.equal(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.includes('door-draft')).length), 0, 'a handed-in answer leaves no draft');
+});
+
+test('holding Enter on "I don’t know yet" writes it and hands nothing in', async (t) => {
+	const { page, sent } = await lab(t, { width: 900, height: 844 });
+	await page.goto(`${origin}/room-lab.html?day=2026-12-16`);
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await expect(page.locator('#room-state')).toContainText('1 of 2');
+	const before = sent.length;
+	await page.locator('#dont-know').focus();
+	for (let press = 0; press < 3; press += 1) await page.keyboard.down('Enter');
+	await page.keyboard.up('Enter');
+	await expect(page.locator('#door-answer')).toHaveValue(/^I don’t know yet/u);
+	await page.waitForTimeout(300);
+	assert.equal(sent.length, before, 'a door answer is final, so one held key cannot give it');
+	await expect(page.locator('#room-state')).toContainText('1 of 2');
 });
 
 test('a tap lifts the finished sheet off without holding up the next one; a key press and Reduce Motion do not', async (t) => {
