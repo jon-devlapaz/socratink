@@ -219,3 +219,17 @@ test('words written after a dropped connection still reach the learner while the
 	await createStreamClient({ url: '/conversation' }).read('first', { onEvent: (event) => { shown += event.delta ?? ''; } });
 	assert.equal(shown, 'The Moon pulls the ocean.');
 });
+
+test('an answer that will wait behind the See it card never shows before its mark (Astra on PR 728)', () => {
+	for (const words of ['Please don’t show me the answer.', "Don't give it away yet", 'No spoilers please', "I'm not sure I want the answer.",
+		// Seen here, it could be copied after Try once more and stored as the learner's own.
+		'Show me the answer because my exam is today.', 'Why is the sky blue? Show me the answer.', 'Just tell me the first digit']) {
+		const live = createLiveReply(words);
+		assert.equal(fold(live, [delta('It is 42.')]).markdown, '', words);
+		assert.equal(fold(live, [{ type: 'tool-input', messageId: 's1:assistant', toolCallId: 'r1', toolName: 'mark_reveal', input: { kind: 'hint' } }]).markdown,
+			'It is 42.', `${words}: a marked hint shows`);
+	}
+	for (const words of ['It is not heavy, so it floats.', 'Never mind the wind, I think it is the tilt.']) {
+		assert.equal(fold(createLiveReply(words), [delta('What makes it float?')]).markdown, 'What makes it float?', words);
+	}
+});

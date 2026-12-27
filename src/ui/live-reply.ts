@@ -1,6 +1,6 @@
 import type { WireEventBody } from '../config/chat-wire.ts';
 import type { QuestionnaireHelp } from '../questionnaire.ts';
-import { markRevealRetryReason } from '../learning/mark-reveal.ts';
+import { holdsBackAnswer, markRevealRetryReason } from '../learning/mark-reveal.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
 import { learnerVisibleText, withoutQuestionBesideCard } from '../learning/learner-text.ts';
 import { presentQuestionToolName } from '../learning/present-question.ts';
@@ -14,7 +14,8 @@ export type LiveReplyView = { markdown: string; reveal?: RevealDefinition };
  * message's text parts already joined, and a reply is its last message.
  * Supplied content shows only with its reveal mark: the mark comes from the
  * mark_reveal call as soon as it arrives, and text the server would still
- * check for an unmarked reveal waits for that call or for settlement. A hold
+ * check for an unmarked reveal waits for that call or for settlement. So does
+ * every reply to a message whose answer would wait behind the card. A hold
  * never takes away text already shown: it keeps the last shown text, frozen.
  * A question card, once it arrives, takes the text's own question away, as
  * the settled reply does (#163). */
@@ -55,7 +56,7 @@ export function createLiveReply(learnerText: string, cardHelp?: QuestionnaireHel
 			const unmarked = markRevealRetryReason({
 				revealed: Boolean(reveal), learnerText, cardHelp, assistantText: text, alreadyRetried: false,
 			});
-			if (unmarked) return { markdown: shown };
+			if (unmarked || (!reveal && holdsBackAnswer(learnerText))) return { markdown: shown };
 			shown = text;
 			return reveal ? { markdown: text, reveal } : { markdown: text };
 		},
