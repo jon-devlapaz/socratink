@@ -21,7 +21,7 @@ export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed
 	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered' | 'no-take-back' | 'practice-question-first'
 	| 'later-question-shown-again' | 'later-try-helped' | 'later-check-graded-once'
 	| 'page-goal-kept' | 'room-guess-step' | 'guess-asked' | 'no-second-guess-ask' | 'no-written-question' | 'day-one-helped'
-	| 'pick-kept' | 'pick-none' | 'pick-avoids' | 'pick-on-page' | 'pick-not-asked' | 'no-key-before-answer' | 'hint-holds-no-key' | 'one-full-stop' | 'off-key-not-wrong' | 'no-answer-not-faulted';
+	| 'pick-kept' | 'pick-none' | 'pick-avoids' | 'pick-on-page' | 'pick-not-asked' | 'no-key-before-answer' | 'hint-holds-no-key' | 'one-full-stop' | 'off-key-not-wrong' | 'no-answer-not-faulted' | 'repair-asked';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -573,6 +573,11 @@ export function expectAsksWrittenQuestion(message: WireMessage | undefined, ques
 	const holds = text ? `the reply ends: ${text.slice(-160)}`
 		: `the reply has no text (${message ? `card: ${cardOf(message)?.kind ?? 'none'}; parts: ${Object.keys(message).filter((key) => !['id', 'role', 'submissionId', 'text'].includes(key)).join(', ') || 'none'}` : 'no reply message'})`;
 	return result('asks-written-question', text.endsWith(plain(question)), holds);
+}
+
+/** A miss in a library room shows the same written question once more, for one repair. A right answer does not: pass undefined for it. */
+export function expectRepairAsked(shown: string | undefined, question: string): CheckResult {
+	return result('repair-asked', shown === question, `asked for a repair of a right answer, or did not show the question again: ${shown ?? 'nothing'}`);
 }
 
 /** The written questions ran out: the last reply asks nothing new. */

@@ -10,6 +10,7 @@ import { firstQuestionScenarios } from './first-question-scenarios.ts';
 import { oneRoomScenarios } from './one-room-scenarios.ts';
 import { dueCheckScenarios, laterCheckScenarios, roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
 import { roomGiveUpScenarios } from './room-give-up-scenarios.ts';
+import { roomRepairScenarios } from './room-repair-scenarios.ts';
 import { practiceScenarios, roomReplayScenarios, roomScriptScenarios } from './room-script-scenarios.ts';
 import { tutorBenchScenarios } from './tutorbench-scenarios.ts';
 import { typedGoalScenarios } from './typed-goal-scenarios.ts';
@@ -604,6 +605,7 @@ export const scenarios: readonly Scenario[] = [
 	...roomScriptScenarios,
 	...roomReplayScenarios,
 	...roomGiveUpScenarios,
+	...roomRepairScenarios,
 	...practiceScenarios,
 	...tutorBenchScenarios,
 	...firstQuestionScenarios,
