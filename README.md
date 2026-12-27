@@ -117,8 +117,9 @@ so a new test needs no script entry.
 it requires no external credentials. The complete command list is in
 `package.json`. Builds write generated output to `dist/` and `dist/client/`.
 
-Set `REVEAL_BROWSER=1` when running `pnpm smoke` to include browser interaction
-checks. They use the `playwright` dev dependency; `CHROME_PATH` and
+`pnpm smoke` includes browser interaction checks, as CI's run of it does; they take
+about two minutes. `REVEAL_BROWSER=0` leaves them out, and the last line then says so.
+They use the `playwright` dev dependency; `CHROME_PATH` and
 `PLAYWRIGHT_MODULE` can point to existing installations. Screenshots and results
 are saved under `.cache/reveal/`.
 

@@ -102,3 +102,14 @@ test('a settled reply shows a short instruction before its question, never after
 	];
 	for (const text of kept) assert.equal(instructionBeforeQuestion(text), text, text);
 });
+
+// Eval run 52032969239: 2 of 30 repair replies ended on "_(Hint recorded.)", the tutor's own note on the mark it had just made.
+test('a line that only reports a recorded mark is never shown', () => {
+	const pointer = 'The step that went wrong is the false positives. Try that part once more.';
+	for (const note of ['_(Hint recorded.)_', '_(Hint recorded.)', '(Hint recorded)', 'Reveal recorded.', '[Worked example recorded]']) {
+		assert.equal(learnerVisibleText(`${pointer}\n\n${note}`), pointer, note);
+		assert.equal(learnerVisibleText(note), '', note);
+	}
+	assert.equal(learnerVisibleText(`${pointer}\n\n_(Hint recorded.)_\n\nWhat is 10% of 990?`), `${pointer}\n\nWhat is 10% of 990?`);
+	for (const text of ['The hint recorded in the log was wrong.', 'Hint recorded temperatures are noisy, so average them.', '- The nurse recorded the answer.', 'Steps:\n\nHint recorded\n\nAnswer checked']) assert.equal(learnerVisibleText(text), text);
+});

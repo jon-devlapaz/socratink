@@ -1,7 +1,7 @@
 // Runs the stages of `pnpm check` several at a time. The stage list is read from the `check` script, so
 // the two cannot drift. Stages before `pnpm build` do not need dist/; stages after it do, so the build is a barrier.
 import { spawn, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 /** Three at a time passed 3 of 3 full runs on a 4-core machine. Browser tests wait up to 15 seconds for an element: at 5
@@ -56,6 +56,9 @@ export async function runPlan(groups, run, width = WIDTH) {
 			while (queue.length) {
 				const result = await run(queue.shift());
 				if (result.code !== 0) failed.push(result);
+				// One hung stage costs the whole stage limit. More of them, one after another, would pass the CI job's own
+				// limit, which ends the job before any kept output is printed. So nothing new starts after the first.
+				if (result.timedOut) queue.length = 0;
 			}
 		}));
 		if (failed.length) break; // Later groups need what this group made.
@@ -63,16 +66,75 @@ export async function runPlan(groups, run, width = WIDTH) {
 	return failed;
 }
 
-const runStage = (name) => new Promise((done) => {
+/** A stage that has not exited by now is hung, not slow: the slowest stage took 105 s alone (scripts/discovery.test.mjs,
+ * 2026-12-26) and about three times that beside two others. A test file that kept a server open after its browser failed
+ * to launch once held this run for 40 minutes with no output. */
+export const STAGE_LIMIT_MS = 600_000;
+
+const pnpmStage = (name) => ['pnpm', ['-s', ...name.split(' ')]];
+const live = new Set();
+const signalGroup = (child, signal) => { try { process.kill(-child.pid, signal); } catch { /* already gone */ } };
+
+/** Runs one stage and keeps its output. The stage gets its own process group, so a stage past the limit is stopped with
+ * every process it started: stopping pnpm alone left the test processes holding the pipe, and the run still never ended.
+ * A stopped stage ends when its first process exits, not when its output closes, so a helper that left the group and
+ * still holds the pipe cannot keep the run waiting. */
+export const runStage = (name, { limitMs = STAGE_LIMIT_MS, command = pnpmStage } = {}) => new Promise((done) => {
 	let output = '';
-	const child = spawn('pnpm', ['-s', ...name.split(' ')]);
+	let timedOut = false;
+	let finished = false;
+	const [file, args] = command(name);
+	const child = spawn(file, args, { detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
+	live.add(child);
+	const finish = (code) => {
+		if (finished) return;
+		finished = true;
+		clearTimeout(timer);
+		live.delete(child);
+		const seconds = Math.round(limitMs / 1000);
+		if (timedOut) {
+			child.stdout.destroy(); child.stderr.destroy();
+			output += `\nStopped: no exit after ${seconds}s. A stage this late is hung. Run it alone to see where it waits.\n`;
+		}
+		const failed = timedOut || code !== 0;
+		console.log(`${failed ? 'FAIL' : 'ok  '} ${name}${timedOut ? ` (stopped after ${seconds}s; no new stage starts after this)` : ''}`);
+		done({ name, code: failed ? code || 1 : 0, output, ...(timedOut ? { timedOut } : {}) });
+	};
+	const timer = setTimeout(() => { timedOut = true; signalGroup(child, 'SIGKILL'); setTimeout(() => finish(1), 2000).unref(); }, limitMs);
 	child.stdout.on('data', (chunk) => { output += chunk; });
 	child.stderr.on('data', (chunk) => { output += chunk; });
-	child.on('close', (code) => {
-		console.log(`${code === 0 ? 'ok  ' : 'FAIL'} ${name}`);
-		done({ name, code, output });
-	});
+	child.on('error', (error) => { output += `${error.message}\n`; });
+	child.on('exit', (code) => { if (timedOut) finish(code); });
+	child.on('close', (code) => finish(code));
 });
+
+/** Stops every running stage when this run is told to stop or ends early. The stages are in their own groups, so the
+ * terminal's Ctrl-C or hangup no longer reaches them: they are asked to stop first, so Playwright can close its browsers
+ * and remove its temp folders, then stopped for certain. A run killed outright (SIGKILL) cannot do this. */
+export function stopStagesWithRun(target = process, graceMs = 2000) {
+	for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP', 'SIGQUIT']) target.once(signal, () => {
+		for (const child of live) signalGroup(child, 'SIGINT');
+		setTimeout(() => target.exit(1), graceMs);
+	});
+	target.on('exit', () => { for (const child of live) signalGroup(child, 'SIGKILL'); });
+}
+
+/**
+ * What the browsers on this machine mean for the run. `chromiumError` is what one headless Chromium launch said, or
+ * undefined when it worked: the tests launch the headless shell, a different file from the one executablePath() names, so
+ * only a launch tells. Without it most browser stages fail one by one with the same message, so the run stops before it
+ * starts. Without WebKit only a few stages fail, so the run goes on and says so first.
+ */
+export function browserProblem({ chromiumError, webkit }, exists, browsersPath = '') {
+	const noWebkit = !exists(webkit);
+	if (!chromiumError && !noWebkit) return undefined;
+	const where = browsersPath ? ` PLAYWRIGHT_BROWSERS_PATH is ${browsersPath}.` : '';
+	const install = ' `pnpm exec playwright install chromium webkit` downloads the browsers from cdn.playwright.dev, which a machine with a network allowlist may refuse.';
+	if (chromiumError) return { fatal: true, message: `Fast check did not start: headless Chromium does not launch here (${chromiumError.split('\n')[0]}).`
+		+ `${noWebkit ? ` WebKit is not at ${webkit} either.` : ''}${where}${install} Every browser stage would fail on this, so nothing was run.` };
+	return { fatal: false, message: `Fast check goes on without WebKit: this Playwright wants it at ${webkit}, and it is not there.${where}${install}`
+		+ ' The stages that launch WebKit will fail here for that reason alone; the CI gate has WebKit and runs them.' };
+}
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
 	const started = Date.now();
@@ -82,6 +144,12 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
 	if (listed.status !== 0) throw new Error(`Could not list the unlisted tests.\n${listed.stderr}`);
 	const [index, count] = part.split('/').map(Number);
 	const mine = shard(groups, index, count, listed.stdout.split('\n').filter(Boolean));
+	const { chromium, webkit } = await import('playwright');
+	const chromiumError = await chromium.launch().then((browser) => browser.close().then(() => undefined), (error) => String(error.message));
+	const browsers = browserProblem({ chromiumError, webkit: webkit.executablePath() }, existsSync, process.env.PLAYWRIGHT_BROWSERS_PATH);
+	if (browsers) console.error(browsers.message);
+	if (browsers?.fatal) process.exit(1);
+	stopStagesWithRun();
 	console.log(`Shard ${part}: ${mine.flat().join(', ')}`);
 	const failed = await runPlan(mine, runStage);
 	const seconds = Math.round((Date.now() - started) / 1000);

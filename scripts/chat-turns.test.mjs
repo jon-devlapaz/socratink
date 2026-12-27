@@ -724,7 +724,8 @@ test('Hint waits for an attempt on a free-text question', () => {
 	const written = explainQuestion('Explain why water moves toward the side with more dissolved in it');
 	assert.ok(written.endsWith('.'), 'stored maps hold these words');
 	const asks = tutor(`Look at the salt again.\n\n${written}`);
-	assert.equal(offersHint([...opened, you('the salt'), asks]), true, 'a written question from memory');
+	assert.equal(offersHint([...opened, you('the salt'), asks]), true, 'a written question');
+	assert.equal(offersHint([...opened, you('the salt'), tutor('Look again.\n\nWrite it from memory, in your own words: Explain why water moves.')]), true, 'in the words of a map stored before 2026-12-26');
 	assert.equal(offersHint([you('here is my page'), asks]), false, 'the learner has not tried yet');
 	assert.equal(offersHint([...opened, you('the salt'), { ...asks, reveal: { kind: 'hint' } }]), false, 'help was just given');
 	assert.equal(offersHint([...opened, you('the salt'), tutor(`${written}\n\nTake your time.`)]), false, 'the reply ends on other words');

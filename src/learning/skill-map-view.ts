@@ -228,7 +228,7 @@ function markWord(mark: Mark, helpWasReading?: boolean): string {
 export const clearStepWords: Record<ClearStep, string> = { own: 'Right on your own', recall: 'Written from memory, no hint',
 	laterDay: 'Right again on a later day', defend: 'Defended it', teach: 'Taught it back' };
 
-/** A step's words. A page room's first answer is written from memory and never counts, so its step says when it can be met. */
+/** A step's words. A page room's first answer never counts, so its step says when it can be met. */
 export const stepWords = (step: ClearStep, fromPage?: true): string => fromPage && step === 'recall' ? 'From memory at a later check, no hint' : clearStepWords[step];
 
 /** What an unaided pass in a page room earned and how many more clear the room (toClearOf), for its ending and Home.

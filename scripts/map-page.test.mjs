@@ -845,7 +845,7 @@ test('switching maps drops the offered check even when both maps use the same ro
 const pageGoal = (length) => 'explain why the kidney keeps sodium when blood pressure falls, and which hormone tells it to do so first'.slice(0, length).trim();
 /** The learner's page room as the server draws it, with its check a day ahead. */
 function pageRoomApp(t, goal) {
-	const drawn = drawPageRoom({ goal, question: `Write it from memory, in your own words: ${goal}.`, line: 'Renin starts it, and aldosterone keeps the sodium in.' });
+	const drawn = drawPageRoom({ goal, question: `Give it your best try, in your own words: ${goal}.`, line: 'Renin starts it, and aldosterone keeps the sodium in.' });
 	assert.ok(drawn.ok);
 	return openApp(t, { source: { map: drawn.value }, shape: (view) => ({ ...view, title: undefined, course: undefined,
 		rooms: view.rooms.map((room) => ({ ...room, nextCheckAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() })) }) });

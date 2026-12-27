@@ -34,8 +34,12 @@ export function chunk(response, delta, finish_reason = null) {
 }
 export function finish(response, text = 'Completed reply.') { chunk(response, { content: text }); chunk(response, {}, 'stop'); response.end('data: [DONE]\n\n'); }
 export async function until(read, predicate) {
-	for (let attempt = 0; attempt < 750; attempt++) { const value = await read(); if (predicate(value)) return value; await delay(20); }
-	throw new Error('Expected durable state was not reached.');
+	let value;
+	for (let attempt = 0; attempt < 750; attempt++) { value = await read(); if (predicate(value)) return value; await delay(20); }
+	// The last value read and the test that waited are in the message, so a timeout says what state the wait stopped on.
+	let seen;
+	try { seen = JSON.stringify(value) ?? String(value); } catch { seen = String(value); }
+	throw new Error(`Expected durable state was not reached after 15 s. Waiting for: ${predicate}. Last value read: ${seen.length > 600 ? `${seen.slice(0, 600)}… (${seen.length} characters)` : seen}`);
 }
 
 export function finishTool(stream, name, args, id = name) {
