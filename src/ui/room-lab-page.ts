@@ -26,6 +26,7 @@ type State = LabView & { today: string; standIn?: boolean; counts?: boolean; pas
 type Try = State['tries'][number];
 type Turn = StoredTurn;
 
+const dontKnowWords = 'I don’t know yet';
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string) => {
 	const node = document.createElement(tag);
 	node.className = className;
@@ -43,8 +44,8 @@ async function start() {
 	const path = `${appConfig.chatAgentPath}/${encodeURIComponent(`${user.userId}:room-lab`)}/room-lab`;
 	const stage = $('stage');
 	// Two places to write: the test paper's ruled answer, and the tutor's composer (the live room's own).
-	const paper = { form: $<HTMLFormElement>('answer'), shell: $('answer'), input: $<HTMLTextAreaElement>('door-answer'), send: $<HTMLButtonElement>('hand-in') };
-	const desk = { form: $<HTMLFormElement>('chat'), shell: $('desk-composer'), input: $<HTMLTextAreaElement>('message'), send: $<HTMLButtonElement>('send') };
+	const paper = { form: $<HTMLFormElement>('answer'), shell: $('answer'), keys: $('paper-keys'), input: $<HTMLTextAreaElement>('door-answer'), send: $<HTMLButtonElement>('hand-in') };
+	const desk = { form: $<HTMLFormElement>('chat'), shell: $('desk-composer'), keys: $('desk-composer'), input: $<HTMLTextAreaElement>('message'), send: $<HTMLButtonElement>('send') };
 	let mode: 'threshold' | 'paper' | 'desk' = 'threshold';
 	const writing = () => mode === 'desk' ? desk : paper;
 	const dontKnow = $<HTMLButtonElement>('dont-know');
@@ -59,22 +60,51 @@ async function start() {
 		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: mapId, room: roomId, from: from || undefined, day: requestedDay(), ...tutorField(), ...body }),
 	}).then((response) => response.ok || response.status === 400 ? response.json() : undefined).catch(() => undefined);
 
+	const sheet = $('sheet');
+	/** A key press turns the sheet at once: motion there only slows the writer down. */
+	let byKey = false;
+	addEventListener('keydown', () => { byKey = true; }, true);
+	addEventListener('pointerdown', () => { byKey = false; }, true);
+	/** The sheet just finished is lifted off, and the next one is already lying under it. Only a copy moves: it is out of the
+	 * layout and out of reach from the first frame, so the new sheet can be read and written on at once. */
+	const turnSheet = () => {
+		scrollTo(0, 0);
+		if (byKey || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const top = sheet.cloneNode(true) as HTMLElement;
+		const written = top.querySelector('textarea');
+		if (written) written.value = paper.input.value;
+		for (const node of [top, ...top.querySelectorAll('[id]')]) node.removeAttribute('id');
+		top.classList.add('is-lifted');
+		top.inert = true;
+		top.setAttribute('aria-hidden', 'true');
+		Object.assign(top.style, { top: `${sheet.offsetTop}px`, left: `${sheet.offsetLeft}px`, width: `${sheet.offsetWidth}px`, height: `${sheet.offsetHeight}px` });
+		requireElement('main').append(top);
+		top.addEventListener('animationend', (event) => { if (event.target === top) top.remove(); });
+	};
 	const show = (...nodes: HTMLElement[]) => {
 		stage.replaceChildren(...nodes);
 		stage.removeAttribute('data-in');
 		void stage.offsetWidth;
 		stage.setAttribute('data-in', '');
 	};
-	const compose = (on: boolean, options: { placeholder?: string; dontKnow?: boolean } = {}) => {
-		const { shell, input } = writing();
-		paper.shell.hidden = desk.shell.hidden = true;
-		shell.hidden = !on;
-		dontKnow.hidden = !options.dontKnow;
-		input.placeholder = options.placeholder ?? 'Your answer';
-		status.textContent = '';
-		if (on) { input.value = ''; input.focus(); }
+	const compose = (on: boolean, options: { placeholder?: string; words?: string } = {}) => {
+		const { shell, keys, input } = writing();
+		for (const place of [paper, desk]) place.shell.hidden = place.keys.hidden = true;
+		shell.hidden = keys.hidden = !on;
+		input.placeholder = options.placeholder ?? 'Write your answer';
+		if (!on) return;
+		input.value = options.words ?? '';
+		written();
+		hint();
+		settle();
 	};
-	const next = (...buttons: HTMLButtonElement[]) => {
+	/** Focus rests where the next key press is safe, never on Hand in: an answer at the door is final. On a phone the keyboard
+	 * would cover the question before it is read, so the question gets the focus there. */
+	const settle = () => {
+		if (mode === 'paper' && !matchMedia('(pointer: fine)').matches) stage.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+		else writing().input.focus();
+	};
+	const next = (...buttons: HTMLElement[]) => {
 		$('next').replaceChildren(...buttons);
 		$('next').hidden = buttons.length === 0;
 		buttons.at(-1)?.focus();
@@ -85,17 +115,38 @@ async function start() {
 		node.addEventListener('click', onClick);
 		return node;
 	};
-	const lock = (locked: boolean) => { busy = locked; for (const { input, send } of [paper, desk]) { input.readOnly = locked; send.disabled = locked; } dontKnow.disabled = locked; };
+	const lock = (locked: boolean) => { busy = locked; for (const { input, send } of [paper, desk]) { input.readOnly = locked; send.disabled = locked; } dontKnow.disabled = locked; written(); };
+	/** An answer kept in this tab until it is handed in, so a reload or a phone that drops the page loses no words. */
+	const draftKey = () => `socratink-door-draft:${user.userId}:${mapId}:${roomId}:${state.tries.length}:${state.door}`;
+	const keptDraft = () => { try { return sessionStorage.getItem(draftKey()) ?? ''; } catch { return ''; } };
+	const keepDraft = (words: string) => { try { if (words) sessionStorage.setItem(draftKey(), words); else sessionStorage.removeItem(draftKey()); } catch { /* Private mode: the words stay on the sheet. */ } };
+	/** The paper follows its words: the lines run on under a long answer, an empty sheet cannot be handed in, and "I don’t know
+	 * yet" is an answer the learner can still take back, because at the door it counts as one. */
+	const written = () => {
+		const { input, send } = paper;
+		const words = input.value.trim();
+		input.style.minHeight = '';
+		if (input.scrollHeight > input.clientHeight) input.style.minHeight = `${input.scrollHeight}px`;
+		send.disabled = busy || !words;
+		dontKnow.classList.toggle('is-away', words !== '');
+	};
+	const edited = () => { keepDraft(paper.input.value); written(); hint(); };
+	const hint = () => { status.textContent = paper.input.value.trim() === dontKnowWords ? 'This counts as your answer. The tutor helps with it after.' : ''; };
 	const setState = (word: string, tone: 'door' | 'teach' | 'open' | 'shut') => { $('room-state').textContent = word; $('room-state').dataset.tone = tone; };
 	/** The page is three places: the threshold (before and after a test), the test paper, and the tutor's desk. */
-	const setMode = (next: typeof mode) => { mode = next; requireElement<HTMLElement>('main').dataset.mode = next; };
-	const pips = (className: string, total: number, filled: number, label: string) => {
+	const setMode = (next: typeof mode) => {
+		mode = next;
+		requireElement<HTMLElement>('main').dataset.mode = next;
+		// What a try counts for is said before it starts and after it ends, not while the learner thinks.
+		$('door-credit').hidden = next !== 'threshold';
+	};
+	const pips = (className: string, total: number, filled: number, label?: string) => {
 		const row = el('span', `room-lab-pips ${className}`);
-		row.setAttribute('role', 'img');
-		row.setAttribute('aria-label', label);
+		if (label) { row.setAttribute('role', 'img'); row.setAttribute('aria-label', label); } else row.setAttribute('aria-hidden', 'true');
 		row.append(...Array.from({ length: total }, (_, at) => el('span', at < filled ? 'is-filled' : '')));
 		return row;
 	};
+	const heading = (text: string, className = '') => { const node = el('h1', `room-lab-q ${className}`.trim(), text); node.tabIndex = -1; return node; };
 	const stamp = (word: string) => { const mark = el('p', 'room-lab-stamp'); mark.append(el('span', '', word), el('span', 'room-lab-stamp-day', new Date(`${state.tries.at(-1)!.day}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }))); return mark; };
 
 	function home() {
@@ -111,28 +162,42 @@ async function start() {
 		setState('The door', 'door');
 		setMode('threshold');
 		const returning = state.tries.length > 0;
-		show(el('p', 'gauntlet-who', returning ? 'A NEW DAY' : 'THE DOOR'),
-			el('h1', 'gauntlet-q', returning ? `The door to ${state.title} is open for a new try.` : `To enter ${state.title}, show you can ${state.goal.charAt(0).toLowerCase()}${state.goal.slice(1)}.`),
-			el('p', 'gauntlet-small', `${state.count} written questions${state.tries.length > 1 ? ' from an earlier try (this room has two sets)' : ''}. Answer from what you know. No hints and no teaching at the door. Show every idea to pass. Miss one, and a tutor works it with you. The door then opens again tomorrow.`));
-		next(button('Step up to the door', true, async () => { if (take(await call({ action: 'step' }))) home(); }));
+		sheet.dataset.under = String(state.count);
+		show(heading(`${returning ? 'A new day. ' : ''}Can you ${state.goal.charAt(0).toLowerCase()}${state.goal.slice(1)}?`),
+			el('p', 'room-lab-lead', `${state.count} ${returning && state.tries.length === 1 ? 'new ' : ''}questions${state.tries.length > 1 ? ' from an earlier try, since this room has two sets' : ''}. Answer from what you know. There are no hints, each answer is final once you hand it in, and the result comes after the last one.`),
+			el('p', 'room-lab-lead', 'To pass, show every idea. If one is missing, the tutor works on it with you, and the door opens again tomorrow.'));
+		next(button('Start', true, async () => {
+			if (busy) return;
+			lock(true);
+			const stepped = take(await call({ action: 'step' }));
+			lock(false);
+			stage.querySelector('.room-lab-status')?.remove();
+			if (!stepped) return void stage.append(el('p', 'room-lab-status', 'The door could not be opened. Check your connection, then press Start again.'));
+			turnSheet();
+			home();
+		}));
 	}
 
 	function door() {
 		const at = state.door!;
 		const questions = state.questions ?? [];
-		setState(`Door · ${at + 1} of ${questions.length}`, 'door');
+		const last = at === questions.length - 1;
+		setState(`${at + 1} of ${questions.length}`, 'door');
+		$('room-state').prepend(pips('is-ink', questions.length, at + 1));
 		next();
 		setMode('paper');
-		const head = el('div', 'room-lab-paper-head');
-		head.append(el('span', '', `Entry test · ${state.title}`), pips('is-ink', questions.length, at + 1, `Question ${at + 1} of ${questions.length}`));
-		show(head, el('p', 'room-lab-paper-n', `Question ${at + 1}`), el('p', 'room-lab-card-q room-lab-paper-q', questions[at] ?? ''));
-		compose(true, { dontKnow: true });
+		sheet.dataset.under = String(questions.length - at - 1);
+		show(heading(questions[at] ?? '', 'room-lab-card-q'));
+		compose(true, { words: keptDraft() });
 		onSend = async (text) => {
-			status.textContent = 'Recording…';
+			status.textContent = last ? 'Reading your answers…' : 'Reading your answer…';
+			const forgetDraft = draftKey();
 			// The server marks the answer and keeps it; the last answer of a try comes back with the verdict.
 			const reply = await call({ action: 'door', attempt: state.tries.length, question: at, ...(text === undefined ? { dontKnow: true } : { answer: text }) });
 			if (!take(reply)) { status.textContent = reply?.error?.message ?? 'This answer could not be recorded. Send it again.'; return; }
 			const draft = paper.input.value;
+			try { sessionStorage.removeItem(forgetDraft); } catch { /* Nothing was kept. */ }
+			turnSheet();
 			home();
 			if (reply.alreadyAnswered) {
 				// Keep the draft out of the new question's form, even if the other tab finished the paper.
@@ -152,29 +217,35 @@ async function start() {
 	function passed() {
 		setState('Door passed', 'open');
 		setMode('threshold');
-		show(stamp('Through'), el('h1', 'gauntlet-q', `You are through the door to ${state.title}.`),
-			el('p', 'gauntlet-small', 'You showed every key idea. Passing the door alone does not clear the room.'));
-		next();
+		sheet.dataset.under = '0';
+		show(stamp('Through'), heading('You showed every idea.'),
+			el('p', 'room-lab-lead', 'Passing the door alone does not clear the room.'));
+		const map = el('a', 'gauntlet-button is-primary', 'See your map');
+		map.href = $<HTMLAnchorElement>('back-map').href;
+		next(map);
 	}
 
 	function shut(last: Try) {
 		setState('Door opens tomorrow', 'shut');
-		// One row for each missed question: its first sentence, and how many ideas the door did not see in the answer.
-		// The ideas themselves stay with the tutor.
+		// One row for each missed question: its first sentence, the learner's own words, and how many ideas the door did not
+		// see in them. The ideas themselves stay with the tutor.
 		const missed = [...new Set(last.gaps.map((gap) => gap.prompt))];
 		const list = el('ul', 'room-lab-missed');
 		list.append(...missed.map((prompt) => {
-			const ideas = last.gaps.filter((gap) => gap.prompt === prompt).length;
+			const gaps = last.gaps.filter((gap) => gap.prompt === prompt);
+			const words = gaps[0]?.answer;
 			const row = el('li', '');
-			row.append(el('span', '', prompt.match(/^.*?[.?!](?=\s)/)?.[0] ?? prompt), el('span', 'room-lab-missed-n', `${ideas} ${ideas === 1 ? 'idea' : 'ideas'} not seen`));
+			row.append(el('span', '', prompt.match(/^.*?[.?!](?=\s)/)?.[0] ?? prompt), el('span', 'room-lab-missed-words', words || 'You said you didn’t know yet.'),
+				el('span', 'room-lab-missed-n', `${gaps.length} ${gaps.length === 1 ? 'idea' : 'ideas'} not seen`));
 			return row;
 		}));
 		const teach = state.teach ?? { turns: [], worked: [] };
-		const done = teach.worked.length >= last.gaps.length;
+		const left = last.gaps.length - teach.worked.length;
+		const done = left <= 0;
 		setMode('threshold');
-		show(stamp('Not through'), el('h1', 'gauntlet-q', 'Not through today.'),
-			el('p', 'gauntlet-small', missed.length === 1 ? 'The door did not see every idea in this answer:' : 'The door did not see every idea in these answers:'), list,
-			el('p', 'gauntlet-small', `${done ? 'You have worked every gap with the tutor today.' : 'A tutor will work these with you now.'} The door opens again tomorrow with the other set of questions. Other rooms stay open.`));
+		sheet.dataset.under = '0';
+		show(stamp('Not through'), heading(done ? 'You worked on every missing idea.' : `${left} ${left === 1 ? 'idea' : 'ideas'} to work on.`), list,
+			el('p', 'room-lab-lead', `${done ? 'That was with the tutor, so it does not open the door.' : 'The tutor can work on these with you now.'} The door opens again tomorrow with the other set of questions.`));
 		next(button(teach.turns.length === 0 ? 'Go to the tutor' : done ? 'Read the session again' : 'Back to the tutor', true, () => void teachView(last)));
 	}
 
@@ -264,13 +335,14 @@ async function start() {
 		await onSend(text).finally(() => lock(false));
 	};
 	for (const { form, input } of [paper, desk]) {
-		form.addEventListener('submit', (event) => { event.preventDefault(); void submit(input.value.trim()); });
+		form.addEventListener('submit', (event) => { event.preventDefault(); const words = input.value.trim(); void submit(input === paper.input && words === dontKnowWords ? undefined : words); });
 		// As in the live room: Enter starts a new line, and ⌘ or Ctrl with Enter sends.
 		input.addEventListener('keydown', (event) => {
 			if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.isComposing) { event.preventDefault(); form.requestSubmit(); }
 		});
 	}
-	dontKnow.addEventListener('click', () => void submit(undefined));
+	paper.input.addEventListener('input', edited);
+	dontKnow.addEventListener('click', () => { paper.input.value = dontKnowWords; edited(); settle(); });
 	$('reset').addEventListener('click', async () => { if (take(await call({ action: 'reset' }))) home(); });
 
 	$('reset').hidden = true;
@@ -279,8 +351,9 @@ async function start() {
 		if (user.kind === 'guest') {
 			const link = el('a', 'gauntlet-button is-primary', 'Sign in');
 			link.href = '/login.html';
-			show(el('h1', 'gauntlet-q', 'Sign in to use this room.'), el('p', 'gauntlet-small', 'Your tries at the door are kept with your account.'), link);
-		} else show(el('p', 'gauntlet-small', 'This room could not be opened.'));
+			show(heading('Sign in to use this room.'), el('p', 'room-lab-lead', 'Your tries at the door are kept with your account.'));
+			next(link);
+		} else show(heading('This room could not be opened.'), el('p', 'room-lab-lead', 'Check your connection, then open it again from your map.'));
 		return;
 	}
 	$('room-title').textContent = state.title;

@@ -352,7 +352,7 @@ export function practiceOpener(view: MapView, room: { title?: string; canDo?: st
 	return practiceOpenerFor(mapTitle(view), room);
 }
 
-/** practiceOpener from the map's name alone, for Home's desk, which has the map list and not the map. */
+/** practiceOpener from the map's name alone, for Home, which has the map list and not the map. */
 export function practiceOpenerFor(name: string, room: { title?: string; canDo?: string }): string {
 	return `I want to practice "${room.title}" from my map for ${name}. By the end I want to ${lowerFirst(room.canDo ?? '')}.`;
 }
@@ -459,16 +459,6 @@ export function checkQuestion(canDo: string): string {
 	return `Can you ${canDo.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '')}?`;
 }
 
-/** How long a room has waited for its check, in the learner's own calendar days: "Ready since Tuesday". */
-export function readySince(at: string, now: number): string {
-	const then = new Date(at);
-	const days = calendarDay(new Date(now)) - calendarDay(then);
-	if (days <= 0) return 'Ready today';
-	if (days === 1) return 'Ready since yesterday';
-	if (days < 7) return `Ready since ${then.toLocaleDateString('en-US', { weekday: 'long' })}`;
-	return `Ready since ${then.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
-}
-
 /** When a map with nothing to do opens its next check, in the learner's own calendar days. */
 export function nextCheckWords(at: string, now: number): string {
 	const then = new Date(at);
@@ -531,7 +521,7 @@ export function myMapsParts<Entry extends { id: string }>(maps: readonly MapList
  * help still makes a check within one sitting (`spacedClearMs`) count as with help, so a close check says so (practice rules, 2026-12-18). */
 export const practiceSoon = (at: string, now: number) => Date.parse(at) - now < spacedClearMs;
 export const practiceWarning = 'Practicing now can make that check count as with help.';
-/** What a check says before it is answered, on Home's card and on the check itself. The help was given `spacedClearMs` before
+/** What a check says before it is answered, on Home, on Your maps and on the check itself. The help was given `spacedClearMs` before
  * `helpedUntil`. A part of a minute counts as the next one, so the time is never too early. */
 export function checkHint(helpedUntil: string | undefined, now: number): string {
 	const until = Math.ceil(Date.parse(helpedUntil ?? '') / 60_000) * 60_000;

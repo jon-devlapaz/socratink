@@ -23,10 +23,10 @@ async function holdLinks(page) {
 }
 
 // A slow room pulled the learner back after they had gone elsewhere (Astra, PR 641).
-for (const [key, rooms] of [['Start the room', undefined], ['Start the check', ['base-case']], ['row', ['base-case', 'recursive-step']]]) {
-	test(`Home's desk: another page calls off a room still opening (${key})`, async (t) => {
+for (const [key, rooms] of [['Start', undefined], ['Ready to check', ['base-case']]]) {
+	test(`Home: another page calls off a room still opening (${key})`, async (t) => {
 		const { page } = await openApp(t, { library: true, due: rooms && await placedRooms(t, rooms) });
-		const start = key === 'row' ? page.locator('.home-desk-row') : page.getByRole('button', { name: new RegExp(`^${key}`) });
+		const start = page.getByRole('region', { name: 'Your next step' }).getByRole('button', { name: new RegExp(`^${key}`) });
 		const history = page.locator('#history-dialog');
 		await (await holdLinks(page))(() => start.click(), async () => {
 			await page.locator('#menu-trigger').click();
@@ -43,6 +43,25 @@ for (const [key, rooms] of [['Start the room', undefined], ['Start the check', [
 		await expect(page.locator('#conversation-title'), 'focus goes to the opened room').toBeFocused();
 	});
 }
+
+test('Home: a second tap on a line still opening asks once, and the line keeps its name', async (t) => {
+	const { page } = await openApp(t, { library: true, due: await placedRooms(t, ['base-case']) });
+	const line = page.getByRole('region', { name: 'Your next step' }).getByRole('button');
+	let letGo;
+	await page.route('**/map/link', async (route) => {
+		await new Promise((resolve) => { letGo = resolve; });
+		return route.fallback();
+	});
+	let asked = 0;
+	page.on('request', (request) => { if (request.url().endsWith('/map/link')) asked += 1; });
+	await line.dblclick();
+	await expect(line).toHaveAccessibleName('Ready to check: Base case in Recursion');
+	await expect(line.getByRole('status')).toHaveText('Opening…');
+	await page.waitForTimeout(300);
+	expect(asked).toBe(1);
+	letGo();
+	await expect(roomShown(page)).toBeVisible();
+});
 
 for (const [name, trigger, key, leave] of [
 	['closing the map page', '#map-trigger', '#skill-map-practice', (page) => page.keyboard.press('Escape')],
@@ -61,12 +80,8 @@ for (const [name, trigger, key, leave] of [
 
 // The latest press wins: two rooms pressed on one page raced, and the first to answer opened (Astra, PR 642).
 const due = (id, title) => ({ id, title, entries: [], due: true });
-const row = (page) => page.locator('.home-desk-row');
-const lead = (page) => page.getByRole('button', { name: /^Start the check/ });
 const again = (index) => (page) => page.locator('.journal-try').nth(index);
 for (const [name, first, second, trigger] of [
-	['the lead check, then a row on Home\'s desk', { key: lead, room: 'recursive-step' }, { key: row, room: 'base-case', title: 'Base case' }],
-	['a row, then the lead check on Home\'s desk', { key: row, room: 'base-case' }, { key: lead, room: 'recursive-step', title: 'Recursive step' }],
 	['two rooms in Your words', { key: again(0), room: 'base-case' }, { key: again(1), room: 'recursive-step', title: 'Recursive step' }, '#journal-trigger'],
 ]) for (const fails of [false, true]) {
 	test(`${name}: the later press opens, and the earlier one ${fails ? 'failing' : 'answering'} late says nothing`, async (t) => {

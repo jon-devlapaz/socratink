@@ -6,10 +6,11 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { curatedFor, curatedLibrary, isCurated } from '../src/learning/curated-maps.ts';
-import { unopenedStart } from '../src/learning/step.ts';
+import { unopenedStart, withWrittenEnding } from '../src/learning/step.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { curatedStartStep } from '../src/server/curated-start.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
+import { roomNextStep } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { engineFixture } from './page-room-fixture.mjs';
@@ -334,6 +335,57 @@ test('help that any failed or stopped opening had shown counts for the first wri
 		assert.equal(await seenHelp([{ outcome: 'aborted', reply: 'Let us' }], { tries: [silent] }), false, 'nor with a lost reply that showed nothing');
 		assert.equal(await seenHelp([{ outcome: 'aborted', reply: 'Let us' }, asked], { opened: false }), false, 'nor with two stopped openings that showed no help');
 		assert.equal(await seenHelp([]), false, 'no lost opening');
+	} finally { await store.close(); }
+});
+
+test('after a lost opening, the answer to a hint the learner asked for is stored with help, also when the tutor did not mark the hint', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	let chats = 0;
+	const seenHelp = async (...said) => {
+		const chat = `${owner}:hint-${chats += 1}`;
+		const start = await curatedStartStep(store, chat, 'I want to learn recursion.');
+		const turns = [{ text: 'I want to learn recursion.', step: start, outcome: 'failed' }, ...said.map(([text, reply]) => ({ text, reply, outcome: reply ? 'completed' : 'failed' })),
+			{ text: 'Check n == 0 or the calls never end.', reply: 'Yes.', outcome: 'completed' }];
+		const snapshot = { revision: 1, submissions: turns.map(({ text, step, outcome }, index) => ({ id: String(index + 1), text, step, outcome })),
+			messages: turns.flatMap(({ text, reply }, index) => [{ role: 'user', submissionId: String(index + 1), text },
+				...(reply ? [{ role: 'assistant', submissionId: String(index + 1), text: reply }] : [])]) };
+		assert.deepEqual(await judgeSubmission({ store, complete: async () => correct, conversationId: chat, snapshot, submissionId: String(turns.length) }), { grade: 'recorded' });
+		return (await store.mapChecks(chat, [owner]))[0].seenHelp;
+	};
+	const question = 'What stops the countdown?';
+	try {
+		assert.equal(await seenHelp(['Can I get a hint?', `Think about the smallest input. ${question}`]), true);
+		for (const request of ['Could you please give me a hint about where to start?', 'Could you give me some hints about where to start?', 'Can you give me some clues?', 'Can I get a nudge?']) {
+			assert.equal(await seenHelp([request, `Think about the smallest input. ${question}`]), true, request);
+		}
+		assert.equal(await seenHelp(['Can I get a hint?', 'Think about the smallest input.'], ['ok', question]), true, 'also past a bare ok');
+		assert.equal(await seenHelp(['Hello?', question]), false, 'no hint was asked for');
+		assert.equal(await seenHelp(['Can I get a hint?', ''], ['Hello?', question]), false, 'a hint that never came is no help');
+	} finally { await store.close(); }
+});
+
+test('in a room that opened, the word "hint" is no help: the answers to its written questions stay the learner\'s own', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	let chats = 0;
+	try {
+		for (const [topic, ...answers] of [['Quiz me on recursion without hints.', 'Check n == 0 or the calls never end.', 'It gets smaller.', 'The base case.'],
+			['Recursion. No hints please.', 'Check n == 0 or the calls never end.', 'It gets smaller.'],
+			['I want to learn recursion.', 'No hints: check n == 0 or the calls never end.', 'It gets smaller.']]) {
+			const chat = `${owner}:no-hints-${chats += 1}`;
+			const step = await curatedStartStep(store, chat, topic);
+			const snapshot = { revision: 1, submissions: [{ id: '1', text: topic, step, outcome: 'completed' }],
+				messages: [{ role: 'user', submissionId: '1', text: topic }, { role: 'assistant', submissionId: '1', text: withWrittenEnding('', step) }] };
+			for (const text of answers) {
+				const id = String(snapshot.submissions.length + 1);
+				const next = await roomNextStep(store, chat, snapshot, { text });
+				assert.equal(next.kind, 'room-next', text);
+				snapshot.submissions.push({ id, text, step: next, outcome: 'completed' });
+				snapshot.messages.push({ role: 'user', submissionId: id, text }, { role: 'assistant', submissionId: id, text: withWrittenEnding('Yes.', next) });
+				assert.deepEqual(await judgeSubmission({ store, complete: async () => correct, conversationId: chat, snapshot, submissionId: id }), { grade: 'recorded' });
+			}
+			const checks = (await store.checks(chat, [owner])).filter((check) => check.kind !== 'placement');
+			assert.deepEqual(checks.map((check) => check.seenHelp ?? false), answers.map(() => false), topic);
+		}
 	} finally { await store.close(); }
 });
 

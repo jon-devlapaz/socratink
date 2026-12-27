@@ -68,8 +68,14 @@ export function saysNoIdea(learnerText: string): boolean {
 	return learnerText.trim().split(/\s+/).length <= 15 && noIdea.test(learnerText);
 }
 
+/** True when the learner's own words name a hint, however long the message. Only credit goes by this, where a wrong
+ * yes costs a "with help". What a room does with a message goes by `asksForHint`, where a wrong yes loses a real answer. */
+export function namesHint(learnerText: string): boolean {
+	return /\b(?:hints?|clues?|nudges?)\b/i.test(ownWords(learnerText));
+}
+
 /** True when a short message of the learner's own asks for a hint ("Can I get a hint?", the Hint key under a reply).
- * A long message that holds the word is an attempt. */
+ * A long message that holds the word is an attempt, so the next question still goes by its answer. */
 export function asksForHint(learnerText: string): boolean {
 	if (learnerText.startsWith(questionnaireAnswerPrefix) || learnerText.startsWith(steeringPrefix)) return false;
 	return learnerText.trim().split(/\s+/).length <= 8 && hintRequest.test(learnerText);

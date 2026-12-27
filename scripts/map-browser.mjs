@@ -11,7 +11,7 @@ import { mountPlacementRoute } from '../src/server/placement-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
-// The map page and Home's desk in a real browser with the server's routes scripted, shared by map-page.test.mjs and slow-room.test.mjs.
+// The map page and Home's next step in a real browser with the server's routes scripted, shared by map-page.test.mjs and slow-room.test.mjs.
 export const expect = baseExpect.configure({ timeout: 15_000 });
 export const userId = 'map-page-test';
 export const home = `${userId}:curated-recursion`;
