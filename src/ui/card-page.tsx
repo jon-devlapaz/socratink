@@ -6,7 +6,7 @@ import type { CardTurn, OneCard } from '../learning/one-card.ts';
 import { formatQuestionnaireAnswers } from '../questionnaire.ts';
 import wordmark from './brand-wordmark.png';
 import { Markdown } from './chat-markdown.tsx';
-import { erasedOnWay, readCardDraft, sendingDraft, sentDraft, unsentWords, watchCardDraft, writeCardDraft } from './client/card-draft.ts';
+import { readCardDraft, watchCardDraft, writeCardDraft } from './client/card-draft.ts';
 import { needsSignIn, notTheirs, openCard, readCards, replySettled, sendToCard } from './client/one-card.ts';
 import { requireElement } from './dom.ts';
 import { inkMarks, inkSegments } from './ink-marks.ts';
@@ -31,7 +31,7 @@ type Notice = { text: string; retry?: true; signIn?: true };
  * theirs stays on the screen and an answer still on its way to them lands on a page that is gone. */
 function CardPage() {
 	const [visit, setVisit] = useState(0);
-	return <Visit key={visit} onGone={() => setVisit(visit + 1)} />;
+	return <Visit key={visit} onGone={() => setVisit((now) => Math.max(now, visit + 1))} />;
 }
 
 function Visit({ onGone }: { onGone: () => void }) {
@@ -140,8 +140,7 @@ function Visit({ onGone }: { onGone: () => void }) {
 		setSending({ cardId: card.id, ...(words === undefined ? {} : { words }) });
 		setDeskId(card.id);
 		try {
-			const id = await sendToCard(card, body);
-			if (words !== undefined) sentDraft(card, id);
+			await sendToCard(card, body);
 			if (!await refresh()) setNotice({ text: 'Your answer is sent. The reply can’t be read right now. Check your connection.', retry: true });
 		} catch (error) {
 			const stale = error instanceof ChatApiError && error.status === 409;
@@ -239,7 +238,7 @@ function Card({ card, name, notice, sending, settled, onSend, onKeep }: { card: 
 	/** The draft as this browser last kept it. */
 	const stored = useRef<string>(undefined);
 	stored.current ??= readCardDraft(card);
-	const [words, setWords] = useState(() => stored.current || unsentWords(card));
+	const [words, setWords] = useState(() => stored.current || card.unsent || '');
 	const [draft, setDraft] = useState<'kept' | 'not-kept' | undefined>(() => stored.current ? 'kept' : undefined);
 	const waiting = sending !== undefined || card.state === 'replying';
 	const writing = card.state === 'open' && !waiting && !settled;
@@ -250,8 +249,8 @@ function Card({ card, name, notice, sending, settled, onSend, onKeep }: { card: 
 	useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
 	// A failed reply gives the words back.
 	useEffect(() => {
-		setWords((now) => now || unsentWords(card));
-	}, [card.last, card.unsent]);
+		if (card.unsent !== undefined) setWords((now) => now || card.unsent!);
+	}, [card.unsent]);
 	// Words the server has now are on the card, so the field empties for the next try. Words it does not have stay.
 	useEffect(() => {
 		const since = card.turns.slice(shown.current);
@@ -297,19 +296,11 @@ function Card({ card, name, notice, sending, settled, onSend, onKeep }: { card: 
 	useEffect(() => {
 		const from = onWay.current;
 		onWay.current = sending ? from ?? card.turns.length : undefined;
-		if (from === undefined || sending || !words || card.turns.slice(from).some((turn) => turn.words === words)) return;
-		if (!erasedOnWay(card)) return write(words);
-		stored.current = '';
-		setWords('');
-		setDraft(undefined);
+		if (from !== undefined && !sending && words && !card.turns.slice(from).some((turn) => turn.words === words)) write(words);
 	});
 	const tooLong = learnerMessageLengthError(words);
 	const ready = writing && words.trim() !== '' && !tooLong;
-	const submit = () => {
-		if (!ready) return;
-		sendingDraft(card, words);
-		onSend?.(words, words);
-	};
+	const submit = () => { if (ready) onSend?.(words, words); };
 	const choice = card.state === 'choosing' && !waiting ? card.choice : undefined;
 	const press = (value: string) => choice && onSend?.(formatQuestionnaireAnswers(choice, [{ name: choice.items[0]!.name, values: [value] }]));
 	const lost = card.state === 'finished' && !waiting ? words : '';
