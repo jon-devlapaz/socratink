@@ -115,7 +115,7 @@ function createPostgresRevisionStore(client: AuthPgClient): RevisionStore {
 
 export function createSqliteRevisionStore(filename: string): RevisionStore {
 	if (filename !== ':memory:') mkdirSync(dirname(filename), { recursive: true });
-	const database = new DatabaseSync(filename);
+	const database = new DatabaseSync(filename, { timeout: 5000 });
 	for (const sql of CREATE_SQL) database.exec(sql);
 	const p: P = (n) => `?${n}`;
 	return {
