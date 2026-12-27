@@ -103,6 +103,10 @@ const besideRequest = /^(?:(?:please|yes|yeah|yep|ok|okay|so|and|but|well|sorry|
 /** Known words that may follow the request in its own clause. */
 const afterRequest = /^(?:now|to (?:this|it)|for (?:this|it))\b\s*/i;
 const givesReason = /^(?:because|since)\s+/i;
+/** Known words that hold back, or ask for a verdict, once the request is made: "... but I'm not sure yet", "just tell me: yes". */
+const wavers = /\b(?:but|well|sure|yet|yes|yeah|yep|ok|okay)\b/i;
+/** Not knowing, then "I": it may be the asking they are not sure of ("I'm not sure I'd like you to tell me the answer"). */
+const unsureOfOwnRequest = /\bi\b/i;
 
 /** What may be left of "I don't know ..." beside it: the answer itself, or how to do it. "Which step I got wrong" is another thing to tell. */
 const notKnown = /^(?:(?:the (?:full )?answer|this|that|it|any(?:thing| of (?:this|it))|(?:how|where|what) to (?:do|start|begin|answer|solve)(?: (?:this|that|it))?)(?: at all)?)?$/i;
@@ -110,24 +114,33 @@ const notKnown = /^(?:(?:the (?:full )?answer|this|that|it|any(?:thing| of (?:th
 /** What the learner's words say about being shown the answer. `yes`: the whole message is a clear request, made only of words
  * listed above. Any other word, in front of the request or after it, may narrow it ("just the first letter"), delay it or take it
  * back, and no list holds every way to say that (Astra's reads of PRs 705 and 718). A question beside the request counts as such
- * words, in a chat's first message too (Jon, 2026-12-27).
+ * words, in a chat's first message too (Jon, 2026-12-27), so a question mark may end only the request itself, and a quoted line or
+ * pasted code beside it counts too. Known words can still add up to a no, so after the request none may waver (Astra on PR 728).
  * `unsure`: a request with anything else beside it, any no, or a wish for only a hint. `unsaid`: neither. */
 function saidAboutAnswer(learnerText: string): 'yes' | 'unsure' | 'unsaid' {
-	const clauses = ownWords(learnerText).replace(/[’‘]/gu, "'").split(/[.,:;!?()\n]|\s[-–—]\s|—|…/u)
-		.map((clause) => clause.trim().replace(/\s+/gu, ' ').replace(/ please$/iu, '')).filter(Boolean)
-		.map((clause) => {
-			const rest = clause.replace(notKnowing, '');
-			return { unknowing: rest !== clause, rest: rest === clause ? rest : rest.replace(/(?:^|\s)yet$/iu, '') };
-		});
+	const own = ownWords(learnerText);
+	const clauses = own.replace(/[’‘]/gu, "'").replace(/[\s.!…]*\?/gu, ' ?\n').split(/[.,:;!()\n]|\s[-–—]\s|—|…/u)
+		.map((clause) => clause.trim().replace(/\s+/gu, ' ')).map((clause) => {
+			const words = clause.replace(/ ?\?$/u, '').replace(/ please$/iu, '');
+			const rest = words.replace(notKnowing, '');
+			return { words, question: clause.endsWith('?'), unknowing: rest !== words, rest };
+		}).filter(({ words }) => words);
 	const requests = clauses.map(({ rest }) => answerRequest.exec(rest));
-	if (requests.every((request) => !request)) {
-		return clauses.some(({ unknowing, rest }) => (unknowing && unsureOfAsking.test(rest)) || holdsBack.test(rest)) ? 'unsure' : 'unsaid';
+	const first = requests.findIndex((request) => request);
+	const withoutYet = (rest: string) => rest.replace(/(?:^|\s)yet$/iu, '');
+	if (first < 0) {
+		return clauses.some(({ unknowing, rest }) => (unknowing && unsureOfAsking.test(rest)) || holdsBack.test(unknowing ? withoutYet(rest) : rest)) ? 'unsure' : 'unsaid';
 	}
-	return clauses.every(({ unknowing, rest }, index) => {
+	if (own !== learnerText) return 'unsure';
+	return clauses.every(({ words, question, unknowing, rest }, index) => {
 		const request = requests[index];
-		if (request) return asking.test(rest.slice(0, request.index))
-			&& besideRequest.test(rest.slice(request.index + request[0].length).trim().replace(afterRequest, '').replace(givesReason, ''));
-		return (unknowing && notKnown.test(rest)) || besideRequest.test(rest);
+		if (request) {
+			const before = rest.slice(0, request.index);
+			const after = rest.slice(request.index + request[0].length).trim();
+			return asking.test(before) && !(unknowing && unsureOfOwnRequest.test(before))
+				&& besideRequest.test(after.replace(afterRequest, '').replace(givesReason, '')) && !wavers.test(after);
+		}
+		return !question && !(index > first && wavers.test(words)) && ((unknowing && notKnown.test(withoutYet(rest))) || besideRequest.test(rest));
 	}) ? 'yes' : 'unsure';
 }
 

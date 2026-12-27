@@ -206,6 +206,22 @@ test('only a plain request lets the answer show: any no beside it keeps the card
 		// Jon, 2026-12-27: a question beside the request keeps the card, also when it opens the chat.
 		'Why do the seasons change on Earth? just tell me the answer',
 		'What is the capital of France using only the first letter? Just tell me the answer.',
+		// Astra's read of PR 728: known words that add up to a no, or ask only for a verdict.
+		'I’m not sure I want you to tell me the answer yet.',
+		"I don't know I need you to show me the answer",
+		"I'm not sure I'd like you to tell me the answer",
+		"I don't know just tell me the answer yet",
+		'Give me the answer… but I’m not sure yet.',
+		'Give me the answer. But I’m not sure yet.',
+		'Tell me the answer, but',
+		'Just tell me: yes?',
+		'Just tell me… yes?',
+		'Just tell me: yes',
+		'Yes? Just tell me.',
+		'Just tell me: ok…?',
+		'Just tell me:\n> 40?',
+		'Give me the answer.\n> Wait, don’t.',
+		'Give me the answer.\n```\nonly the first letter\n```',
 	]) assert.equal(allowsAnswer(text), false, text);
 	for (const text of [
 		'I do not know, just tell me the answer',
@@ -233,6 +249,8 @@ test('only a plain request lets the answer show: any no beside it keeps the card
 		'Yes please tell me the answer',
 		'yeah just tell me',
 		'Tell me the answer now, thanks',
+		'Can you just tell me?',
+		'Could you tell me the answer please?!',
 	]) assert.equal(allowsAnswer(text), true, text);
 	for (const text of ["Don't give me the answer, just a hint.", "Please don't give the answer away.", 'A hint, without telling me the answer', "don't spoil it", 'Avoid telling me the answer', 'Hint only, no answer please', "Please don't tell me. Just a hint.", "I don't think you should.", 'Just tell me, am I right?', 'Just tell me: is 41 correct?', "Just tell me if I'm right.", 'Just tell me please, am I right?',
 		"I don't know but don't spoil it.", "I don't know but no spoilers please.", "I'm not sure, I want to figure it out myself.", "I'm not sure I want the answer.", "I don't know if you should.", "I don't have to see the answer yet.", 'If you tell me the answer I learn less.', 'Just a hint.']) assert.equal(refusesAnswer(text), true, text);
