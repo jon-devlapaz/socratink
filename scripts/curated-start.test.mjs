@@ -6,11 +6,13 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { curatedFor, curatedLibrary, isCurated } from '../src/learning/curated-maps.ts';
+import { unopenedStart } from '../src/learning/step.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { curatedStartStep } from '../src/server/curated-start.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { engineFixture } from './page-room-fixture.mjs';
 
 // Failure cases: a first message about a curated topic starts on a model-drafted map and the tutor's own
 // diagnostic; a topic word inside another word matches; a conversation that already has a map, or was
@@ -149,4 +151,156 @@ test('with the setting off, the first turn is unchanged', async () => {
 	assert.equal(off.step, undefined);
 	assert.ok(!off.systems.some((system) => system.includes(firstQuestion)));
 	assert.equal(off.map, undefined);
+});
+
+// Failure case: the reply that opens a curated topic's room failed, or the learner stopped it, so it asked nothing. The
+// next message had no step, and neither had any after it. The chat ran on the library map with no written question: code
+// did not know a hint in it, and the answer after that hint was stored as the learner's own work.
+const correct = JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
+for (const [name, lost, lookupDown] of [['failed', { fails: true }], ['was stopped', { holds: 'Let us' }], ['failed, with the learner lookup down on the next message', { fails: true }, true]]) {
+	test(`a curated topic whose opening reply ${name} opens its room on the next message`, () => engineFixture({ script: [lost, 'Let us start.', 'Think about the smallest input it could get.', 'Yes.'], judge: () => correct }, async ({ options, settle }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		let down = false;
+		const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true,
+			learnerIds: async (user) => { if (down) { down = false; throw new Error('map offline'); } return [user]; } });
+		const read = () => engine.snapshot(id);
+		const send = async (text) => { await engine.submit(id, text); await settle(); };
+		try {
+			const first = await engine.submit(id, 'I want to learn recursion.');
+			if (lost.holds) {
+				while (!(await read()).messages.some((message) => message.role === 'assistant' && message.text)) await delay(20);
+				await engine.abort(id, first);
+			}
+			await settle();
+			const [{ step: start, outcome }] = (await read()).submissions;
+			assert.equal(start.kind, 'curated-start');
+			assert.notEqual(outcome, 'completed');
+			down = lookupDown === true;
+			await send('I want to learn recursion.');
+			assert.equal(down, false);
+			await send('Can I get a hint?');
+			await send('It must check whether n is zero first, or the calls never end.');
+			const { submissions, messages } = await read();
+			assert.deepEqual(submissions.map(({ step, outcome: ended }) => [step?.kind, ended === 'completed']),
+				[['curated-start', false], ['curated-start', true], ['room-help', true], ['room-next', true]]);
+			assert.deepEqual(submissions[1].step, start, 'the same room and the same written question');
+			assert.ok(messages.find((message) => message.role === 'assistant' && message.submissionId === submissions[1].id).text.endsWith(firstQuestion), 'the question shows under the reply');
+			assert.equal(submissions[3].step.open.question, firstQuestion);
+			assert.deepEqual((await store.mapChecks(id, [owner])).map(({ submissionId, item, seenHelp }) => [submissionId, item, seenHelp]),
+				[[submissions[3].id, 0, true]], 'only the answer is graded: on that question, and as an answer after help');
+		} finally { await engine.close(); await store.close(); }
+	}));
+}
+
+// Failure case (review of PR 707): any next message took the start again, also one with other words. The tutor's reply to
+// those words was then replaced by the room's opening and never counted as help, so the answer after it was stored as the
+// learner's own work, and a goal from the learner's page was answered in this room. Send again sends the topic again.
+test('after a lost opening, only a message that names the topic again opens the room', () => engineFixture({ script: [{ fails: true }, 'I am here.', { fails: true }, 'Sure.', { fails: true }, 'About your page.', { fails: true }, 'About your page.', { fails: true }, 'Let us start.'], judge: () => correct }, async ({ options, settle }) => {
+	const store = createSqliteSkillMapStore(':memory:');
+	let down = false;
+	const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true,
+		learnerIds: async (user) => { if (down) { down = false; throw new Error('map offline'); } return [user]; } });
+	const walk = async (chat, next, page, lookupDown = false) => {
+		await engine.submit(chat, 'I want to learn recursion.'); await settle();
+		down = lookupDown;
+		await engine.submit(chat, next, undefined, undefined, undefined, undefined, undefined, page); await settle();
+		return (await engine.snapshot(chat)).submissions.map(({ step, outcome }) => [step?.kind, outcome === 'completed']);
+	};
+	try {
+		assert.deepEqual(await walk(id, 'Hello? Are you there?'), [['curated-start', false], [undefined, true]], 'other words: no step, as before');
+		assert.deepEqual(await walk(id.replace('one', 'other'), 'Teach me utilitarianism, the Bentham kind'), [['curated-start', false], [undefined, true]], 'another topic: no step either');
+		// A first message with a page of the learner's own starts no typed topic (engine.ts openingStep), so neither does this one.
+		const page = { id: '11111111-2222-3333-4444-555555555555', name: 'recursion-notes.txt', text: 'Recursion\n\nA function that calls itself needs a base case, or the calls never end.' };
+		assert.deepEqual(await walk(id.replace('one', 'page'), 'Recursion, from my notes please.', page), [['curated-start', false], [undefined, true]], 'the topic with the learner\'s own page: no step');
+		assert.deepEqual(await walk(id.replace('one', 'page-down'), 'Recursion, from my notes please.', page, true), [['curated-start', false], [undefined, true]], 'the same with the learner lookup down');
+		assert.deepEqual(await walk(id.replace('one', 'two'), 'Recursion, please.'), [['curated-start', false], ['curated-start', true]]);
+	} finally { await engine.close(); await store.close(); }
+}));
+
+// Failure case (Astra's audit of PR 707): the room opened on the second try, and the grade read only the reply that opened
+// it. A hint that the stopped opening before it had shown while it ran was forgotten, so the right answer after it was
+// stored as the learner's own work.
+const hint = [{ calls: 'mark_reveal', input: { kind: 'hint' } }, { holds: 'Think of zero: what would make the countdown stop there?' }];
+for (const [name, lost, helped] of [['a marked hint', hint, true], ['no help', [{ holds: 'Let us' }], false]]) {
+	test(`the answer after a stopped opening that showed ${name} is stored ${helped ? 'as an answer after help' : 'as the learner\'s own work'}`, () => engineFixture({ script: [...lost, 'Let us start.', 'Yes.', 'Yes.'], judge: () => correct }, async ({ options, settle }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true });
+		const read = () => engine.snapshot(id);
+		const send = async (text) => { await engine.submit(id, text); await settle(); };
+		try {
+			const first = await engine.submit(id, 'I want to learn recursion.');
+			while (!(await read()).messages.some((message) => message.role === 'assistant' && message.text)) await delay(20);
+			await engine.abort(id, first);
+			await settle();
+			await send('I want to learn recursion.');
+			await send('It must check whether n is zero first, or the calls never end.');
+			await send('The empty list, and it returns 0.');
+			const { submissions, messages } = await read();
+			assert.deepEqual(submissions.map(({ step, outcome }) => [step?.kind, outcome]),
+				[['curated-start', 'aborted'], ['curated-start', 'completed'], ['room-next', 'completed'], ['room-next', 'completed']]);
+			const [stopped, opened] = submissions.map((entry) => messages.find((message) => message.role === 'assistant' && message.submissionId === entry.id));
+			assert.equal(stopped.text, lost.at(-1).holds, 'the stopped opening keeps the words it showed');
+			assert.ok(opened.text.endsWith(firstQuestion), 'under it, the room opens on its written question');
+			assert.deepEqual((await store.mapChecks(id, [owner])).map(({ submissionId, item, seenHelp }) => [submissionId, item, seenHelp]),
+				[[submissions[2].id, 0, helped], [submissions[3].id, 1, false]], 'help before the room opened is help on its first question, and not on the one after');
+		} finally { await engine.close(); await store.close(); }
+	}));
+}
+
+test('help that any failed or stopped opening had shown counts for the first written answer: a marked hint or an explanation at length', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const taught = 'Every recursive function needs a case that it can answer without calling itself. That case is the base case. A countdown from n stops when n reaches zero and returns there. '
+		+ 'Without that check each call makes another call with a smaller number, the numbers go below zero, and the calls go on until the program runs out of room and stops with an error.';
+	const hinted = { outcome: 'aborted', reply: 'Think of zero.', data: { reveal: [{ kind: 'hint' }] } };
+	const silent = { outcome: 'failed', reply: '' };
+	let chats = 0;
+	/** Whether the first written answer is stored as one after help. `lost`: the openings whose reply failed or was stopped.
+	 * `tries`: answers after the room opened whose reply was lost, so the question stayed open. With `opened` false no reply
+	 * opened the room: the last stopped opening had shown the question, and the answer to it has no step. */
+	const seenHelp = async (lost, { tries = [], opened = true } = {}) => {
+		const chat = `${owner}:lost-${chats += 1}`;
+		const start = await curatedStartStep(store, chat, 'I want to learn recursion.');
+		const answer = { text: 'It must check whether n is zero first, or the calls never end.',
+			...(opened ? { step: { kind: 'room-next', roomTitle: start.roomTitle, open: { question: start.question, keyIdeas: start.keyIdeas } } } : {}) };
+		const turns = [...lost.map((reply) => ({ text: 'I want to learn recursion.', step: start, ...reply })),
+			...(opened ? [{ text: 'I want to learn recursion.', step: start, outcome: 'completed', reply: `Let's start.\n\n${firstQuestion}` }] : []),
+			...tries.map((reply) => ({ ...answer, ...reply })), { ...answer, outcome: 'completed', reply: 'Yes.' }];
+		// As the engine gives it: a reply that showed nothing is no message.
+		const snapshot = { revision: 1, submissions: turns.map(({ text, step, outcome }, index) => ({ id: String(index + 1), text, step, outcome })),
+			messages: turns.flatMap(({ text, reply, data }, index) => [{ role: 'user', submissionId: String(index + 1), text },
+				...(reply || data ? [{ role: 'assistant', submissionId: String(index + 1), text: reply, ...(data ? { data } : {}) }] : [])]) };
+		const why = [];
+		assert.deepEqual(await judgeSubmission({ store, complete: async () => correct, conversationId: chat, snapshot, submissionId: String(turns.length), why: (facts) => why.push(facts) }), { grade: 'recorded' });
+		const [check, ...others] = await store.mapChecks(chat, [owner]);
+		assert.deepEqual([check.item, others.length], [0, 0], 'one grade, on the first written question');
+		assert.equal(why.some((facts) => facts['socratink.help.lost_opening'] === true), check.seenHelp, 'the trace says why');
+		return check.seenHelp;
+	};
+	try {
+		assert.equal(await seenHelp([{ outcome: 'failed', reply: taught }]), true, 'an explanation at length, before the reply failed');
+		assert.equal(await seenHelp([hinted, silent]), true, 'a marked hint, two tries back');
+		assert.equal(await seenHelp([{ outcome: 'aborted', reply: 'Let us' }, hinted]), true, 'or in the try just before the room opened');
+		assert.equal(await seenHelp([hinted], { tries: [silent] }), true, 'also when the reply to a first try at the answer was lost');
+		const asked = { outcome: 'aborted', reply: `Let's start.\n\n${firstQuestion}` };
+		assert.equal(await seenHelp([hinted, asked], { opened: false }), true, 'and when the opening sent again was stopped after it showed the question');
+		assert.equal(await seenHelp([{ outcome: 'failed', reply: 'Sure, one question first.' }, { outcome: 'aborted', reply: 'Let us' }]), false, 'words that were no help');
+		assert.equal(await seenHelp([{ outcome: 'aborted', reply: 'Let us' }], { tries: [silent] }), false, 'nor with a lost reply that showed nothing');
+		assert.equal(await seenHelp([{ outcome: 'aborted', reply: 'Let us' }, asked], { opened: false }), false, 'nor with two stopped openings that showed no help');
+		assert.equal(await seenHelp([]), false, 'no lost opening');
+	} finally { await store.close(); }
+});
+
+test('only a start that no reply completed is given again, and one stored before it named its room and key is left as it was', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	try {
+		const step = await curatedStartStep(store, id, 'I want to learn recursion.');
+		const sent = (outcome, at = step) => ({ id: 'one', text: 'I want to learn recursion.', outcome, step: at });
+		const chat = (...submissions) => unopenedStart({ messages: [], submissions });
+		assert.deepEqual(chat(sent('failed'), sent('aborted')), step);
+		assert.equal(chat(sent('failed'), sent('completed')), undefined, 'a completed reply opened the room');
+		assert.equal(chat(sent('failed'), { id: 'two', text: 'Hello?', outcome: 'completed' }), undefined, 'a chat that went on with no step stays as it is');
+		assert.equal(chat(sent('failed'), { id: 'two', text: 'Hello?', outcome: 'failed' }), undefined, 'also when that message got no reply either');
+		const { roomId: _room, keyIdeas: _key, ...legacy } = step;
+		assert.equal(chat(sent('failed', legacy)), undefined);
+	} finally { await store.close(); }
 });
