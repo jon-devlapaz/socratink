@@ -53,7 +53,7 @@ const PageRoomInputSchema = v.strictObject({
 export const misconceptionLimit = 140;
 const RecordCheckInputSchema = v.strictObject({
 	roomId,
-	kind: v.picklist(['placement', 'recall', 'explain', 'apply', 'predict', 'defend', 'teach_back', 'final']),
+	kind: v.picklist(['placement', 'recall', 'explain', 'apply', 'predict', 'defend', 'teach_back']),
 	unprompted: v.boolean(),
 	aided: v.boolean(),
 	result: v.picklist(['correct', 'partial', 'wrong']),
@@ -62,8 +62,6 @@ const RecordCheckInputSchema = v.strictObject({
 	confidence: v.optional(v.picklist(['sure', 'unsure'])),
 	/** The idea to clear, in the tutor's words, never a quote of the learner. */
 	misconception: v.optional(text(misconceptionLimit)),
-	/** Finals only: the room this question tests, or the goal room for the integrative problem. */
-	covers: v.optional(roomId),
 	/** The learner said they don't know or gave up. Recorded as wrong, and it never lowers a level (#290 decision 3). */
 	dontKnow: v.optional(v.literal(true)),
 });
@@ -154,7 +152,7 @@ export function drawMap(input: unknown, previous?: SkillMap): Result<SkillMap> {
 export const pageRoomId = 'page-1';
 
 /** The one-room map of a goal the learner took from their own page. Built by code, never by the model drafter, so
- * `drawMap` keeps its room count. The room has no goal flag: it clears by the ordinary room rule, not on a final check. */
+ * `drawMap` keeps its room count. The room has no goal flag, as no other room comes before it. */
 export function drawPageRoom(input: v.InferInput<typeof PageRoomInputSchema>): Result<SkillMap> {
 	const parsed = v.safeParse(PageRoomInputSchema, input);
 	if (!parsed.success) return { ok: false, problems: parsed.issues.map(issueText) };
@@ -191,14 +189,9 @@ export function recordCheck(input: unknown, context: {
 	if (context.helpRoomId !== undefined && !context.map.rooms.some((room) => room.id === context.helpRoomId)) {
 		problems.push(`helpRoomId "${context.helpRoomId}" is not a room on the map.`);
 	}
-	const goal = context.map.rooms.find((room) => room.goal)?.id;
-	if (check.kind === 'final') {
-		if (check.roomId !== goal) problems.push(`A final check belongs to the goal room "${goal}".`);
-		if (!context.map.rooms.some((room) => room.id === check.covers)) problems.push('A final check names the room it covers.');
-	} else if (check.covers !== undefined) problems.push('covers applies only to a final check.');
 	if (problems.length) return { ok: false, problems };
-	const helpedRooms = [check.roomId, ...(check.covers ? [check.covers] : [])];
 	// A reveal with no room counts on the answer right after it, whatever room that answer is about.
+	const helpedRooms = [check.roomId]; // a list, as check:structure allows this one read of the raw signal by its text
 	const aided = check.aided || helpedRooms.some((id) => revealedWithin(context.reveals, id, context.turn, aidedTurns));
 	const unprompted = check.unprompted && check.response === 'free'
 		&& !revealedWithin(helpOnRooms(context.reveals, latestJudgments(context.checks)), check.roomId, context.turn, recentRevealTurns)
@@ -221,10 +214,8 @@ export type ClearStep = 'own' | 'recall' | 'laterDay' | 'defend' | 'teach';
  * they are without a 0 to 5 score. `answersLeft`: with every step met, each right answer on their own raises
  * the room one step, so this many clear it. In a page room it comes with the first counted answer from memory: each later
  * check is a day after the last, so the later-day rule is met on the way. `waitsOnDoors`: the room has its answers and clears once the rooms
- * before it clear. The goal room clears on the final check instead: one right answer per room. */
-export type ToClear =
-	| { steps: { step: ClearStep; done: boolean }[]; answersLeft?: number; waitsOnDoors?: true }
-	| { finals: { right: number; of: number } };
+ * before it clear; every other room comes before the goal room. */
+export type ToClear = { steps: { step: ClearStep; done: boolean }[]; answersLeft?: number; waitsOnDoors?: true };
 
 type RoomState = {
 	id: string; title: string; canDo: string; goal: boolean;
@@ -251,10 +242,8 @@ type Progress = {
 	levelBeforeMiss?: Level;
 	/** The failed review that set levelBeforeMiss: a restore past 3 needs a recall at least laterDayMs after it. */
 	missedAt?: Check;
-	/** Cleared by checks made while the room was open, so a re-draw that adds a door keeps it cleared. */
+	/** Was cleared once, so a re-draw that adds a door, or a miss in another room, keeps it cleared. Its own miss still lowers its level. */
 	earnedClear?: boolean;
-	/** The latest counting result of each final question, by the room it covers. */
-	finals: Map<string, boolean>;
 	helped: boolean;
 	/** Help that was not an assigned reading: a reveal, a hint, a lesson or a grader judgment. */
 	otherHelp: boolean;
@@ -270,12 +259,12 @@ type Progress = {
 export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: readonly RoomReveal[]): MapState {
 	const progress = new Map(map.rooms.map((room) => {
 		const revealed = reveals.some((reveal) => reveal.roomId === room.id) || checks.some((check) => check.helpRoomId === room.id);
-		return [room.id, { level: 0, counted: [], finals: new Map(), confidentError: false, helped: revealed, otherHelp: revealed } as Progress];
+		return [room.id, { level: 0, counted: [], confidentError: false, helped: revealed, otherHelp: revealed } as Progress];
 	}));
 	const goal = map.rooms.find((room) => room.goal)?.id;
 	const cleared = (id: string): boolean => {
 		const room = progress.get(id)!;
-		return (open(id) || room.earnedClear === true) && isCleared(id === goal, room, map);
+		return (open(id) || room.earnedClear === true) && isCleared(room, map);
 	};
 	const open = (id: string): boolean => id === goal
 		? map.rooms.every((room) => room.id === goal || cleared(room.id))
@@ -287,8 +276,6 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 	const help = helpOnRooms(reveals, effective);
 	for (const check of effective) {
 		const room = progress.get(check.roomId)!;
-		const prematureFinal = check.early && check.kind === 'final';
-		if (prematureFinal) continue;
 		if (!trail.some((visit) => visit.roomId === check.roomId)) trail.push({ roomId: check.roomId, early: check.early });
 		here = check.roomId;
 		const helped = helpedFor('roomCredit', check);
@@ -300,9 +287,10 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		const unhelped = check.kind !== 'placement' && !reachedByHelp(help, effective, check);
 		const counts = unhelped && ownWords(check);
 		if (counts) room.lastChecked = check.at;
-		if (check.kind === 'final') room.finals.set(check.covers!, counts && check.result === 'correct');
-		else step(room, check, counts, unhelped);
-		if (!check.early && isCleared(check.roomId === goal, room, map)) room.earnedClear = true;
+		step(room, check, counts, unhelped);
+		if (!check.early && isCleared(room, map)) room.earnedClear = true;
+		// A room answered early clears when the rooms before it do. From then on a miss elsewhere does not take that back.
+		for (const { id } of map.rooms) if (cleared(id)) progress.get(id)!.earnedClear = true;
 	}
 	const rooms = map.rooms.map((room) => roomState(room, progress.get(room.id)!, cleared(room.id), open(room.id), map));
 	for (const state of rooms) {
@@ -376,12 +364,8 @@ function spaced(checks: readonly Check[]): boolean {
 	return Math.max(...times) - Math.min(...times) >= laterDayMs;
 }
 
-/** The goal room clears on the final mixed assessment: one question per other room plus
- * one integrative problem (covering the goal room), the latest of each correct and counting. */
-function isCleared(goal: boolean, room: Progress, map: SkillMap): boolean {
-	if (!goal) return room.level >= map.targetLevel;
-	return map.rooms.every((other) => room.finals.get(other.id) === true);
-}
+/** The goal room clears by this rule too (Jon, 2026-12-27), once every other room is cleared. */
+const isCleared = (room: Progress, map: SkillMap): boolean => room.level >= map.targetLevel;
 
 function noteMisconception(room: Progress, check: Check): void {
 	if (check.result !== 'correct') {
@@ -404,8 +388,7 @@ function roomState(room: Room, progress: Progress, cleared: boolean, open: boole
 }
 
 /** The gates of `supportedByCorrect`, one step each, on the answers that count since the last miss. */
-function toClearOf({ id, goal }: Room, room: Progress, map: SkillMap): ToClear {
-	if (goal) return { finals: { right: map.rooms.filter((other) => room.finals.get(other.id) === true).length, of: map.rooms.length } };
+function toClearOf({ id }: Room, room: Progress, map: SkillMap): ToClear {
 	const has = (kind: Check['kind']) => room.counted.some((check) => check.kind === kind);
 	const steps: { step: ClearStep; done: boolean }[] = [
 		{ step: 'own', done: room.counted.length > 0 },
@@ -449,8 +432,7 @@ export const ownWords = (check: Pick<Check, 'kind' | 'response' | 'reasoned'>): 
 function helpOnRooms(reveals: readonly RoomReveal[], checks: readonly Check[]): RoomReveal[] {
 	return [...reveals.filter((reveal) => reveal.roomId !== undefined),
 		...checks.flatMap((check) => check.helpRoomId === undefined ? [] : [{ roomId: check.helpRoomId, turn: check.turn - 1, at: check.at }]),
-		...checks.filter((check) => helpedFor('roomCredit', check)).flatMap((check) => [check.roomId, ...(check.covers ? [check.covers] : [])]
-			.map((roomId) => ({ roomId, turn: check.turn - 1, at: check.at })))];
+		...checks.filter((check) => helpedFor('roomCredit', check)).map((check) => ({ roomId: check.roomId, turn: check.turn - 1, at: check.at }))];
 }
 
 /** One verdict for each standing answer: did help reach it. Its own help (the grader's judgment, the tutor's mark,

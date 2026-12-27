@@ -814,8 +814,6 @@ test('a room shows what is left to clear it as the rules that clear it, never a 
 	assert.equal(toClearLine({ steps: [], answersLeft: 1 }), '1 more right answer on your own clears it.');
 	assert.equal(toClearLine({ steps: [], answersLeft: 2 }), 'Up to 2 more right answers on your own clear it.');
 	assert.equal(toClearLine({ steps: [], waitsOnDoors: true }), 'Clears once the rooms before it are cleared.');
-	assert.equal(toClearLine({ finals: { right: 0, of: 5 } }), 'Clears on a final check: one right answer for each of the 5 rooms.');
-	assert.equal(toClearLine({ finals: { right: 2, of: 5 } }), 'Final check: 2 of 5 rooms right.');
 });
 
 // Audit 2026-12-15: after help, the next right answer in the room did not count to clear it, yet its mark said

@@ -236,18 +236,14 @@ export const stepWords = (step: ClearStep, fromPage?: true): string => fromPage 
 function earnedLine(room: RoomView): string | undefined {
 	if (!room.fromPage || room.helped || room.marks?.at(-1) !== 'own') return undefined;
 	if (room.state === 'cleared') return 'Right on your own. This room is cleared.';
-	const left = room.toClear && 'steps' in room.toClear ? room.toClear.answersLeft : undefined;
+	const left = room.toClear?.answersLeft;
 	if (!left) return undefined;
 	return `Right on your own. ${left === 1 ? '1 more check like this clears' : `${left} more checks like this clear`} this room.`;
 }
 
-/** The line under a room's steps to clear: what is left once every step is met, or the goal's final check.
+/** The line under a room's steps to clear: what is left once every step is met.
  * A restore after a miss can take fewer answers, so more than one reads "up to". */
 export function toClearLine(toClear: ToClear): string {
-	if ('finals' in toClear) {
-		return toClear.finals.right === 0 ? `Clears on a final check: one right answer for each of the ${toClear.finals.of} rooms.`
-			: `Final check: ${toClear.finals.right} of ${toClear.finals.of} rooms right.`;
-	}
 	if (toClear.waitsOnDoors) return 'Clears once the rooms before it are cleared.';
 	if (toClear.answersLeft === 1) return '1 more right answer on your own clears it.';
 	if (toClear.answersLeft) return `Up to ${toClear.answersLeft} more right answers on your own clear it.`;

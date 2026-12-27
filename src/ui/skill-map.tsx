@@ -505,7 +505,7 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 	// due check the learner tries from memory, so their old words wait until after it.
 	const words = Boolean(onWords) && marks.length > 0 && said?.kind !== 'due'
 		&& (said?.kind !== 'shown' || said.more || room.state === 'cleared');
-	// The goal's final check starts once every other room is cleared: until then "Comes after" says so.
+	// Until the goal room opens or the learner answers there, "Comes after" says what comes first.
 	const toClear = room.goal && room.state !== 'open' ? undefined : room.toClear;
 	// "Answers with help do not count" is the rule under every list; the help line says it where it matters.
 	const clearLine = toClear && toClearLine(toClear);
@@ -521,17 +521,15 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 			{!(loneRoom(map) && room.canDo === room.title) && <p className="skill-map-can">{room.canDo}</p>}
 			{toClear && (
 				<div id="skill-map-to-clear" className="skill-map-clear">
-					{'steps' in toClear && <p className="skill-map-clear-label" id="skill-map-clear-label">To clear this room</p>}
-					{'steps' in toClear && (
-						<ul className="skill-map-steps" aria-labelledby="skill-map-clear-label">
-							{toClear.steps.map(({ step, done }) => (
-								<li key={step} data-done={done || undefined}>
-									<span className="skill-map-step-mark" aria-hidden="true" />
-									{stepWords(step, room.fromPage)}<span className="sr-only">{done ? ', done' : ', not yet'}</span>
-								</li>
-							))}
-						</ul>
-					)}
+					<p className="skill-map-clear-label" id="skill-map-clear-label">To clear this room</p>
+					<ul className="skill-map-steps" aria-labelledby="skill-map-clear-label">
+						{toClear.steps.map(({ step, done }) => (
+							<li key={step} data-done={done || undefined}>
+								<span className="skill-map-step-mark" aria-hidden="true" />
+								{stepWords(step, room.fromPage)}<span className="sr-only">{done ? ', done' : ', not yet'}</span>
+							</li>
+						))}
+					</ul>
 					{dayOne ? <p className="skill-map-quiet">{firstRule}</p>
 						: clearLine && clearLine !== 'Answers with help do not count.' && <p className="skill-map-quiet">{clearLine}</p>}
 				</div>
