@@ -231,13 +231,12 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const dueAsked = submission.step?.kind === 'due-check' ? submission.step : undefined;
 	if (dueAsked && !dueAsked.question) return { grade: 'skipped' };
 	const replyTo = (id: string) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === id);
-	// The finished reply is read as ever. What the screen showed before a note that was cut can only add help to that, and where the
-	// cut took the opening paragraph, no other is taken for the feedback (Astra's reads of PR 725).
+	// The finished reply is read as ever. Where a note that was cut took its opening paragraph, the next one is not taken for the
+	// feedback, so teaching in it counts too. This can only add help (Astra's reads of PR 725).
 	type Entry = Snapshot['submissions'][number];
-	const helpTexts = (entry: Entry, text: string, afterRight: boolean) => [{ text, afterRight }, { text: entry.noteCut?.live ?? '', afterRight },
-		...(entry.noteCut?.opened ? [{ text: learnerVisibleText(text) }] : [])];
+	const helpTexts = (entry: Entry, text: string, afterRight: boolean) => [{ text, afterRight },
+		...(entry.openedOnNote ? [{ text: learnerVisibleText(text) }] : [])];
 	const helpedBy = (entry: Entry, text: string, afterRight: boolean) => helpTexts(entry, text, afterRight).some((read) => sawHelp({ ...read, revealed: false }));
-	const showed = (entry: Entry) => Boolean(replyTo(entry.id)?.text.trim() || entry.noteCut?.live.trim());
 	// A conversation started from a room of an earlier map works on that map: it draws none of its own.
 	const home = await store.mapHome(conversationId, [owner]);
 	const linked = home !== conversationId;
@@ -315,11 +314,11 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		// A help turn that was stopped or failed after it had shown words was still help, and the question stayed open.
 		if (earlier.step?.kind === 'room-help') {
 			if (done) helpTurns += 1;
-			else { lost += 1; partial ||= showed(earlier); }
+			else { lost += 1; partial ||= Boolean(replyTo(earlier.id)?.text.trim()); }
 		}
 		else if (!done && (earlier.step?.kind === 'room-start' || earlier.step?.kind === 'room-next' || earlier.step?.kind === 'due-check')) {
 			lost += 1;
-			partial ||= showed(earlier);
+			partial ||= Boolean(replyTo(earlier.id)?.text.trim());
 		} else break;
 	}
 	// When nothing but such turns came before it, this is still the answer to the room's opening question.
@@ -365,7 +364,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const openingLost = start?.step?.kind === 'curated-start' && start.outcome !== 'completed' && !submission.step;
 	const wantsHint = (earlier: Snapshot['submissions'][number]) => earlier.cardHelp?.kind === 'hint' || namesHint(earlier.text);
 	const lastSaid = snapshot.submissions.slice(0, index).findLast((earlier) => wantsHint(earlier) || !isNonAnswer(earlier.text));
-	const hinted = openingLost && lastSaid !== undefined && !lastSaid.step && wantsHint(lastSaid) && showed(lastSaid);
+	const hinted = openingLost && lastSaid !== undefined && !lastSaid.step && wantsHint(lastSaid) && Boolean(replyTo(lastSaid.id)?.text.trim());
 	const fromReply = !due && !(afterHelpOnly && openingAsked) && !stayedOpen && replied !== undefined;
 	let question = due ? { text: due.question, seenHelp: dueHelped }
 		: afterHelpOnly && openingAsked ? openingAsked

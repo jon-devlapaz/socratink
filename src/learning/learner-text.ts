@@ -78,13 +78,6 @@ export function opensOnTutorNote(raw: string): boolean {
 	return namesLearner.test(raw.trimStart().replace(/\r\n?/gu, '\n').split(paragraphStart)[0] ?? '');
 }
 
-/** What the screen showed while the reply arrived and lost when it finished: the words in front of the first note, when they share its
- * paragraph. Empty when the note stood in a paragraph of its own, because all in front of it is still there. */
-export function shownBeforeTutorNote(raw: string): string {
-	const front = withoutTutorNote(raw, true).replace(/\r\n?/gu, '\n');
-	return /(?:^|\n[ \t]*\n)[\s*_]*$/u.test(front) ? '' : learnerVisibleText(front);
-}
-
 /** Whether all that a finished reply says is the tutor's note to itself, whatever else in it the learner never sees. */
 export function onlyTutorNote(raw: string): boolean {
 	const { text } = splitReasoning(raw);

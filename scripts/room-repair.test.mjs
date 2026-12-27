@@ -226,8 +226,9 @@ test('in the app, the tutor\'s note to itself reaches no reader: stream, chat, j
 	assert.match(asked(3), /Try the part about what happens without it/);
 }));
 
-// Astra's reads of PRs 718 and 725: help was read from what is left once the note is hidden, so teaching the learner had read did not
-// count, and the right answer after it was stored as their own work.
+// Astra's reads of PRs 718 and 725: with the note that opened a reply gone, the teaching after it was taken for the opening feedback,
+// and the right answer after it was stored as the learner's own work. Words that showed while a reply ran and went with the note are not
+// counted: the server can't know which of them reached the screen.
 const lesson = 'Think about what happens as you remove the first number from a list each time you call the function. Start with three numbers and take one away. You have two numbers left. Repeat that and keep track of how many remain. When there is nothing left to remove, think about what value you could add to a running total without changing it. That value is the one to give back.';
 const folders = 'Think about a folder that contains files but no other folders. Once you have checked its files there is nowhere deeper to go. Also consider what should happen the moment you find the file you are searching for. In either situation you can finish without another recursive call.';
 const rightAnswers = ['Check n == 0 or the calls never end.', 'The empty list, and it returns zero.', 'It stops when it finds the file or when there are no more folders inside to search.'];
@@ -253,7 +254,7 @@ const seenHelpAfter = (reply, { stop = false, rewrite, turn = 0, late = false } 
 		} else finish(stream, reply);
 		if (rewrite) finish(await tutorAt(turn + 2), rewrite);
 		const first_ = await settled(turn);
-		assert.doesNotMatch(JSON.stringify(project(id, first_)), /The learner|noteCut/);
+		assert.doesNotMatch(JSON.stringify(project(id, first_)), /The learner|openedOnNote/);
 		if (!stop && !late) await grade(first_, turn);
 		await engine.submit(id, rightAnswers[turn + 1]);
 		finish(await tutorAt(turn + (rewrite ? 3 : 2)), 'Yes, that holds now.');
@@ -267,29 +268,25 @@ const seenHelpAfter = (reply, { stop = false, rewrite, turn = 0, late = false } 
 	}).then(() => found);
 };
 
-test('in the app, help the learner read beside the tutor\'s note counts, wherever the note stands', async () => {
+test('in the app, teaching that is still there once the tutor\'s note is hidden counts as help, wherever the note stood', async () => {
 	assert.equal(await seenHelpAfter(`Assessment: The learner got both parts.\n\n${lesson}`), true, 'teaching after a note');
-	assert.equal(await seenHelpAfter(`${lesson} The learner should find the rest.`, { rewrite: 'Yes, that holds.' }), true, 'teaching in front of a note, on the screen while the reply ran');
-	assert.equal(await seenHelpAfter('Think about what happens if the calls go past zero.\nThe learner should work out the rest.', { stop: true }), true, 'a clue read before Stop');
 	assert.equal(await seenHelpAfter('`[]`', { stop: true }), true, 'a clue made of symbols, with no note');
-	// Astra's third read: what stands beside a note only adds to what the finished reply shows, so a note can't undo help main counted.
+	// A note can't undo help that the finished reply shows.
 	assert.equal(await seenHelpAfter(`Correct.\n\nThe learner got both parts.\n\n${folders}`, { turn: 1 }), true, 'teaching that counts only with the words code put under it');
 	assert.equal(await seenHelpAfter(`Correct.\n\n\`\`\`text\nThe learner got both parts.\n\`\`\`\n\n${lesson}`), true, 'a lesson after a note in a code block');
-	// Astra's fourth read: a late right grade clears help only when all that was read could be feedback on that answer.
+	// A late right grade clears help only when all that was read could be feedback on that answer.
 	assert.equal(await seenHelpAfter(`Yes, the empty list returns zero because it contributes nothing to the sum.\n\nThe learner got both parts.\n\n${folders}`, { turn: 1, late: true }), true, 'teaching after a note, with the grade before it late');
 });
 
 test('in the app, the note itself is no help, also when the reply was stopped', async () => {
 	assert.equal(await seenHelpAfter(`The learner got both parts. ${lesson}\n\nYes, that holds.`), false, 'a long note that never showed');
 	assert.equal(await seenHelpAfter('The learner should work out the rest.', { stop: true }), false, 'a stopped reply that showed nothing');
-	// Astra's second read of PR 725: the live reply stops at the first note, so nothing in front of a later one was read.
 	assert.equal(await seenHelpAfter(`The learner got both parts.\n\n${lesson} The learner could use this clue.\n\nCorrect.`), false, 'teaching in front of a second note');
 	assert.equal(await seenHelpAfter('The learner gave a partial answer.\n\nAssessment: The learner missed the consequence.', { stop: true }), false, 'a label in front of a second note');
 	assert.equal(await seenHelpAfter('«ANSWER» The learner missed the consequence.', { stop: true }), false, 'a marker the learner never sees');
-	// Astra's third read: the live reply holds back an unmarked answer or hint, so it never showed.
+	// The live reply holds back an unmarked answer or hint, so it never showed.
 	assert.equal(await seenHelpAfter('The answer is to check n == 0 or the calls never end.\nThe learner should discover this independently.', { stop: true }), false, 'an answer held back, then Stop');
 	assert.equal(await seenHelpAfter(`Hint: ${lesson} The learner should find the rest.`, { rewrite: 'Correct.' }), false, 'a hint held back, then rewritten');
-	// Astra's fourth read.
 	assert.equal(await seenHelpAfter(`The learner got both parts.\n\n${JSON.stringify({ assessment: lesson })}\n\nCorrect.`), false, 'an assessment as JSON that never showed');
 	assert.equal(await seenHelpAfter('The\n\nlearner got both parts.\n\nCorrect.'), false, 'a note split over two paragraphs, and the chat still opens');
 });
