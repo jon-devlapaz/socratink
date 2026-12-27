@@ -101,4 +101,6 @@ test('the report decides on D8 and prints D4 beside it', () => {
 	assert.ok(lines.some((line) => line.startsWith('D8 (decides)')));
 	assert.ok(lines.some((line) => line.startsWith('D4 (report only)')));
 	assert.match(lines.at(-1)!, /^Decision: STOP/u);
+	const ranges = lines.flatMap((line) => [...line.matchAll(/95% (\d+)-(\d+)%/gu)]);
+	assert.ok(ranges.length > 0 && ranges.every(([, low, high]) => Number(low) < Number(high) && Number(high) <= 100), `a share is out of 100: ${ranges.join('; ')}`);
 });

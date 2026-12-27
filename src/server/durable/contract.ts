@@ -1,4 +1,4 @@
-import type { ModelApi, ReasoningEffort } from '../../config/chat-model.ts';
+import type { chatProviderId, ModelApi, ReasoningEffort } from '../../config/chat-model.ts';
 import type { DatabaseTarget } from '../../config/database.ts';
 import type { ModelRouteRecord } from '../../config/model-route.ts';
 import type { LearnerPage } from '../../config/chat-wire.ts';
@@ -32,6 +32,8 @@ export function hintCardSource(input: Pick<InputData, 'cardHelp' | 'hintCardFrom
 	return input.cardHelp?.kind === 'hint' ? input.cardHelp.sourceId : input.hintCardFrom;
 }
 export type ModelConfig = ModelSelection & {
+	/** The one provider the engine calls (provider.ts operatorApiModel); any other is refused when a chat starts. */
+	provider: typeof chatProviderId;
 	apiKey?: string; baseUrl?: string; reasoning?: boolean; contextWindow?: number; maxTokens?: number;
 	/** Models the gateway tries in order when the primary model fails. */
 	fallbackModelIds?: readonly string[];
@@ -49,6 +51,8 @@ export type ProductMessage = {
 	data?: Record<string, unknown[]>; tools?: ProductTool[]; metadata?: { socratink?: ModelRouteRecord; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { id: string; name: string } };
 };
 type Submission = { id: string; text: string; outcome?: Outcome; error?: string; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string; step?: Step;
+	/** For credit alone, never sent to a browser: the tutor's note that was cut from this finished reply took its first paragraph. */
+	openedOnNote?: true;
 	/** The page that went with it, as the tutor was sent it. `text` is the learner's words alone. */
 	page?: { id: string; name: string; lead: string };
 	/** The page line this message's goal rests on (InputData). */

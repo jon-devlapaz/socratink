@@ -17,9 +17,10 @@ export async function fetchSkillMap(conversationId: string, whole = false): Prom
 
 /** Starts the new conversation `conversationId` on the map of `from`, at `roomId`, keeping `use` (where the learner
  * will use the map) when they gave one. With `resume`, a conversation the learner left open in that room comes back
- * instead (`resume`), and `conversationId` stays unused. `opening` says the room shows a written opening, so nothing
+ * instead (`resume`), and `conversationId` stays unused. Every caller says which: a default once started each room again
+ * from its first question (#565). `opening` says the room shows a written opening, so nothing
  * is written in the answer box. Throws on failure. */
-export async function linkSkillMap(conversationId: string, from: string, roomId: string, use?: string, resume = false): Promise<{ resume?: string; opening: boolean }> {
+export async function linkSkillMap(conversationId: string, from: string, roomId: string, use: string | undefined, resume: boolean): Promise<{ resume?: string; opening: boolean }> {
 	const response = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/map/link`, {
 		method: 'POST', cache: 'no-store', credentials: 'same-origin',
 		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from, roomId, ...(use ? { use } : {}), ...(resume ? { resume } : {}) }),

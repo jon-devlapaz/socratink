@@ -133,6 +133,13 @@ export const rules = [
 			+ 'and check it with controlsWithoutFocusCue in its journey (My maps dogfood, 2026-12-08).',
 	},
 	{
+		name: 'output-committed',
+		applies: (file) => /(?:^|\/)(?:dist|\.cache|\.?artifacts|coverage|logs|data|\.variate|\.audit|\.vercel|test-results|playwright-report)\//.test(file) || /\.tsbuildinfo$/.test(file),
+		check: () => true,
+		fix: 'is output of a build, a test or an eval, not source. Take it out of git and list its folder in .gitignore. '
+			+ 'A folder dropped from .gitignore once put generated eval files in the repository.',
+	},
+	{
 		name: 'knip-ignore-has-reason',
 		applies: (file) => file === 'knip.json',
 		check: unexplainedKnipIgnore,

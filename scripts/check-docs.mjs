@@ -66,6 +66,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
 		exists: (path) => existsSync(path),
 		scripts: new Set(Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).scripts)),
 	});
+	if (!docs.some(({ file }) => file === 'CLAUDE.md')) problems.push(`CLAUDE.md: [claude-import] is missing. Claude Code reads it and not ${ROOT}, so without it a session starts with none of the repo's rules. Put back the line @${ROOT}.`);
 	if (problems.length) {
 		console.error(`Docs check failed:\n${problems.map((problem) => `  ${problem}`).join('\n')}`);
 		process.exit(1);

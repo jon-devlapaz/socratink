@@ -38,3 +38,12 @@ test('every API response is private and unstored unless its route says otherwise
 	assert.equal(signedOut.headers.get('cache-control'), 'private, no-store');
 	assert.equal((await app.request('/api/nothing-here')).headers.get('cache-control'), 'private, no-store');
 });
+
+test('an API address nobody owns answers with an error in JSON, whatever the method, never the web page', async () => {
+	const app = createApp(new Hono(), { operatorStatus: () => ({ state: 'ready', route: 'gateway' }) });
+	for (const method of ['GET', 'POST', 'PATCH', 'DELETE']) for (const path of ['/api', '/api/nothing-here', '/api/session/nothing/here']) {
+		const response = await app.request(path, { method });
+		assert.equal(response.status, 404, `${method} ${path}`);
+		assert.equal((await response.json()).error.type, 'not_found', `${method} ${path}`);
+	}
+});

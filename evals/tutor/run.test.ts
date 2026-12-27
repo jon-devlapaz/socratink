@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
 import { test } from 'node:test';
 import { chunk, finish, finishTool, fixture, until } from '../../scripts/durable-engine-fixture.mjs';
@@ -64,4 +66,23 @@ test('a turn reports each reply the tutor sent, in order, and the log says where
 	});
 	assert.deepEqual(result!.turns[0]!.rounds, [{ text: 'Not quite, the empty list is simpler.', tools: ['mark_reveal'] }, { text: 'It returns zero.', tools: [] }]);
 	assert.ok(transcriptLines(result!).includes('  1 tutor wrote: 7 words + mark_reveal, then 3 words'), transcriptLines(result!).join('\n'));
+});
+
+// Failure cases: a paid run went on through every chat on a dead key, each failed turn said only "turn ended failed", and the
+// scenario's own checks were left out of the count.
+test('a refused key stops the run at its first chat, which says why and keeps its own checks', async () => {
+	const server = createServer((request, response) => { request.resume(); response.writeHead(401, { 'content-type': 'application/json' }).end('{"error":{"message":"synthetic dead key"}}'); });
+	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+	try {
+		const scenario = { name: 'any', summary: '', next: () => ({ text: 'Hello' }), expect: () => [{ check: 'room-done' as const, status: 'skip' as const }] };
+		const stops: string[] = [];
+		const results = await runEval({ scenarios: [scenario, scenario], runs: 2, turnTimeoutMs: 20_000, onStop: (reason) => stops.push(reason), resolveModel: async () => ({ provider: 'jon-local',
+			modelId: 'fake', apiKey: 'fake', baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, contextWindow: 128000, maxTokens: 4096 }) });
+		assert.deepEqual([results.length, stops.length], [1, 1]);
+		assert.deepEqual(results[0]!.checks.map(({ check, status }) => `${check} ${status}`), ['turn-completed fail', 'room-done skip']);
+		assert.match(results[0]!.checks[0]!.detail ?? '', /provider status 401 request errors: HTTP 401: .*synthetic dead key/);
+	} finally {
+		server.closeAllConnections();
+		await new Promise((done) => server.close(done));
+	}
 });
