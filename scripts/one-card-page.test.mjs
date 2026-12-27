@@ -345,6 +345,39 @@ test('words erased from a second failed try stay erased, though the tab knows on
 	assert.equal(await field(two).inputValue(), '');
 });
 
+test('words erased while they are on their way stay erased, though the receipt comes after', async (t) => {
+	const { api, open } = await desk(t, [card(1, first)]);
+	const [one, two] = [await open(), await open()];
+	await field(one).fill('Retry this.');
+	await two.waitForFunction(() => document.querySelector('#one-card-words')?.value === 'Retry this.');
+	let arrive;
+	api.onSend = () => new Promise((resolve) => { arrive = resolve; });
+	await press(one, 'Send');
+	await one.getByText('Sending').waitFor();
+	await field(two).fill('');
+	api.cards = [card(1, first, { last: '1', failed: true, unsent: 'Retry this.' })];
+	arrive();
+	await one.getByText('Sending').waitFor({ state: 'detached' });
+	for (const page of [two, one]) {
+		await page.reload();
+		assert.equal(await field(page).inputValue(), '');
+	}
+});
+
+test('an erasure holds though an earlier turn has the same words', async (t) => {
+	const words = 'Can I have a hint?';
+	const helped = { turns: [{ kind: 'help', words, reply: 'Think of zero.' }], last: '0' };
+	const { api, open } = await desk(t, [card(1, first, helped)]);
+	const page = await open();
+	await field(page).fill(words);
+	api.onSend = () => { api.cards = [card(1, first, { ...helped, last: '1', failed: true, unsent: words })]; };
+	await press(page, 'Send');
+	await page.getByText('Sending').waitFor({ state: 'detached' });
+	await field(page).fill('');
+	await page.reload();
+	assert.equal(await field(page).inputValue(), '');
+});
+
 test('an erasure keeps to its own message, though this browser never read that message', async (t) => {
 	const desked = await desk(t, [card(1, first)]);
 	const two = await erasedUnheard(desked, '1', 'I take this back.');

@@ -6,7 +6,7 @@ import type { CardTurn, OneCard } from '../learning/one-card.ts';
 import { formatQuestionnaireAnswers } from '../questionnaire.ts';
 import wordmark from './brand-wordmark.png';
 import { Markdown } from './chat-markdown.tsx';
-import { readCardDraft, sendingDraft, sentDraft, unsentWords, watchCardDraft, writeCardDraft } from './client/card-draft.ts';
+import { erasedOnWay, readCardDraft, sendingDraft, sentDraft, unsentWords, watchCardDraft, writeCardDraft } from './client/card-draft.ts';
 import { needsSignIn, notTheirs, openCard, readCards, replySettled, sendToCard } from './client/one-card.ts';
 import { requireElement } from './dom.ts';
 import { inkMarks, inkSegments } from './ink-marks.ts';
@@ -297,7 +297,11 @@ function Card({ card, name, notice, sending, settled, onSend, onKeep }: { card: 
 	useEffect(() => {
 		const from = onWay.current;
 		onWay.current = sending ? from ?? card.turns.length : undefined;
-		if (from !== undefined && !sending && words && !card.turns.slice(from).some((turn) => turn.words === words)) write(words);
+		if (from === undefined || sending || !words || card.turns.slice(from).some((turn) => turn.words === words)) return;
+		if (!erasedOnWay(card)) return write(words);
+		stored.current = '';
+		setWords('');
+		setDraft(undefined);
 	});
 	const tooLong = learnerMessageLengthError(words);
 	const ready = writing && words.trim() !== '' && !tooLong;

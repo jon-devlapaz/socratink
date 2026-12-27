@@ -287,7 +287,7 @@ for (const kind of ['full_answer', 'worked_example']) {
 	}));
 
 	test(`${kind}: a request not to be told the answer keeps the See it card`, async () => fixture(async (f) => {
-		for (const refusal of ['Don’t give me the answer, just a hint.', 'Please do not\ntell me the answer', 'Tell me the answer. Actually, no.', 'I don’t think you should tell me the answer.', 'Please don’t tell me. Just a hint.', 'I dont want you to just tell me the answer.']) {
+		for (const refusal of ['Don’t give me the answer, just a hint.', 'Please do not\ntell me the answer', 'Tell me the answer. Actually, no.', 'I don’t think you should tell me the answer.', 'Please don’t tell me. Just a hint.', 'Just tell me, am I right?', 'I don’t know but don’t spoil it.', 'I dont want you to just tell me the answer.']) {
 			// The tutor can mark the reveal as asked for. The learner's own no wins.
 			for (const requested of [false, true]) {
 				const { reply } = await f.turn(refusal, { kind, requested }, protectedText, withheld);

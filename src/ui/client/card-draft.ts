@@ -11,9 +11,10 @@ const key = (card: Written) => `socratink-card-draft:${card.id}`;
  * was lost, as when the page closed first. */
 export function readCardDraft(card: Written): string {
 	try {
-		const kept = JSON.parse(readBrowserStorage(key(card)).value ?? 'null') as { question?: unknown; words?: unknown; turns?: unknown; erased?: unknown; sent?: { words?: unknown } } | null;
-		// Words erased while their reply was on its way, and the reply came: nothing is left to keep away.
-		if (kept?.erased !== undefined && card.turns.some((turn) => turn.words === kept.sent?.words)) removeBrowserStorage(key(card));
+		const kept = JSON.parse(readBrowserStorage(key(card)).value ?? 'null') as { question?: unknown; words?: unknown; turns?: unknown; erased?: unknown; sent?: Kept['sent'] } | null;
+		// Words erased while their reply was on its way, and the reply came: nothing is left to keep away. An earlier turn may have the same words.
+		const sent = kept?.sent;
+		if (kept?.erased !== undefined && sent && card.turns.slice(sent.turns).some((turn) => turn.words === sent.words)) removeBrowserStorage(key(card));
 		if (kept?.question !== card.question || typeof kept.words !== 'string' || typeof kept.turns !== 'number') return '';
 		if (!card.turns.slice(kept.turns).some((turn) => turn.words === kept.words)) return kept.words;
 		removeBrowserStorage(key(card));
@@ -21,9 +22,10 @@ export function readCardDraft(card: Written): string {
 	return '';
 }
 
-/** `sent`: the words this browser last sent from this card, and their message's id once the server gave it. `erased`: the
+/** `sent`: the words this browser last sent from this card, how many turns the card had then, and their
+ * message's id once the server gave it. `erased`: the
  * learner cleared the field when the last message this page knew was that one. */
-type Kept = { words?: unknown; sent?: { words: string; id?: string }; erased?: string };
+type Kept = { words?: unknown; sent?: { words: string; turns: number; id?: string }; erased?: string };
 const read = (card: Written): Kept | undefined => {
 	try { return JSON.parse(readBrowserStorage(key(card)).value ?? 'null') as Kept | null ?? undefined; } catch { return undefined; }
 };
@@ -41,14 +43,17 @@ export function unsentWords(card: Written): string {
 
 /** Keeps that these words are on their way, so a tab that erases them before their reply fails can say which message it meant. */
 export function sendingDraft(card: Written, words: string): void {
-	writeBrowserStorage(key(card), JSON.stringify({ question: card.question, words, turns: card.turns.length, sent: { words } }));
+	writeBrowserStorage(key(card), JSON.stringify({ question: card.question, words, turns: card.turns.length, sent: { words, turns: card.turns.length } }));
 }
 
 /** The server took them as message `id`. Another tab may have changed or erased the draft since. */
 export function sentDraft(card: Written, words: string, id: string): void {
 	const kept = read(card);
-	if (kept?.sent && kept.sent.id === undefined && kept.sent.words === words) writeBrowserStorage(key(card), JSON.stringify({ ...kept, sent: { words, id } }));
+	if (kept?.sent && kept.sent.id === undefined && kept.sent.words === words) writeBrowserStorage(key(card), JSON.stringify({ ...kept, sent: { ...kept.sent, id } }));
 }
+
+/** Whether another tab erased the words this page has on their way: sending them kept them, so an erasure here came after. */
+export const erasedOnWay = (card: Written): boolean => read(card)?.erased !== undefined;
 
 /** False when the browser would not keep it, so the page never says it did. No words is no draft, but words that were sent
  * and then erased can come back from the stored conversation, so this browser keeps that they were erased. */
