@@ -60,6 +60,12 @@ test('a conversation started at a room of an earlier map keeps that map', async 
 		await store.linkMap(id, home, 'for');
 		assert.equal(await curatedStartStep(store, id, 'recursion'), undefined);
 		assert.equal(await store.latestMap(id, [owner]), undefined);
+		// A conversation that holds a map of the learner's own, which is no library map, keeps it as well.
+		const drawn = `${owner}:drawn`;
+		await store.saveMap(drawn, earlier);
+		const kept = await store.latestMap(drawn, [owner]);
+		assert.equal(await curatedStartStep(store, drawn, 'recursion'), undefined);
+		assert.deepEqual(await store.latestMap(drawn, [owner]), kept);
 	} finally { await store.close(); }
 });
 

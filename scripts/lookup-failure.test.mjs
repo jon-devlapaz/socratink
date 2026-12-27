@@ -120,6 +120,9 @@ describe('a map read that fails while a written question is open', () => {
 		assert.deepEqual(sent.map(({ step }) => step?.kind), ['curated-start', 'room-help', 'room-next']);
 		assert.deepEqual((await store.mapChecks(id, [owner])).map(({ submissionId, item, seenHelp }) => [submissionId, item, seenHelp]),
 			[[sent[2].id, 0, true]], 'only the answer is graded: on the room\'s first question, as an answer after help');
+		// Named again later in a chat that has begun, the topic is an answer like any other: only a first message is asked for a start.
+		await send(topic);
+		assert.equal((await submissions()).at(-1).step?.kind, 'room-next');
 	}));
 
 	it('the same on the explain question of the learner\'s own page goal', () => goalChat(async ({ send, refused, submissions }) => {
