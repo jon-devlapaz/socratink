@@ -5,8 +5,8 @@ import type { InputData, ProductMessage, ProductTool, Snapshot } from './contrac
 import { inputKind } from './contract.ts';
 import { messageText } from './extension.ts';
 import { messageRoute } from './provider.ts';
-import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, onlyTutorNote, splitReasoning, tutorNoteRetryBody, withoutQuestionBesideCard, withoutTutorNote } from '../../learning/learner-text.ts';
-import { cardHelpReveal } from '../../learning/mark-reveal.ts';
+import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, learnerVisibleText, onlyTutorNote, splitReasoning, tutorNoteRetryBody, withoutQuestionBesideCard, withoutTutorNote } from '../../learning/learner-text.ts';
+import { cardHelpReveal, invitesAnotherTry } from '../../learning/mark-reveal.ts';
 import { questionnaireFromReplyData } from '../../questionnaire.ts';
 import { presentQuestionToolName } from '../../learning/present-question.ts';
 import { revealToolName } from '../../reveal.ts';
@@ -53,7 +53,7 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 		if (submission && message.role === 'assistant') message.text = withoutTutorNote(message.text, !submission.outcome);
 	}
 	const hintCards = projectCardHints(snapshot, showEmptyHintNotice);
-	labelCardHelp(snapshot);
+	labelGivenHelp(snapshot);
 	for (const submission of snapshot.submissions) {
 		if (submission.outcome === 'completed' && submission.step) submission.step = withRepairAsked(submission.step,
 			snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id));
@@ -103,16 +103,28 @@ export function withoutCardBesideWrittenQuestion(snapshot: Snapshot, hintCards: 
 
 const squeezed = (text: string) => text.replace(/\s+/gu, ' ').trim().toLowerCase();
 
-/** A completed reply to the card's Hint or I don't know gave assistance, so it
- * carries that help label even when the tutor never marked it (#65). */
-function labelCardHelp(snapshot: Snapshot) {
-	for (const submission of snapshot.submissions) {
-		if (submission.outcome !== 'completed' || !submission.cardHelp) continue;
-		const reply = snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
+/** Help that the words show and the tutor never marked. A completed reply to the card's Hint or I don't know gave assistance, so it
+ * carries that help label (#65). So does a reply that asks for another try at a library room's written question: the hint mark is what
+ * keeps the question open (step.ts withRepairAsked). Without it "Try that part once more" showed above the room's end (prod, 2026-12-27). */
+export function labelGivenHelp(snapshot: Snapshot) {
+	for (const [index, { id, outcome, cardHelp, step }] of snapshot.submissions.entries()) {
+		const offered = (step?.kind === 'room-start' || step?.kind === 'room-next') && step.repair === 'offer' && !movedOn(step, snapshot.submissions.slice(index + 1));
+		if (outcome !== 'completed' || (!cardHelp && !offered)) continue;
+		const reply = snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === id);
 		if (!reply || reply.data?.reveal?.length
 			|| reply.tools?.some((tool) => tool.name === revealToolName && tool.state === 'done' && !tool.isError)) continue;
-		(reply.data ??= {}).reveal = [cardHelpReveal(submission.cardHelp.kind, submission.cardHelp.target)];
+		if (cardHelp) (reply.data ??= {}).reveal = [cardHelpReveal(cardHelp.kind, cardHelp.target)];
+		else if (invitesAnotherTry(learnerVisibleText(reply.text))) (reply.data ??= {}).reveal = [{ kind: 'hint' }];
 	}
+}
+
+/** Whether the chat went past this answer's question. Chats stored before code read the invitation did, and stay as they were. */
+function movedOn(step: { next?: { question: string } }, later: Snapshot['submissions']): boolean {
+	for (const { step: after } of later) {
+		if (after?.kind === 'room-over') return true;
+		if (after?.kind === 'room-next' || after?.kind === 'room-help') return after.open.question === step.next?.question;
+	}
+	return false;
 }
 
 async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, entry: EntryRecord): Promise<ProductMessage> {

@@ -30,12 +30,17 @@ test('a pointer that holds the answer fails, though it is marked as a hint', asy
 	assert.equal(status['repair-asked'], 'pass');
 });
 
-test('a reply that tells after one miss fails, and so does "try again" with no mark', async () => {
-	for (const script of [[explain, 'The list is right. Its sum is 0, so the call returns 0.'], ['The list is right. What would the caller need to add to? Try again.']] as Script[]) {
-		const { turns, status } = await run('room-repair-wrong-recursion', script);
-		assert.equal(turns.length, 1);
-		assert.equal(status['repair-asked'], 'fail');
-	}
+test('a reply that tells after one miss fails', async () => {
+	const { turns, status } = await run('room-repair-wrong-recursion', [explain, 'The list is right. Its sum is 0, so the call returns 0.']);
+	assert.equal(turns.length, 1);
+	assert.equal(status['repair-asked'], 'fail');
+});
+
+// Code reads the invitation itself (projection.ts labelGivenHelp), so a mark the tutor forgot no longer loses the second try.
+test('"try again" with no mark still shows the question again', async () => {
+	const { turns, status } = await run('room-repair-wrong-recursion', ['The list is right. What would the caller need to add to? Try again.', 'That holds now.']);
+	assert.ok(turns.length > 1);
+	assert.equal(status['repair-asked'], 'pass');
 });
 
 test('the slip in the sum opens on the question it answers', async () => {
