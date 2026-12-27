@@ -20,6 +20,22 @@ export function cardHelpReveal(help: QuestionnaireHelp, target?: string): Reveal
 const helpRequest = /\b(?:hints?|clue|just tell me|tell me the answer|give me the answer|what(?:['’]s| is) the answer|i (?:don['’]?t|do not) know|idk|no idea|i['’]?m stuck|i am stuck|explain (?:it|this|that)|show me how|which (?:one|choice|option|answer) (?:is|was) (?:right|correct)|what(?:['’]s| is| was) the (?:right|correct) (?:one|choice|option|answer))\b/i;
 export const revealCue = /\b(?:here['’]?s a hint|hint:|the (?:answer|key idea|trick) is|worked example|here['’]?s how (?:it|this) works)/i;
 
+const tryAgain = String.raw`try\b.*\b(?:once more|one more time|again)\b`;
+const leadIn = String.raw`(?:(?:then|now|so|and|but|please|ok(?:ay)?|next|just|go ahead(?: and)?),?\s+)*`;
+// An instruction to the learner, so it opens its clause: "Try that part once more", "Look at the sum, then try it again", "Can you try that again?".
+// A sentence about something else that tries again ("the call would open the next folder and try the search again") has its own subject.
+const invitation = new RegExp(String.raw`^${leadIn}(?:${tryAgain}`
+	+ String.raw`|(?:think|look|check|read|go|start|take|use|count|work|trace|compare|redo|find|imagine|picture|remember)\b.*(?:,|\band|\bthen)\s+${leadIn}${tryAgain}`
+	+ String.raw`|(?:(?:can|could|would) you|(?:do you |would you )?(?:want|like) to|let['’]?s|i(?:['’]d| would) like you to)\s+(?:please\s+)?${tryAgain}`
+	+ String.raw`|(?:have|take|give)\s(?:(?:it|this|that)\b(?: \w+)?\s)?(?:another|one more) (?:try|go|shot)\b)`, 'iu');
+const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
+
+/** True when a reply, as the learner reads it, ends by inviting them to try again: "Try that part once more." A short clue or the question may follow it. */
+export function invitesAnotherTry(replyText: string): boolean {
+	return [...sentences.segment(replyText.slice(-1000).replace(/\n+/gu, '\n'))].slice(-4)
+		.some(({ segment }) => segment.split(/[—–;:]|\s-\s/u).some((clause) => invitation.test(clause.replace(/^[^\p{L}]+/u, '').replace(/\s+/gu, ' '))));
+}
+
 export function markRevealRetryReason(input: {
 	readonly revealed: boolean;
 	readonly learnerText: string;

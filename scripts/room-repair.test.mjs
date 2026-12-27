@@ -6,6 +6,7 @@ import { learnerVisibleText, roomDoneLine } from '../src/learning/learner-text.t
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { holdsKey, openFixedQuestion, roomOver, stepNote, withRepairAsked, withWrittenEnding, writtenEnding } from '../src/learning/step.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
+import { labelGivenHelp } from '../src/server/durable/projection.ts';
 import { roomNextStep, roomOpeningStep } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
@@ -201,7 +202,7 @@ const inApp = (play) => fixture(async ({ requests, responses, options }) => {
 	const settled = (index) => until(() => engine.snapshot(id), (value) => value.submissions[index]?.outcome);
 	try {
 		await store.linkMap(id, home, roomId);
-		await play({ engine, id, tutorAt, settled, asked: (count) => JSON.stringify(requests[tutorTurns()[count - 1]]) });
+		await play({ engine, store, id, tutorAt, settled, asked: (count) => JSON.stringify(requests[tutorTurns()[count - 1]]) });
 	} finally { await engine.close(); await store.close(); }
 });
 const lastReply = (snapshot) => snapshot.messages.filter((message) => message.role === 'assistant').at(-1)?.text;
@@ -285,4 +286,56 @@ test('a reply is read for notes wherever the tutor holds an answer against a key
 	// Astra's second read of PR 709: a key that names a learner turned the check off, and the note showed.
 	assert.equal(holdsKey({ kind: 'room-next', roomTitle: 'R', open: { question: 'Explain reinforcement.', keyIdeas: ['It increases the learner\'s behavior.'] } }), true);
 	for (const step of [undefined, { kind: 'room-over', roomTitle: 'R' }, { kind: 'room-help', roomTitle: 'R', open }, { kind: 'due-check', roomId: 'r', title: 'R' }]) assert.equal(holdsKey(step), false);
+});
+
+// Prod, 2026-12-27: the reply to a miss on the last question said "Try that part once more" and the tutor never marked it as a hint,
+// so the room ended under those words.
+test('in the app, a reply that asks for another try keeps the question open though the tutor marked nothing, on the last question too', () => inApp(async ({ engine, store, id, tutorAt, settled }) => {
+	await engine.submit(id, 'It checks if n is 0.');
+	finish(await tutorAt(1), 'Yes, that holds.');
+	assert.ok(lastReply(await settled(0)).endsWith(second.question), 'a right answer still moves on');
+	await engine.submit(id, 'A right answer.');
+	finish(await tutorAt(2), 'Yes, that holds.');
+	await settled(1);
+	await engine.submit(id, 'The top folder, because the search starts there.');
+	finish(await tutorAt(3), 'The search does start there. Look at where it can stop. Try that part once more.');
+	const missed = await settled(2);
+	assert.equal(lastReply(missed), `The search does start there. Look at where it can stop. Try that part once more.\n\n${third.question}`);
+	assert.equal(roomOver(missed), undefined);
+	assert.deepEqual(missed.messages.at(-1).data.reveal, [{ kind: 'hint' }], 'the learner sees it labelled as a hint');
+	await engine.submit(id, 'An empty folder, or the file itself.');
+	finish(await tutorAt(4), 'Yes, that holds now. Try that part once more.');
+	const over = await settled(3);
+	assert.equal(over.submissions[3].step.repair, 'used');
+	assert.ok(lastReply(over).endsWith(roomDoneLine), 'there is no third try, whatever the reply says');
+	// REVIEW.md: credit marked "on your own" after tutor help is always a fault.
+	await judgeSubmission({ store, conversationId: id, snapshot: over, submissionId: over.submissions[3].id,
+		complete: async () => JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct' }) });
+	const repaired = (await store.checks(id, [owner])).find((check) => check.submissionId === over.submissions[3].id);
+	assert.deepEqual([repaired.result, repaired.aided, repaired.item], ['correct', true, 2]);
+}));
+
+// Review of PR 713: "try the search again" about the program, not the learner, kept a question open that was answered right.
+test('in the app, a right answer ends the room though its reply says that something tries again', () => inApp(async ({ engine, id, tutorAt, settled }) => {
+	for (const [index, reply] of ['Yes, that holds.', 'Yes, that holds.', 'Yes, that holds. Without those two stops, the call would open the next folder and try the search again.'].entries()) {
+		await engine.submit(id, 'A right answer.');
+		finish(await tutorAt(index + 1), reply);
+		await settled(index);
+	}
+	const over = await settled(2);
+	assert.ok(lastReply(over).endsWith(roomDoneLine));
+	assert.ok(roomOver(over));
+}));
+
+test('a chat stored before code read the invitation, which moved on, stays as the learner saw it', () => {
+	const room = (open, next) => ({ kind: 'room-next', roomTitle: 'R', open, next, repair: 'offer' });
+	const labels = (...steps) => {
+		const snapshot = { submissions: steps.map((step, index) => ({ id: `${index}`, text: 'An answer.', outcome: 'completed', step })),
+			messages: steps.map((_, index) => ({ role: 'assistant', submissionId: `${index}`, text: 'Try that part once more.' })) };
+		labelGivenHelp(snapshot);
+		return snapshot.messages.map((message) => message.data?.reveal?.[0].kind);
+	};
+	assert.deepEqual(labels(room(third), { kind: 'room-over', roomTitle: 'R' }), [undefined, undefined]);
+	assert.deepEqual(labels(room(first, second), room(second, third)), [undefined, 'hint'], 'only the open one is asked again');
+	assert.deepEqual(labels(room(first, second), { ...room(first, second), repair: 'used' }, room(second, third)), ['hint', undefined, 'hint'], 'a repair that was used keeps its label');
 });
