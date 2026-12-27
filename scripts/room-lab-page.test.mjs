@@ -235,8 +235,9 @@ for (const viewport of [desktop, phone]) {
 	test(`Home to a saved map, both room faces, the door and back at ${viewport.width}px`, async (t) => {
 		const { page, maps, home, userId, fits, shot } = await homePage(t, viewport);
 		await store.write(userId, room.mapId, 'measuring-pleasure', { tries: [{ day: '2020-01-01', passed: false, gaps: [] }] }, 0);
-		await expect(page.locator('.home-desk-card')).toBeVisible();
-		await page.getByRole('button', { name: 'Open the map' }).click();
+		await expect(page.getByRole('region', { name: 'Your next step' })).toBeVisible();
+		await page.getByRole('button', { name: 'Your maps' }).click();
+		await page.locator('.maps-book').first().click();
 		const bar = page.locator('.skill-map-bar');
 		const step = bar.getByRole('link', { name: 'Step up to the door' });
 		const back = page.getByRole('link', { name: 'Back to your map' });
@@ -358,7 +359,7 @@ test('a map still opening stays shut when the learner opens another page meanwhi
 
 test('a guest keeps the existing map and practice key without door status or links', async (t) => {
 	const { page } = await homePage(t, desktop, { kind: 'guest' });
-	await expect(page.locator('.home-desk-card')).toBeVisible();
+	await expect(page.getByRole('region', { name: 'Your next step' })).toBeVisible();
 	await expect(page.getByRole('button', { name: 'Open the map' })).toHaveCount(0);
 	await page.locator('#menu-trigger').click();
 	await page.locator('#map-trigger').click();

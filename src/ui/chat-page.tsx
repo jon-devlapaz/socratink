@@ -5,7 +5,7 @@ import { OpenSkillMap } from './chat-markdown.tsx';
 import { PageRoom, RoomCheck } from './turn-view.tsx';
 import { ConversationLayout } from './conversation-layout.tsx';
 import { Discovery } from './discovery.tsx';
-import { HomeDesk, type DeskRoom } from './home-desk.tsx';
+import { HomeNext, type HomeRoom } from './home-next.tsx';
 import { FeedbackDialog } from './feedback.tsx';
 import { HistoryDialog } from './history.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
@@ -18,7 +18,7 @@ import { JournalDialog } from './journal.tsx';
 import { conversationBelongsToUser, namespacedConversationId } from '../config/session.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { dueRooms, endingCheck, loneRoom, mapKnown, railAfterRead, railAfterSend, type MapListing, type MapView, type OpenGoal, type RailMap } from '../learning/skill-map-view.ts';
+import { dueRooms, endingCheck, loneRoom, mapKnown, railAfterRead, railAfterSend, readyToCheck, type MapListing, type MapView, type OpenGoal, type RailMap } from '../learning/skill-map-view.ts';
 import { keepHomeDraft, markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { askForLibrary, askForLibraryAgain, fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import type { MapsAsked } from './client/home-first.ts';
@@ -48,8 +48,8 @@ type ChatPageProps = {
 	libraryAnswer?: Promise<LibraryEntry[] | undefined>;
 };
 
-/** Home waits this long for the learner's maps before it shows the library without its desk. */
-const deskWithinMs = 2_000;
+/** Home waits this long for the learner's maps before it shows without their next step. */
+const mapsWithinMs = 2_000;
 
 /** A session that takes longer than this shows the plain Home while it waits. */
 const sessionWithinMs = 5_000;
@@ -81,12 +81,12 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const newMap = hasMap && !mapSeen;
 	// The curated maps Home lists; empty while the library is off.
 	const [library, setLibrary] = useState<LibraryEntry[]>([]);
-	// The learner's maps in use, for Home's desk; empty for a first visit, so Home shows no desk.
-	const [deskMaps, setDeskMaps] = useState<MapListing[]>([]);
+	// The learner's maps in use, for Home's next step; empty for a first visit.
+	const [myMaps, setMyMaps] = useState<MapListing[]>([]);
 	/** The page goal the learner left before its written question, so it has no map: Home's way back to its chat. */
 	const [openGoal, setOpenGoal] = useState<OpenGoal>();
-	// Under the desk, the shelf leaves out the library maps the learner already has, unless none would be left.
-	const owned = new Set(deskMaps.flatMap((listing) => listing.library ?? []));
+	// The shelf leaves out the library maps the learner already has, unless none would be left.
+	const owned = new Set(myMaps.flatMap((listing) => listing.library ?? []));
 	const ownsAll = library.every((entry) => owned.has(entry.id));
 	const brand = useRef<HTMLButtonElement>(null);
 	const menuTrigger = useRef<HTMLButtonElement>(null);
@@ -131,16 +131,16 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		// With the library off there is nothing to ask for: Home shows as it is.
 		if (!session.user.library) { showHomeWithoutLibrary(); return; }
 		let active = true;
-		// The desk and the shelf land together, so the shelf never jumps down when the maps arrive. A slow or
-		// failed map list shows Home without the desk, never a longer wait. A guest minted just now has no maps.
+		// The next step and the shelf land together, so the shelf never jumps down when the maps arrive. A slow or
+		// failed map list shows Home without the next step, never a longer wait. A guest minted just now has no maps.
 		const maps = session.user.fresh ? Promise.resolve<Awaited<ReturnType<typeof fetchHomeMaps>>>({ maps: [] })
-			: Promise.race([Promise.resolve(session.maps?.answer).then((known) => known ?? fetchHomeMaps(session.conversationId)).catch(() => undefined), new Promise<undefined>((done) => setTimeout(() => done(undefined), deskWithinMs))]);
+			: Promise.race([Promise.resolve(session.maps?.answer).then((known) => known ?? fetchHomeMaps(session.conversationId)).catch(() => undefined), new Promise<undefined>((done) => setTimeout(() => done(undefined), mapsWithinMs))]);
 		const asked = libraryAnswer ?? askForLibrary();
 		void Promise.all([fetchLibrary(asked), maps]).then(([found, listed]) => {
 			if (!active) return;
 			const inUse = (listed?.maps ?? []).filter((each) => !each.archived);
 			if (inUse.length) setMapsOn(true);
-			setDeskMaps(inUse);
+			setMyMaps(inUse);
 			setOpenGoal(listed?.open);
 			setLibrary(found);
 		});
@@ -240,8 +240,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		seedRoomPractice(next, view, room, now, started.opening);
 		return session.switchConversation(next);
 	};
-	/** Home desk's key: a check from memory on a room ready to check, in a new conversation, as the map page starts one. */
-	const checkRoom = async (room: DeskRoom, wanted: () => boolean) => {
+	/** Home's line: a check from memory on a room ready to check, in a new conversation, as the map page starts one. */
+	const checkRoom = async (room: HomeRoom, wanted: () => boolean) => {
 		if (!session) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
 		try { await linkSkillMap(next, room.mapId, room.id); } catch { return false; }
@@ -249,7 +249,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		seedDueCheck(next, room);
 		return session.switchConversation(next);
 	};
-	/** Home desk's Continue: work on the map's next room, as the map page's Practice starts it. The conversation the
+	/** Home's Continue: work on the map's next room, as the map page's Practice starts it. The conversation the
 	 * learner left open in that room comes back; with none, a new one starts. */
 	const continueMap = async (listing: MapListing, wanted: () => boolean) => {
 		if (!session || !listing.next) return false;
@@ -260,7 +260,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		seedNextRoom(next, listing, listing.next, started.opening);
 		return session.switchConversation(next);
 	};
-	/** Home desk's way back to a page goal left unfinished. Words in Home's composer wait for the next Home, as `begin` leaves them. */
+	/** Home's way back to a page goal left unfinished. Words in Home's composer wait for the next Home, as `begin` leaves them. */
 	const backToGoal = (id: string) => {
 		if (!session) return false;
 		keepHomeDraft(session.user.userId, document.querySelector<HTMLTextAreaElement>('#message')?.value ?? '');
@@ -403,8 +403,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					<ConversationLayout {...content}
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} owned={ownsAll ? undefined : owned} userId={session.user.userId} onBegin={begin} away={Boolean(page)}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
-							desk={deskMaps.length > 0 || openGoal ? <HomeDesk away={Boolean(page)} registered={session.user.kind === 'registered'} maps={deskMaps} open={openGoal} onOpenGoal={backToGoal} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
-								onAllMaps={() => openDialog('maps')} /> : undefined} /> : undefined} />
+							next={myMaps.length > 0 || openGoal ? <HomeNext away={Boolean(page)} maps={myMaps} open={openGoal} onOpenGoal={backToGoal} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} /> : undefined}
+							maps={myMaps.length > 0 ? { ready: readyToCheck(myMaps).length, onOpen: () => openDialog('maps') } : undefined} /> : undefined} />
 					</PageRoom.Provider>
 					</RoomCheck.Provider>
 				</OpenSkillMap.Provider>

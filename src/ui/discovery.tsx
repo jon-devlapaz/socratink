@@ -9,7 +9,7 @@ import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { appConfig } from '../config/app.config.ts';
 import { mapUseLimit } from '../learning/map-use.ts';
-import { readBrowserStorage, removeBrowserStorage } from './client/browser-storage.ts';
+import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { saveCuratedMap, sendPlacement } from './client/discovery.ts';
 import { clearPlacementDraft, readPlacementDraft, writePlacementDraft } from './client/placement-draft.ts';
@@ -28,7 +28,7 @@ type Answer = { said: string; mark: PlacementMark | 'pending' };
 
 type DiscoveryProps = {
 	library: LibraryEntry[];
-	/** Library maps the learner already has: their desk holds them, so the shelf leaves them out. */
+	/** Library maps the learner already has: Your maps holds them, so the shelf leaves them out. */
 	owned?: ReadonlySet<string>;
 	userId: string;
 	onOpenMap?: (id: string) => void;
@@ -37,8 +37,10 @@ type DiscoveryProps = {
 	 * `use` is where they said they will use the map, when they said. */
 	/** Opens the room, unless `wanted` says the learner has gone another way meanwhile. */
 	onBegin: (entry: LibraryEntry, room: Room, said: string | undefined, use: string | undefined, wanted: () => boolean) => Promise<boolean>;
-	/** Home's desk for a learner who has maps (home-desk.tsx): it stands above the writing box. */
-	desk?: ReactNode;
+	/** The next step of a learner who has work (home-next.tsx): one line under the writing box. */
+	next?: ReactNode;
+	/** The way to Your maps, on the shelf's head, for a learner who has maps. */
+	maps?: { ready: number; onOpen: () => void };
 	/** Another page (History, Your maps, Settings) is open over Home. */
 	away?: boolean;
 };
@@ -60,7 +62,7 @@ const sendIcon = <svg className="discovery-icon" viewBox="0 0 24 24" fill="none"
 const stepsTo = (screen: Screen) => screen === 'home' ? 0 : screen === 'preview' ? 1 : 2;
 const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 
-export function Discovery({ library, owned, userId, onBegin, onOpenMap, desk, away }: DiscoveryProps) {
+export function Discovery({ library, owned, userId, onBegin, onOpenMap, next, maps, away }: DiscoveryProps) {
 	// A card another page sent the learner to opens on its map, once (Your maps, the map title's switcher).
 	const [sent] = useState(() => library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardOpenStorageKey).value));
 	const [screen, setScreen] = useState<Screen>(sent ? 'preview' : 'home');
@@ -184,7 +186,7 @@ export function Discovery({ library, owned, userId, onBegin, onOpenMap, desk, aw
 		window.dispatchEvent(new Event(homeScreenEvent));
 		if (!moved.current) return;
 		heading.current?.closest('.conversation-layout')?.scrollTo({ top: 0 });
-		// Back from a map lands on its book, brought into view: a desk can stand between the top and the shelf.
+		// Back from a map lands on its book, brought into view: on a short screen the shelf is below the fold.
 		if (screen === 'home') {
 			const book = document.getElementById(bookId(entry.id));
 			book?.scrollIntoView({ block: 'center', inline: 'nearest' });
@@ -294,7 +296,7 @@ export function Discovery({ library, owned, userId, onBegin, onOpenMap, desk, aw
 		</Button>
 	);
 
-	if (screen === 'home') return <Begin library={library} owned={owned} desk={desk} onOpen={(topic) => go('preview', topic)} />;
+	if (screen === 'home') return <Begin library={library} owned={owned} next={next} maps={maps} onOpen={(topic) => go('preview', topic)} />;
 
 	if (screen === 'preview') {
 		const placed = answers.length >= entry.questions.length;
@@ -490,24 +492,34 @@ function Trail({ entry, answers, start, onPick, onStart, starting }: TrailProps)
 
 /** Begin: Home's writing box and shelf. The heading stands over the composer, which is the real one in the dock
  * (begin.css brings it up under them); the whole library stands under it as a shelf of covers, each opening its map.
- * A learner with maps has their desk first, and a smaller heading over the box. */
-function Begin({ library, owned, desk, onOpen }: { library: LibraryEntry[]; owned?: ReadonlySet<string>; desk?: ReactNode; onOpen: (topic: LibraryEntry) => void }) {
-	const Heading = desk ? 'h2' : 'h1';
+ * A learner who has work gets the same page: their next step is one line under the box, in place of the line that says
+ * what Socratink does. The underline draws itself once on a device, and just stands there after: it is
+ * marked when it has drawn, since Home can load hidden under a chat. */
+function Begin({ library, owned, next, maps, onOpen }: { library: LibraryEntry[]; owned?: ReadonlySet<string>; next?: ReactNode;
+	maps?: DiscoveryProps['maps']; onOpen: (topic: LibraryEntry) => void }) {
 	// On the way back from a map the shelf's place is already on the page, so its books are there to take focus.
 	const [slot, setSlot] = useState<HTMLElement | null>(() => document.getElementById('home-shelf'));
 	useLayoutEffect(() => { setSlot(document.getElementById('home-shelf')); }, []);
+	const [draws] = useState(() => !readBrowserStorage(appConfig.beginDrawnStorageKey).value);
 	return (
-		<section className="discovery discovery-begin" aria-labelledby={desk ? undefined : 'discovery-title'} data-desk={desk ? '' : undefined}>
-			{desk}
-			<Heading id="discovery-title" className="begin-title">
-				What would you like to <span className="begin-ink">understand?<svg viewBox="0 0 145 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 7Q51 1 143 5" /></svg></span>
-			</Heading>
-			{!desk && <p className="begin-line">Say it however it comes out. Socratink asks, you answer, and it teaches what you miss.</p>}
+		<section className="discovery discovery-begin" aria-labelledby="discovery-title">
+			<h1 id="discovery-title" className="begin-title">
+				What would you like to <span className="begin-ink" data-draws={draws || undefined}>understand?<svg viewBox="0 0 145 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 7Q51 1 143 5" onAnimationEnd={() => writeBrowserStorage(appConfig.beginDrawnStorageKey, '1')} /></svg></span>
+			</h1>
+			{!next && <p className="begin-line">Say it however it comes out. Socratink asks, you answer, and it teaches what you miss.</p>}
 			{slot && createPortal(
-				<section className="begin-shelf" aria-labelledby="begin-shelf-title">
-					<h2 id="begin-shelf-title">From the library</h2>
-					<LibraryShelf library={library} owned={owned} onOpen={onOpen} />
-				</section>,
+				<>
+					{next}
+					<section className="begin-shelf" aria-labelledby="begin-shelf-title">
+						<div className="begin-shelf-head">
+							<h2 id="begin-shelf-title">From the library</h2>
+							{maps && <Button variant="ghost" className="discovery-quiet begin-maps" type="button" onClick={maps.onOpen}>
+								Your maps{maps.ready > 1 && ` · ${maps.ready} ready`}
+							</Button>}
+						</div>
+						<LibraryShelf library={library} owned={owned} onOpen={onOpen} />
+					</section>
+				</>,
 				slot,
 			)}
 		</section>

@@ -794,7 +794,7 @@ p.room-opening-said {
 	text-wrap: pretty;
 }
 
-/* A due room's rule of the check, as Home's card says it, under the question. */
+/* A due room's rule of the check, under the question. */
 .room-opening-hint {
 	margin: 0;
 	padding-inline: var(--conversation-text-inset);

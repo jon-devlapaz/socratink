@@ -1,0 +1,96 @@
+/* The next step of a learner who has work (home-next.tsx): one centred line of words with an arrow, between the writing box
+ * and the shelf. No card, no cover. Teal only for a room ready to check and for focus. It does not move: Home is opened often. */
+
+.home-next {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	margin-bottom: var(--space-6);
+	text-align: center;
+}
+
+/* The shelf runs off a phone's right edge (begin.css); this line stays centred under the box. */
+@media (max-width: 39.99rem) {
+	.home-next {
+		margin-right: var(--space-4);
+	}
+}
+
+.home-next-line {
+	max-width: min(100%, 27rem);
+	min-height: var(--tap);
+	padding: var(--space-2) var(--space-3);
+	border: 0;
+	border-radius: var(--radius-sm);
+	color: var(--ink);
+	background: none;
+	font: inherit;
+	font-size: calc(var(--text-base) * var(--type-scale, 1));
+	line-height: var(--leading-snug);
+	text-wrap: balance;
+	cursor: pointer;
+	touch-action: manipulation;
+	transition: background-color 150ms var(--ease-out);
+}
+
+.home-next-line[data-due] {
+	color: var(--accent);
+}
+
+/* The arrow keeps to the last word, on however many lines a room's name takes. */
+.home-next-line svg {
+	width: 1.125em;
+	height: 1.125em;
+	margin-inline-start: 0.15em;
+	vertical-align: -0.2em;
+}
+
+/* A goal is the learner's own sentence and can be long: one line of it shows, and a screen reader has it all. */
+.home-next-line[data-goal] {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.home-next-line[data-goal] .home-next-words {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.home-next-line[data-goal] svg {
+	flex: none;
+	margin-inline-start: 0.4em;
+}
+
+.home-next-line:active {
+	background-color: var(--ink-wash);
+	transition-duration: 0ms;
+}
+
+.home-next-line:focus-visible {
+	outline: var(--line-focus) solid var(--accent);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.home-next-line:hover .home-next-words {
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 3px;
+	}
+}
+
+.home-next-note,
+.home-next-error {
+	max-width: 27rem;
+	margin: 0;
+	color: var(--muted);
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
+	line-height: var(--leading-normal);
+	text-wrap: balance;
+}
+
+.home-next-error {
+	color: var(--error);
+}

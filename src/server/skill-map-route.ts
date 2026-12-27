@@ -39,7 +39,7 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
 		const [maps, open] = await Promise.all([store.listMaps(owners),
 			options.goals && onScreen && conversationBelongsToUser(onScreen, session.userId, aliases) ? openGoalSoon(options.goals, store, owners, onScreen) : undefined]);
 		const listed = maps.filter((map) => !isCardHome(map.id));
-		// Home's card stands for the check that has waited longest: only that one says whether it will count.
+		// Home's line stands for the check that has waited longest: only that one says whether it will count.
 		const first = readyToCheck(listed)[0];
 		const helpedUntil = first && options.roomLab && await roomHelpUntil({ roomLab: options.roomLab, learnerIds: owners, map: await store.latestMap(first.mapId, owners), home: first.mapId, roomId: first.id });
 		const due = helpedUntil && listed.find((map) => map.id === first.mapId)?.due.find((room) => room.id === first.id);

@@ -122,7 +122,7 @@ export const watchHome = () => {
 	};
 	requestAnimationFrame(look);
 };
-/** Home's writing box: the first thing on Home, or under the desk of a learner who has maps. */
+/** Home's heading, the first thing on Home for every learner. */
 export const homeHeading = (page) => page.getByRole('heading', { name: 'What would you like to understand?' });
 
 /** The books on Home's shelf, by their titles. */

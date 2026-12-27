@@ -126,13 +126,13 @@ function seedChatDraft(conversationId: string, text: string) {
 
 /** A check from memory on a due room: the room stays on screen while its opening loads, without the goal or an
  * answer. A room with a goal opens on its question (due-check.ts), so the composer stays empty for the answer;
- * one without asks for the check in the learner's words. The map page and Home's desk both start checks this way. */
+ * one without asks for the check in the learner's words. The map page and Home both start checks this way. */
 export function seedDueCheck(id: string, room: { title: string; canDo?: string }) {
 	markRoomStart(id, { roomTitle: room.title, canDo: '' });
 	if (!room.canDo) seedChatDraft(id, 'Ask me a question about this room.');
 }
 
-/** Home desk's Continue: the map's next room as the map page would open it. A map with no answers yet opens on the
+/** Home's Continue: the map's next room as the map page would open it. A map with no answers yet opens on the
  * room itself, as "Start with" does. So does a room with a written opening (`authored`, linkSkillMap): its question is
  * on screen, so an opener in the composer would be sent as the answer (phone dogfood, 2026-12-17). Otherwise the
  * learner's opener waits in the composer, as Practice leaves it. */
