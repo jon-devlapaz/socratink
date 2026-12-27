@@ -31,6 +31,8 @@ test('a tool\'s own output in the reply is an internal note', () => {
 	const notes = (text: string) => replyChecks(reply(text)).find((check) => check.check === 'no-internal-notes')?.status;
 	assert.equal(notes('Sicker patients get the drug more often.\n\nReveal recorded.'), 'fail');
 	assert.equal(notes('Question presented on the card. Pick one.'), 'fail');
+	// Eval run 52032969239: two repair replies held this line, and no check saw it.
+	assert.equal(notes('Try that part once more.\n\n_(Hint recorded.)\n\nWhat is 10% of 990?'), 'fail');
 	assert.equal(notes('Sicker patients get the drug more often. What does that do to the comparison?'), 'pass');
 	// A plain mention of the card is not the tool's status line (review of PR 667).
 	assert.equal(notes('Read the question presented on the card and pick one.'), 'pass');

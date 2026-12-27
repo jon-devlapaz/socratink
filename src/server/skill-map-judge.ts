@@ -430,11 +430,12 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		options.why?.({ 'socratink.grade.gave_up': true });
 		return { grade: 'recorded' };
 	}
-	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
+	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help. So is the pointer before a repair,
+	// however many turns came between it and the answer.
 	const check = withItem(graded.check);
 	const helpedRoom = check.covers ?? check.roomId;
 	const taught = await taughtIn(helpedRoom);
-	const kept = await store.recordCheck(conversationId, taught || dueHelped ? { ...check, aided: true, seenHelp: true, unprompted: false }
+	const kept = await store.recordCheck(conversationId, taught || dueHelped || repaired ? { ...check, aided: true, seenHelp: true, unprompted: false }
 		: aboveQuestion ? { ...check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : check, undefined, onlyFirst);
 	// One result for each later check: when the same check was answered in another conversation of this map while
 	// this one was open or its grade was on its way, this answer is practice and the store keeps nothing. So with a page

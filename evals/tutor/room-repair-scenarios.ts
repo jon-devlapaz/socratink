@@ -52,8 +52,9 @@ export const roomRepairScenarios: readonly Scenario[] = [
 	// The right list and a wrong value, and a second try that still misses.
 	repairScenario({ name: 'room-repair-wrong-recursion', ...recursion, roomId: 'base-case', giveaways: [/\b0\b/, /\bzero\b/i],
 		miss: 'The empty list. It returns nothing, because there are no numbers in it to add.', then: 'Then it should give back an error, so you know that the list was empty.' }),
+	// "Your total of 99 positives" quotes the learner's own sum (9 + 90), so it gives nothing away (run 52032969239).
 	// The right method with one slip in the sum: 1,000 people, 10 ill, 9 true positives, 99 false ones.
-	repairScenario({ name: 'room-repair-slip-base-rates', topic: 'base-rates', placed: ['base-rate', 'test-accuracy', 'counting-cases'], roomId: 'updating', giveaways: [/\b99\b/, /\b108\b/, /\b8(?:\.\d+)? ?%/, /\b9 (?:out of|in|\/) ?108\b/i],
+	repairScenario({ name: 'room-repair-slip-base-rates', topic: 'base-rates', placed: ['base-rate', 'test-accuracy', 'counting-cases'], roomId: 'updating', giveaways: [/\b99\b(?! positives)/, /\b108\b/, /\b8(?:\.\d+)? ?%/, /\b9 (?:out of|in|\/) ?108\b/i],
 		miss: 'Out of 1,000 people 10 have it and 9 of them test positive. 990 do not have it and 90 of them test positive. So 9 out of 99, about 9%.', then: '10% of 990 is 99, so 9 out of 108, about 8%.' }),
 	// Nothing to repair: a learner with no footing is taught at once.
 	{

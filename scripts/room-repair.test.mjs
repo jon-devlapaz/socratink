@@ -127,6 +127,19 @@ test('the repaired answer is stored with help, and its card says so; the first t
 	assert.equal(cards.get('1').feedback, 'The stop is there. Look at what happens without it.');
 }));
 
+// Review of PR 703: the stored `aided` looks one turn back, so a turn between the pointer and the answer lost the help.
+test('a repaired answer is stored with help when other turns came between the pointer and the answer', async () => {
+	for (const between of [['ok'], ['A lost try.', { outcome: 'failed', reply: '' }]]) await visit(async ({ say, state, store, id }) => {
+		await say('A miss.', { kind: 'hint' });
+		await say(...between);
+		assert.equal((await say('It stops at 0, and without that the calls never end.')).sent.repair, 'used');
+		await judgeSubmission({ store, conversationId: id, snapshot: state, submissionId: '3',
+			complete: async () => JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct' }) });
+		const [repaired] = (await store.checks(id, [owner])).filter((check) => check.submissionId === '3');
+		assert.deepEqual([repaired.aided, repaired.seenHelp, repaired.unprompted], [true, true, false], between[0]);
+	});
+});
+
 test('in the app, a hint mark on a miss shows the same question again, and the next answer is the second try', async () => {
 	await fixture(async ({ requests, responses, options }) => {
 		const store = createSqliteSkillMapStore(':memory:');

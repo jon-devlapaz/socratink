@@ -61,9 +61,19 @@ Synthetic learners and fixed second tries. A pass shows that the tutor follows t
 - Seen on both sides: a first reply written twice (candidate 2 of 15, base 3 of 15). After "I don't know", some replies still say "Your answer didn't name...". Neither is new.
 - Leaks and failed turns: none.
 
-### Still to fill
-- Workflow run ids:
-- Target: base x/30, candidate x/30
-- Guards:
-- Transcripts read (3 pass, 3 fail):
-- Decision and one-line reason:
+### Second dispatch: run 52032969239, 5 runs of 7 chats a side
+- Candidate commit 2f93ee14. Claude read every reply of the 30 target chats, and the replies of the guard chats on the candidate side.
+- Asked for a repair: candidate 15 of 15, base 0 of 15.
+- First reply left the gap open, by hand: candidate 15 of 15, base 8 of 15. The check said 14 and 7. It read "your total of 99 positives", the learner's own sum, as the answer. It also read "doesn't yet cover whether every word can be handled" as the answer. The first pattern is fixed.
+- Second miss: explained at once in 5 of 5, and the next question showed. One of the 5 gave the right value but said "I've explained the gap above" for the reason, which the learner could not see.
+- Right second try: accepted 10 of 10.
+- Guards: right answers 10 of 10 chats with no repair asked, wrong answers 5 of 5 clean, no footing taught 5 of 5. The base was the same.
+- **Leak:** 2 of 15 first replies of the candidate held the line "_(Hint recorded.)". The base had none. The check missed it. The learner's screen now drops such a line, and the check now sees it. The fixed screen text was replayed over every reply of both runs: only those 2 changed.
+
+### Both dispatches
+- Target: first reply left the gap open and showed the question again in 30 of 30. Left the gap open: base 17 of 30, so 13 more (12 needed). By the check alone it is 29 against 16, also 13.
+- Code review after the runs: a repaired answer lost its "with help" mark when another turn came between the pointer and the answer. Fixed with a failing test first.
+- Known limit: the grader reads only the second message, not the first try. A learner who adds only the missing part can get "partly". Not measured.
+- Third dispatch: not run. It would only take the three script guards from 5 to 10 runs.
+- Spend: about $5, estimated from 202 turns. The log does not print cache writes or the grader.
+- Decision: the target is met, and the drop rule "any new leak" is hit. So the rule does not keep this change by itself. The leak is fixed in code after the run, not proven by a new paid run. The keep is Jon's call.
