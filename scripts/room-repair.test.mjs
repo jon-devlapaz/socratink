@@ -239,6 +239,29 @@ for (const [what, only] of [['', note], [' and a status line the learner never s
 	}));
 }
 
+// Astra's third read of PR 709: the retry for the note used up the one that asks for a missing mark, so the learner lost the second try.
+test('in the app, an unmarked hint written after that retry is still sent back for its mark, and the question stays open', () => inApp(async ({ engine, id, tutorAt, settled }) => {
+	await engine.submit(id, 'It checks if n is 0.');
+	finish(await tutorAt(1), note);
+	finish(await tutorAt(2), 'Hint: Trace one more call without the check. Try that part again.');
+	finishTool(await tutorAt(3), 'mark_reveal', { kind: 'hint' });
+	const state = await settled(0);
+	assert.equal(state.submissions[0].step.repair, 'asked');
+	assert.match(lastReply(state), /Trace one more call/);
+	assert.ok(lastReply(state).endsWith(first.question));
+}));
+
+test('in the app, a status line before the note does not let it through', () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {
+	await engine.submit(id, 'It checks if n is 0.');
+	finishTool(await tutorAt(1), 'mark_reveal', { kind: 'hint' });
+	finish(await tutorAt(2), `_(Hint recorded.)_\n\n${note}\n\n${pointer}`);
+	assert.equal(learnerVisibleText(lastReply(await settled(0))), `${pointer}\n\n${first.question}`);
+	await engine.submit(id, 'Without it, it runs for ever.');
+	finish(await tutorAt(3), 'Yes, that holds now.');
+	await settled(1);
+	assert.doesNotMatch(asked(3), /calls never end/);
+}));
+
 // Marked first, the pointer comes in a later round: the note before it must not make the whole reply look like a note.
 test('in the app, a note before the mark goes, and the words after the mark stay with no second ask', () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {
 	await engine.submit(id, 'It checks if n is 0.');

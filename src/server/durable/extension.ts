@@ -20,7 +20,7 @@ import { hintCardSource, inputKind, type InputData, type ProductMessage, type Sn
 import { splitPage } from './learner-page.ts';
 import { tryOnceMoreRule } from './reveal-consent.ts';
 
-const retryBodies: readonly string[] = [...Object.values({ ...presentQuestionRetryBodies, ...markRevealRetryBodies }), seeItRetryBody, tutorNoteRetryBody];
+const retryBodies: readonly string[] = [...Object.values({ ...presentQuestionRetryBodies, ...markRevealRetryBodies }), seeItRetryBody];
 // After a mark-only correction the call ends the turn; after asText the marked content still follows.
 const revealBodies: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked];
 
@@ -131,7 +131,8 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 						return valid || triedCorrection(entries, rule.correction) ? undefined : { continue: rule.correction };
 					}
 					const messages = entries.flatMap((entry) => entry.model ?? []);
-					// First: the mark-only corrections below ask for no text, which would leave the learner nothing to read.
+					// First: the mark-only corrections below ask for no text, which would leave the learner nothing to read. Its own retry, once a
+					// turn, so the reply written next is still sent back for help it did not mark (Astra's third read of PR 709).
 					if (holdsKey(inputData(entries[0])?.step) && !triedCorrection(entries, tutorNoteRetryBody) && onlyTutorNote(replySoFar(entries, answer))) return { continue: tutorNoteRetryBody };
 					const alreadyRetried = corrections(entries).length > 0;
 					// After See it the reply must explain. This check comes first: a short reply that says "The answer is"

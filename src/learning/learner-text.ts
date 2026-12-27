@@ -18,7 +18,7 @@ import { presentQuestionRetryBodies, withoutListedChoices } from './present-ques
 const noTextCorrections: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked, presentQuestionRetryBodies.asText];
 // A line that only says a mark was made, which the tutor writes after its own tool call (eval run 52032969239).
 const markStatusLine = /(?:^|\n+)[ \t]*[*_]*(?:[([](?:hint|reveal|worked example|partial(?: answer)?|full answer) (?:recorded|marked)\.?[)\]]?|reveal recorded\.)[*_]*[ \t]*(?=\n|$)/giu;
-const paragraphEnd = /\n[ \t]*\n\s*/u;
+const paragraphBreak = /(\n[ \t]*\n\s*)/u;
 const opensOnLearner = /^The learner\b/u;
 const mayOpenOnLearner = 'The learner';
 /** Sent once when a finished reply is only that note, so the learner is not left with an empty one. */
@@ -58,22 +58,24 @@ export function splitReasoning(raw: string): { text: string; reasoning: string }
 	return { text, reasoning: reasoning.replaceAll(thinkOpen, '').replaceAll(thinkClose, '').trim() };
 }
 
-/** A reply to an answer that the tutor held against a written key (step.ts holdsKey), without the tutor's notes to itself at its
- * start (prod, 2026-12-27: one held the missing idea). There the tutor speaks to the learner as "you", so a paragraph that opens
- * on "The learner" is about them, not to them. The caller's step decides that this is such a reply, and no wording does: a
- * list of judging words let some notes through and took lesson text away (Astra's audits of PRs 704 and 709).
- * While the reply arrives (`arriving`), a first paragraph that may still be a note is held back whole, because the live stream
+/** A reply to an answer that the tutor held against a written key (step.ts holdsKey), without the tutor's notes to itself
+ * (prod, 2026-12-27: one held the missing idea). There the tutor speaks to the learner as "you", so a paragraph that the learner
+ * would see open on "The learner" is about them, not to them. The caller's step decides that this is such a reply, and no judging
+ * word does: a list of those let some notes through and took lesson text away. Each paragraph is read as the learner would see
+ * it, since a status line or a marker before the note hid it from a check of the raw text (Astra's audits of PRs 704 and 709).
+ * While the reply arrives (`arriving`), a last paragraph that may still be a note is held back whole, because the live stream
  * can never take shown text back. A reply that is only a note is empty, and the tutor is asked for the reply (extension.ts). */
 export function withoutTutorNote(raw: string, arriving = false): string {
-	let text = raw.replace(/\r\n?/gu, '\n').trimStart().replace(leadingMarkers, '').trimStart();
-	if (arriving && (partialLeadingMarker.test(text) || mayOpenOnLearner.startsWith(text))) return '';
-	if (!opensOnLearner.test(text)) return raw;
-	while (opensOnLearner.test(text)) {
-		const end = paragraphEnd.exec(text);
-		if (!end) return '';
-		text = text.slice(end.index + end[0].length);
+	const parts = raw.replace(/\r\n?/gu, '\n').trimStart().split(paragraphBreak);
+	let kept = '';
+	let dropped = false;
+	for (let at = 0; at < parts.length; at += 2) {
+		const seen = learnerVisibleText(parts[at]!).replace(/^[\s*_>#-]+/u, '');
+		const held = arriving && at === parts.length - 1 && mayOpenOnLearner.startsWith(seen);
+		if (held || opensOnLearner.test(seen)) dropped = true;
+		else kept += parts[at]! + (parts[at + 1] ?? '');
 	}
-	return arriving && mayOpenOnLearner.startsWith(text) ? '' : text;
+	return dropped && !arriving ? kept.trimEnd() : dropped || arriving ? kept : raw;
 }
 
 /** Whether all that a finished reply says is the tutor's note to itself, whatever else in it the learner never sees. */

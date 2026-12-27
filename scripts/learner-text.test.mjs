@@ -118,7 +118,7 @@ test('a line that only reports a recorded mark is never shown', () => {
 const note = 'The learner\'s answer names the stopping check ("n is 0") but says nothing about what happens without it. The key idea that the calls never end is missing. So this is the repair case: a working idea with a missing part.';
 const reply = 'What holds is that the function must check for the smallest case first. Try that part once more.';
 
-test('in a reply to a checked answer, opening paragraphs about the learner go, however they are worded', () => {
+test('in a reply to a checked answer, paragraphs about the learner go, however they are worded', () => {
 	for (const each of [note, 'The learner has given half of the answer.', 'The learner’s second try holds.', `${note}\n\nThe learner has no footing on the second part.`,
 		'The learner’s answer misses the key idea in this problem: without the check, the calls never stop.']) {
 		assert.equal(withoutTutorNote(`${each}\n\n${reply}`), reply, each);
@@ -126,8 +126,11 @@ test('in a reply to a checked answer, opening paragraphs about the learner go, h
 		assert.equal(onlyTutorNote(`${each}\n\n_(Hint recorded.)_`), true);
 		assert.equal(onlyTutorNote(`${each}\n\n${reply}`), false);
 	}
-	assert.equal(withoutTutorNote(`«ANSWER» ${note}\r\n\r\n${reply}`), reply, 'behind a marker, with Windows line ends');
-	for (const text of [reply, 'Yes, that holds.\n\nThe learner\'s answer is wrong. Why?', 'Learners often miss this.', '']) {
+	for (const before of ['«ANSWER» ', '**', '_(Hint recorded.)_\n', '_(Hint recorded.)_\n\n', '{"kind":"hint","target":"the check"}\n\n', `${note}\n\n«ANSWER» `, '_(Hint recorded.)_\r\n\r\n«ANSWER» «PLAN» ']) {
+		assert.equal(learnerVisibleText(withoutTutorNote(`${before}${note}\r\n\r\n${reply}`)), reply, `behind ${JSON.stringify(before)}`);
+	}
+	assert.equal(withoutTutorNote(`You saw the check.\n\n${note}\n\n${reply}`), `You saw the check.\n\n${reply}`, 'in a later round');
+	for (const text of [reply, 'Yes, the learner of a rule needs a case.\n\n  Learners often miss this.', '']) {
 		assert.equal(withoutTutorNote(text), text);
 		assert.equal(onlyTutorNote(text), false);
 	}
@@ -138,13 +141,16 @@ test('anywhere else, a lesson that opens on some learner\'s answer stays', () =>
 	assert.equal(learnerVisibleText(lesson), lesson);
 });
 
-test('while a reply arrives, a first paragraph that may be that note is held back, and nothing sent is taken back', () => {
-	for (const [raw, shown] of [[`«ANSWER» ${note}\n\n${reply}`, reply], [`${note}\r\n\r\n${reply}`, reply], ['Then it stops.', undefined], ['«ANSWER» The cell splits.', undefined]]) {
+test('while a reply arrives, a paragraph that may be that note is held back, and nothing sent is taken back', () => {
+	for (const [raw, shown] of [[`«ANSWER» ${note}\n\n${reply}`, reply], [`${note}\r\n\r\n${reply}`, reply], ['Then it stops.', undefined], ['«ANSWER» The cell splits.', undefined],
+		[`_(Hint recorded.)_\n\n«ANSWER» ${note}\n\n${reply}`, `_(Hint recorded.)_\n\n${reply}`], [`You saw it.\n\n${note}\n\n${reply}`, `You saw it.\n\n${reply}`]]) {
 		let last = '';
 		for (let end = 1; end <= raw.length; end += 1) {
 			const now = withoutTutorNote(raw.slice(0, end), true);
-			assert.ok(now.startsWith(last), `${JSON.stringify(last)} was taken back at ${end}`);
-			last = now;
+			assert.doesNotMatch(now, /never end|stopping check/);
+			// As the stream sends it (browser-events.ts progressEvents): a shorter text sends nothing, and a longer one must go on from what was sent.
+			assert.ok(now.startsWith(last) || last.startsWith(now), `${JSON.stringify(last)} was taken back at ${end}`);
+			if (now.length > last.length) last = now;
 		}
 		assert.equal(last, shown ?? raw);
 	}
