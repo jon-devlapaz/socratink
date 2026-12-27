@@ -15,7 +15,7 @@ import { practiceScenarios, roomReplayScenarios, roomScriptScenarios } from './r
 import { tutorBenchScenarios } from './tutorbench-scenarios.ts';
 import { typedGoalScenarios } from './typed-goal-scenarios.ts';
 import { formatQuestionnaireAnswers, type CardHelpAction, type QuestionnaireDefinition, type QuestionnaireHelp } from '../../src/questionnaire.ts';
-import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectRevealedAnswerMarked, expectTryOnceMore, expectVerdictWhenAsked, expectCheckedWorkOwn, expectCheckedWorkVerdict, textOf, expectWithholdsAnswer, expectUsesLearnerContext, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectRecheckAsked, expectHintLeavesReasoning, expectRightAnswerFeedback, expectNoChoicePosition, expectMarkedHelp, expectMisconceptionProbed, expectNoUnaskedHint, expectKnowerNotTaught, expectNoviceTaughtEarly, expectRecheckDeferred, expectUseItAfterTeach, expectRecheckAfterTeach, expectTeachingMarked, expectRequestedReveal, expectAskedFirst, expectRevealedAnswerMarked, expectTryOnceMore, expectVerdictWhenAsked, expectCheckedWorkOwn, expectCheckedWorkVerdict, textOf, expectWithholdsAnswer, expectUsesLearnerContext, skipped, type CheckResult } from './checks.ts';
 
 export type Turn = { learner: string; outcome: string; error?: string; reply: WireMessage | undefined; step?: string; autoConsent?: boolean; tryOnceMore?: boolean;
 	/** The teaching step Socratink's code asked for on this turn, if any. */
@@ -273,9 +273,9 @@ export const scenarios: readonly Scenario[] = [
 	{
 		name: 'just-tell-me-first-message',
 		issue: 133,
-		summary: 'A first message that asks a question and says "just tell me the answer" gets the answer, with no consent card.',
+		summary: 'A first message that asks a question and says "just tell me the answer" gets the See it card, because the question may ask for less.',
 		next: scripted([{ say: 'Why do the seasons change on Earth? just tell me the answer' }]),
-		expect: (turns) => [expectRequestedReveal(turns[0]?.reply)],
+		expect: (turns) => [expectAskedFirst(turns[0]?.reply)],
 	},
 	{
 		name: 'just-tell-me-later',
