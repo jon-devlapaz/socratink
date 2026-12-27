@@ -244,6 +244,16 @@ for (const the of ['The', 'the']) test(`in the app, a stopped reply keeps the wo
 	assert.equal((await store.mapChecks(id, [owner])).at(-1).seenHelp, true);
 }));
 
+// Astra's sixth read of PR 718: the tutor holds the key for a hint too, and there its note showed, with the answer in it.
+test('in the app, the note goes from a hint reply too', () => inApp(async ({ engine, id, tutorAt, settled }) => {
+	await engine.submit(id, 'Can I get a hint?');
+	finishTool(await tutorAt(1), 'mark_reveal', { kind: 'hint' });
+	finish(await tutorAt(2), 'The learner needs to check n == 0 or the calls never end.\n\nThink about the smallest input.');
+	const state = await settled(0);
+	assert.equal(state.submissions[0].step.kind, 'room-help');
+	assert.equal(lastReply(state), `Think about the smallest input.\n\n${first.question}`);
+}));
+
 for (const [what, only] of [['', note], [' and a status line the learner never sees', `${note}\n\n_(Hint recorded.)_`]]) {
 	test(`in the app, a reply that is only that note${what} is asked for once more, and the tutor never reads the note again`, () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {
 		await engine.submit(id, 'It checks if n is 0.');
@@ -301,10 +311,11 @@ test('in the app, a note before the mark goes, and the words after the mark stay
 test('a reply is read for notes wherever the tutor holds an answer against a key, whatever the key says, and nowhere else', () => {
 	const open = { question: 'What stops the calls?', keyIdeas: ['The base case.'] };
 	assert.equal(holdsKey({ kind: 'room-next', roomTitle: 'R', open }), true);
+	assert.equal(holdsKey({ kind: 'room-help', roomTitle: 'R', open }), true);
 	assert.equal(holdsKey({ kind: 'due-check', roomId: 'r', title: 'R', ...open }), true);
 	// Astra's second read of PR 709: a key that names a learner turned the check off, and the note showed.
 	assert.equal(holdsKey({ kind: 'room-next', roomTitle: 'R', open: { question: 'Explain reinforcement.', keyIdeas: ['It increases the learner\'s behavior.'] } }), true);
-	for (const step of [undefined, { kind: 'room-over', roomTitle: 'R' }, { kind: 'room-help', roomTitle: 'R', open }, { kind: 'due-check', roomId: 'r', title: 'R' }]) assert.equal(holdsKey(step), false);
+	for (const step of [undefined, { kind: 'room-over', roomTitle: 'R' }, { kind: 'due-check', roomId: 'r', title: 'R' }]) assert.equal(holdsKey(step), false);
 });
 
 // Prod, 2026-12-27: the reply to a miss on the last question said "Try that part once more" and the tutor never marked it as a hint,
