@@ -1,0 +1,41 @@
+name: Guard proof (temporary)
+# Runs each past fix's own browser tests on the code before the fix and after it. No secrets, no model calls.
+on:
+  push:
+    branches: [claude/bug-guards-proof]
+permissions:
+  contents: read
+concurrency:
+  group: guard-proof
+  cancel-in-progress: true
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.0-noble
+      options: --ipc=host
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { path: proof, persist-credentials: false }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { path: repo, ref: main, fetch-depth: 0, persist-credentials: false }
+      - run: git config --global --add safe.directory '*' && (command -v python3 || (apt-get update && apt-get install -y python3))
+        timeout-minutes: 3
+      - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+        with: { version: 11.1.1 }
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with: { node-version: 22 }
+      - name: Replay
+        shell: bash
+        run: |
+          mkdir -p out/replay wt
+          PROOF_WORK=$PWD/out PROOF_REPO=$PWD/repo PROOF_WT=$PWD/wt PROOF_COMMITS=$PWD/proof/commits.json REPLAY_BROWSER=1 python3 proof/replay.py 2 ${{ matrix.shard }}/16
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with: { name: 'replay-${{ matrix.shard }}', path: out/replay, if-no-files-found: warn, retention-days: 3 }
