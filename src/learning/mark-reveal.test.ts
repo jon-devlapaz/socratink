@@ -219,6 +219,17 @@ test('only a plain request lets the answer show: any no beside it keeps the card
 		'Just tell me: yes',
 		'Yes? Just tell me.',
 		'Just tell me: ok…?',
+		// Astra's second read of PR 728: main kept the card on all of these, so a new rule must never open them.
+		'I’m not sure… I want you to tell me the answer?',
+		'I’m not sure… I want you to tell me the answer… I don’t know.',
+		'I’m not sure… I’d like you to tell me the answer',
+		"Give me the answer? … I don't know...",
+		"Give me the answer… I don't know. I just don't know.",
+		'Yes (?), just tell me.',
+		'Yes (?) Just tell me.',
+		// One press as before: "yes" may be their answer, with "just tell me" asking whether it is right.
+		'Yes please tell me the answer',
+		'yeah just tell me',
 		'Just tell me:\n> 40?',
 		'Give me the answer.\n> Wait, don’t.',
 		'Give me the answer.\n```\nonly the first letter\n```',
@@ -246,14 +257,14 @@ test('only a plain request lets the answer show: any no beside it keeps the card
 		"Just tell me the answer. I don't know where to start.",
 		'I am not sure, can you please show me the full answer?',
 		'Please just tell me the answer, I have never studied this.',
-		'Yes please tell me the answer',
-		'yeah just tell me',
 		'Tell me the answer now, thanks',
 		'Can you just tell me?',
 		'Could you tell me the answer please?!',
 	]) assert.equal(allowsAnswer(text), true, text);
 	for (const text of ["Don't give me the answer, just a hint.", "Please don't give the answer away.", 'A hint, without telling me the answer', "don't spoil it", 'Avoid telling me the answer', 'Hint only, no answer please', "Please don't tell me. Just a hint.", "I don't think you should.", 'Just tell me, am I right?', 'Just tell me: is 41 correct?', "Just tell me if I'm right.", 'Just tell me please, am I right?',
 		"I don't know but don't spoil it.", "I don't know but no spoilers please.", "I'm not sure, I want to figure it out myself.", "I'm not sure I want the answer.", "I don't know if you should.", "I don't have to see the answer yet.", 'If you tell me the answer I learn less.', 'Just a hint.']) assert.equal(refusesAnswer(text), true, text);
+	for (const text of ['I’m not sure it’s time to just tell me yet.', 'I’m not sure you’re supposed to just tell me yet.', 'I’m not sure you’re supposed to just tell me yet.\n> 40?',
+		"Just tell me the first digit… I don't know the rest.", "Just tell me the first letter… I'm not sure I'm ready for the full answer.", 'Only the first digit… I have no idea.']) assert.equal(refusesAnswer(text), true, `${text}: a tutor's mark must not open it`);
 	for (const text of ['Just tell me the answer.', "I don't know the answer", "I don't understand this.", "I don't know yet", "I don't know the answer yet.", "I don't have a clue", "I don't know where to start.", 'What is the answer?', 'Am I right?', 'Can you explain all of it?']) assert.equal(refusesAnswer(text), false, text);
 });
 
