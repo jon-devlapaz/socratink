@@ -20,7 +20,8 @@ const noTextCorrections: readonly string[] = [markRevealRetryBodies.requested, m
 const markStatusLine = /(?:^|\n+)[ \t]*[*_]*(?:[([](?:hint|reveal|worked example|partial(?: answer)?|full answer) (?:recorded|marked)\.?[)\]]?|reveal recorded\.)[*_]*[ \t]*(?=\n|$)/giu;
 const paragraphBreak = /(\n[ \t]*\n\s*)/u;
 const aboutLearner = 'The learner';
-const namesLearner = /\bThe learner\b/u;
+// No word boundary: an underscore of italics counts as part of a word.
+const namesLearner = /The learner(?!\p{L})/u;
 /** Sent once when a finished reply is only that note, so the learner is not left with an empty one. */
 export const tutorNoteRetryBody = 'Your reply was a note to yourself about the learner\'s answer, so the learner saw none of it. Write your reply to them now, speaking to them. If it gives help that you have not marked, call mark_reveal first.';
 const leadingMarkers = /^(?:«[A-Z][A-Z0-9_]*»\s*)+/u;
@@ -78,7 +79,8 @@ export function withoutTutorNote(raw: string, arriving = false): string {
 	return dropped && !arriving ? kept.trimEnd() : dropped || arriving ? kept : raw;
 }
 
-const showsNothing = (text: string) => !learnerVisibleText(text).replace(/[\s*_>#-]+/gu, '');
+/** No words to read: formatting, a quote mark or a list number is not something said to the learner. */
+const showsNothing = (text: string) => !/\p{L}/u.test(learnerVisibleText(text));
 
 function opensOnLearner(paragraph: string): boolean {
 	const at = namesLearner.exec(paragraph)?.index;
