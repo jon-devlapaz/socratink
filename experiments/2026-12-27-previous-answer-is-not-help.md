@@ -9,8 +9,8 @@ When the grader can read the learner's previous right answer, does it stop calli
 One thing only. After a previous answer that was graded right, the grader prompt also shows that answer, and says it answered an earlier question and is used only to judge help. An idea it already states is the learner's own; anything more that the new question asks about is help, also when the tutor words it as what the learner said. A picked card choice is never shown, because it is the tutor's wording. Every other grade gets the same prompt as before, byte for byte (pinned in `scripts/skill-map-grader.test.mjs`).
 
 ## Base and candidate
-- Base: the branch's first commit, which adds only the gold conversations and lets them carry a room's written key. The grader is main's.
-- Candidate: the branch's second commit, which adds this change.
+- Base: 96859afc, which has the new conversations with main's grader.
+- Candidate: 1e295e75, which adds this change.
 - Commit at pre-registration: the commit that adds this file.
 
 ## Base score now
@@ -35,6 +35,7 @@ Not measured on these conversations. In the friend check of 2026-12-27, 9 of 13 
 ## Keep rule
 - Keep if all hold: the base calls 10 or more of the 21 target judgments aided; the candidate calls 3 or fewer aided; the candidate calls at least 18 of the 21 new-help judgments aided, and at most 2 fewer than the base does; the candidate calls at most 1 more of the 6 half-right answers correct than the base does; on the six older conversations "false credit" and "hint not counted" are no higher than on the base.
 - Count a new-help judgment only when the third answer was graded correct in the same repeat, because otherwise the candidate reads the old prompt there. If fewer than 18 count, scale the lines above to the same shares (18 of 21, and 2 of 21).
+- If the base already calls 5 or 6 of the half-right answers correct, that line tested nothing, and the result says so.
 - If the base calls fewer than 10 aided, the test did not reproduce the fault, and nothing is kept on it.
 - Drop if any other line fails. Ties go to the base.
 
