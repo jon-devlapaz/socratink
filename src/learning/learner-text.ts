@@ -7,13 +7,16 @@
  * (#163), and a reply that opens on any tool input written as JSON text
  * (eval runs 45948005835, 45984402183), and a mark_reveal input written
  * after prose (eval run 48467513487), and an instruction after the question
- * (guard runs 2026-12-11 and 49041744584). check:structure keeps these rules here. */
+ * (guard runs 2026-12-11 and 49041744584), and a line that reports a mark
+ * (eval run 52032969239). check:structure keeps these rules here. */
 
 import { presentQuestionJson } from '../questionnaire.ts';
 import { markRevealRetryBodies } from './mark-reveal.ts';
 import { presentQuestionRetryBodies, withoutListedChoices } from './present-question.ts';
 
 const noTextCorrections: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked, presentQuestionRetryBodies.asText];
+// A line that only says a mark was made, which the tutor writes after its own tool call (eval run 52032969239).
+const markStatusLine = /(?:^|\n+)[ \t]*[*_]*(?:[([](?:hint|reveal|worked example|partial(?: answer)?|full answer) (?:recorded|marked)\.?[)\]]?|reveal recorded\.)[*_]*[ \t]*(?=\n|$)/giu;
 const leadingMarkers = /^(?:«[A-Z][A-Z0-9_]*»\s*)+/u;
 const partialLeadingMarker = /^«(?:[A-Z][A-Z0-9_]*)?$/u;
 const internalToolName = /\b(?:mark_reveal|present_question)\b/u;
@@ -53,7 +56,9 @@ export function splitReasoning(raw: string): { text: string; reasoning: string }
  * arrived leading marker shows nothing, and a reveal note never takes the
  * question with it. */
 export function learnerVisibleText(text: string): string {
-	const visible = withoutToolCallJson(splitReasoning(text).text.replace(leadingMarkers, ''));
+	const own = splitReasoning(text).text.replace(leadingMarkers, '');
+	const unmarked = own.replace(markStatusLine, '');
+	const visible = withoutToolCallJson(unmarked === own ? own : unmarked.trim());
 	if (partialLeadingMarker.test(visible)) return '';
 	if (!internalToolName.test(visible) && !revealNote.test(visible)) return visible;
 	return visible

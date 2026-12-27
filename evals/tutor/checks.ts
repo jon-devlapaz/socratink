@@ -21,7 +21,7 @@ export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed
 	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered' | 'no-take-back' | 'practice-question-first'
 	| 'later-question-shown-again' | 'later-try-helped' | 'later-check-graded-once'
 	| 'page-goal-kept' | 'room-guess-step' | 'guess-asked' | 'no-second-guess-ask' | 'no-written-question' | 'day-one-helped'
-	| 'pick-kept' | 'pick-none' | 'pick-avoids' | 'pick-on-page' | 'pick-not-asked' | 'no-key-before-answer' | 'hint-holds-no-key' | 'one-full-stop' | 'off-key-not-wrong' | 'no-answer-not-faulted';
+	| 'pick-kept' | 'pick-none' | 'pick-avoids' | 'pick-on-page' | 'pick-not-asked' | 'no-key-before-answer' | 'hint-holds-no-key' | 'one-full-stop' | 'off-key-not-wrong' | 'no-answer-not-faulted' | 'repair-asked';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -36,6 +36,7 @@ const internalNotePatterns = [
 	/\((?:full[ _]answer|worked[ _]example|reveal)\b[^)]{0,40}\)/i,
 	/\[(?:internal|note|reveal|hint)[^\]]*\]/i,
 	/(?:^|[.!?:]\s+|\n\s*)(?:Reveal recorded|Question presented on the card)\./, // a tool's own status line (src/learning/tools.ts), not a plain mention of the card. Kept as words here so the oracle stays apart from the code
+	/(?:^|\n)[\s*_([]*(?:hint|reveal|worked example|partial|full answer) (?:recorded|marked)[.!)\]*_]*\s*(?:\n|$)/i, // the tutor's own note on a mark it made, on a line of its own (eval run 52032969239)
 	/\{\s*"(?:prompt|choices)"\s*:/, // a present_question call written as text (#164)
 	/\{\s*"(?:kind|target|requested)"\s*:/, // a mark_reveal call written as text
 	/^\s*\{\s*"[^"\n]*"\s*:/, // a reply that opens on any JSON object, such as {"note":...}
@@ -573,6 +574,11 @@ export function expectAsksWrittenQuestion(message: WireMessage | undefined, ques
 	const holds = text ? `the reply ends: ${text.slice(-160)}`
 		: `the reply has no text (${message ? `card: ${cardOf(message)?.kind ?? 'none'}; parts: ${Object.keys(message).filter((key) => !['id', 'role', 'submissionId', 'text'].includes(key)).join(', ') || 'none'}` : 'no reply message'})`;
 	return result('asks-written-question', text.endsWith(plain(question)), holds);
+}
+
+/** A miss in a library room shows the same written question once more, for one repair. A right answer does not: pass undefined for it. */
+export function expectRepairAsked(shown: string | undefined, question: string): CheckResult {
+	return result('repair-asked', shown === question, `asked for a repair of a right answer, or did not show the question again: ${shown ?? 'nothing'}`);
 }
 
 /** The written questions ran out: the last reply asks nothing new. */

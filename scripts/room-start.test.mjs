@@ -355,7 +355,7 @@ test('a reply kept behind a See it card asked nothing: See it shows the explanat
 		// The explanation was shown with the written question at its end: the next message answers that question.
 		const afterSeeIt = { submissions: [...state.submissions, { id: '3', outcome: 'completed', step: seeIt }],
 			messages: [...state.messages, { role: 'user', submissionId: '3', text: 'See it' }, { role: 'assistant', submissionId: '3', text: `Here is why. ${third.question}` }] };
-		assert.deepEqual(await roomNextStep(store, id, afterSeeIt, { text: 'An answer.' }), { kind: 'room-next', roomTitle: start.roomTitle, open: third },
+		assert.deepEqual(await roomNextStep(store, id, afterSeeIt, { text: 'An answer.' }), { kind: 'room-next', roomTitle: start.roomTitle, open: third, repair: 'offer' },
 			'the room\'s last written question is held back for a later day: the sitting ends on the third');
 
 		// Try once more is the learner's own move. Their second try answers the question they saw, on its own key.
@@ -405,7 +405,7 @@ test('a hint leaves the written question open and names it for the tutor; "I don
 			// The question is still open after the help: the next message answers it.
 			const after = { submissions: [...state.submissions, { id: '2', outcome: 'completed', step: help }],
 				messages: [...state.messages, { role: 'user', submissionId: '2', text }, { role: 'assistant', submissionId: '2', text: 'A clue.' }] };
-			assert.deepEqual(await roomNextStep(store, id, after, { text: 'An answer.' }), { kind: 'room-next', roomTitle: start.roomTitle, open: second, next: third });
+			assert.deepEqual(await roomNextStep(store, id, after, { text: 'An answer.' }), { kind: 'room-next', roomTitle: start.roomTitle, open: second, next: third, repair: 'offer' });
 			// Help that held too much is kept behind a See it card. Pressing See it answers nothing either.
 			assert.deepEqual(await roomNextStep(store, id, after, { text: 'Questionnaire answers:\n- See the answer?: See it', seeIt: true }), help, 'a press of See it on kept help');
 		}
@@ -452,7 +452,7 @@ test('a side question or a bare acknowledgement is not the answer: the written q
 			assert.equal(calls, 0);
 			// Their real answer comes next, and it answers the same question.
 			assert.deepEqual(await roomNextStep(store, id, { submissions: snapshot.submissions, messages: snapshot.messages }, { text: 'Each call keeps a frame, and too many is a stack overflow.' }),
-				{ kind: 'room-next', roomTitle: start.roomTitle, open: second, next: third });
+				{ kind: 'room-next', roomTitle: start.roomTitle, open: second, next: third, repair: 'offer' });
 		}
 		// An attempt that is phrased as a question, or hedged, is still an answer.
 		for (const text of ['Is it a stack overflow?', 'Why? Because each call keeps its own frame.', 'How about a stack overflow?', 'A frame for each call, I think. Is that right?']) {
@@ -562,7 +562,7 @@ test('after the first answer the tutor asks the room\'s next written question, a
 		const state = { submissions: [{ id: '1', outcome: 'completed', step: start }],
 			messages: [{ role: 'user', submissionId: '1', text: 'An answer.' }, { role: 'assistant', submissionId: '1', text: reply }] };
 		const next = await roomNextStep(store, id, state, { text: 'It keeps calling itself on a larger input.' });
-		assert.deepEqual(next, { kind: 'room-next', roomTitle: start.roomTitle, open: second, next: third });
+		assert.deepEqual(next, { kind: 'room-next', roomTitle: start.roomTitle, open: second, next: third, repair: 'offer' });
 		const note = stepNote(next);
 		assert.ok(note.includes(second.question) && note.includes(`word for word: "${third.question}"`));
 		for (const idea of second.keyIdeas) assert.ok(note.includes(idea), `the tutor judges against "${idea}"`);
@@ -572,14 +572,14 @@ test('after the first answer the tutor asks the room\'s next written question, a
 		assert.doesNotMatch(stepNote({ ...next, noAttempt: true }), /quote one short phrase/, 'an answer they did not try has no words to quote');
 		// A hint keeps the question open for their next answer. "I don't know" gives it up: the tutor explains and the next one shows.
 		assert.deepEqual(await roomNextStep(store, id, state, { text: 'A hint, please.', cardHelp: { kind: 'hint' } }), { kind: 'room-help', roomTitle: start.roomTitle, open: second });
-		assert.deepEqual(await roomNextStep(store, id, state, { text: 'I don\'t know' }), { ...next, noAttempt: true });
+		assert.deepEqual(await roomNextStep(store, id, state, { text: 'I don\'t know' }), { kind: 'room-next', roomTitle: start.roomTitle, open: second, next: third, noAttempt: true }, 'giving up is not a miss to repair');
 		const afterHint = { submissions: [...state.submissions, { id: '2', outcome: 'completed' }], messages: state.messages };
 		assert.deepEqual(await roomNextStep(store, id, afterHint, { text: 'An answer.' }), next, 'a hint leaves the written question open');
 		// The room ends when its written questions are used (Jon's card, 2026-12-15): the last one has nothing after it.
 		const onThird = { kind: 'room-next', roomTitle: start.roomTitle, open: third, next: last };
 		const onLast = { submissions: [...state.submissions, { id: '2', outcome: 'completed', step: next }, { id: '3', outcome: 'completed', step: onThird }], messages: state.messages };
 		const end = await roomNextStep(store, id, onLast, { text: 'An answer.' });
-		assert.deepEqual(end, { kind: 'room-next', roomTitle: start.roomTitle, open: last });
+		assert.deepEqual(end, { kind: 'room-next', roomTitle: start.roomTitle, open: last, repair: 'offer' });
 		assert.match(stepNote(end), /Ask no new question\. Socratink ends the room under your reply/);
 		const done = { submissions: [...onLast.submissions, { id: '4', outcome: 'completed', step: end }], messages: state.messages };
 		// Until 2026-12-17 this gave no step, and the tutor then answered with no room at all (dogfood swarm on prod).
@@ -591,7 +591,7 @@ test('after the first answer the tutor asks the room\'s next written question, a
 			const lost = { submissions: [...state.submissions, { id: '2', outcome, step: next }], messages: state.messages };
 			assert.deepEqual(await roomNextStep(store, id, lost, { text: 'An answer.' }), next, `a reply that ${outcome} leaves the answered question open`);
 			assert.deepEqual(await roomNextStep(store, id, { submissions: [{ id: '1', outcome, step: start }], messages: [] }, { text: 'An answer.' }),
-				{ kind: 'room-next', roomTitle: start.roomTitle, open: { question: start.question, keyIdeas: start.keyIdeas }, next: second },
+				{ kind: 'room-next', roomTitle: start.roomTitle, open: { question: start.question, keyIdeas: start.keyIdeas }, next: second, repair: 'offer' },
 				`a first reply that ${outcome} leaves the opening question open`);
 		}
 
