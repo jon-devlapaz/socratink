@@ -97,6 +97,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	/** Counts the logo's taps on a blank Home: each one brings Home back to its first screen. */
 	const [homeVisit, setHomeVisit] = useState(0);
 	const settingsTrigger = useRef<HTMLButtonElement>(null);
+	/** The shelf's "Your maps", while the page it opened is up: focus goes back to it. */
+	const shelfLink = useRef<HTMLElement>(null);
 	const skipMenuFocus = useRef(false);
 	const focusHistoryComposer = useRef(false);
 	useEffect(() => {
@@ -215,14 +217,26 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const closeDialog = () => setLayer(undefined);
 	/** The page over the conversation. The menu alone is not one: the learner has not gone anywhere yet. */
 	const page = layer === 'menu' ? undefined : layer;
+	/** Something newer than Home's lines and keys: a page over it, or words just sent from it. A room still opening is
+	 * called off, so it never takes the learner out of the conversation they started meanwhile (Astra, PR 724). */
+	const awayFromHome = Boolean(page) || (startOverDisabled && Boolean(session?.hasConversation()));
 	const { stillWanted } = useStillWanted(page);
 	// Browser Back closes the open sheet or dialog instead of leaving Socratink.
 	useBackSteps(layer ? 1 : 0, closeDialog);
+	/** Every way into another conversation. Words left in Home's composer wait for the next Home: under the blank Home
+	 * they were typed on, nothing leads back to them (Astra, PR 632 and PR 724). A chat's own words stay with that chat. */
+	const goTo = (conversationId: string) => {
+		if (!session) return false;
+		if (!session.hasConversation() && !session.showsRoom()) {
+			keepHomeDraft(session.user.userId, document.querySelector<HTMLTextAreaElement>('#message')?.value ?? '');
+		}
+		return session.switchConversation(conversationId);
+	};
 	/** Back to a room's open conversation. On a one-room map (a goal from the learner's page) the one already on screen
 	 * only needs the page over it closed: a switch would reload it and reset the learner's other tabs. */
 	const goBackTo = (conversationId: string, roomsOnMap: number) => {
 		if (!session) return false;
-		if (roomsOnMap !== 1 || conversationId !== session.conversationId) return session.switchConversation(conversationId);
+		if (roomsOnMap !== 1 || conversationId !== session.conversationId) return goTo(conversationId);
 		closeDialog();
 		return true;
 	};
@@ -238,7 +252,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		if (!started || !wanted()) return false;
 		if (started.resume) return goBackTo(started.resume, view.rooms.length);
 		seedRoomPractice(next, view, room, now, started.opening);
-		return session.switchConversation(next);
+		return goTo(next);
 	};
 	/** Home's line: a check from memory on a room ready to check, in a new conversation, as the map page starts one. */
 	const checkRoom = async (room: HomeRoom, wanted: () => boolean) => {
@@ -247,7 +261,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		try { await linkSkillMap(next, room.mapId, room.id); } catch { return false; }
 		if (!wanted()) return false;
 		seedDueCheck(next, room);
-		return session.switchConversation(next);
+		return goTo(next);
 	};
 	/** Home's Continue: work on the map's next room, as the map page's Practice starts it. The conversation the
 	 * learner left open in that room comes back; with none, a new one starts. */
@@ -258,13 +272,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		if (!started || !wanted()) return false;
 		if (started.resume) return goBackTo(started.resume, listing.rooms);
 		seedNextRoom(next, listing, listing.next, started.opening);
-		return session.switchConversation(next);
-	};
-	/** Home's way back to a page goal left unfinished. Words in Home's composer wait for the next Home, as `begin` leaves them. */
-	const backToGoal = (id: string) => {
-		if (!session) return false;
-		keepHomeDraft(session.user.userId, document.querySelector<HTMLTextAreaElement>('#message')?.value ?? '');
-		return session.switchConversation(id);
+		return goTo(next);
 	};
 	const openListedMap = (id: string) => {
 		setListedMap({ id });
@@ -283,8 +291,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		} catch { return false; }
 		if (!wanted()) return false;
 		markRoomStart(next, { roomTitle: room.title, canDo: room.canDo, ...(said ? { said } : said === '' ? { skipped: true } : {}) });
-		keepHomeDraft(session.user.userId, document.querySelector<HTMLTextAreaElement>('#message')?.value ?? '');
-		return session.switchConversation(next);
+		return goTo(next);
 	};
 	/** The library has one way in, Home's shelf, so placement is always offered (map consolidation PR 6,
 	 * 2026-12-11). A new, empty conversation shows Home, on `topicId`'s map when given; the one the learner leaves
@@ -292,7 +299,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const toLibrary = (topicId?: string) => {
 		if (!session) return false;
 		openHomeLibrary(topicId);
-		return session.switchConversation(namespacedConversationId(session.user.userId, randomId()));
+		return goTo(namespacedConversationId(session.user.userId, randomId()));
 	};
 	const restoreFocus = () => menuTrigger.current?.focus();
 	/** New topic and the logo both leave this conversation for a new, empty one: Home. The conversation stays in
@@ -401,10 +408,10 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					<RoomCheck.Provider value={roomCheck}>
 					<PageRoom.Provider value={Boolean(railMap && loneRoom(railMap.view))}>
 					<ConversationLayout {...content}
-						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} owned={ownsAll ? undefined : owned} userId={session.user.userId} onBegin={begin} away={Boolean(page)}
+						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} owned={ownsAll ? undefined : owned} userId={session.user.userId} onBegin={begin} away={awayFromHome}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
-							next={myMaps.length > 0 || openGoal ? <HomeNext away={Boolean(page)} maps={myMaps} open={openGoal} onOpenGoal={backToGoal} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} /> : undefined}
-							maps={myMaps.length > 0 ? { ready: readyToCheck(myMaps).length, onOpen: () => openDialog('maps') } : undefined} /> : undefined} />
+							next={myMaps.length > 0 || openGoal ? <HomeNext away={awayFromHome} maps={myMaps} open={openGoal} onOpenGoal={goTo} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} /> : undefined}
+							maps={myMaps.length > 0 ? { ready: readyToCheck(myMaps).length, onOpen: (link) => { shelfLink.current = link; openDialog('maps'); } } : undefined} /> : undefined} />
 					</PageRoom.Provider>
 					</RoomCheck.Provider>
 				</OpenSkillMap.Provider>
@@ -446,7 +453,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					}}
 					navigationError={navigationError ? conversationSwitchGuidance : undefined}
 					onSelect={(id) => {
-						if (!session.switchConversation(id)) setNavigationError(true);
+						if (!goTo(id)) setNavigationError(true);
 					}}
 					onClose={closeDialog}
 					onCloseFocus={() => {
@@ -496,7 +503,10 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					open={layer === 'maps'}
 					onLibrary={toLibrary}
 					onClose={closeDialog}
-					onCloseFocus={() => { if (layer !== 'map') restoreFocus(); }}
+					onCloseFocus={() => {
+						if (layer !== 'map') (shelfLink.current ?? menuTrigger.current)?.focus();
+						shelfLink.current = null;
+					}}
 					onSelect={(id, offeredRoomId) => {
 						setListedMap({ id, offeredRoomId });
 						setLayer('map');

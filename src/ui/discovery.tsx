@@ -40,7 +40,7 @@ type DiscoveryProps = {
 	/** The next step of a learner who has work (home-next.tsx): one line under the writing box. */
 	next?: ReactNode;
 	/** The way to Your maps, on the shelf's head, for a learner who has maps. */
-	maps?: { ready: number; onOpen: () => void };
+	maps?: { ready: number; onOpen: (link: HTMLElement) => void };
 	/** Another page (History, Your maps, Settings) is open over Home. */
 	away?: boolean;
 };
@@ -513,7 +513,7 @@ function Begin({ library, owned, next, maps, onOpen }: { library: LibraryEntry[]
 					<section className="begin-shelf" aria-labelledby="begin-shelf-title">
 						<div className="begin-shelf-head">
 							<h2 id="begin-shelf-title">From the library</h2>
-							{maps && <Button variant="ghost" className="discovery-quiet begin-maps" type="button" onClick={maps.onOpen}>
+							{maps && <Button variant="ghost" className="discovery-quiet begin-maps" type="button" onClick={(event) => maps.onOpen(event.currentTarget)}>
 								Your maps{maps.ready > 1 && ` · ${maps.ready} ready`}
 							</Button>}
 						</div>

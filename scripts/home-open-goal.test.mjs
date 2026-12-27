@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { appConfig } from '../src/config/app.config.ts';
 import { expect, openApp, userId } from './home-browser.mjs';
 
 // Failure case: a learner left a goal from their page before its written question, went Home, and found no sign of the
 // lesson: a guest saw the first-time screen. Real browser, scripted routes; Home's words are held in home-next.test.mjs.
 const open = { id: `${userId}:goal`, goal: 'Explain why water moves toward the side with more dissolved in it', at: '2026-12-12T09:00:00.000Z' };
 const due = { id: `${userId}:map`, title: 'Recursion', cleared: 0, rooms: 1, lastActiveAt: '2026-12-13T09:00:00.000Z',
-	due: [{ id: 'a', title: 'Base case', at: '2026-12-10T09:00:00.000Z' }], shape: { rooms: [{ id: 'a', state: 'open', goal: true, due: true }], doors: [] } };
+	due: [{ id: 'base-case', title: 'Base case', at: '2026-12-10T09:00:00.000Z' }], shape: { rooms: [{ id: 'base-case', state: 'open', goal: true, due: true }], doors: [] } };
 const next = (page) => page.getByRole('region', { name: 'Your next step' });
 const goalLine = (page) => next(page).getByRole('button', { name: `Continue: ${open.goal}` });
 const begin = (page) => page.getByRole('heading', { name: 'What would you like to understand?' });
@@ -46,20 +47,70 @@ for (const [where, maps] of [['alone', []], ['under a due check', [due]]]) {
 	});
 }
 
-test('the latest press wins: a goal opened while the check above it is still opening stays open', async (t) => {
-	const { page } = await openApp(t, { open, maps: [due] });
-	let letGo;
+/** Holds the check's room link until the test lets it go; `letGo(true)` fails it. Home stays mounted meanwhile. */
+async function holdLink(page) {
+	const held = [];
 	await page.route('**/map/link', async (route) => {
-		await new Promise((resolve) => { letGo = resolve; });
-		return route.fallback().catch(() => {});
+		const fail = await new Promise((resolve) => { held.push(resolve); });
+		return fail ? route.abort() : route.fallback();
 	});
 	await next(page).getByRole('button', { name: /^Ready to check/ }).click();
-	await expect.poll(() => Boolean(letGo)).toBe(true);
-	await goalLine(page).click();
-	await expect(page.getByText('What do you think happens?')).toBeVisible();
-	letGo();
-	await page.waitForTimeout(300);
-	await expect(page.getByText('What do you think happens?')).toBeVisible();
+	await expect.poll(() => held.length).toBe(1);
+	return async (fail) => {
+		const ended = page.waitForEvent(fail ? 'requestfailed' : 'requestfinished', (request) => request.url().endsWith('/map/link'));
+		held[0](fail);
+		await ended;
+		await page.waitForTimeout(300);
+	};
+}
+
+// Failure case (Astra, PR 724): the learner pressed the check on a slow line, then sent a question from Home. The late room
+// took them out of the chat they had just begun.
+for (const fails of [false, true]) {
+	test(`words sent from Home while a check is still opening keep the learner in their chat when the room ${fails ? 'fails' : 'answers'} late`, async (t) => {
+		const { page, posts } = await openApp(t, { maps: [due] });
+		const letGo = await holdLink(page);
+		await page.locator('#message').fill('Why do tides happen?');
+		await page.getByRole('button', { name: 'Send message', exact: true }).click();
+		await expect(begin(page)).toBeHidden();
+		const chat = () => page.evaluate((key) => localStorage.getItem(key), appConfig.chatConversationStorageKey);
+		const before = await chat();
+		await letGo(fails);
+		assert.equal(await chat(), before);
+		await expect(page.getByText('Why do tides happen?')).toBeVisible();
+		await expect(page.getByRole('region', { name: /^Room: / })).toHaveCount(0);
+		assert.deepEqual(posts.filter((post) => post.body.body).map((post) => post.body.body), ['Why do tides happen?']);
+	});
+}
+
+// Failure case (Astra, PR 724): words typed on Home were gone after a trip to a room from its line.
+test('words typed on Home wait for the next Home when a room is opened from its line', async (t) => {
+	const { page } = await openApp(t, { maps: [due] });
+	const words = 'A long question I was half way through';
+	await page.locator('#message').fill(words);
+	await next(page).getByRole('button', { name: /^Ready to check/ }).click();
+	await expect(page.getByRole('region', { name: /^Room: / })).toBeVisible();
+	await expect(page.locator('#message')).not.toHaveValue(words);
+	await page.getByRole('button', { name: 'Home', exact: true }).click();
+	await expect(next(page)).toBeVisible();
+	await expect(page.locator('#message')).toHaveValue(words);
+});
+
+test('a room name with no spaces breaks over lines and never makes Home scroll sideways', async (t) => {
+	const title = 'Pneumonoultramicroscopicsilicovolcanoconiosis';
+	const { page } = await openApp(t, { maps: [{ ...due, due: [{ ...due.due[0], title }] }], viewport: { width: 320, height: 640 } });
+	await expect(next(page).getByRole('button', { name: `Ready to check: ${title}` })).toBeVisible();
+	assert.ok(await page.locator('.conversation-layout').evaluate((layout) => layout.scrollWidth <= layout.clientWidth));
+});
+
+test('closing Your maps gives focus back to the link on the shelf that opened it', async (t) => {
+	const { page } = await openApp(t, { maps: [due] });
+	const link = page.getByRole('button', { name: 'Your maps' });
+	await link.focus();
+	await page.keyboard.press('Enter');
+	await expect(page.locator('#maps-page')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(link).toBeFocused();
 });
 
 test('a returning guest with no unfinished goal still gets Begin, and the page says which conversation is on screen', async (t) => {

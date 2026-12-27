@@ -27,6 +27,7 @@
 	font: inherit;
 	font-size: calc(var(--text-base) * var(--type-scale, 1));
 	line-height: var(--leading-snug);
+	overflow-wrap: anywhere;
 	text-wrap: balance;
 	cursor: pointer;
 	touch-action: manipulation;

@@ -23,7 +23,7 @@ export function HomeNext({ maps, open, onOpenGoal, now, onCheck, onContinue, awa
 	onCheck: (room: HomeRoom, wanted: () => boolean) => Promise<boolean>;
 	/** Starts work on the map's next room in a new conversation, while it is still `wanted`. False when it did not start. */
 	onContinue: (map: MapListing, wanted: () => boolean) => Promise<boolean>;
-	/** Another page is open over Home: a room still opening is called off, and its line is ready again. */
+	/** Another page is open over Home, or words were just sent from it: a room still opening is called off, and its line is ready again. */
 	away?: boolean;
 }) {
 	const [opening, setOpening] = useState<'room' | 'goal'>();
