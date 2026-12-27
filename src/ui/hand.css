@@ -12,7 +12,7 @@
 }
 
 .conversation-empty.discovery-on #message {
-	/* With its lines, a whole number of pixels: the shut drawer's bar (discovery-cards.css) stands on this height. */
+	/* With its lines, a whole number of pixels. */
 	padding-top: var(--space-3);
 	font-family: "Caveat Hand", var(--font-sans);
 	/* One shape for each letter, as the pen has (hand-goal.tsx), so a goal's lines break in the same places in ink. */

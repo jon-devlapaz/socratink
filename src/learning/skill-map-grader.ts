@@ -321,11 +321,17 @@ export async function draftMap(complete: Complete, exchanges: readonly Exchange[
 		const parsed = parseGrade(reply);
 		if (parsed && typeof parsed === 'object' && (parsed as { skip?: unknown }).skip === true) return { ok: true, skipped: true, attempts: attempt };
 		const { placements, ...input } = (parsed && typeof parsed === 'object' ? parsed : {}) as { placements?: unknown };
-		const drawn = drawMap(parsed ? input : parsed, previous);
+		const drawn = drawMap(parsed ? suggestedOnly(input) : parsed, previous);
 		if (drawn.ok) return { ok: true, map: drawn.value, placements: validPlacements(placements, drawn.value, exchanges.length), attempts: attempt };
 		problems = parsed ? drawn.problems : [notJson];
 	}
 	return { ok: false, problems, attempts: 2 };
+}
+
+/** A drafted door is the model's guess, with no source and no reviewer, so it suggests an order and never shuts a room.
+ * Only a door a person reviewed (curated-maps/*.json) can be hard. */
+function suggestedOnly(input: { doors?: unknown }) {
+	return Array.isArray(input.doors) ? { ...input, doors: input.doors.map((door: object) => ({ ...door, kind: 'soft' })) } : input;
 }
 
 function validPlacements(placements: unknown, map: SkillMap, turns: number): Placement[] {

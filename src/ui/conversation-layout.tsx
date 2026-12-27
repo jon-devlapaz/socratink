@@ -8,7 +8,6 @@ import { Bookmark } from 'lucide-react';
 
 import type { TranscriptContent } from './chat-surface.tsx';
 import { HandGoal } from './hand-goal.tsx';
-import { HomeDrawer } from './home-drawer.tsx';
 import { GoalNext, Tray, TrayChip, TrayMore, TrayKey } from './tray.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
 
@@ -84,7 +83,6 @@ export function ConversationLayout({ history, active, questionActive, room, disc
 
 			<footer className="dock">
 				<div className="composer-shell">
-					{discovery && <HomeDrawer />}
 					<p id="storage-notice" role="status" />
 					<p id="guest-turns-notice" role="status" />
 					<p id="composer-over" role="status" hidden />

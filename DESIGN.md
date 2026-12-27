@@ -252,7 +252,7 @@ tablet layout.
 These follow Material 3's [canonical layouts](https://m3.material.io/foundations/layout/canonical-layouts/overview)
 and Apple's [layout guidance](https://developer.apple.com/design/human-interface-guidelines/layout):
 
-- **The library is a feed.** One card at a time on a phone, a row of them as the page widens.
+- **The library is a shelf.** Its books stand in one row that scrolls sideways, and all of them fit once the page is wide enough.
 - **A conversation has a supporting pane.** The map is a strip above it on phone and tablet, and a rail
   beside it on a desktop. The reading line never stretches to fill the screen.
 - **Your maps is a list and its detail.** The list opens a map over it, one pane at every width.

@@ -68,8 +68,8 @@ export type MapView = {
 type LastAnswer = { roomId: string; submissionId: string };
 
 /** The standing answers in the order they were given. `standingChecks` keeps a map's chats in the order they were opened,
- * so a late answer in a chat opened earlier sits before older ones there. Whatever shows "the latest answer" reads this;
- * credit and the schedule keep the standing order. */
+ * so a late answer in a chat opened earlier sits before older ones there. Whatever shows "the latest answer" reads this,
+ * and room credit follows the same clock (deriveMap); the schedule keeps the standing order. */
 function answersByTime(checks: readonly Check[]): Check[] {
 	return standingChecks(checks).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
@@ -236,19 +236,18 @@ export const stepWords = (step: ClearStep, fromPage?: true): string => fromPage 
 function earnedLine(room: RoomView): string | undefined {
 	if (!room.fromPage || room.helped || room.marks?.at(-1) !== 'own') return undefined;
 	if (room.state === 'cleared') return 'Right on your own. This room is cleared.';
-	const left = room.toClear && 'steps' in room.toClear ? room.toClear.answersLeft : undefined;
+	const left = room.toClear?.answersLeft;
 	if (!left) return undefined;
 	return `Right on your own. ${left === 1 ? '1 more check like this clears' : `${left} more checks like this clear`} this room.`;
 }
 
-/** The line under a room's steps to clear: what is left once every step is met, or the goal's final check.
+/** The line under a room's steps to clear: what is left once every step is met, and the rooms that must clear first.
  * A restore after a miss can take fewer answers, so more than one reads "up to". */
 export function toClearLine(toClear: ToClear): string {
-	if ('finals' in toClear) {
-		return toClear.finals.right === 0 ? `Clears on a final check: one right answer for each of the ${toClear.finals.of} rooms.`
-			: `Final check: ${toClear.finals.right} of ${toClear.finals.of} rooms right.`;
+	if (toClear.waitsOnDoors) {
+		if (toClear.answersLeft) return `Needs ${toClear.answersLeft === 1 ? '1 more right answer' : `up to ${toClear.answersLeft} more right answers`} on your own, and the rooms before it cleared.`;
+		return toClear.steps.every((each) => each.done) ? 'Clears once the rooms before it are cleared.' : 'Needs the rooms before it cleared too.';
 	}
-	if (toClear.waitsOnDoors) return 'Clears once the rooms before it are cleared.';
 	if (toClear.answersLeft === 1) return '1 more right answer on your own clears it.';
 	if (toClear.answersLeft) return `Up to ${toClear.answersLeft} more right answers on your own clear it.`;
 	return 'Answers with help do not count.';
@@ -524,7 +523,7 @@ export function otherMaps(maps: readonly MapListing[], openId: string | undefine
  * of yet. An archived copy of a library map is not offered again: Restore brings it back with its answers. */
 export function myMapsParts<Entry extends { id: string }>(maps: readonly MapListing[], library: readonly Entry[]) {
 	const copied = new Set(maps.flatMap((map) => map.library ? [map.library] : []));
-	return { active: maps.filter((map) => !map.archived), archived: maps.filter((map) => map.archived),
+	return { copied, active: maps.filter((map) => !map.archived), archived: maps.filter((map) => map.archived),
 		addable: library.filter((entry) => !copied.has(entry.id)) };
 }
 

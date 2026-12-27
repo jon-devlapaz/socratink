@@ -10,7 +10,7 @@ type ListState = { kind: 'loading' | 'error' } | { kind: 'loaded'; maps: MapList
  * Escape closes the list and keeps the page open. */
 export function MapSwitcher({ title, openId, onSwitch, onMaps, onLibrary, children }: { title: string; openId?: string;
 	onSwitch: (id: string) => void; onMaps: () => void;
-	/** Home's question cards; none while the library is off. */
+	/** Home's library maps; none while the library is off. */
 	onLibrary?: () => void;
 	/** The head's other controls, which sit beside the title and above the list. */
 	children: ReactNode }) {

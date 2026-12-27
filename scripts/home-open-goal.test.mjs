@@ -11,8 +11,8 @@ const begin = (page) => page.getByRole('heading', { name: 'What would you like t
 
 test('one tap on Home goes back to the chat of a goal left unfinished, and sends nothing', async (t) => {
 	const { page, posts } = await openApp(t, { guest: true, open });
-	await expect(page.getByRole('heading', { name: 'Pick up where you left off' })).toBeVisible();
-	await expect(begin(page)).toHaveCount(0);
+	await expect(page.getByRole('heading', { level: 1, name: 'Pick up where you left off' })).toBeVisible();
+	await expect(page.getByRole('heading', { level: 2, name: 'What would you like to understand?' })).toBeVisible();
 	const [request] = await Promise.all([page.waitForRequest((each) => each.url().includes(encodeURIComponent(open.id))),
 		page.locator('.home-desk-card').getByRole('button', { name: 'Continue' }).click()]);
 	assert.equal(request.method(), 'GET');
