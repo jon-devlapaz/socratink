@@ -66,18 +66,33 @@ export function asksForAnswer(learnerText: string): boolean {
 	return answerRequest.test(ownWords(learnerText));
 }
 
-const refused = /\b(?:do(?:n['’]?t| not)|(?<!\bwhy )not|never|no need to)\s+(?:(?:want|need|like)\s+(?:you\s+)?to\s+|please\s+|ever\s+|just\s+|even\s+)*$/i;
+/** A no that is not about knowing, feeling or managing something: "don't", "I'd rather you didn't", "without". */
+const no = String.raw`(?<!\bwhy )\b(?:(?:do|did|wo|would|should)n['’]?t|(?:do|did|will|would|should) not|not|never|no need|without|avoid)\b(?!\s+(?:know|get|understand|remember|see|care|mind|have|think|sure|make|work|working|help|helping|you)\b)`;
+/** The no comes before the request in one clause, or stands alone before a comma ("don't, please, tell me the answer"). */
+const refusedBefore = new RegExp(`${no}(?:[^,;:]*|\\s*,.*)$`, 'i');
+/** The learner takes the request back: "Actually, don't.", "no, not yet", "never mind", "just a hint". */
+const takenBack = new RegExp(`${no}(?=\\s*(?:[.,!;]|$))|\\bnot (?:yet|now)\\b|\\bnever ?mind\\b|\\b(?:just|only) (?:a|one) (?:small |little )?(?:hint|clue)\\b|\\b(?:do(?:n['’]?t| not)) do (?:that|it)\\b`, 'im');
+const refusedReveal = new RegExp(`${no}(?:\\s+\\S+){0,4}?\\s+(?:tell(?:ing)?|giv(?:e|ing)|show(?:ing)?|reveal(?:ing)?|say(?:ing)?|shar(?:e|ing))\\b[^.;!?\\n]*\\b(?:answer|solution)\\b|${no}(?:\\s+\\S+){0,2}?\\s+spoil|\\bno (?:full )?answers?\\b`, 'i');
 
-/** True when the learner's words let the answer show without a See it card: they ask for it at least once, and not only to
- * say no, as in "don't give me the answer". Which written question comes next still goes by `asksForAnswer`. */
+/** True when the learner's words let the answer show without a See it card: their last request for it is a yes, and they do not
+ * take it back after. Words that say both, or that code cannot tell, keep the card: one more press is cheaper than an answer
+ * they did not want. Which written question comes next still goes by `asksForAnswer`. */
 export function allowsAnswer(learnerText: string): boolean {
 	const own = ownWords(learnerText);
-	return [...own.matchAll(new RegExp(answerRequest, 'gim'))].some(({ index }) => !refused.test(own.slice(0, index)));
+	const last = [...own.matchAll(new RegExp(answerRequest, 'gim'))].at(-1);
+	if (!last) return false;
+	const sentence = own.slice(0, last.index).split(/[.;!?\n]/u).at(-1)!;
+	return !refusedBefore.test(sentence) && !takenBack.test(own.slice(last.index + last[0].length));
+}
+
+/** True when the learner's words say no to the answer. Their no wins over a tutor that marks its reveal as asked for. */
+export function refusesAnswer(learnerText: string): boolean {
+	const own = ownWords(learnerText);
+	return answerRequest.test(own) ? !allowsAnswer(learnerText) : refusedReveal.test(own);
 }
 
 function ownWords(learnerText: string): string {
 	if (learnerText.startsWith(questionnaireAnswerPrefix) || learnerText.startsWith(steeringPrefix)) return '';
-	const own = learnerText.replace(/^(```|~~~)[^\n]*\n[\s\S]*?(?:^\1[^\n]*$|(?![\s\S]))/gm, '')
+	return learnerText.replace(/^(```|~~~)[^\n]*\n[\s\S]*?(?:^\1[^\n]*$|(?![\s\S]))/gm, '')
 		.split('\n').filter((line) => !line.trimStart().startsWith('>')).join('\n');
-	return own;
 }

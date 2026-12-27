@@ -19,20 +19,24 @@ export function readCardDraft(card: Written): string {
 	return '';
 }
 
-/** The words of a last try whose reply failed, or '' when there are none or the learner erased them here. */
+type Kept = { words?: unknown; sent?: unknown; erased?: unknown };
+const read = (card: Written): Kept | undefined => {
+	try { return JSON.parse(readBrowserStorage(key(card)).value ?? 'null') as Kept | null ?? undefined; } catch { return undefined; }
+};
+
+/** The words of a last try whose reply failed, or '' when there are none or the learner erased them here: from the message this
+ * page knew had failed, or from the words this browser sent, when a tab erased them before it heard that the reply failed. */
 export function unsentWords(card: Written): string {
-	try {
-		const kept = JSON.parse(readBrowserStorage(key(card)).value ?? 'null') as { erased?: unknown } | null;
-		if (kept?.erased === card.last) return '';
-	} catch {}
-	return card.unsent ?? '';
+	const kept = read(card);
+	return !card.unsent || (kept?.erased !== undefined && (kept.erased === card.last || kept.sent === card.unsent)) ? '' : card.unsent;
 }
 
-/** False when the browser would not keep it, so the page never says it did. No words is no draft, but words the learner
- * erased after a failed reply are still in the stored conversation, so this browser keeps which message they were. */
-export function writeCardDraft(card: Written, words: string): boolean {
-	if (!words && card.unsent) return writeBrowserStorage(key(card), JSON.stringify({ erased: card.last }));
-	if (words) return writeBrowserStorage(key(card), JSON.stringify({ question: card.question, words, turns: card.turns.length }));
+/** False when the browser would not keep it, so the page never says it did. No words is no draft, but words that were sent
+ * and then erased can come back from the stored conversation, so this browser keeps that they were erased. */
+export function writeCardDraft(card: Written, words: string, sent = read(card)?.sent): boolean {
+	const more = sent === undefined ? {} : { sent };
+	if (words) return writeBrowserStorage(key(card), JSON.stringify({ question: card.question, words, turns: card.turns.length, ...more }));
+	if (card.unsent || sent !== undefined) return writeBrowserStorage(key(card), JSON.stringify({ erased: card.last, ...more }));
 	removeBrowserStorage(key(card));
 	return true;
 }

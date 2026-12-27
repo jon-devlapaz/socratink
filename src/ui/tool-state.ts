@@ -32,6 +32,12 @@ export function visibleCardTools(
 	return calls.filter((call) => isQuestionnaireTool(call.name) && call.state !== 'failed' && !options.questionnaire);
 }
 
+/** Whether a question card failed, so a reply with nothing else in it owes the learner this line. */
+export const failedQuestionText = 'Socratink could not show its question. Send your message again.';
+export function questionFailed(calls: readonly DisplayedToolCall[]): boolean {
+	return calls.some((call) => isQuestionnaireTool(call.name) && call.state === 'failed');
+}
+
 export function applyToolStreamEvent(
 	calls: DisplayedToolCall[],
 	event: WireEvent,

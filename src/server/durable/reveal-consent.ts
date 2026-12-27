@@ -2,7 +2,7 @@ import type { Context } from '@earendil-works/chord/context';
 import type { ContextEdit, Conversation, Cursor } from '@earendil-works/pi-durable';
 import { formatQuestionnaireAnswers, parseQuestionnaireDefinition, questionnaireFromPresentQuestion, type QuestionnaireDefinition } from '../../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../../reveal.ts';
-import { allowsAnswer, revealCue } from '../../learning/mark-reveal.ts';
+import { allowsAnswer, refusesAnswer, revealCue } from '../../learning/mark-reveal.ts';
 import type { Step } from '../../learning/step.ts';
 import { inputKind, type ProductMessage, type Snapshot } from './contract.ts';
 
@@ -73,7 +73,7 @@ export async function rejectedTryOnceMoreEdits(root: Conversation, previous: Sna
 	return edits;
 }
 
-function protectedReveal(message: ProductMessage, permission: boolean): RevealDefinition | undefined {
+function protectedReveal(message: ProductMessage, permission: boolean, refused: boolean): RevealDefinition | undefined {
 	// The learner chose See it or asked for the answer in words, so no card stands between
 	// them and the next reveal, even when the tutor renames its target.
 	if (permission) return undefined;
@@ -81,7 +81,7 @@ function protectedReveal(message: ProductMessage, permission: boolean): RevealDe
 		...(message.data?.reveal ?? []),
 		...(message.tools ?? []).filter((tool) => tool.name === revealToolName && !tool.isError).map((tool) => tool.input),
 	].map(parseRevealDefinition);
-	return reveals.find((reveal) => reveal && !reveal.requested && (reveal.kind === 'full_answer' || reveal.kind === 'worked_example'));
+	return reveals.find((reveal) => reveal && (refused || !reveal.requested) && (reveal.kind === 'full_answer' || reveal.kind === 'worked_example'));
 }
 
 function consentCard(reveal: RevealDefinition): QuestionnaireDefinition {
@@ -97,6 +97,7 @@ function consentCard(reveal: RevealDefinition): QuestionnaireDefinition {
 export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlySet<string>): Snapshot {
 	let pending: RevealDefinition | undefined;
 	let permission = false;
+	let refused = false;
 	const completed = new Set(snapshot.submissions.filter((s) => s.outcome === 'completed').map((s) => s.id));
 	const attempts = new Map(snapshot.submissions.filter((s) => s.tryOnceMore).map((s) => [s.id, tryOnceMoreRule(s.step)]));
 	const failed = new Set<string>();
@@ -105,6 +106,7 @@ export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlyS
 			const card = pending ? consentCard(pending) : undefined;
 			permission = (card !== undefined && message.text === formatQuestionnaireAnswers(card, [{ name: 'item', values: ['see-it'] }]))
 				|| allowsAnswer(message.text);
+			refused = refusesAnswer(message.text);
 			pending = undefined;
 			return [message];
 		}
@@ -117,7 +119,7 @@ export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlyS
 			return [];
 		}
 		if (!consentRequired.has(message.submissionId)) return [message];
-		const reveal = protectedReveal(message, permission);
+		const reveal = protectedReveal(message, permission, refused);
 		if (reveal) {
 			if (completed.has(message.submissionId)) {
 				pending = reveal;

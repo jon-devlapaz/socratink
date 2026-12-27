@@ -7,6 +7,7 @@ import {
 	visibleCardTools,
 	visibleToolOutput,
 } from '../src/ui/tool-state.ts';
+import { ChatRequestCoordinator } from '../src/ui/client/conversation.ts';
 import { visibleTurnsFromHistory } from '../src/ui/chat-turns.ts';
 
 test('projects dynamic-tool parts into name, state, and output', () => {
@@ -156,6 +157,21 @@ for (const outcome of ['completed', 'failed', 'aborted', undefined]) test(`a rep
 	assert.doesNotMatch(JSON.stringify(turns), /empty list|present_question/);
 	// A finished reply with nothing in it would leave the learner's words unanswered, so it says what happened.
 	assert.equal(turns[1]?.text, outcome === 'completed' ? 'Socratink could not show its question. Send your message again.' : undefined);
+});
+
+test('a reply that is only a failed question card says so live, in the words a reload shows', async () => {
+	const conversation = {
+		async send() { return { submissionId: 'sub-1' }; },
+		async read(_admission, { onEvent }) {
+			onEvent({ type: 'tool-input', toolCallId: 'q', toolName: 'present_question', input: {} });
+			onEvent({ type: 'tool-output-error', toolCallId: 'q', errorText: 'Received arguments' });
+			return { text: '', data: {}, submissionId: 'sub-1' };
+		},
+		async abort() { throw new Error('should not abort'); },
+	};
+	const coordinator = new ChatRequestCoordinator(conversation);
+	const state = await coordinator.start('hello');
+	assert.equal(state.detail, 'Socratink could not show its question. Send your message again.');
 });
 
 test('a tool with no output has nothing to show', () => {

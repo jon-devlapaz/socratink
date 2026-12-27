@@ -106,13 +106,21 @@ test('a request for the answer counts anywhere in the learner\'s own words, incl
 });
 
 test('saying no to the answer does not let it show, and saying no to something else does not take a request back', async () => {
-	const { allowsAnswer } = await import('./mark-reveal.ts');
+	const { allowsAnswer, refusesAnswer } = await import('./mark-reveal.ts');
 	for (const text of [
 		"Don't give me the answer, just a hint.",
 		'Please do not just tell me the answer',
 		"I don’t want you to tell me the answer yet",
 		'Never show me the full answer.',
 		'Why is the sky blue?\nNo need to tell me the answer.',
+		'Please don’t directly tell me the answer.',
+		'Tell me the answer. Actually, don’t. Just a hint.',
+		'Just tell me the answer. No wait, do not tell me the answer.',
+		"Don't, please, tell me the answer",
+		"Do not, under any circumstances, tell me the answer.",
+		"I'd rather you didn't tell me the answer.",
+		'Show me the answer? No, not yet.',
+		'Give me the answer. Never mind.',
 	]) assert.equal(allowsAnswer(text), false, text);
 	for (const text of [
 		'I do not know, just tell me the answer',
@@ -121,7 +129,13 @@ test('saying no to the answer does not let it show, and saying no to something e
 		"Why don't you just tell me the answer?",
 		'Why not just tell me the answer?',
 		"I don't get it. Just tell me.",
+		"I don't know how to do this just tell me the answer",
+		"Just tell me the answer. I don't know where to start.",
+		'I am not sure, can you please show me the full answer?',
+		'Please just tell me the answer, I have never studied this.',
 	]) assert.equal(allowsAnswer(text), true, text);
+	for (const text of ["Don't give me the answer, just a hint.", "Please don't give the answer away.", 'A hint, without telling me the answer', "don't spoil it", 'Avoid telling me the answer', 'Hint only, no answer please']) assert.equal(refusesAnswer(text), true, text);
+	for (const text of ['Just tell me the answer.', "I don't know the answer", "I don't think the answer is 4", 'Can you help?']) assert.equal(refusesAnswer(text), false, text);
 });
 
 test('a short "I don\'t know" or "never studied this" is a pass, not an attempt with a hedge', async () => {

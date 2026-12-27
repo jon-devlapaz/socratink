@@ -7,7 +7,6 @@ import {
 	cardReasoningLead,
 	questionnaireAnswerPrefix,
 	questionnaireFromParts,
-	isQuestionnaireTool,
 	sameQuestion,
 	type CardAnswer,
 	type CardHelpAction,
@@ -18,7 +17,7 @@ import {
 } from '../questionnaire.ts';
 import { steeringPrefix } from '../config/chat-message.ts';
 import { formatSteeringMessage, steeringSaidText } from './steering.ts';
-import { toolsFromParts, visibleCardTools, type DisplayedToolCall } from './tool-state.ts';
+import { failedQuestionText, questionFailed, toolsFromParts, visibleCardTools, type DisplayedToolCall } from './tool-state.ts';
 
 export type ChatMessageRole = 'You' | 'Assistant' | 'Error';
 type LearnerTurnKind = 'chat' | 'questionnaire-reply' | 'steering' | 'hint-request';
@@ -264,8 +263,8 @@ export function visibleTurnsFromHistory(
 		});
 		if (!turn) {
 			// The tutor's question failed and it wrote nothing: without a line, a finished reply would leave the learner's words unanswered.
-			if (finished.has(message.submissionId ?? '') && tools.some((call) => isQuestionnaireTool(call.name) && call.state === 'failed')) {
-				visible.push({ role: 'Assistant', text: 'Socratink could not show its question. Send your message again.' });
+			if (finished.has(message.submissionId ?? '') && questionFailed(tools)) {
+				visible.push({ role: 'Assistant', text: failedQuestionText });
 			}
 			continue;
 		}

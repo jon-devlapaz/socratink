@@ -14,7 +14,7 @@ import { guestCardGrace, guestTurnLimit } from '../../config/guest-turns.ts';
 import { learnerMessageLengthError } from '../../config/chat-message.ts';
 import { questionnaireAnswerPrefix, type CardAnswer, type CardHelpAction } from '../../questionnaire.ts';
 import { assistantTurnHasVisibleContent } from '../assistant-text.ts';
-import { applyToolStreamEvent, type DisplayedToolCall } from '../tool-state.ts';
+import { applyToolStreamEvent, failedQuestionText, questionFailed, type DisplayedToolCall } from '../tool-state.ts';
 import {
 	conversationBelongsToUser,
 	namespacedConversationId,
@@ -499,7 +499,7 @@ export class ChatRequestCoordinator {
 			return this.terminalState(
 				pending,
 				'failed',
-				'Socratink finished without a reply. Send a shorter message or try again.',
+				questionFailed(this.streamTools) ? failedQuestionText : 'Socratink finished without a reply. Send a shorter message or try again.',
 			);
 		}
 		this.state = { kind: 'completed', text: pending.text, reply };

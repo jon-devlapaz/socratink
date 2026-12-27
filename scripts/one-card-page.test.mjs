@@ -44,7 +44,7 @@ async function desk(t, cards) {
 		await page.locator('.one-card, .one-card-stack').waitFor();
 		return page;
 	};
-	return { api, open };
+	return { api, context, open };
 }
 const field = (page) => page.locator('#one-card-words');
 const press = (page, name) => page.getByRole('button', { name }).click();
@@ -242,6 +242,59 @@ test('a slow answer to one learner never shows after another signs in', async (t
 	await page.waitForTimeout(200);
 	assert.equal(await page.getByText('Card 02').count(), 0);
 	assert.equal(await page.getByRole('link', { name: /My cards/ }).count(), 0, 'the earlier learner’s cards stay away');
+});
+
+test('a page still loading for one learner starts again for the next', async (t) => {
+	const { api, context, open } = await desk(t, [card(1, first, answered('My private answer.')), card(2, second)]);
+	let arrive;
+	const asked = new Promise((resolve) => { api.hold = () => { resolve(); return new Promise((done) => { arrive = done; }); }; });
+	const opening = open();
+	await asked;
+	api.hold = undefined;
+	api.learner = 'someone-else';
+	api.cards = [{ ...card(1, first), id: 'someone-else:one-card-1' }];
+	const [tab] = context.pages();
+	await tab.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await opening;
+	arrive();
+	await tab.waitForTimeout(300);
+	assert.equal(await tab.getByText('Card 02').count(), 0);
+	assert.equal(await tab.getByRole('link', { name: /My cards/ }).count(), 0);
+});
+
+test('words on their way are gone from the screen once another learner is signed in', async (t) => {
+	const { api, open } = await desk(t, [card(1, first)]);
+	const page = await open();
+	await field(page).fill('My private words.');
+	let arrive;
+	api.onSend = () => new Promise((resolve) => { arrive = resolve; });
+	await press(page, 'Send');
+	await page.getByText('Sending').waitFor();
+	api.learner = 'someone-else';
+	api.cards = [{ ...card(1, first), id: 'someone-else:one-card-1' }];
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await page.getByText('My private words.').waitFor({ state: 'detached' });
+	arrive({ error: { type: 'forbidden', message: 'No.' } });
+	await page.waitForTimeout(200);
+	assert.ok(!(await page.locator('body').textContent()).includes('private'));
+	assert.equal(await field(page).inputValue(), '');
+});
+
+test('words erased in a tab that has not heard the reply failed stay erased', async (t) => {
+	const { api, open } = await desk(t, [card(1, first)]);
+	const [one, two] = [await open(), await open()];
+	await field(one).fill('I take this back.');
+	await two.waitForFunction(() => document.querySelector('#one-card-words')?.value === 'I take this back.');
+	api.onSend = () => { api.cards = [card(1, first, { last: '1', failed: true, unsent: 'I take this back.' })]; };
+	await press(one, 'Send');
+	await one.getByText('Sending').waitFor({ state: 'detached' });
+	await field(two).fill('');
+	for (const page of [two, one]) {
+		await page.reload();
+		assert.equal(await field(page).inputValue(), '');
+	}
+	api.cards = [card(1, first, { last: '2', failed: true, unsent: 'A later try.' })];
+	assert.equal(await field(await open()).inputValue(), 'A later try.');
 });
 
 test('words erased after a failed reply stay erased, and a later failure still gives its words back', async (t) => {

@@ -10,7 +10,7 @@ import { readCardDraft, unsentWords, watchCardDraft, writeCardDraft } from './cl
 import { needsSignIn, notTheirs, openCard, readCards, replySettled, sendToCard } from './client/one-card.ts';
 import { requireElement } from './dom.ts';
 import { inkMarks, inkSegments } from './ink-marks.ts';
-import { readOrCreateSession } from './session.ts';
+import { readOrCreateSession, readSession } from './session.ts';
 import { watchSystemAppearance } from './theme.ts';
 import { offerTutorPick } from './tutor-pick.ts';
 import './card.css';
@@ -46,11 +46,14 @@ function Visit({ onGone }: { onGone: () => void }) {
 	const [kept, setKept] = useState<string>();
 	const [place, setPlace] = useState(() => location.hash);
 	const following = useRef<string>(undefined);
+	/** The learner this visit began for, known before their cards are. */
+	const learner = useRef<string>(undefined);
 
 	const start = useCallback(async () => {
 		setNotice(undefined);
 		const session = await readOrCreateSession();
 		if (!session) return setNotice({ text: offline, retry: true });
+		learner.current = session.userId;
 		offerTutorPick(session.tutorModels);
 		try {
 			const stored = await readCards(session.userId);
@@ -97,6 +100,19 @@ function Visit({ onGone }: { onGone: () => void }) {
 		else if (now?.failed) setNotice({ text: now.unsent === undefined ? 'The reply could not finish. Write your answer again, or say you don’t know yet.' : 'The reply could not finish. Your words are still here. Send them again.' });
 	}, [refresh]);
 	useEffect(() => { if (replying && !notice?.retry) void follow(replying); }, [replying, notice, follow]);
+
+	// Back from another app or tab: someone else may be signed in, whatever this page is waiting for.
+	useEffect(() => {
+		const seen = async () => {
+			const from = learner.current;
+			if (document.visibilityState !== 'visible' || !from) return;
+			const held = await readSession();
+			if (held !== undefined && held?.userId !== from) onGone();
+		};
+		document.addEventListener('visibilitychange', seen);
+		addEventListener('focus', seen);
+		return () => { document.removeEventListener('visibilitychange', seen); removeEventListener('focus', seen); };
+	}, [onGone]);
 
 	// Back from another app or tab: the card may have moved on.
 	useEffect(() => {
@@ -264,7 +280,11 @@ function Card({ card, name, notice, sending, settled, onSend, onKeep }: { card: 
 	});
 	const tooLong = learnerMessageLengthError(words);
 	const ready = writing && words.trim() !== '' && !tooLong;
-	const submit = () => { if (ready) onSend?.(words, words); };
+	const submit = () => {
+		if (!ready) return;
+		writeCardDraft(card, words, words);
+		onSend?.(words, words);
+	};
 	const choice = card.state === 'choosing' && !waiting ? card.choice : undefined;
 	const press = (value: string) => choice && onSend?.(formatQuestionnaireAnswers(choice, [{ name: choice.items[0]!.name, values: [value] }]));
 	const lost = card.state === 'finished' && !waiting ? words : '';
