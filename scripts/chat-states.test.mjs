@@ -13,6 +13,8 @@ for (const key of Object.getOwnPropertyNames(window)) {
 	if (/^(?:Event|CustomEvent|localStorage|sessionStorage)$/.test(key) || (/^[A-Z]/.test(key) && !(key in globalThis))) Object.defineProperty(globalThis, key, { configurable: true, value: window[key] });
 }
 for (const key of ['getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) globalThis[key] = window[key].bind(window);
+// Every load here is this tab coming back, which is when unsent words come back too (chat-draft.ts).
+window.sessionStorage.setItem('socratink-tab-left', '1');
 let reduceMotion = true;
 window.matchMedia = () => ({ matches: reduceMotion, addEventListener() {}, removeEventListener() {} });
 globalThis.matchMedia = window.matchMedia;
@@ -51,7 +53,8 @@ const card = { kind: 'question', submitLabel: 'Submit', items: [{ name: 'pull', 
 	choices: [{ value: 'moon', label: 'The Moon' }, { value: 'wind', label: 'The wind' }], input: { label: 'Your reason' } }] };
 const asked = () => ({ messages: [said('user', 's1', 'Why do tides happen?'), said('assistant', 's1', '', card)], settlements: [{ submissionId: 's1', outcome: 'completed' }] });
 
-/** A server that keeps one conversation. `settle` ends the open reply; `refuse` answers the next sends with that status. */
+/** A server that keeps one conversation. `settle` ends the open reply; `refuse` answers the next sends with that status;
+ * `silent` takes a send and never says so. */
 function conversationServer(chat = { messages: [], settlements: [] }) {
 	const streams = new Set();
 	const sent = [];
@@ -74,6 +77,7 @@ function conversationServer(chat = { messages: [], settlements: [] }) {
 		const { body } = JSON.parse(options.body);
 		sent.push(body);
 		chat.messages.push(said('user', `s${sent.length + 1}`, body));
+		if (fake.silent) return new Promise(() => {});
 		return Response.json({ submissionId: `s${sent.length + 1}` });
 	};
 	return fake;
@@ -83,11 +87,13 @@ function conversationServer(chat = { messages: [], settlements: [] }) {
 async function open(t, kind = 'guest') {
 	localStorage.setItem(appConfig.chatConversationStorageKey, 'learner:chat');
 	const root = createRoot($('#root'));
-	t.after(async () => { await act(async () => root.unmount()); localStorage.clear(); sessionStorage.clear(); });
+	const leave = () => act(async () => root.unmount());
+	t.after(async () => { await leave(); localStorage.clear(); sessionStorage.clear(); });
 	const startChat = async (onStartOverDisabledChange, onTranscriptChange) =>
 		({ ...mountChatSurface({ userId: 'learner', aliases: [], onStartOverDisabledChange, onTranscriptChange }), user: { userId: 'learner', aliases: [], kind } });
 	await act(async () => root.render(createElement(ChatPage, { startChat })));
 	await until(() => !$('#menu-trigger').disabled, 'the page starts');
+	return leave;
 }
 
 /** Answers the card on the screen with a choice and a reason, and waits for the send. */
@@ -159,6 +165,21 @@ test('a message that was refused is still there to send', async (t) => {
 	await press('.request-action');
 	await until(() => fake.sent.length, 'Send again sends it');
 	assert.deepEqual(fake.sent, ['Why do tides happen?']);
+});
+
+test('a message the server took just before a reload is not back in the box to send twice', async (t) => {
+	const fake = conversationServer();
+	fake.silent = true;
+	const leave = await open(t);
+	await until(() => !$('#message').disabled, 'the composer opens');
+	await write('#message', 'Why do tides happen?');
+	await sendKeys('#message');
+	await until(() => fake.sent.length, 'the message is on its way');
+	await leave();
+	fake.settle('completed', 'The Moon pulls the ocean.');
+	await open(t);
+	await until(() => /The Moon pulls the ocean\./.test(turn()) && !$('#message').disabled, 'the reply shows');
+	assert.equal($('#message').value, '');
 });
 
 test('a reload while a reply is on its way waits for it, and shows it once', async (t) => {

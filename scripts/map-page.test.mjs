@@ -748,6 +748,8 @@ test('Tab past a sheet\'s last control brings its first into view, and Shift+Tab
 		await controls.last().focus();
 		await page.keyboard.press('Tab');
 		await expect.poll(focused, { message: `${dialog}: Tab past the last control loops to the first, in view` }).toEqual({ control: first, inView: true });
+		// Back at the top, or the last control is in view before the key is pressed.
+		await page.locator(dialog).evaluate((sheet) => { for (const part of [sheet, ...sheet.querySelectorAll('*')]) part.scrollTop = 0; });
 		await page.keyboard.press('Shift+Tab');
 		await expect.poll(focused, { message: `${dialog}: Shift+Tab past the first control loops to the last, in view` }).toEqual({ control: last, inView: true });
 	}

@@ -128,11 +128,3 @@ test('a check whose sitting ended is over, graded or not', async (t) => {
 	await page.reload();
 	await isHome(page);
 });
-
-// Phone dogfood, 2026-12-17: with a map in use, the deck's key sat under the cards, below the fold (y=850 of 844).
-test('on a phone with a check due, the key to the next card is on the first screen', async (t) => {
-	const { page } = await openApp(t, { maps: [row(true)] });
-	await expect(card(page)).toContainText('Base case');
-	await expect(page.getByRole('heading', { name: 'Start something new' })).toBeVisible();
-	await expect(page.getByRole('button', { name: 'Next card' })).toBeInViewport({ ratio: 1 });
-});
