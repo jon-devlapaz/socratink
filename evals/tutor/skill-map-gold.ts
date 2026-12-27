@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import * as v from 'valibot';
 import { draftMap, drafterVersion, graderVersion, type Complete } from '../../src/learning/skill-map-grader.ts';
+import type { Step } from '../../src/learning/step.ts';
 import { deriveMap, drawMap, issueText, recordCheck, type Check, type SkillMap } from '../../src/learning/skill-map.ts';
 import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../../src/questionnaire.ts';
 import { revealDataName, RevealSchema, type RevealDefinition } from '../../src/reveal.ts';
@@ -70,7 +71,9 @@ const FileSchema = v.strictObject({
 	turns: v.pipe(v.array(v.variant('role', [
 		v.strictObject({ role: v.literal('learner'), phase: v.picklist(['diagnostic', 'practice']), text: said,
 			/** When this turn came from elsewhere than the file's source, such as a gap filled by hand. */
-			source: v.optional(Source), gold: GoldSchema }),
+			source: v.optional(Source),
+			/** The step the app stores on the message (step.ts), so a room's written question is graded on its key as it is in the app. */
+			step: v.optional(v.custom<Step>((step) => typeof step === 'object' && step !== null && 'kind' in step)), gold: GoldSchema }),
 		v.strictObject({ role: v.literal('tutor'), text: said, card: v.optional(v.unknown()), reveal: v.optional(RevealSchema) }),
 	])), v.minLength(2)),
 });
@@ -164,7 +167,7 @@ function snapshotThrough(conversation: GoldConversation, ordinal: number): Snaps
 		if (turn.role === 'learner') {
 			if (submissions.length > ordinal) break;
 			const id = String(submissions.length + 1);
-			submissions.push({ id, text: turn.text, outcome: 'completed' });
+			submissions.push({ id, text: turn.text, outcome: 'completed', ...(turn.step ? { step: turn.step } : {}) });
 			messages.push({ role: 'user', submissionId: id, text: turn.text });
 			continue;
 		}
