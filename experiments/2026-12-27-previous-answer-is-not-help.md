@@ -1,6 +1,6 @@
 # Previous answer is not help
 
-Date: 2026-12-27 | Owner: "/catch-up" thread, for Jon | Status: planned
+Date: 2026-12-27 | Owner: "/catch-up" thread, for Jon | Status: dropped
 
 ## Question
 When the grader can read the learner's previous right answer, does it stop calling a reply that only says that answer back "help", and still call new help "help"?
@@ -53,10 +53,12 @@ Astra's audit found that the candidate also shows an earlier answer that was its
 In the app a grade waits for the one before it only after a long reply. After a short reply a very fast answer can still be graded without the earlier answer, and then says "with help" as it does today. This test grades in order, so it will show the fix a little better than the app does.
 
 ## Result
-Fill after the run.
-- Workflow run ids:
-- Prompt hash:
-- Target: base x/n, candidate x/n
-- Guards:
-- Judgments read:
-- Decision and one-line reason:
+- Workflow run id: 52081368790
+- Prompt: base `grade-2026-12-11`, candidate `grade-2026-12-27`. No failed calls.
+- Target, right answers given alone but called helped: base 18 of 21, candidate 3 of 21. Passes. All 3 left are `gold-room-tokens-01`.
+- Guards, new help called help: base 21 of 21, candidate 15 of 21. Fails (at least 18, at most 2 fewer). With only the judgments that the stricter reading counts: 15 of 18 against 18 of 18 on the base for the same turns, so it fails that way too.
+- Half-right answers called correct: 0 of 6 on both sides. Passes.
+- Six older conversations: "false credit" 0 and 0, "hint not counted" 1 and 1. Passes. `gold-feedback-02#6` lost one of 3 judgments, which the majority hides.
+- Judgments read: every target and guard judgment, by its raw `aided` and `result`, and the four older help items.
+- The misses: all 6 are replies that word new help as the learner's own ("So what you are saying is that ... a made-up name costs several pieces", "You picked the number that is about the whole group, not one about how the filter behaves"). The replies that announced an addition were caught 6 of 6.
+- Decision: DROPPED. It fixes most of the false "with help" labels, but it would give full credit after some real help. The conversations stay in the gold set, and the change is not merged.

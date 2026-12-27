@@ -4,7 +4,6 @@ import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { questionnaireAnswerPrefix } from '../../src/questionnaire.ts';
 import { fenced, isNonAnswer } from '../../src/learning/skill-map-grader.ts';
 import { baselineFile, callBound, compareGold, draftGold, goldLabels, gradeGold, loadGold, parseGold, paced, reportLabels, retryOnce, type GoldConversation } from './skill-map-gold.ts';
 
@@ -61,32 +60,6 @@ test('a gold file with a bad label is refused, naming the turn', async () => {
 	assert.match(broken((copy) => { copy.turns[6].gold.result = 'maybe'; }).join('\n'), /turns\.6\.gold/u);
 	assert.match(broken((copy) => { copy.turns.splice(1, 1); }).join('\n'), /turns alternate/u);
 	assert.match(broken((copy) => { copy.id = 'gold-other-01'; }).join('\n'), /file name must be gold-other-01\.json/u);
-});
-
-test('the grader reads the answer before when that was graded right, so it can tell its words said back from new help', async () => {
-	// Failure case: friend check 2026-12-27, 9 of 13 rooms. The third right answer given alone was stored with help, because the
-	// reply before it said the second answer back and the grader never saw that answer.
-	const room = conversations.filter(({ id }) => id === 'gold-room-tokens-01');
-	const promptsAfter = async (result: string) => {
-		const prompts: string[] = [];
-		await gradeGold(async (prompt) => { prompts.push(prompt); return JSON.stringify({ roomId: 'tokens', kind: 'explain', unprompted: true, aided: false, result }); }, room, 1);
-		return prompts;
-	};
-	const [first, second] = await promptsAfter('correct');
-	assert.doesNotMatch(first!, /answer to an earlier question/u, 'nothing comes before the first answer');
-	assert.match(second!, /Learner's answer to an earlier question, already graded right\. [^\n]*\n"""\nIt splits it into pieces it knows/u);
-	assert.match(second!, /any word can be built from pieces|a limited set of pieces can spell any word/u, 'graded on the written key, as in the app');
-	for (const prompt of await promptsAfter('partial')) assert.doesNotMatch(prompt, /answer to an earlier question/u, 'what a reply adds after a half-right answer stays help');
-});
-
-test('a picked card choice is never shown to the grader as an idea the learner stated', async () => {
-	const prompts: string[] = [];
-	const cards = conversations.filter((conversation) => conversation.turns.some((turn) => turn.role === 'learner' && turn.text.startsWith(questionnaireAnswerPrefix)));
-	assert.ok(cards.length);
-	await gradeGold(async (prompt) => { prompts.push(prompt);
-		return JSON.stringify({ roomId: cards.find(({ map }) => prompt.includes(map.rooms[0]!.id))!.map.rooms[0]!.id, kind: 'explain', unprompted: true, aided: false, reasoned: true, result: 'correct' }); }, cards, 1);
-	assert.ok(prompts.some((prompt) => prompt.includes(questionnaireAnswerPrefix)), 'the picks are graded');
-	for (const prompt of prompts) assert.ok(!new RegExp(`answer to an earlier question[^\\n]*\\n"""\\n${questionnaireAnswerPrefix}`, 'u').test(prompt));
 });
 
 test('a judge that echoes the gold labels scores every item right', async () => {
