@@ -105,6 +105,26 @@ describe('a map read that fails while a written question is open', () => {
 		assert.equal((await submissions())[1].step.open.question, step.question);
 	}));
 
+	// Failure case: the first read of a typed topic's first message was only slow (a cold database). The message was refused,
+	// and its read went on and saved the topic's map. Sent again, as the page asks, it found that map and got no step, and
+	// neither did any message after it: the chat ran on the library map with no written question, and the answer after a hint
+	// was stored as the learner's own work.
+	it('a typed topic refused on a slow read opens its room when it is sent again', () => chat(async ({ store, send, refused, submissions }) => {
+		const topic = 'I want to learn recursion.';
+		await refused('linkedRoom', () => delay(2_200), topic);
+		while (!(await store.latestMap(id, [owner]))) await delay(20);
+		assert.equal((await send(topic)).status, 202);
+		await send(hintRequestText);
+		await send(answers[0]);
+		const sent = await submissions();
+		assert.deepEqual(sent.map(({ step }) => step?.kind), ['curated-start', 'room-help', 'room-next']);
+		assert.deepEqual((await store.mapChecks(id, [owner])).map(({ submissionId, item, seenHelp }) => [submissionId, item, seenHelp]),
+			[[sent[2].id, 0, true]], 'only the answer is graded: on the room\'s first question, as an answer after help');
+		// Named again later in a chat that has begun, the topic is an answer like any other: only a first message is asked for a start.
+		await send(topic);
+		assert.equal((await submissions()).at(-1).step?.kind, 'room-next');
+	}));
+
 	it('the same on the explain question of the learner\'s own page goal', () => goalChat(async ({ send, refused, submissions }) => {
 		await send('Because the salt pulls it.');
 		assert.equal((await submissions()).at(-1).step?.kind, 'room-ask');
@@ -130,6 +150,30 @@ describe('a map read that fails while no written question is open', () => {
 			assert.equal((await send('It pushes back later.')).status, 202);
 		}));
 	}
+
+	// Failure case: the room's written questions ran out, and the page says that replies here are not graded. The chat alone
+	// says so, with no read. Yet with the learner lookup down the next message was stored with no step, so it was graded,
+	// and the map counted it as one more answer of the learner's own.
+	for (const [name, how] of Object.entries(failures)) {
+		it(`learner ${name} after the room ended: the chat goes on, and the message is still not graded`, () => room(async ({ send, sendWhile, submissions, record }) => {
+			for (const text of [...answers, 'A folder with no folders inside it.']) await send(text);
+			assert.equal(await sendWhile('learner', how, 'A leaf has no children, so the walk stops there.'), 202);
+			assert.equal((await submissions()).at(-1).outcome, 'completed');
+			assert.equal((await send('And it gives back its own value.')).status, 202);
+			assert.deepEqual((await record()).map(([, , graded]) => graded), [[0], [1], [2], [], []], 'only the answers to the room\'s three questions are graded');
+			assert.deepEqual((await submissions()).map(({ step }) => step?.kind), ['room-start', 'room-next', 'room-next', 'room-over', 'room-over']);
+		}));
+	}
+
+	it('the same in a chat that a typed topic opened, after its first room ended', () => chat(async ({ store, send, sendWhile, submissions }) => {
+		for (const text of ['I want to learn recursion.', ...answers, 'A folder with no folders inside it.']) await send(text);
+		assert.equal(await sendWhile('learner', failures.rejects, 'A leaf has no children, so the walk stops there.'), 202);
+		const sent = await submissions();
+		assert.deepEqual(sent.map(({ step, outcome }) => [step?.kind, outcome]),
+			[['curated-start', 'completed'], ['room-next', 'completed'], ['room-next', 'completed'], ['room-next', 'completed'], ['room-over', 'completed']]);
+		assert.deepEqual((await store.mapChecks(id, [owner])).map(({ submissionId }) => submissionId), sent.slice(1, 4).map((entry) => entry.id),
+			'only the answers to the room\'s three questions are graded');
+	}));
 });
 
 const said = (role, submissionId, ...parts) => ({ id: `${role}-${submissionId}`, role, display: 'visible', submissionId, parts });

@@ -124,7 +124,7 @@ function pageKeys(line: string | undefined, goals: readonly string[]): string[] 
 
 /** Every reply the learner could read in a room of a library map or of their own page that answered no written question
  * is help for that room's next checks, in a fresh chat too: a hint or another move that left the question open
- * (room-help), talk after the room ended (room-over, or no step when the send could not read the
+ * (room-help), talk after the room ended (room-over; in older chats also no step, stored when the send could not read the
  * map), any reply in a practice visit or in any other visit to a page room, the feedback on its stored first answer included, any reply in a chat that opened on a later check, any reply in the chat of a page
  * goal (for other chats on the same goal words or on a sentence of the same page line), a line found for it or not. A reply
  * that Cancel stopped or that failed after it showed words counts the same. The engine calls this when a reply first
@@ -153,8 +153,9 @@ async function roomTalk(options: TalkOptions) {
 	const linked = home !== conversationId;
 	const practice = linked && await store.linkMode(conversationId, [owner]) === 'practice';
 	const kind = submission.step?.kind;
-	// A learner lookup that failed on the send leaves the message with no room step (or a re-check), so the messages before
-	// it say whether the room had ended.
+	// Older chats hold a message with no room step (or a re-check) where the learner lookup failed on its send, and a press
+	// on a card under a later check's reply has no step either, so the messages before it say whether the room had ended.
+	// The engine now stores room-over when that lookup fails (engine.ts submit).
 	const ended = kind === 'room-over' || ((kind === undefined || kind === 'recheck')
 		&& roomOver({ ...snapshot, submissions: snapshot.submissions.slice(0, index) }) !== undefined);
 	const talk = practice || kind === 'room-help' || ended;
