@@ -451,6 +451,17 @@ describe('deriveMap: room states', () => {
 		assert.equal(missed.here, 'recursive-step', 'where the learner is stays with the chat opened last');
 	});
 
+	// Astra's recheck of PR 719: the miss kept its place, but its later grading time made an answer an hour after it read as days apart.
+	it('a grade corrected days later gives no later-day credit to an answer given the same day', () => {
+		const at = (day, hour = 0) => ({ at: new Date(Date.UTC(2026, 10, day, hour)).toISOString() });
+		const inNewerChat = [1, 2, 3, 4].map((day) => check('base-case', 1000 + day, at(day)));
+		const midnight = check('base-case', 1005, { result: 'partial', ...at(5) });
+		const anHourLater = check('base-case', 1, at(5, 1));
+		const corrected = { ...midnight, callId: 'call-corrected', result: 'wrong', ...at(7) };
+		const state = room(deriveMap(map(), [...inNewerChat, midnight, anHourLater, corrected], []), 'base-case');
+		assert.deepEqual([state.level, state.cleared], [3, false]);
+	});
+
 	it('a room cleared while open stays cleared when a re-draw adds a door to it', () => {
 		const checks = [...independent('base-case', 1), ...independent('call-stack', 4)];
 		const second = drawMap({ ...input, reason: 'Found a prerequisite',

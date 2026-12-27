@@ -280,10 +280,10 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		here = check.roomId;
 	}
 	// Credit follows the clock: a chat opened earlier keeps its lower turns, so by turn a miss there today would come before
-	// last week's answers in a newer chat. Which help reached an answer still goes by turn. A correction keeps its answer's place.
-	const given = new Map<string, number>();
-	for (const check of checks) if (!given.has(answerKey(check))) given.set(answerKey(check), Date.parse(check.at));
-	for (const check of [...effective].sort((a, b) => given.get(answerKey(a))! - given.get(answerKey(b))!)) {
+	// last week's answers in a newer chat. Which help reached an answer still goes by turn. A correction keeps its answer's time.
+	const given = new Map<string, string>();
+	for (const check of checks) if (!given.has(answerKey(check))) given.set(answerKey(check), check.at);
+	for (const check of [...effective].sort((a, b) => Date.parse(given.get(answerKey(a))!) - Date.parse(given.get(answerKey(b))!))) {
 		const room = progress.get(check.roomId)!;
 		const helped = helpedFor('roomCredit', check);
 		if (helped) {
@@ -294,7 +294,7 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 		const unhelped = check.kind !== 'placement' && !reachedByHelp(help, effective, check);
 		const counts = unhelped && ownWords(check);
 		if (counts) room.lastChecked = check.at;
-		step(room, check, counts, unhelped);
+		step(room, { ...check, at: given.get(answerKey(check))! }, counts, unhelped);
 		if (!isCleared(room, map)) room.earnedClear = false;
 		else if (!check.early) room.earnedClear = true;
 		// A room answered early clears when the rooms before it do. From then on a miss elsewhere does not take that back.
