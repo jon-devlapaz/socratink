@@ -18,9 +18,24 @@
 		"src/ui/tray.tsx": 1,
 		"src/ui/turn-view.tsx": 1
 	},
+	"clipped-mark": {
+		"src/ui/styles.css": 1
+	},
 	"eval-sleeps": {
 		"evals/tutor/remote.ts": 1,
 		"evals/tutor/run.test.ts": 1
+	},
+	"fault-on-tutor": {
+		"src/ui/room-lab-page.ts": 1
+	},
+	"field-hides-lines": {
+		"src/ui/card.css": 1,
+		"src/ui/questionnaire.css": 1,
+		"src/ui/tray.css": 1
+	},
+	"field-zooms": {
+		"src/ui/card.css": 1,
+		"src/ui/feedback.css": 2
 	},
 	"help-left-out": {
 		"src/learning/placement.ts": 1,
@@ -52,6 +67,12 @@
 		"src/ui/session.ts": 4,
 		"src/ui/skill-map.tsx": 1,
 		"src/ui/sound-cues.ts": 1
+	},
+	"home-bar-lost": {
+		"src/ui/begin.css": 1,
+		"src/ui/intro.css": 1,
+		"src/ui/not-found.css": 1,
+		"src/ui/settings.css": 1
 	},
 	"impatient-test": {
 		"scripts/storage-navigation-failure.test.mjs": 1
@@ -89,9 +110,42 @@
 		"api/runtime-monitor.ts": 1,
 		"src/server/durable/engine.ts": 1
 	},
+	"motion-not-reduced": {
+		"src/ui/discovery-cards.css": 1,
+		"src/ui/hand.css": 1,
+		"src/ui/home-desk.css": 1,
+		"src/ui/settings.css": 1,
+		"src/ui/skill-map.css": 1,
+		"src/ui/tray.css": 1
+	},
+	"mouse-only-words": {
+		"src/ui/menu.css": 1
+	},
+	"moves-when-calm": {
+		"src/ui/buttons.css": 1,
+		"src/ui/skill-map.css": 1,
+		"src/ui/tray.css": 1
+	},
+	"name-nobody-hears": {
+		"src/ui/journal.tsx": 1
+	},
+	"old-build-tested": {
+		"scripts/postgres-smoke.mjs": 1
+	},
+	"only-tests-use-it": {
+		"src/inference/operator.ts": 1,
+		"src/learning/gauntlet.ts": 1,
+		"src/learning/skill-map-view.ts": 2,
+		"src/server/chat-access.ts": 1,
+		"src/server/trace-store.ts": 1,
+		"src/ui/skill-map-layout.ts": 1
+	},
 	"open-quote-in-prompt": {
 		"src/learning/placement.ts": 1,
 		"src/learning/skill-map-grader.ts": 1
+	},
+	"opens-what": {
+		"src/ui/discovery.tsx": 1
 	},
 	"phone-quote": {
 		"evals/tutor/checks.ts": 11,
@@ -99,9 +153,19 @@
 		"evals/tutor/tutorbench-scenarios.ts": 2,
 		"src/learning/mark-reveal.ts": 4
 	},
+	"press-shows-nothing": {
+		"src/ui/buttons.css": 1,
+		"src/ui/chat-gate.css": 1,
+		"src/ui/discovery.css": 1,
+		"src/ui/menu.css": 1,
+		"src/ui/skill-graph.css": 1
+	},
 	"press-with-no-answer": {
 		"src/ui/chat-surface.tsx": 1,
 		"src/ui/room-lab-page.ts": 1
+	},
+	"ragged-words": {
+		"src/ui/skill-map.css": 1
 	},
 	"raw-error-shown": {
 		"src/ui/client/conversation.ts": 1
@@ -118,11 +182,21 @@
 		"src/ui/room-lab-page.ts": 1,
 		"src/ui/skill-map.tsx": 2
 	},
+	"server-left-open": {
+		"scripts/gauntlet-voice.test.mjs": 1
+	},
+	"stock-button": {
+		"src/ui/settings.tsx": 1
+	},
 	"storage-can-throw": {
 		"src/ui/client/unsent-work.ts": 2
 	},
 	"test-reads-source": {
 		"scripts/sound-cues.test.mjs": 1
+	},
+	"time-in-own-words": {
+		"src/ui/card-page.tsx": 1,
+		"src/ui/room-lab-page.ts": 1
 	},
 	"track-too-wide": {
 		"src/ui/transcript.css": 1
@@ -132,5 +206,13 @@
 	},
 	"unseen-but-focusable": {
 		"src/ui/tray.css": 1
+	},
+	"wait-says-little": {
+		"src/ui/card-page.tsx": 1,
+		"src/ui/discovery.tsx": 1
+	},
+	"wait-that-says-nothing": {
+		"scripts/ask-before-reveal.test.mjs": 2,
+		"scripts/postgres-smoke.mjs": 1
 	}
 }

@@ -9,75 +9,16 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { parseSync } from 'vite';
-
-const CODE = /\.[cm]?[jt]sx?$/;
-const isTest = (file) => /\.test\.[cm]?[jt]sx?$/.test(file);
-const source = (file) => /^(?:src|api)\//.test(file) && CODE.test(file) && !/\.d\.ts$/.test(file) && !isTest(file);
-const ui = (file) => file.startsWith('src/ui/') && source(file);
-const server = (file) => source(file) && !ui(file);
-const tool = (file) => /^(?:scripts|evals|\.claude\/skills\/verify-socratink)\//.test(file) && CODE.test(file);
-const styles = (file) => /^src\/ui\/.*\.css$/.test(file);
-const page = (file) => /^src\/ui\/.*\.html$/.test(file);
-const workflow = (file) => /^\.github\/.*\.ya?ml$/.test(file);
-
-/** Calls `visit(node, parents)` on every syntax node. */
-function walk(node, visit, parents = []) {
-	if (Array.isArray(node)) { for (const each of node) walk(each, visit, parents); return; }
-	if (!node || typeof node !== 'object') return;
-	const inner = typeof node.type === 'string' ? [...parents, node] : parents;
-	if (inner !== parents) visit(node, parents);
-	for (const key in node) if (typeof node[key] === 'object') walk(node[key], visit, inner);
-}
-
-const isFunction = (node) => /^(?:ArrowFunctionExpression|FunctionExpression|FunctionDeclaration)$/.test(node?.type ?? '');
-const method = (node) => (node?.type === 'CallExpression' && node.callee.type === 'MemberExpression' ? node.callee.property.name : undefined);
-
-/** A value that says "nothing": undefined, null, false, '', [] or {}. */
-function nothing(node) {
-	if (!node) return true;
-	if (node.type === 'ParenthesizedExpression') return nothing(node.expression);
-	if (node.type === 'Identifier') return node.name === 'undefined';
-	if (node.type === 'Literal') return !node.regex && !node.value && node.value !== 0;
-	return (node.type === 'ArrayExpression' && !node.elements.length) || (node.type === 'ObjectExpression' && !node.properties.length);
-}
-const returnsNothing = (body) => (body.type === 'BlockStatement'
-	? body.body.every((line) => line.type === 'ReturnStatement' && nothing(line.argument)) : nothing(body));
-
-/** The function given to `.catch(f)` or as the second argument of `.then(ok, f)`. */
-function rejectionHandler(node) {
-	const handler = method(node) === 'catch' || (method(node) === 'then' && node.arguments.length === 2) ? node.arguments.at(-1) : undefined;
-	return isFunction(handler) ? handler : undefined;
-}
-/** Work whose failure is already the answer: a body that is not JSON, a stream or database that is closing anyway. */
-const CLOSING = /\.(?:json|cancel|end|close|stop)\(\)$|ROLLBACK|^delay\(/;
-
-/** A rule over the syntax of one file: `test(node, parents, text)` says which nodes break it. */
-const nodes = (test) => ({ text, program }) => {
-	const found = [];
-	walk(program(), (node, parents) => { if (test(node, parents, text)) found.push({ at: node.start, what: text.slice(node.start, node.end) }); });
-	return found;
-};
-const words = (pattern) => ({ text }) => [...text.matchAll(pattern)].map((match) => ({ at: match.index, what: match[0] }));
-
-const blank = (text, pattern) => text.replace(pattern, (part) => part.replace(/[^\n]/g, ' '));
-const plainCss = (text) => blank(text, /\/\*[\s\S]*?\*\//g);
-/** Innermost CSS rules: { selector, body, at }. */
-const cssRules = (text) => [...plainCss(text).matchAll(/([^{};]+)\{([^{}]*)\}/g)].map((match) => ({ selector: match[1].trim(), body: match[2], at: match.index }));
-const css = (test) => ({ text }) => cssRules(text).filter(test).map(({ selector, at }) => ({ at, what: selector }));
-const declarations = (pattern) => ({ text }) => words(pattern)({ text: plainCss(text) });
-
-/** Words a learner may read: a string, template or JSX text with a space in it. */
-const copy = (pattern) => nodes((node, parents) => {
-	const value = node.type === 'JSXText' || (node.type === 'Literal' && typeof node.value === 'string') ? node.value
-		: node.type === 'TemplateElement' ? node.value.cooked : undefined;
-	return Boolean(value) && /[a-z]’?[a-z]* [a-z]/i.test(value) && pattern.test(value) && !/^(?:Import|Export|TSLiteral)/.test(parents.at(-1)?.type);
-});
+import * as ci from './guards/ci.mjs';
+import * as code from './guards/code.mjs';
+import { CLOSING, CODE, blank, copy, css, declarations, isFunction, isTest, method, named, nodes, nothing, page, plainCss, rejectionHandler, returnsNothing, server, source, styles, tool, ui, walk, words, workflow } from './guards/helpers.mjs';
+import * as screens from './guards/screens.mjs';
 
 const INPUT = /^(?:button|a|input|textarea|select|summary|Button)$/;
 const LAYOUT = String.raw`(?:padding|margin)(?:-[\w-]+)?|(?:max-|min-)?(?:height|width)|top|right|bottom|left|inset(?:-[\w-]+)?|gap|grid-template[\w-]*|all`;
 
 /** `on` picks the files; `find({ file, text, program, files })` lists the breaks; `stops` is what a learner or Jon saw. */
-export const rules = {
+const plainRules = {
 	// ---- A failure that looks like "nothing there"
 	'hidden-failure': {
 		on: source,
@@ -408,7 +349,7 @@ function closing(text, open) {
 }
 
 /** Rules that need more than one file. `find(files)` gets a Map of path to text and lists { file, what }. */
-export const treeRules = {
+const plainTreeRules = {
 	'undefined-token': {
 		find: (files) => {
 			const made = new Set([...files].filter(([file]) => /^src\//.test(file))
@@ -498,6 +439,9 @@ export const treeRules = {
 	},
 };
 
+export const rules = { ...plainRules, ...screens.rules, ...code.rules, ...ci.rules };
+export const treeRules = { ...plainTreeRules, ...screens.treeRules, ...code.treeRules, ...ci.treeRules };
+
 /** Every break in a tree: { rule, file, line, what }. */
 export function findBreaks(files) {
 	const parsed = new Map();
@@ -528,7 +472,7 @@ export function newBreaks(breaks, known) {
 }
 
 export const guarded = (file) => /^(?:src|api|scripts|evals|\.github|\.claude\/skills\/verify-socratink)\/|^(?:vercel\.json|vite[\w.]*\.ts)$/.test(file)
-	&& /\.(?:[cm]?[jt]sx?|css|html|ya?ml|json)$/.test(file) && !/^scripts\/(?:check-guards|guards-known)\b/.test(file);
+	&& /\.(?:[cm]?[jt]sx?|css|html|ya?ml|json)$/.test(file) && !/^scripts\/(?:check-guards|guards-known|guards)\b/.test(file);
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
 	const files = new Map(execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '-z'], { encoding: 'utf8' })

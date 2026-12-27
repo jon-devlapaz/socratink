@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { countBreaks, findBreaks, newBreaks, rules, treeRules } from './check-guards.mjs';
+import * as ci from './guards/ci.mjs';
+import * as code from './guards/code.mjs';
+import * as screens from './guards/screens.mjs';
 
 const S = 'src/server/a.ts';
 const L = 'src/learning/a.ts';
@@ -13,6 +16,7 @@ const W = '.github/workflows/ci.yml';
 const vite = `'${'vi'}te'`;
 /** [file, the line that reached learners, the line that replaced it]. Both come from the fix, cut to what the rule reads. */
 const past = {
+	...screens.past, ...code.past, ...ci.past,
 	'hidden-failure': [
 		[S, 'const known = await Promise.race([read.catch(() => undefined), late]);', 'const known = await Promise.race([read.then((value) => ({ ok: true, value }), (error) => ({ ok: false, error })), late]);'],
 		[S, "if (!graded.ok) return { grade: 'failed' };", "if (!graded.ok) return { grade: 'failed', problems: graded.problems };"],
@@ -87,6 +91,7 @@ const past = {
 };
 /** The same for rules that read more than one file. */
 const pastTrees = {
+	...screens.pastTrees, ...code.pastTrees, ...ci.pastTrees,
 	'undefined-token': [{ [C]: '.card { background: var(--grain-blend); }' }, { [C]: ':root { --grain-blend: normal; } .card { background: var(--grain-blend); }' }],
 	'sheet-not-loaded': [{ [C]: '.a {}' }, { [C]: '.a {}', 'src/ui/main.ts': "import './a.css';" }],
 	'class-with-no-style': [{ [U]: 'const orb = <img className="living-ink-poster" />;' }, { [U]: 'const orb = <img className="living-ink-poster" />;', [C]: '.living-ink-poster { width: 100%; }' }],
