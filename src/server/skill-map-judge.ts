@@ -9,7 +9,7 @@ import { sentencesOf, wordsOf } from '../learning/page-goals.ts';
 import { goalMessage } from '../learning/page-room.ts';
 import { cleanPageLine, pageRoomId, pageRoomOf, recordCheck, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
-import { asksForAnswer } from '../learning/mark-reveal.ts';
+import { asksForAnswer, asksForHint } from '../learning/mark-reveal.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
 import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
@@ -351,10 +351,15 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// The due question is the one the screen showed, whatever a help reply said since. An answer after a help turn, or
 	// after a stopped reply that had already shown words, is never the learner's own work.
 	const dueHelped = due !== undefined && (helpTurns > 0 || partial);
+	// A chat with no open written question has no room-help step, so the learner's own words say that the reply before was a
+	// hint, also when the tutor did not mark it, and also past a bare "ok" (Astra's late read of PR 707).
+	const wantsHint = (earlier: Snapshot['submissions'][number]) => earlier.cardHelp?.kind === 'hint' || asksForHint(earlier.text);
+	const lastSaid = snapshot.submissions.slice(0, index).findLast((earlier) => wantsHint(earlier) || !isNonAnswer(earlier.text));
+	const hinted = lastSaid !== undefined && wantsHint(lastSaid) && Boolean(replyTo(lastSaid.id)?.text.trim());
 	const fromReply = !due && !(afterHelpOnly && openingAsked) && !stayedOpen && replied !== undefined;
 	let question = due ? { text: due.question, seenHelp: dueHelped }
 		: afterHelpOnly && openingAsked ? openingAsked
-		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sitting || lostOpeningHelped || sawHelp({ text: replied.text, revealed: marked, afterRight }) }
+		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sitting || lostOpeningHelped || hinted || sawHelp({ text: replied.text, revealed: marked, afterRight }) }
 		: openingAsked);
 	if (!question) return {};
 	// The first answer to a page room is always stored with help (PEDAGOGY.md rule 5), whatever turns came before it.
@@ -375,7 +380,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A message code knows is no answer (a hint press, "can you explain?") is never graded, so nothing is waited for. Nor is
 	// a first try in a page goal's chat.
 	let waitedMs: number | undefined;
-	if (fromReply && !sitting && !firstAnswer && !marked && !afterRight && previous?.outcome === 'completed' && previous.step?.kind !== 'room-help'
+	if (fromReply && !sitting && !firstAnswer && !marked && !hinted && !afterRight && previous?.outcome === 'completed' && previous.step?.kind !== 'room-help'
 		&& previous.step?.kind !== 'room-over' && !isNonAnswer(previous.text, { askedHint: previous.cardHelp?.kind === 'hint' })
 		&& confirmationDecides(replied!.text)) {
 		const started = Date.now();
@@ -389,6 +394,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		'socratink.help.statement_words': replied ? teachingWordsIn({ text: replied.text, afterRight }) : 0, 'socratink.help.after_right': afterRight,
 		...(sitting ? { 'socratink.help.page_sitting': true } : {}),
 		...(lostOpeningHelped ? { 'socratink.help.lost_opening': true } : {}),
+		...(hinted ? { 'socratink.help.hint_asked': true } : {}),
 		...(waitedMs === undefined ? {} : { 'socratink.help.waited_ms': waitedMs }) });
 	// A room of a library map grades an answer in that room. With no written key, the grader chose among every room of the
 	// map, and "You are here" follows this conversation's latest answer (dogfood swarm, 2026-12-17: it jumped to the goal

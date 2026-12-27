@@ -288,6 +288,29 @@ test('help that any failed or stopped opening had shown counts for the first wri
 	} finally { await store.close(); }
 });
 
+test('after a lost opening, the answer to a hint the learner asked for is stored with help, also when the tutor did not mark the hint', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	let chats = 0;
+	const seenHelp = async (...said) => {
+		const chat = `${owner}:hint-${chats += 1}`;
+		const start = await curatedStartStep(store, chat, 'I want to learn recursion.');
+		const turns = [{ text: 'I want to learn recursion.', step: start, outcome: 'failed' }, ...said.map(([text, reply]) => ({ text, reply, outcome: reply ? 'completed' : 'failed' })),
+			{ text: 'Check n == 0 or the calls never end.', reply: 'Yes.', outcome: 'completed' }];
+		const snapshot = { revision: 1, submissions: turns.map(({ text, step, outcome }, index) => ({ id: String(index + 1), text, step, outcome })),
+			messages: turns.flatMap(({ text, reply }, index) => [{ role: 'user', submissionId: String(index + 1), text },
+				...(reply ? [{ role: 'assistant', submissionId: String(index + 1), text: reply }] : [])]) };
+		assert.deepEqual(await judgeSubmission({ store, complete: async () => correct, conversationId: chat, snapshot, submissionId: String(turns.length) }), { grade: 'recorded' });
+		return (await store.mapChecks(chat, [owner]))[0].seenHelp;
+	};
+	const question = 'What stops the countdown?';
+	try {
+		assert.equal(await seenHelp(['Can I get a hint?', `Think about the smallest input. ${question}`]), true);
+		assert.equal(await seenHelp(['Can I get a hint?', 'Think about the smallest input.'], ['ok', question]), true, 'also past a bare ok');
+		assert.equal(await seenHelp(['Hello?', question]), false, 'no hint was asked for');
+		assert.equal(await seenHelp(['Can I get a hint?', ''], ['Hello?', question]), false, 'a hint that never came is no help');
+	} finally { await store.close(); }
+});
+
 test('only a start that no reply completed is given again, and one stored before it named its room and key is left as it was', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
 	try {
