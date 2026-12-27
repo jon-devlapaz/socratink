@@ -306,7 +306,7 @@ test('practice in a room from the learner\'s page warns about the check only whe
 	const { checkTimeWords } = await import('../src/learning/skill-map-view.ts');
 	const goal = 'Explain why a cell swells in fresh water';
 	const room = { roomTitle: goal, canDo: goal };
-	const library = { ...room, move: 'ask', question: `Write it from memory, in your own words: ${goal}.`, mode: 'practice' };
+	const library = { ...room, move: 'ask', question: `Give it your best try, in your own words: ${goal}.`, mode: 'practice' };
 	const hint = (opening, check) => new JSDOM(renderToStaticMarkup(createElement(RoomCheck.Provider, { value: check },
 		createElement(RoomOpening, { room, opening })))).window.document.querySelector('.room-opening-hint')?.textContent;
 	for (const opening of [{ ...library, page: true }, library]) {

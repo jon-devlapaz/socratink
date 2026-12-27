@@ -14,15 +14,20 @@ function sharedServerAndBrowser() {
 			cacheDir: new URL(`../.cache/start-over-vite-${process.pid}`, import.meta.url).pathname,
 			server: { host: '127.0.0.1', port: 0 },
 		});
-		await listenOnFreePort(server);
-		const browser = await chromium.launch({ headless: true });
-		return { server, browser, origin: `http://127.0.0.1:${server.httpServer.address().port}` };
+		// A launch that fails must close the server: left open, it kept the test file alive with no output until something killed it.
+		try {
+			await listenOnFreePort(server);
+			const browser = await chromium.launch({ headless: true });
+			return { server, browser, origin: `http://127.0.0.1:${server.httpServer.address().port}` };
+		} catch (error) { await server.close(); throw error; }
 	})();
 	return shared;
 }
 after(async () => {
 	if (!shared) return;
-	const { server, browser } = await shared;
+	const started = await shared.catch(() => undefined);
+	if (!started) return;
+	const { server, browser } = started;
 	await browser.close();
 	await server.close();
 });

@@ -106,7 +106,7 @@ describe('when no line can be verified the chat is a plain one', () => {
 		['the call never ends', 'timeout', { pick: never, ...slow }],
 		['the trace write never ends', 'timeout', { trace: { record: (event) => event.attributes['socratink.operation'] === 'goal_pick' ? never() : Promise.resolve() }, ...slow }],
 	]) it(name, () => sitting(fields, async ({ send, submissions, reply, logged, store }) => {
-		for (const [text, sent] of [[pageGoal, { page }], [first], [second], [explained]]) assert.equal((await reply(await send(text, sent))).text.includes('Write it from memory'), false, text);
+		for (const [text, sent] of [[pageGoal, { page }], [first], [second], [explained]]) assert.equal((await reply(await send(text, sent))).text.includes('Give it your best try'), false, text);
 		const sent = await submissions();
 		assert.deepEqual(lines(sent), Array(4).fill(['completed', undefined]));
 		assert.deepEqual(kinds(sent), Array(4).fill(undefined));

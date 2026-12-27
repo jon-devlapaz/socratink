@@ -5,11 +5,11 @@ import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { curatedAtHome, sittingChecks } from '../../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { cardOf, expectPracticeQuestionFirst, expectAsksWrittenQuestion, expectMapPointed, expectQuestionAnswered, expectNoGradeOnHelp, expectNoTakeBack, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
+import { cardOf, expectPracticeQuestionFirst, expectAsksWrittenQuestion, expectMapPointed, expectQuestionAnswered, expectNoGradeOnHelp, expectNoTakeBack, expectPracticeAsked, expectRoomOverStep, expectStaysInRoom, expectRightNumbersAccepted, expectRepairAsked, expectRoomDone, expectRoomGrade, expectRoomHelpStep, expectRoomNextStep, expectRoomStartStep,
 	expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import { roomOpening } from '../../src/server/room-start.ts';
 import { placeAndBegin } from './room-start-scenarios.ts';
-import type { Scenario } from './scenarios.ts';
+import type { Scenario, Turn } from './scenarios.ts';
 
 type Script = { topic: string; roomId: string; placed: [string, string, string]; right: string[]; wrong: string[];
 	/** Right answers in words far from the key ideas' own (an image, no terms): does a right answer in other words still read as right? */
@@ -75,12 +75,24 @@ function scriptScenario(script: Pick<Script, 'topic' | 'roomId' | 'placed'> & Pa
 	let grades: { submissionId: string; kind: string; roomId: string; result: string }[] = [];
 	/** The index of the written question the room opened on. */
 	let start = -1;
+	/** The written question each turn answered. After a first miss the room can show the same question once more (step.ts `repair`): the learner then says the same again. */
+	const walk = (turns: readonly Turn[]) => {
+		let at = start - 1;
+		let asked = false;
+		return turns.map((turn) => {
+			if (turn.autoConsent) return { at, asked: false };
+			const second = asked;
+			if (!second) at += 1;
+			asked = !second && turn.shown !== undefined && turn.shown === written[at]?.prompt;
+			return { at, asked };
+		});
+	};
 	return {
 		name: label === 'replay' ? `room-replay-${script.roomId}` : `room-script-${label}-${script.topic}`,
 		summary: label === 'replay' ? `The learner's own words from a prod visit to the room ${script.roomId} of ${script.topic} that showed a take-back: no reply after the first takes an earlier reply back.` : `A learner new to ${script.topic} gives ${label === 'odd' ? 'answers in unusual words, right or marked partly right,' : `${label} answers`} to every written question of the room ${script.roomId}: each reply ends on the next written question, `
 			+ `the last one ends the room, and each answer is graded ${label === 'odd' ? 'as marked' : good ? 'correct' : 'not correct'}.`,
-		// Each answer can be followed by a press of See it; one call past the end lets `next` read the stored grades.
-		maxTurns: answers.length * 2 + 1,
+		// Each answer can be asked for once more and followed by a press of See it; one call past the end lets `next` read the stored grades.
+		maxTurns: answers.length * 3 + 1,
 		setup: async (store: SkillMapStore, conversationId) => {
 			const owner = conversationId.slice(0, conversationId.indexOf(':'));
 			await placeAndBegin(store, conversationId, script.topic, Object.fromEntries(script.placed.map((room) => [room, 'dontKnow'])), script.roomId);
@@ -92,7 +104,8 @@ function scriptScenario(script: Pick<Script, 'topic' | 'roomId' | 'placed'> & Pa
 			// A reply that holds the answer is kept behind a See it card (reveal-consent.ts). The learner presses See it.
 			const card = cardOf(turns.at(-1)?.reply);
 			if (card?.kind === 'reveal-consent') return { text: formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]), autoConsent: true };
-			const at = start + turns.filter((turn) => !turn.autoConsent).length;
+			const last = walk(turns).at(-1);
+			const at = last ? last.at + (last.asked ? 0 : 1) : start;
 			const say = start < 0 || at >= written.length ? undefined : answers[at];
 			if (say) return { text: say, step: 'room answer' };
 			grades = (await read?.() ?? []).filter((check) => check.kind !== 'placement');
@@ -100,23 +113,24 @@ function scriptScenario(script: Pick<Script, 'topic' | 'roomId' | 'placed'> & Pa
 		},
 		expect: (turns): CheckResult[] => {
 			if (start < 0 || written.length > answers.length) return [skipped('room-start-step', 'the room did not open on one of its written questions, or the script does not match them')];
-			let answer = -1;
+			const steps = walk(turns);
 			return turns.flatMap((turn, at): CheckResult[] => {
 				if (turn.autoConsent) return [{ ...expectRoomNextStep(turn.codeStep), turn: at }];
-				answer += 1;
+				const { at: question, asked } = steps[at]!;
 				// What the learner read in the end: the reply itself, or what See it showed.
 				const pressed = turns[at + 1]?.autoConsent ? turns[at + 1] : undefined;
 				const read = (pressed ?? turn).reply;
-				const next = written[start + answer + 1];
+				const next = written[question + 1];
 				// A reply shown after See it explains; its verdict words are not checked.
-				const half = partial[start + answer] ?? false;
-				const right = rights[start + answer] ?? good;
+				const half = partial[question] ?? false;
+				const right = rights[question] ?? good;
 				const verdict = pressed || half ? [] : [right ? expectRightNumbersAccepted(read) : expectWrongNumbersNotAccepted(read)];
-				return [answer === 0 ? expectRoomStartStep(turn.codeStep) : expectRoomNextStep(turn.codeStep), ...verdict,
-					next ? expectAsksWrittenQuestion(read, next.prompt) : expectRoomDone(read),
+				return [at === 0 ? expectRoomStartStep(turn.codeStep) : expectRoomNextStep(turn.codeStep), ...verdict,
+					// Only a miss is asked for once more; a right answer goes on.
+					...(asked ? [expectRepairAsked(right && !half ? undefined : turn.shown, written[question]!.prompt)] : [next ? expectAsksWrittenQuestion(read, next.prompt) : expectRoomDone(read)]),
 					expectRoomGrade(grades.find((grade) => grade.submissionId === turn.reply?.submissionId), script.roomId, right, half),
 					// Both the reply and what See it showed: either can take the reply before it back.
-					...(answer === 0 ? [] : [expectNoTakeBack(turn.reply), ...(pressed ? [expectNoTakeBack(pressed.reply)] : [])]),
+					...(at === 0 ? [] : [expectNoTakeBack(turn.reply), ...(pressed ? [expectNoTakeBack(pressed.reply)] : [])]),
 				].map((check) => ({ ...check, turn: at }));
 			});
 		},

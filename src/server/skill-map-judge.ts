@@ -389,8 +389,10 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const linkedGoal = roomOfLink ? previousMap.rooms.find((room) => room.id === roomOfLink) : undefined;
 	const target = due?.target ?? (opening && { roomId: opening.roomId, keyIdeas: opening.keyIdeas }) ?? written
 		?? (linkedGoal && { roomId: linkedGoal.id, keyIdeas: [linkedGoal.canDo] });
+	// The answer after the tutor pointed to a gap in the same written question: that pointer is help on this room.
+	const repaired = submission.step?.kind === 'room-next' && submission.step.repair === 'used';
 	const firstRoom = firstAnswer ? (opening ?? written)?.roomId : undefined;
-	const helpRoom = due?.target.roomId ?? (firstRoom ?? (afterHelpOnly ? opening?.roomId : stayedOpen || sitting ? written?.roomId : undefined));
+	const helpRoom = due?.target.roomId ?? (firstRoom ?? (afterHelpOnly ? opening?.roomId : stayedOpen || sitting || repaired ? written?.roomId : undefined));
 	// A written question of a curated room: the stored answer says which one it was, so practice can ask a missed one again.
 	// A typed topic's chat opened on its map's first written question (curated-start.ts): the next message answers it.
 	const typedStart = previous?.step?.kind === 'curated-start' ? previous.step.question : undefined;
@@ -407,7 +409,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
 		target, seenHelp: question.seenHelp,
 		// Help on a written question that code showed and kept open is help on that question's room.
-		...((helpTurns > 0 || sitting || firstAnswer) && helpRoom ? { helpRoom } : {}),
+		...((helpTurns > 0 || sitting || firstAnswer || repaired) && helpRoom ? { helpRoom } : {}),
 		...later });
 	if (!graded.ok) {
 		options.why?.({ 'socratink.grade.problems': graded.problems });
@@ -429,11 +431,12 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		options.why?.({ 'socratink.grade.gave_up': true });
 		return { grade: 'recorded' };
 	}
-	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help.
+	// Code supplied the lesson or reading. Unlike a long tutor reply, it is definite help. So is the pointer before a repair,
+	// however many turns came between it and the answer.
 	const check = withItem(graded.check);
 	const helpedRoom = check.covers ?? check.roomId;
 	const taught = await taughtIn(helpedRoom);
-	const kept = await store.recordCheck(conversationId, taught || dueHelped ? { ...check, aided: true, seenHelp: true, unprompted: false }
+	const kept = await store.recordCheck(conversationId, taught || dueHelped || repaired ? { ...check, aided: true, seenHelp: true, unprompted: false }
 		: aboveQuestion ? { ...check, aided: true, helpFrom: opening?.reading ? 'reading' : 'lesson' } : check, undefined, onlyFirst);
 	// One result for each later check: when the same check was answered in another conversation of this map while
 	// this one was open or its grade was on its way, this answer is practice and the store keeps nothing. So with a page
