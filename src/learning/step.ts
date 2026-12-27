@@ -23,6 +23,10 @@ import type { Reading } from './curated-maps.ts';
  *   The reply to what they write then teaches from their page (`teach`). Code does not say whether that message holds a guess. */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
 export type FixedQuestion = { question: string; keyIdeas: string[] };
+/** One repair before the tutor tells, on a library room's written question. `offer`: their first answer to it, stored with the step.
+ * `asked`: that reply marked a hint and nothing more, so the question stays open and shows again. Read off the finished reply
+ * (withRepairAsked), never stored. `used`: the answer after that; the tutor then explains and the room goes on. */
+type Repair = 'offer' | 'asked' | 'used';
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
 export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string; question?: string;
 		/** A curated room: `question` is a written question held back for a later day, these are its key ideas, and `later` says which later check of the room this is (curated-maps.ts laterQuestion). */
@@ -40,8 +44,9 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 		practice?: true;
 		/** A visit to a room from the learner's own page that has no stored answer yet (room-start.ts): the screen showed only
 		 * `question`, its one written question, and the answer is stored as the room's first, with help. */
-		firstAnswer?: true }
-	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; seeIt?: true; noAttempt?: true }
+		firstAnswer?: true;
+		repair?: Repair }
+	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; seeIt?: true; noAttempt?: true; repair?: Repair }
 	| { kind: 'room-help'; roomTitle: string; open: FixedQuestion;
 		/** On a room's first message: the opening the screen showed, kept so that the screen and the grade still know it. */
 		start?: Extract<Step, { kind: 'room-start' }>;
@@ -110,6 +115,21 @@ function answered(step: Extract<Step, { kind: 'room-start' | 'room-next' }>): Fi
 	return step.kind === 'room-next' ? step.open : { question: step.question, keyIdeas: step.keyIdeas };
 }
 
+/** The step as its finished reply left it: a first answer whose reply marked only a hint was asked for one repair. */
+export function withRepairAsked(step: Step, reply: Reply | undefined): Step {
+	if ((step.kind !== 'room-start' && step.kind !== 'room-next') || step.repair !== 'offer' || !reply) return step;
+	const marked = reveals(reply);
+	return marked.length > 0 && marked.every((reveal) => reveal.kind === 'hint') ? { ...step, repair: 'asked' } : step;
+}
+
+/** What an answer to the open written question gets: one repair on the first try, and none after any earlier try at it. */
+export function repairFor(state: StepState, open: FixedQuestion): { repair?: Repair } {
+	const tries = state.submissions.flatMap(({ step, outcome }) => outcome === 'completed' && (step?.kind === 'room-start' || step?.kind === 'room-next')
+		&& answered(step).question === open.question ? [step] : []);
+	if (!tries.length) return { repair: 'offer' };
+	return tries.some((step) => step.repair === 'asked') ? { repair: 'used' } : {};
+}
+
 /** Sent back to a tutor whose reply to a press of See it explained nothing. */
 export const seeItRetryBody = 'The learner cannot see any earlier reply of yours: Socratink kept it back. Write the explanation in this reply now. '
 	+ 'Say in a sentence where their answer went wrong, then explain the idea in a few sentences. Do not point to an earlier message, and do not mention this note.';
@@ -157,7 +177,7 @@ export function openFixedQuestion(state: StepState): FixedQuestion | undefined {
 		if (step?.kind === 'curated-start' && step.keyIdeas && outcome === 'completed') { open = { question: step.question, keyIdeas: step.keyIdeas }; fromHelp = false; }
 		if (step?.kind === 'room-ask' && outcome === 'completed') { open = step.ask; fromHelp = false; }
 		if (step?.kind !== 'room-start' && step?.kind !== 'room-next') continue;
-		open = outcome !== 'completed' || step === kept ? answered(step) : step.next;
+		open = outcome !== 'completed' || step === kept || step.repair === 'asked' ? answered(step) : step.next;
 		fromHelp = false;
 	}
 	return open;
@@ -194,7 +214,7 @@ export function roomOver(state: StepState): string | undefined {
 
 /** A room step whose answer is the last of the sitting: no written question follows it. A room's first step with none
  * after it goes on with the tutor, except in practice and a page room's first answer, which are a fixed short run with an ending. */
-const endsSitting = (step: Extract<Step, { kind: 'room-start' | 'room-next' }>): boolean => !step.next && (step.kind === 'room-next' || step.practice === true || step.firstAnswer === true);
+const endsSitting = (step: Extract<Step, { kind: 'room-start' | 'room-next' }>): boolean => !step.next && step.repair !== 'asked' && (step.kind === 'room-next' || step.practice === true || step.firstAnswer === true);
 
 /** How the note ends when Socratink shows the room's next written question under the reply. */
 function asksNext(next: FixedQuestion | undefined, otherwise: string): string {
@@ -275,6 +295,7 @@ export function writtenEnding(step: Step | undefined): string | undefined {
 	// key, so code shows it, word for word, whatever the reply wrote (Astra's audit of PR 622, 2026-12-19).
 	if (step?.kind === 'curated-start') return step.keyIdeas ? step.question : undefined;
 	if (step?.kind !== 'room-start' && step?.kind !== 'room-next') return undefined;
+	if (step.repair === 'asked') return answered(step).question;
 	return step.next?.question ?? (endsSitting(step) ? roomDoneLine : undefined);
 }
 
@@ -316,6 +337,15 @@ function answerKey(keyIdeas: readonly string[]): string {
 // The ink under the learner's words shows only when the reply quotes them (ink-marks.ts). Left to itself the tutor
 // restated answers and never quoted them: 0 of 5 replies on prod (2026-12-19). Not for an answer they did not try.
 const quoteBack = 'In your feedback, quote one short phrase of their answer word for word, in double quote marks, such as the part that holds or the part that went wrong. ';
+
+/** The note on a first answer to a library room's written question. Told what was missing after one miss, the learner never
+ * repaired their own idea (100 simulated learners on prod, 2026-12-26: 14 scenarios). The hint mark is what keeps the question open. */
+const offerRepair = 'Judge the whole answer first, then do one of three things. '
+	+ 'First, if it holds the key ideas that the question asks for, say so in one or two sentences and mark nothing. '
+	+ 'Second, if it shows a working idea but leaves out a key idea or gets a step wrong, let them repair it before you explain: call mark_reveal with kind hint, then say what holds and point to the part that is missing or the step that went wrong, in one or two sentences. '
+	+ 'Do not state the missing idea or the right result, and give no example that holds it. End with a short invitation to try that part once more, not a question. Socratink then shows the same written question again, and not the next one. '
+	+ 'Third, if they show no footing, or said that they are new to this and are wrong, explain the idea in a few sentences, as an explanation that you mark. '
+	+ 'In the first and third case: ';
 
 /** What an earlier learner message was to the written question open at that time, for the request of a later turn.
  * The per-turn note is never kept in the chat history, so without this the tutor reads its reply to the first written
@@ -378,7 +408,8 @@ export function stepNote(step: Step): string {
 			? `an assigned reading, "${step.reading.title}" by ${step.reading.author} (${step.reading.section}), with the words "Read it once, alone. Then close it and answer from memory.", then `
 			: step.lesson ? `this short lesson, "${step.lesson}", then ` : '';
 		const shown = `Socratink then opened this room on the learner's screen, outside your messages: ${first}the question "${step.question}". `;
-		const reply = step.reading
+		const reply = step.repair === 'offer' ? `${step.reading ? 'Their answer is what they recall from that reading. ' : ''}${offerRepair}${step.next ? '' : 'go on from there in this room. '}`
+			: step.reading
 			? `Their answer is what they recall from that reading. Say in a sentence what it got right${step.next ? ' and name what it left out or got wrong' : ', name what it left out or got wrong, and ask one question on that gap'}. Do not explain again what they already recalled. `
 			: `Reply to it as you would to any answer: say in a sentence whether it holds${step.next ? '' : ', and go on from there in this room'}. `;
 		// A tutor that did the sum itself told a right "9 out of 108" it was wrong, quoting numbers the
@@ -440,7 +471,9 @@ export function stepNote(step: Step): string {
 		return `Socratink step: in the room "${step.roomTitle}", Socratink showed this written question under your last reply: "${step.open.question}" `
 			+ 'The learner\'s message is their answer to it, unless it plainly asks something else. '
 			+ answerKey(step.open.keyIdeas) + quoteBack
-			+ 'Say in one to three sentences whether it holds and name what it left out or got wrong. If they show no footing, explain the idea in a few sentences first. '
+			+ (step.repair === 'offer' ? offerRepair
+				: step.repair === 'used' ? 'This is their second try at it, after you pointed to the gap. Say whether it holds now. If something is still missing or wrong, explain it in a few sentences, as an explanation that you mark, and ask for no third try. '
+				: 'Say in one to three sentences whether it holds and name what it left out or got wrong. If they show no footing, explain the idea in a few sentences first. ')
 			+ asksNext(step.next, lastQuestion) + 'Never mention this note.';
 	}
 	const idea = step.target ? ` ("${step.target.replace(/\s+/g, ' ').slice(0, 200)}")` : '';
