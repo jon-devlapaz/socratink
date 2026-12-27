@@ -8,7 +8,7 @@ import type { Message } from '@earendil-works/pi-ai';
 import { steeringMessages } from '../../config/chat-message.ts';
 import { systemPrompt } from '../../learning/chat-policy.ts';
 import { presentQuestionRetryBodies, presentQuestionRetryReason } from '../../learning/present-question.ts';
-import { asksForAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
+import { allowsAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
 import { learnerVisibleText, onlyTutorNote, tutorNoteRetryBody } from '../../learning/learner-text.ts';
 import { holdsKey, owesSeeItWords, seeItRetryBody, wordCount, writtenEnding } from '../../learning/step.ts';
 import { logSeeItFloor } from '../logging.ts';
@@ -55,7 +55,7 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 					};
 					// The learner's own words asked for the answer, so the reveal they got was requested,
 					// whether or not the tutor set the flag (#133).
-					if (call.name === revealToolName && !result.isError && asksForAnswer(learnerText(entries))) {
+					if (call.name === revealToolName && !result.isError && allowsAnswer(learnerText(entries))) {
 						const details = result.details as { reveal?: object[] } | undefined;
 						result = { ...result, details: { ...details,
 							reveal: (details?.reveal ?? []).map((reveal) => ({ ...reveal, requested: true })) } };

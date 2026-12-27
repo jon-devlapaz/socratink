@@ -252,16 +252,18 @@ test('in the app, an unmarked hint written after that retry is still sent back f
 	assert.ok(lastReply(state).endsWith(first.question));
 }));
 
-test('in the app, a status line before the note does not let it through', () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {
-	await engine.submit(id, 'It checks if n is 0.');
-	finishTool(await tutorAt(1), 'mark_reveal', { kind: 'hint' });
-	finish(await tutorAt(2), `_(Hint recorded.)_\n\n${note}\n\n${pointer}`);
-	assert.equal(learnerVisibleText(lastReply(await settled(0))), `${pointer}\n\n${first.question}`);
-	await engine.submit(id, 'Without it, it runs for ever.');
-	finish(await tutorAt(3), 'Yes, that holds now.');
-	await settled(1);
-	assert.doesNotMatch(asked(3), /calls never end/);
-}));
+for (const [where, said] of [['before', `_(Hint recorded.)_\n\n${note}`], ['inside', 'The learner needs a hint without giving the answer. The missing idea is that the calls never end.']]) {
+	test(`in the app, text the learner never sees ${where} the note does not let it through`, () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {
+		await engine.submit(id, 'It checks if n is 0.');
+		finishTool(await tutorAt(1), 'mark_reveal', { kind: 'hint' });
+		finish(await tutorAt(2), `${said}\n\n${pointer}`);
+		assert.equal(learnerVisibleText(lastReply(await settled(0))), `${pointer}\n\n${first.question}`);
+		await engine.submit(id, 'Without it, it runs for ever.');
+		finish(await tutorAt(3), 'Yes, that holds now.');
+		await settled(1);
+		assert.doesNotMatch(asked(3), /calls never end/);
+	}));
+}
 
 // Marked first, the pointer comes in a later round: the note before it must not make the whole reply look like a note.
 test('in the app, a note before the mark goes, and the words after the mark stay with no second ask', () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {

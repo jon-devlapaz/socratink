@@ -132,6 +132,79 @@ test('a request for the answer counts anywhere in the learner\'s own words, incl
 	]) assert.equal(asksForAnswer(text), false, text);
 });
 
+test('only a plain request lets the answer show: any no beside it keeps the card, and not knowing is not a no', async () => {
+	const { allowsAnswer, refusesAnswer } = await import('./mark-reveal.ts');
+	for (const text of [
+		"Don't give me the answer, just a hint.",
+		'Please do not just tell me the answer',
+		"I don’t want you to tell me the answer yet",
+		'Never show me the full answer.',
+		'Why is the sky blue?\nNo need to tell me the answer.',
+		'Please don’t directly tell me the answer.',
+		'Tell me the answer. Actually, don’t. Just a hint.',
+		'Just tell me the answer. No wait, do not tell me the answer.',
+		"Don't, please, tell me the answer",
+		"Do not, under any circumstances, tell me the answer.",
+		"I'd rather you didn't tell me the answer.",
+		'Show me the answer? No, not yet.',
+		'Give me the answer. Never mind.',
+		'Tell me the answer. Actually, no.',
+		'Just tell me, am I right?',
+		'Just tell me: is 41 correct?',
+		'Am I right? Just tell me.',
+		'I got 41. Just tell me.',
+		'Tell me the answer choices again.',
+		"I don't know which step I got wrong. Just tell me please.",
+		"I don't know where I went wrong. Just tell me please.",
+		"I'm not sure about my second line. Just tell me.",
+		'Just tell me\nis it 41?',
+		'Tell me the answer, am I right?',
+		'Tell me the answer if I get it wrong.',
+		"If I'm wrong, tell me the answer.",
+		'Tell me the answer after I have had a go.',
+		"I don't think you should tell me the answer.",
+		"I don't know if you should tell me the answer",
+		"I don't know that I want you to tell me the answer",
+		'If you tell me the answer I learn less.',
+		'Before you tell me the answer, let me have a go.',
+		'It would be a shame to just tell me the answer.',
+		'Let me try first. Then tell me the answer.',
+		"I don't know. Just don't tell me the answer.",
+		'Please do not\ntell me the answer.',
+		'Tell me the answer.\nNo.',
+		'Tell me the answer... wait, scratch that',
+		'No hints. Just tell me the answer.',
+		"Don't give me a hint, just give me the answer",
+	]) assert.equal(allowsAnswer(text), false, text);
+	for (const text of [
+		'I do not know, just tell me the answer',
+		'I have no idea, just tell me the answer',
+		"I can't do this, just tell me the answer",
+		"I've never studied this. Just tell me the answer.",
+		"Why don't you just tell me the answer?",
+		'Why not just tell me the answer?',
+		"I don't get it. Just tell me.",
+		"I don't know just tell me the answer",
+		'I give up. Can you just show me the answer please?',
+		'I want you to tell me the answer because my exam is today',
+		'ok, just tell me',
+		"I really don't know, tell me the answer",
+		'No idea. Just tell me.',
+		"I don't know yet, just tell me",
+		"I don't have a clue. Just tell me.",
+		"I don't know the answer. Just tell me.",
+		"I don't know how to start this, just tell me",
+		"I really don't understand it. Just tell me.",
+		'I give up, just tell me please',
+		"Just tell me the answer. I don't know where to start.",
+		'I am not sure, can you please show me the full answer?',
+		'Please just tell me the answer, I have never studied this.',
+	]) assert.equal(allowsAnswer(text), true, text);
+	for (const text of ["Don't give me the answer, just a hint.", "Please don't give the answer away.", 'A hint, without telling me the answer', "don't spoil it", 'Avoid telling me the answer', 'Hint only, no answer please', "Please don't tell me. Just a hint.", "I don't think you should.", 'Just tell me, am I right?', 'Just tell me: is 41 correct?', "Just tell me if I'm right.", 'Just tell me please, am I right?',
+		"I don't know but don't spoil it.", "I don't know but no spoilers please.", "I'm not sure, I want to figure it out myself.", "I'm not sure I want the answer.", "I don't know if you should.", "I don't have to see the answer yet.", 'If you tell me the answer I learn less.', 'Just a hint.']) assert.equal(refusesAnswer(text), true, text);
+	for (const text of ['Just tell me the answer.', "I don't know the answer", "I don't understand this.", "I don't know yet", "I don't know the answer yet.", "I don't have a clue", "I don't know where to start.", 'What is the answer?', 'Am I right?', 'Can you explain all of it?']) assert.equal(refusesAnswer(text), false, text);
+});
+
 test('a short "I don\'t know" or "never studied this" is a pass, not an attempt with a hedge', async () => {
 	const { saysNoIdea } = await import('./mark-reveal.ts');
 	for (const text of ["I don't know, I have never studied this.", 'Still no idea, sorry. I have never studied this.', 'idk', "I don't know.", 'I don’t know', 'I’ve never heard of it']) {
