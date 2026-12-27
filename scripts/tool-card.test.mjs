@@ -7,6 +7,8 @@ import {
 	visibleCardTools,
 	visibleToolOutput,
 } from '../src/ui/tool-state.ts';
+import { ChatRequestCoordinator } from '../src/ui/client/conversation.ts';
+import { visibleTurnsFromHistory } from '../src/ui/chat-turns.ts';
 
 test('projects dynamic-tool parts into name, state, and output', () => {
 	assert.deepEqual(
@@ -137,8 +139,50 @@ test('a failure received before its input shows the error under a generic tool n
 	assert.equal(applyToolStreamEvent(calls, event), false);
 });
 
-test('a failed question tool still shows the error', () => {
-	assert.equal(visibleToolOutput({ id: 'q', name: 'present_question', state: 'failed', output: 'Missing choice.' }), 'Missing choice.');
+// The error of a failed question card holds the call itself, with its choices: one of them can be the answer (Astra, 2026-12-27).
+test('a failed question card never shows, while the tutor tries again or after', () => {
+	const calls = [];
+	applyToolStreamEvent(calls, { type: 'tool-input', messageId: 'm', toolCallId: 'q', toolName: 'present_question', input: {} });
+	applyToolStreamEvent(calls, { type: 'tool-output-error', toolCallId: 'q', errorText: 'Received arguments: {"choices":["The empty list"]}' });
+	assert.equal(calls[0].state, 'failed');
+	assert.deepEqual(visibleCardTools(calls), []);
+});
+
+for (const outcome of ['completed', 'failed', 'aborted', undefined]) test(`a reply that is only a failed question card, ${outcome ?? 'pending'}, shows no error`, () => {
+	const turns = visibleTurnsFromHistory({ v: 1, conversationId: 'c', settlements: outcome ? [{ submissionId: 's', outcome }] : [], messages: [
+		{ id: 'u', role: 'user', display: 'visible', submissionId: 's', parts: [{ type: 'text', text: 'It stops.', state: 'done' }] },
+		{ id: 'a', role: 'assistant', display: 'visible', submissionId: 's', parts: [{ type: 'dynamic-tool', toolName: 'present_question', toolCallId: 'q',
+			state: 'output-error', input: {}, errorText: 'Received arguments: {"choices":["The empty list"]}' }] },
+	] });
+	assert.doesNotMatch(JSON.stringify(turns), /empty list|present_question/);
+	// A finished reply with nothing in it would leave the learner's words unanswered, so it says what happened.
+	assert.equal(turns[1]?.text, outcome === 'completed' ? 'Socratink could not show its question. Send your message again.' : undefined);
+});
+
+test('a reply that is only a failed question card says so live, in the words a reload shows', async () => {
+	const conversation = {
+		async send() { return { submissionId: 'sub-1' }; },
+		async read(_admission, { onEvent }) {
+			onEvent({ type: 'tool-input', toolCallId: 'q', toolName: 'present_question', input: {} });
+			onEvent({ type: 'tool-output-error', toolCallId: 'q', errorText: 'Received arguments' });
+			return { text: '', data: {}, submissionId: 'sub-1' };
+		},
+		async abort() { throw new Error('should not abort'); },
+	};
+	const coordinator = new ChatRequestCoordinator(conversation);
+	const state = await coordinator.start('hello');
+	assert.equal(state.detail, 'Socratink could not show its question. Send your message again.');
+});
+
+// Seen live in a library room, 2026-12-27: the reply's own words, the written question code adds, then the failed card's raw error.
+for (const outcome of ['completed', undefined]) test(`a room reply with a failed question card beside it, ${outcome ?? 'pending'}, shows its words and nothing of the card`, () => {
+	const text = 'Yes, more people are saved.\n\n**Your turn.** What makes the choice right?';
+	const [turn] = visibleTurnsFromHistory({ v: 1, conversationId: 'c', settlements: outcome ? [{ submissionId: 's', outcome }] : [], messages: [
+		{ id: 'a', role: 'assistant', display: 'visible', submissionId: 's', parts: [{ type: 'text', text, state: 'done' }, { type: 'dynamic-tool', toolName: 'present_question',
+			toolCallId: 'q', state: 'output-error', input: {}, errorText: '<harness>[error] Received arguments: {"choices":["Placeholder"]}</harness>' }] },
+	] });
+	assert.equal(turn.text, text);
+	assert.equal(turn.tools, undefined);
 });
 
 test('a tool with no output has nothing to show', () => {
@@ -215,6 +259,6 @@ test('a call to a tool Socratink does not offer stays off the card, with its har
 		state: 'failed',
 		output: '<harness>\n[error] Tool skill is not available\n</harness>',
 	};
-	const question = { id: 'call_q', name: 'present_question', state: 'failed', output: 'Missing choice.' };
+	const question = { id: 'call_q', name: 'present_question', state: 'done', output: 'Question presented on the card.' };
 	assert.deepEqual(visibleCardTools([unavailable, question]), [question]);
 });

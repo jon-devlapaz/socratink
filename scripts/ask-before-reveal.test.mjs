@@ -103,7 +103,7 @@ async function fixture(run) {
 				emit(writer, { role: 'assistant', content: text.slice(0, 10) });
 				await delay(100); await observe();
 				emit(writer, { content: text.slice(10) });
-				if (input && !input.requested && ['full_answer', 'worked_example'].includes(input.kind)) {
+				if (input && (!input.requested || inspect === withheld) && ['full_answer', 'worked_example'].includes(input.kind)) {
 					await delay(500); await observe();
 				} else {
 					await poll(observe, (value) => JSON.stringify(value).includes(text));
@@ -284,6 +284,18 @@ for (const kind of ['full_answer', 'worked_example']) {
 		const later = await f.turn("Just tell me if I'm right: it is 41.", kind, protectedText);
 		assert.ok(questionnaireFromParts(later.reply.parts), 'asking to check an attempt is not asking for the answer');
 		assert.doesNotMatch(JSON.stringify(later.reply), /The answer|42\./);
+	}));
+
+	test(`${kind}: a request not to be told the answer keeps the See it card`, async () => fixture(async (f) => {
+		for (const refusal of ['Don’t give me the answer, just a hint.', 'Please do not\ntell me the answer', 'Tell me the answer. Actually, no.', 'I don’t think you should tell me the answer.', 'Please don’t tell me. Just a hint.', 'Just tell me, am I right?', 'I don’t know but don’t spoil it.', 'I dont want you to just tell me the answer.']) {
+			// The tutor can mark the reveal as asked for. The learner's own no wins.
+			for (const requested of [false, true]) {
+				const { reply } = await f.turn(refusal, { kind, requested }, protectedText, withheld);
+				assert.ok(questionnaireFromParts(reply.parts), `${refusal} ${requested}`);
+			}
+		}
+		const { reply } = await f.turn('I don’t know, just tell me the answer.', kind, protectedText);
+		assert.equal(questionnaireFromParts(reply.parts), undefined, 'not knowing is not a no');
 	}));
 
 	for (const target of [undefined, 'If the Sun emitted only red light, the sky would look nearly black']) {
