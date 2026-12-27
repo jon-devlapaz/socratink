@@ -68,8 +68,14 @@ export function saysNoIdea(learnerText: string): boolean {
 	return learnerText.trim().split(/\s+/).length <= 15 && noIdea.test(learnerText);
 }
 
+/** True when the learner's own words name a hint, however long the message. Credit goes by this: a long request for a hint is one
+ * too, and an attempt that holds the word costs at most a "with help". */
+export function namesHint(learnerText: string): boolean {
+	return hintRequest.test(ownWords(learnerText));
+}
+
 /** True when a short message of the learner's own asks for a hint ("Can I get a hint?", the Hint key under a reply).
- * A long message that holds the word is an attempt. */
+ * A long message that holds the word is an attempt, so the next question still goes by its answer. */
 export function asksForHint(learnerText: string): boolean {
 	if (learnerText.startsWith(questionnaireAnswerPrefix) || learnerText.startsWith(steeringPrefix)) return false;
 	return learnerText.trim().split(/\s+/).length <= 8 && hintRequest.test(learnerText);
@@ -91,46 +97,42 @@ const unsureOfAsking = /^(?:(?:if|whether|that) \S|(?:i|you) (?:should|want|need
 const asking = /^(?:(?:please|just|yes|yeah|yep|ok|okay|so|and|then|but|now|actually|well|idk|sorry|honestly|(?:can|could|would|will) (?:you|u)|why don'?t you|why not|i (?:just )?(?:want|need) you to|i(?:'d| would) like you to)\s+)*$/i;
 /** Any other sign that the learner holds back, or is not sure. */
 const holdsBack = /\b(?:no|nope|nah|not|never|nothing|(?:do|did|wo|would|should)n'?t|without|avoid|stop|wait|hold|hang on|scratch|forget|cancel|nevermind|rather|instead|later|yet|until|unless|let me|try|changed my mind|hints?|clues?|spoil\w*|myself|on my own|(?:figure|work) (?:it|this|that) out|tell me (?:if|whether))\b/i;
-/** A request that hangs on something, or asks about their own answer: "if I'm wrong", "am I right". */
-const depends = /\b(?:if|whether|when|once|after|before|only|am i|is (?:it|this|that|my)|right|correct|the (?:full )?answer (?:is|was|choices|options|format))\b/i;
-/** Words that change nothing about a request beside them. "Just tell me" does not name what to tell, so it is clear only with these. */
-const besideTellMe = /^(?:(?:please|yes|yeah|yep|ok|okay|so|and|but|well|sorry|honestly|idk|thanks|i give up|i'?m (?:stuck|lost)|i can'?t do (?:it|this))(?:\s+|$))*$/i;
+/** Words that change nothing about a request beside them. */
+const besideRequest = /^(?:(?:please|yes|yeah|yep|ok|okay|so|and|but|well|sorry|honestly|idk|thanks|i give up|i'?m (?:stuck|lost)|i can'?t do (?:it|this))(?:\s+|$))*$/i;
 
-/** What may follow the request in its own clause: nothing, or the learner's reason. */
-const afterRequest = /^(?:\s+(?:because|since)\s.*|\s+(?:now|thanks|to (?:this|it)|for (?:this|it)))?\s*$/i;
+/** Known words that may follow the request in its own clause. */
+const afterRequest = /^(?:now|to (?:this|it)|for (?:this|it))\b\s*/i;
+const givesReason = /^(?:because|since)\s+/i;
 
 /** What may be left of "I don't know ..." beside it: the answer itself, or how to do it. "Which step I got wrong" is another thing to tell. */
 const notKnown = /^(?:(?:the (?:full )?answer|this|that|it|any(?:thing| of (?:this|it))|(?:how|where|what) to (?:do|start|begin|answer|solve)(?: (?:this|that|it))?)(?: at all)?)?$/i;
 
-/** What the learner's words say about being shown the answer. `yes`: a clear request, and nothing beside it that holds back.
- * `unsure`: any no, any wish for only a hint, or a request code cannot read as clear. `unsaid`: neither. */
+/** One plain question about the subject, opening the message: "Why is the sky blue? Just tell me the answer" asks for that answer
+ * (#133). A question that speaks of the learner, the tutor, or less than the answer is not one. */
+const openingTask = /^\s*(?:why|what|how|when|where|who|which)\b(?! (?:about|if|not)\b)(?:(?!\b(?:i|me|my|you|your|u|we|us|just|only|hints?|clues?|first|part|letters?|then|instead|without|not)\b)[^.,:;!?()\n—])*\?/i;
+
+/** What the learner's words say about being shown the answer. `yes`: the whole message is a clear request, made only of words
+ * listed above. Any other word, before or after the request, may narrow it ("just the first letter"), delay it or take it back, and
+ * no list holds every way to say that (Astra's reads of PRs 705 and 718). Only a plain question may open the message.
+ * `unsure`: a request with anything else beside it, any no, or a wish for only a hint. `unsaid`: neither. */
 function saidAboutAnswer(learnerText: string): 'yes' | 'unsure' | 'unsaid' {
-	const clauses = ownWords(learnerText).replace(/[’‘]/gu, "'").split(/[.,:;!?()\n]|\s[-–—]\s|—/u)
+	const said = ownWords(learnerText).replace(/[’‘]/gu, "'");
+	const clauses = (answerRequest.test(said) ? said.replace(openingTask, '') : said).split(/[.,:;!?()\n]|\s[-–—]\s|—/u)
 		.map((clause) => clause.trim().replace(/\s+/gu, ' ').replace(/ please$/iu, '')).filter(Boolean)
 		.map((clause) => {
 			const rest = clause.replace(notKnowing, '');
 			return { unknowing: rest !== clause, rest: rest === clause ? rest : rest.replace(/(?:^|\s)yet$/iu, '') };
 		});
 	const requests = clauses.map(({ rest }) => answerRequest.exec(rest));
-	if (clauses.some(({ unknowing, rest }, index) => {
+	if (requests.every((request) => !request)) {
+		return clauses.some(({ unknowing, rest }) => (unknowing && unsureOfAsking.test(rest)) || holdsBack.test(rest)) ? 'unsure' : 'unsaid';
+	}
+	return clauses.every(({ unknowing, rest }, index) => {
 		const request = requests[index];
-		if (unknowing && unsureOfAsking.test(rest)) return true;
-		return request ? !asking.test(rest.slice(0, request.index)) || holdsBack.test(rest.slice(request.index)) : holdsBack.test(rest);
-	})) return 'unsure';
-	const asked = requests.filter((request) => request !== null);
-	if (!asked.length) return 'unsaid';
-	if (clauses.some(({ rest }) => depends.test(rest))) return 'unsure';
-	const named = requests.findIndex((request) => request && /\banswer$/iu.test(request[0]));
-	// The answer itself is named, so the task may stand in front of it ("Why is the sky blue? Give me the answer"), unless
-	// "then" makes the request wait for it. After the request only known words are clear: any others may narrow it ("the
-	// answer's first letter") or take it back ("actually, keep it to yourself").
-	const waits = named >= 0 && /\bthen\b/iu.test(clauses[named]!.rest.slice(0, requests[named]!.index));
-	const clear = clauses.every(({ unknowing, rest }, index) => {
-		const request = requests[index];
-		if (request) return afterRequest.test(rest.slice(request.index + request[0].length));
-		return (index < named && !waits) || (unknowing && notKnown.test(rest)) || besideTellMe.test(rest);
-	});
-	return clear ? 'yes' : 'unsure';
+		if (request) return asking.test(rest.slice(0, request.index))
+			&& besideRequest.test(rest.slice(request.index + request[0].length).trim().replace(afterRequest, '').replace(givesReason, ''));
+		return (unknowing && notKnown.test(rest)) || besideRequest.test(rest);
+	}) ? 'yes' : 'unsure';
 }
 
 /** Whether the answer may show without a See it card. When the learner's words leave it unsure, Socratink asks first (Jon,

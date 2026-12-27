@@ -9,7 +9,7 @@ import { sentencesOf, wordsOf } from '../learning/page-goals.ts';
 import { goalMessage } from '../learning/page-room.ts';
 import { cleanPageLine, pageRoomId, pageRoomOf, recordCheck, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
-import { asksForAnswer, asksForHint } from '../learning/mark-reveal.ts';
+import { asksForAnswer, namesHint } from '../learning/mark-reveal.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
 import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
@@ -353,7 +353,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const dueHelped = due !== undefined && (helpTurns > 0 || partial);
 	// A chat with no open written question has no room-help step, so the learner's own words say that the reply before was a
 	// hint, also when the tutor did not mark it, and also past a bare "ok" (Astra's late read of PR 707).
-	const wantsHint = (earlier: Snapshot['submissions'][number]) => earlier.cardHelp?.kind === 'hint' || asksForHint(earlier.text);
+	const wantsHint = (earlier: Snapshot['submissions'][number]) => earlier.cardHelp?.kind === 'hint' || namesHint(earlier.text);
 	const lastSaid = snapshot.submissions.slice(0, index).findLast((earlier) => wantsHint(earlier) || !isNonAnswer(earlier.text));
 	const hinted = lastSaid !== undefined && wantsHint(lastSaid) && Boolean(replyTo(lastSaid.id)?.text.trim());
 	const fromReply = !due && !(afterHelpOnly && openingAsked) && !stayedOpen && replied !== undefined;

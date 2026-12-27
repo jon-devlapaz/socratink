@@ -183,6 +183,14 @@ test('only a plain request lets the answer show: any no beside it keeps the card
 		'Give me a sec, then tell me the answer',
 		'Tell me the answer, but first I want to guess',
 		'Tell me the answer because if I fail I learn less',
+		// Astra's read of PR 718: a reason, or words in front, may narrow the request or take it back too.
+		"Yes please give me the answer because I'm stuck but just the first letter.",
+		'Yes please give me the answer because I give up… actually keep it to yourself.',
+		'Just the first letter please, can you give me the answer?',
+		'How about just the first letter? Give me the answer.',
+		'What if you showed the first letter? Tell me the answer.',
+		'Solve 2x + 3 = 7. Give me the answer.',
+		'I want you to tell me the answer because my exam is today',
 	]) assert.equal(allowsAnswer(text), false, text);
 	for (const text of [
 		'I do not know, just tell me the answer',
@@ -194,7 +202,7 @@ test('only a plain request lets the answer show: any no beside it keeps the card
 		"I don't get it. Just tell me.",
 		"I don't know just tell me the answer",
 		'I give up. Can you just show me the answer please?',
-		'I want you to tell me the answer because my exam is today',
+		"I want you to tell me the answer because I'm stuck",
 		'ok, just tell me',
 		"I really don't know, tell me the answer",
 		'No idea. Just tell me.',
@@ -208,6 +216,7 @@ test('only a plain request lets the answer show: any no beside it keeps the card
 		'I am not sure, can you please show me the full answer?',
 		'Please just tell me the answer, I have never studied this.',
 		'Why is the sky blue? Give me the answer.',
+		'Why do the seasons change on Earth? just tell me the answer',
 		'Yes please tell me the answer',
 		'yeah just tell me',
 		'Tell me the answer now, thanks',
