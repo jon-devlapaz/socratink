@@ -557,14 +557,17 @@ test('once the session answers, its time limit no longer ends the wait for a lib
 	assert.equal(await page.evaluate(() => window.homeSeen.plain), false, 'the plain Home showed before the library');
 });
 
-test('the library lands where it stays: Home does not ease its bottom space under it', async (t) => {
-	const { page } = await openApp(t, { init: watchHome, motion: true });
-	await expect(homeHeading(page)).toBeVisible();
-	await page.waitForTimeout(600);
-	const tops = await page.evaluate(() => window.homeSeen.stageTops);
-	assert.ok(tops.length > 5, `only ${tops.length} frames seen`);
-	assert.equal(Math.max(...tops) - Math.min(...tops), 0, `the library moved after it showed: ${[...new Set(tops)].join(', ')}`);
-});
+// Either can land last on a busy machine. Until both have, Home is not on the page.
+for (const [last, late] of [['library', { library: 300 }], ['conversation', { history: 300 }]]) {
+	test(`the library lands where it stays when the ${last} comes last: Home does not ease its bottom space under it`, async (t) => {
+		const { page } = await openApp(t, { init: watchHome, motion: true, late });
+		await expect(homeHeading(page)).toBeVisible();
+		await page.waitForTimeout(600);
+		const tops = await page.evaluate(() => window.homeSeen.stageTops);
+		assert.ok(tops.length > 5, `only ${tops.length} frames seen`);
+		assert.equal(Math.max(...tops) - Math.min(...tops), 0, `the library moved after it showed: ${[...new Set(tops)].join(', ')}`);
+	});
+}
 
 test('a first visit asks for the library with the session, and a guest minted now waits for no map list', async (t) => {
 	// The library was asked for only after the session, and then waited on the learner's maps: round trips in a row,
