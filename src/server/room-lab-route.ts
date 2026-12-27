@@ -140,6 +140,8 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 		}
 		if (body.action === 'teach') {
 			if (record.door || !last || last.passed || !record.teach) return view(record);
+			// A tab left open since an earlier try: its words belong to that session, not to this one.
+			if (body.attempt !== undefined && body.attempt !== record.tries.length) return view(record);
 			let teach = record.teach;
 			let from = version;
 			if (body.text !== undefined) {

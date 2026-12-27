@@ -7,6 +7,16 @@ body.room-lab-page {
 	overflow: visible;
 }
 
+/* Hidden while the page cannot tell who is signed in (room-lab-page.ts). */
+.room-lab-page > .gauntlet[hidden] {
+	display: none;
+}
+
+.room-lab-unsure {
+	align-items: flex-start;
+	justify-content: center;
+}
+
 /* The room lab: a door (test) and a tutor (teach) for one room. Paper, ink, one column. Ochre marks help. */
 .room-lab-stage {
 	display: flex;
