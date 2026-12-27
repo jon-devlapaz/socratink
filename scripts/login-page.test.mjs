@@ -10,7 +10,7 @@ test('the Google key on the sign-in page carries Google\'s mark in its own four 
 	const dom = new JSDOM('<div id="root"></div>', { url: 'http://localhost/login.html' });
 	Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage, location: dom.window.location,
 		addEventListener() {}, removeEventListener() {}, fetch: async () => Response.json({ google: true, github: true }), IS_REACT_ACT_ENVIRONMENT: true });
-	const server = await createServer({ root: resolve('src/ui'), configFile: false, cacheDir: resolve('.cache/vite-login-page'), resolve: { alias: { '@': resolve('src/ui') } },
+	const server = await createServer({ root: resolve('src/ui'), configFile: false, cacheDir: new URL('../.cache/vite-login-page', import.meta.url).pathname, resolve: { alias: { '@': resolve('src/ui') } },
 		server: { middlewareMode: true, watch: null, hmr: false }, appType: 'custom' });
 	t.after(async () => { await server.close(); dom.window.close(); });
 	const { act, createElement } = await import('react');
