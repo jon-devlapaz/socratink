@@ -18,7 +18,8 @@ import { presentQuestionRetryBodies, withoutListedChoices } from './present-ques
 const noTextCorrections: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked, presentQuestionRetryBodies.asText];
 // A line that only says a mark was made, which the tutor writes after its own tool call (eval run 52032969239).
 const markStatusLine = /(?:^|\n+)[ \t]*[*_]*(?:[([](?:hint|reveal|worked example|partial(?: answer)?|full answer) (?:recorded|marked)\.?[)\]]?|reveal recorded\.)[*_]*[ \t]*(?=\n|$)/giu;
-const paragraphBreak = /\n[ \t]*\n\s*/u;
+// Splits after the blank lines, so what is kept stays as written: a code example keeps its indentation.
+const paragraphStart = /(?<=\n[ \t]*\n)(?![ \t]*\n)/u;
 // Spaces and formatting may stand between the words. "The learners" is a lesson.
 const namesLearner = /The[\s*_]+learner(?!\p{L})/u;
 const partialNamesLearner = /T(?:h(?:e(?:[\s*_]+(?:l(?:e(?:a(?:r(?:n(?:e(?:r)?)?)?)?)?)?)?)?)?)?$/u;
@@ -69,7 +70,7 @@ export function splitReasoning(raw: string): { text: string; reasoning: string }
 export function withoutTutorNote(raw: string, arriving = false): string {
 	if (arriving) return raw.slice(0, (namesLearner.exec(raw) ?? partialNamesLearner.exec(raw))?.index);
 	if (!namesLearner.test(raw)) return raw;
-	return raw.replace(/\r\n?/gu, '\n').split(paragraphBreak).filter((paragraph) => !namesLearner.test(paragraph)).join('\n\n').trim();
+	return raw.replace(/\r\n?/gu, '\n').split(paragraphStart).filter((paragraph) => !namesLearner.test(paragraph)).join('').trimEnd();
 }
 
 /** Whether all that a finished reply says is the tutor's note to itself, whatever else in it the learner never sees. */

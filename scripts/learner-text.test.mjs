@@ -130,6 +130,8 @@ test('in a reply to a checked answer, paragraphs about the learner go, however t
 		assert.equal(learnerVisibleText(withoutTutorNote(`${before}${note}\r\n\r\n${reply}`)), reply, `behind ${JSON.stringify(before)}`);
 	}
 	assert.equal(withoutTutorNote(`You saw the check.\n\n${note}\n\n${reply}`), `You saw the check.\n\n${reply}`, 'in a later round');
+	const code = '```python\ndef f(n):\n    print(n)\n\n\n    f(n - 1)\n```';
+	assert.equal(withoutTutorNote(`${code}\n\n${note}\n\n${code}`), `${code}\n\n${code}`, 'what stays is as written');
 	for (const text of [reply, 'Yes, the learner of a rule needs a case.\n\n  Learners often miss this.', '']) {
 		assert.equal(withoutTutorNote(text), text);
 		assert.equal(onlyTutorNote(text), false);
