@@ -877,6 +877,44 @@ test('a message to a session that has ended is never offered for the next day’
 	assert.deepEqual(await said(), []);
 });
 
+test('a message that lost to another tab still shows when the session ends before it is sent again', async (t) => {
+	const { page, said } = await atTheDesk(t, 415);
+	const at = ['alice-415', room.mapId, room.roomId];
+	const stored = async (change) => { const { record, version } = await store.read(...at); await store.write(...at, { ...record, ...change(record) }, version); };
+	net.race = () => stored(({ teach }) => ({ teach: { ...teach, turns: [...teach.turns, { who: 'learner', text: 'From the other tab' }] } }));
+	await answer(page, 'From this tab');
+	await expect(page.locator('.turn.error')).toContainText('Another tab wrote here first');
+	// The next day, another tab is at the door.
+	await stored(() => ({ door: [] }));
+	await page.locator('#send').click();
+	await expect(page.locator('.turn.error')).toContainText('This session has ended');
+	await expect(page.locator('.turn.you')).toHaveText(['From the other tab', 'From this tab']);
+	assert.deepEqual(await said(), ['From the other tab']);
+});
+
+test('a page still loading its last picture never takes the pen from a learner who is already writing', async (t) => {
+	const session = { maps: createSqliteSkillMapStore(':memory:'), userId: 'alice-416', kind: 'registered' };
+	t.after(() => session.maps.close());
+	const { page } = await lab(t, { width: 416, height: 844 }, session);
+	let arrive;
+	const late = new Promise((resolve) => { arrive = resolve; });
+	await page.route('**/late.png', async (route) => { await late; await route.abort(); });
+	await page.addInitScript(() => { document.addEventListener('DOMContentLoaded', () => { const late = new Image(); late.src = '/late.png'; document.body.append(late); }); });
+	await page.goto(`${origin}/room-lab.html`, { waitUntil: 'commit' });
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	const box = page.locator('#door-answer');
+	await expect(box).toBeEditable();
+	await box.pressSequentially('Half a ');
+	let asked = 0;
+	await page.route('**/api/session', (route) => { asked += 1; return new Promise(() => {}); });
+	arrive();
+	await page.waitForLoadState('load');
+	await box.pressSequentially('thought');
+	await expect(box).toHaveValue('Half a thought');
+	await expect(page.getByRole('button', { name: 'Hand in' })).toBeEnabled();
+	assert.equal(asked, 0);
+});
+
 test('a learner who opened the page as a guest sees it again after signing in to their account', async (t) => {
 	const { page, session, back } = await alices(t, 412);
 	await page.locator('#door-answer').fill('Alice half a thought');

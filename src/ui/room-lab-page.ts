@@ -108,7 +108,9 @@ async function start() {
 		unhide();
 		lock(busy);
 	};
-	for (const back of ['focus', 'pageshow']) addEventListener(back, () => void checkLearner());
+	addEventListener('focus', () => void checkLearner());
+	// Only a page the browser had kept: a first load ends with this event too, when the learner may already be writing.
+	addEventListener('pageshow', (event) => { if (event.persisted) void checkLearner(); });
 	document.addEventListener('visibilitychange', () => void checkLearner());
 	// Only to bring a hidden page back: a check in the middle of a sentence would lock the box for nothing.
 	addEventListener('online', () => { if (main.hidden) void checkLearner(); });
@@ -336,7 +338,11 @@ async function start() {
 		let sending: string | undefined;
 		const held = () => state.teach ?? { turns: [], worked: [] };
 		const attempt = state.tries.length;
-		const turns = () => sending !== undefined && held().turns.at(-1)?.who !== 'learner' ? [...held().turns, { who: 'learner' as const, text: sending }] : held().turns;
+		const turns = () => {
+			const kept = held().turns;
+			const newest = kept.at(-1);
+			return sending === undefined || (newest?.who === 'learner' && newest.text === sending) ? kept : [...kept, { who: 'learner' as const, text: sending }];
+		};
 		next();
 		setMode('desk');
 		const gaps = el('p', 'room-lab-gaps');
