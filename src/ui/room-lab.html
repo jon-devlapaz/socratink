@@ -2,7 +2,7 @@
 <html lang="en">
 	<head>
 		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
 		<meta name="theme-color" id="theme-color" content="#fffcf0" />
 		<meta name="robots" content="noindex" />
 		<script>
@@ -23,27 +23,27 @@
 		/>
 	</head>
 	<body class="gauntlet-page room-lab-page">
-		<main class="gauntlet room-lab">
+		<main class="gauntlet room-lab" data-mode="threshold">
 			<header class="gauntlet-head">
 				<a class="brand-lockup" href="/"><span class="brand-mark" aria-hidden="true"></span><img class="brand-name" id="wordmark" alt="" /><span class="sr-only">Socratink home</span></a>
 				<a class="room-lab-back" id="back-map">Back to your map</a>
-				<span class="gauntlet-head-end">
-					<span class="gauntlet-quiet" id="room-title"></span>
-					<span class="room-lab-state" id="room-state"></span>
-				</span>
 			</header>
-			<div class="room-lab-sheet">
-			<section class="room-lab-stage" id="stage" aria-live="polite"></section>
-			<div class="gauntlet-controls">
-				<form class="gauntlet-answer" id="answer" hidden>
-					<label class="sr-only" for="door-answer">Your answer</label>
-					<textarea id="door-answer" rows="3" placeholder="Your answer"></textarea>
-					<span class="gauntlet-small room-lab-status" id="status" role="status"></span>
-					<div class="gauntlet-answer-row">
-						<button class="gauntlet-button" id="dont-know" type="button">I don’t know</button>
-						<button class="gauntlet-button is-primary" id="hand-in" type="submit">Hand in</button>
-					</div>
+			<!-- One sheet: what it is, what it says, and the lines to write on. The keys lie on the desk under it. -->
+			<div class="room-lab-sheet" id="sheet">
+				<p class="room-lab-meta"><span id="room-title"></span><span class="room-lab-state" id="room-state"></span></p>
+				<section class="room-lab-stage" id="stage" aria-live="polite"></section>
+				<form class="room-lab-write" id="answer" hidden>
+					<label for="door-answer">In your words</label>
+					<textarea id="door-answer" rows="5" placeholder="Write your answer" aria-describedby="status"></textarea>
+					<p class="room-lab-status" id="status" role="status"></p>
 				</form>
+				<p class="room-lab-foot gauntlet-small" id="door-credit"></p>
+			</div>
+			<div class="gauntlet-controls">
+				<div class="room-lab-keys" id="paper-keys" hidden>
+					<button class="discovery-quiet" id="dont-know" type="button">I don’t know yet</button>
+					<button class="gauntlet-button is-primary" id="hand-in" type="submit" form="answer">Hand in</button>
+				</div>
 				<!-- The tutor's composer is the live room's own (conversation-layout.tsx): same ids and classes, so styles.css draws it. -->
 				<div class="composer-shell room-lab-composer" id="desk-composer" hidden>
 					<form id="chat">
@@ -59,8 +59,7 @@
 				</div>
 				<div class="gauntlet-row" id="next" hidden></div>
 			</div>
-			</div>
-			<footer class="room-lab-foot gauntlet-small"><span id="door-credit"></span> <button class="room-lab-reset" id="reset" type="button" hidden>Start this room over</button></footer>
+			<button class="room-lab-reset gauntlet-small" id="reset" type="button" hidden>Start this room over</button>
 		</main>
 		<script type="module" src="/room-lab-page.ts"></script>
 	</body>

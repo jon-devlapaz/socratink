@@ -1,5 +1,12 @@
 @import './gauntlet.css';
 
+/* The page itself scrolls, as on any phone page, so the browser's bars and the keyboard move it as usual. */
+html,
+body.room-lab-page {
+	height: auto;
+	overflow: visible;
+}
+
 /* The room lab: a door (test) and a tutor (teach) for one room. Paper, ink, one column. Ochre marks help. */
 .room-lab-stage {
 	display: flex;
@@ -35,10 +42,6 @@
 	outline-offset: 2px;
 }
 
-.room-lab .gauntlet-head-end {
-	flex-wrap: wrap;
-}
-
 .room-lab-state {
 	color: var(--muted);
 	white-space: nowrap;
@@ -53,12 +56,6 @@
 	color: var(--tutor-help);
 }
 
-.room-lab-card-q {
-	margin: 0;
-	font: 400 var(--serif-sm) / var(--leading-normal) var(--font-serif);
-	text-wrap: pretty;
-}
-
 /* The missed questions: rows on a fine rule, each with its first sentence and its count. */
 .room-lab-missed {
 	margin: 0;
@@ -70,8 +67,8 @@
 .room-lab-missed li {
 	display: flex;
 	flex-direction: column;
-	gap: 0.125rem;
-	padding-block: var(--space-3);
+	gap: var(--space-2);
+	padding-block: var(--space-4);
 	border-top: var(--line-hair) solid var(--rule);
 }
 
@@ -86,6 +83,16 @@
 
 .room-lab-missed li:last-child {
 	border-bottom: var(--line-hair) solid var(--rule);
+}
+
+.room-lab-missed-words {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 4;
+	font: 400 calc(var(--text-reading) * var(--type-scale)) / var(--leading-reading) var(--font-sans);
+	white-space: pre-line;
+	overflow-wrap: anywhere;
 }
 
 .room-lab-missed-n {
@@ -118,12 +125,15 @@
 	}
 }
 
-.room-lab-status {
-	margin: 0;
+.room-lab-foot[hidden] {
+	display: none;
 }
 
 .room-lab-foot {
-	margin: 0;
+	margin: auto 0 0;
+	padding-top: var(--space-5);
+	color: var(--quiet);
+	font-size: var(--text-label);
 }
 
 .room-lab-reset {
@@ -134,8 +144,8 @@
 	font: inherit;
 	text-decoration: underline;
 	cursor: pointer;
-	/* A full press area that does not push the note's lines apart. */
-	margin-block: calc(-1 * var(--space-3));
+	align-self: flex-start;
+	margin: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -143,37 +153,6 @@
 	.room-lab-gaps[data-bump] {
 		animation: none;
 	}
-
-}
-
-/* The door stands in the middle of the page; a session with the tutor rests on the composer, as a conversation does. */
-.room-lab-stage:not(:has(.room-lab-log)) {
-	justify-content: center;
-}
-
-/* At the threshold the words and their key are one group in the middle of the page, and the key starts on the
- * words' left edge (DESIGN.md): stretched apart, the key read as a part of the footer. */
-.room-lab[data-mode='threshold'] .room-lab-sheet {
-	justify-content: center;
-}
-
-.room-lab[data-mode='threshold'] .room-lab-stage {
-	flex: 0 0 auto;
-}
-
-/* A key among the stage's words (Sign in) keeps its own width on their left edge, as the door's other keys do. */
-.room-lab-stage > .gauntlet-button {
-	align-self: flex-start;
-	margin-top: var(--space-3);
-}
-
-.room-lab[data-mode='threshold'] :is(.gauntlet-controls, .gauntlet-row) {
-	align-items: flex-start;
-	justify-content: flex-start;
-}
-
-.room-lab .gauntlet-answer textarea {
-	transition: opacity 150ms ease;
 }
 
 .room-lab-reset {
@@ -190,13 +169,202 @@
 	border-radius: var(--radius-sm);
 }
 
-/* ---- Three places. The threshold is a still statement. The paper is a test: one sheet, formal, no talk.
-   The desk is a lesson: the tutor speaks in the serif, ochre marks the help. ---- */
+/* ---- Two places. The door is paper on a desk: one sheet, a serif question, ruled lines, and the keys lying under it
+   (My Cards v1, research/my-cards/v1.html). The tutor's desk is a lesson, drawn as the live room draws one. ---- */
+.room-lab-page:has(.room-lab:not([data-mode='desk'])) {
+	background: var(--paper-2);
+}
+
+.room-lab {
+	--line: calc(1.875rem * max(1, var(--type-scale))); /* off-scale: one ruled line, the height of a line of writing. */
+	position: relative;
+	gap: var(--space-4);
+	padding-block: calc(env(safe-area-inset-top, 0px) + var(--space-2)) calc(env(safe-area-inset-bottom, 0px) + var(--space-4));
+}
+
 .room-lab-sheet {
 	display: flex;
-	flex: 1;
+	flex: 1 0 auto;
 	flex-direction: column;
-	gap: var(--space-6);
+}
+
+.room-lab-meta {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-4);
+	margin: 0;
+	color: var(--quiet);
+	font-size: var(--text-label);
+	line-height: var(--leading-normal);
+}
+
+.room-lab-meta > :first-child {
+	color: var(--ink);
+	font-weight: 500;
+}
+
+.room-lab:not([data-mode='desk']) .room-lab-sheet {
+	--under: 0 0 0 0 transparent;
+	position: relative;
+	padding: var(--space-5);
+	border: var(--line-hair) solid var(--card-line);
+	border-radius: var(--radius-card);
+	background: var(--deck-face);
+	box-shadow: var(--under), var(--shadow-sheet);
+}
+
+/* The edges of the sheets still to come: the pile is thinner after each answer. */
+.room-lab:not([data-mode='desk']) .room-lab-sheet[data-under='1'] {
+	--under: 0 5px 0 -1px var(--deck-face), 0 5px 0 0 var(--card-line);
+}
+
+.room-lab:not([data-mode='desk']) .room-lab-sheet[data-under='2'] {
+	--under: 0 5px 0 -1px var(--deck-face), 0 5px 0 0 var(--card-line), 0 10px 0 -1px var(--deck-face), 0 10px 0 0 var(--card-line);
+}
+
+.room-lab:not([data-mode='desk']) .gauntlet-controls {
+	margin-top: var(--space-2);
+}
+
+/* The finished sheet is lifted off the pile. The one under it was there all along, so it does not move. */
+.room-lab > .room-lab-sheet.is-lifted {
+	position: absolute;
+	z-index: 1;
+	pointer-events: none;
+	animation: room-lab-lift 280ms var(--ease-out) forwards;
+}
+
+/* Paper is solid: the sheet slides clear of the words under it and only then fades, so two questions never show through
+   each other. */
+@keyframes room-lab-lift {
+	70% {
+		opacity: 1;
+	}
+
+	to {
+		opacity: 0;
+		transform: translateX(-112%) rotate(-5deg);
+	}
+}
+
+.room-lab:not([data-mode='desk']) .room-lab-stage {
+	flex: 0 0 auto;
+	justify-content: flex-start;
+	padding-top: var(--space-4);
+}
+
+/* Only the first sheet fades in: after it, each one is uncovered. */
+.room-lab:not([data-mode='desk']) .room-lab-stage[data-in] {
+	animation: none;
+}
+
+.room-lab-q {
+	margin: 0;
+	font: 400 calc(var(--serif-md) * var(--type-scale)) / var(--leading-snug) var(--font-serif);
+	letter-spacing: var(--tracking-tight);
+	text-wrap: pretty;
+}
+
+.room-lab-q:focus {
+	outline: none;
+}
+
+.room-lab-card-q {
+	padding-bottom: var(--space-5);
+	border-bottom: var(--line-hair) solid var(--rule);
+}
+
+.room-lab-lead {
+	margin: 0;
+	color: var(--muted);
+	font-size: calc(var(--text-base) * var(--type-scale));
+	line-height: var(--leading-reading);
+}
+
+/* The lines run on to the foot of the sheet. */
+.room-lab-write {
+	display: flex;
+	flex: 1 0 auto;
+	flex-direction: column;
+	margin-top: var(--space-5);
+}
+
+.room-lab-write[hidden],
+.room-lab-keys[hidden] {
+	display: none;
+}
+
+.room-lab-write label,
+.room-lab-status {
+	margin: 0;
+	color: var(--quiet);
+	font-size: var(--text-label);
+	line-height: var(--leading-normal);
+}
+
+.room-lab-write .room-lab-status {
+	min-height: 1.5em;
+	margin-top: var(--space-2);
+}
+
+.room-lab-write textarea {
+	flex: 1 0 auto;
+	width: 100%;
+	min-height: calc(var(--line) * 5);
+	margin-top: var(--space-2);
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-sm);
+	resize: none;
+	overflow: hidden;
+	--ruled: var(--rule);
+	color: var(--ink);
+	background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--line) - 1px), var(--ruled) calc(var(--line) - 1px) var(--line));
+	font: 400 max(var(--text-reading), calc(var(--text-reading) * var(--type-scale))) / var(--line) var(--font-sans);
+	transition: opacity 150ms ease;
+}
+
+.room-lab-write textarea::placeholder {
+	color: var(--quiet);
+	opacity: 1;
+}
+
+/* Writing darkens the lines. A teal box round the whole sheet shouted on a phone, where the field is always in focus. */
+.room-lab-write textarea:focus-visible {
+	--ruled: var(--edge-firm);
+	outline: none;
+	caret-color: var(--accent);
+}
+
+.room-lab-write textarea:read-only {
+	opacity: 0.55;
+}
+
+/* The keys on the desk. */
+.room-lab-keys,
+.room-lab .gauntlet-row {
+	display: flex;
+	align-self: stretch;
+	align-items: center;
+	justify-content: flex-end;
+	gap: var(--space-4);
+	min-height: var(--tap);
+}
+
+.room-lab .gauntlet-row[hidden] {
+	display: none;
+}
+
+.room-lab-keys > .discovery-quiet {
+	min-height: var(--tap);
+	margin-right: auto;
+	touch-action: manipulation;
+}
+
+/* Words on the sheet are the answer, so the other answer steps aside: a stray tap cannot replace them. */
+.room-lab-keys > .is-away {
+	visibility: hidden;
 }
 
 /* Pips: ink counts test questions, ochre counts gaps worked. */
@@ -204,6 +372,10 @@
 	display: inline-flex;
 	gap: var(--space-1);
 	align-items: center;
+}
+
+.room-lab-state .room-lab-pips {
+	margin-right: var(--space-2);
 }
 
 .room-lab-pips > span {
@@ -222,77 +394,13 @@
 	color: var(--tutor-help);
 }
 
-/* The paper: one sheet on the desk, a second sheet's edge under it. It does not stretch; the desk shows around it. */
-.room-lab[data-mode='paper'] .room-lab-sheet {
-	flex: 0 1 auto;
-	gap: var(--space-5);
-	margin-block: auto;
-	padding: var(--space-6) var(--space-6) var(--space-5);
-	border: var(--line-hair) solid var(--rule);
-	border-radius: var(--radius-sm);
-	background: var(--deck-face);
-	box-shadow:
-		0 1px 0 var(--paper),
-		0 4px 0 -1px var(--deck-face),
-		0 4px 0 0 var(--rule),
-		var(--shadow-sheet);
-}
-
-.room-lab[data-mode='paper'] .room-lab-stage {
-	flex: 0 0 auto;
-	justify-content: flex-start;
-	gap: var(--space-2);
-	padding-top: 0;
-}
-
-.room-lab-paper-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-4);
-	margin-bottom: var(--space-4);
-	padding-bottom: var(--space-3);
-	border-bottom: var(--line-hair) solid var(--ink);
-	font-size: var(--text-xs);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-}
-
-.room-lab-paper-n {
-	margin: 0;
-	color: var(--muted);
-	font: 500 var(--text-xs) / var(--leading-normal) var(--font-mono);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-}
-
-.room-lab-paper-q {
-	font-size: var(--serif-md);
-	line-height: var(--leading-normal);
-}
-
-/* The answer is written on ruled lines, in the serif, as on an exam sheet. The lines darken while writing. */
-.room-lab[data-mode='paper'] #door-answer {
-	--line: var(--rule);
-	min-height: 7rem;
-	padding: 0 0.125rem;
-	border: 0;
-	border-radius: 0;
-	background: repeating-linear-gradient(to bottom, transparent 0 calc(1.75rem - 1px), var(--line) calc(1.75rem - 1px) 1.75rem) local;
-	font: 400 var(--serif-xs) / 1.75rem var(--font-serif); /* off-scale: the ruled step. */
-}
-
-.room-lab[data-mode='paper'] #door-answer:focus-visible {
-	--line: var(--edge-firm);
-}
-
 /* A handed-in test is stamped: ink, a little askew, once. */
 .room-lab-stamp {
 	display: inline-flex;
 	align-self: flex-start;
 	flex-direction: column;
 	gap: 0.125rem;
-	margin: 0 0 var(--space-3);
+	margin: var(--space-2) 0 var(--space-3);
 	padding: var(--space-2) var(--space-3) var(--space-1);
 	border: var(--line-mark) solid currentcolor;
 	border-radius: var(--radius-sm);
@@ -303,8 +411,8 @@
 	transform: rotate(-3deg);
 }
 
-.room-lab-stage[data-in] .room-lab-stamp {
-	animation: room-lab-stamp 260ms var(--ease-out) 120ms backwards;
+.room-lab-stamp {
+	animation: room-lab-stamp 260ms var(--ease-out) 240ms backwards;
 }
 
 @keyframes room-lab-stamp {
@@ -345,7 +453,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.room-lab-stage[data-in] .room-lab-stamp {
+	.room-lab-stamp {
 		animation: none;
 	}
 }

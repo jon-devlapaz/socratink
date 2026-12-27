@@ -118,18 +118,27 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		const { page, sent, shot, fits } = await lab(t, viewport);
 		const [today, tomorrow] = [doorSet(room, 0), doorSet(room, 1)];
 		await page.goto(`${origin}/room-lab.html?day=2026-12-16`);
-		await expect(page.locator('#stage')).toContainText('No hints and no teaching at the door');
+		await expect(page.locator('#stage')).toContainText('There are no hints, each answer is final once you hand it in');
 		await shot('door-intro');
-		await page.getByRole('button', { name: 'Step up to the door' }).click();
-		await expect(page.locator('.room-lab-card-q')).toHaveText(today[0].prompt);
+		await page.getByRole('button', { name: 'Start', exact: true }).click();
+		await expect(page.locator('#stage .room-lab-card-q')).toHaveText(today[0].prompt);
 		await shot('door-question');
 		await fits();
 		await answer(page, 'the first one');
-		await expect(page.locator('.room-lab-card-q')).toHaveText(today[1].prompt);
+		await expect(page.locator('#stage .room-lab-card-q')).toHaveText(today[1].prompt);
 		assert.equal(await page.locator('#stage .turn').count(), 0, 'no teaching at the door');
-		await page.getByRole('button', { name: 'I don’t know' }).click();
+		// "I don’t know yet" counts as an answer here, so a press only writes it: the learner can still take it back.
+		const unsure = page.getByRole('button', { name: 'I don’t know yet' });
+		await expect(page.locator('#hand-in')).toBeDisabled();
+		await unsure.click();
+		await expect(page.locator('#status')).toContainText('This counts as your answer.');
+		await expect(page.locator('#room-state')).toContainText('2 of 2');
+		await page.locator('#door-answer').fill('');
+		await expect(page.locator('#hand-in')).toBeDisabled();
+		await unsure.click();
+		await page.locator('#hand-in').click();
 
-		await expect(page.locator('#stage')).toContainText('Not through today.');
+		await expect(page.locator('#stage')).toContainText('Not through');
 		await expect(page.locator('#room-state')).toHaveText('Door opens tomorrow');
 		for (const idea of today.flatMap((check) => check.keyIdeas)) await expect(page.locator('#stage')).not.toContainText(idea);
 		await expect(page.locator('#stage')).not.toContainText('new questions');
@@ -140,7 +149,8 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		for (const [at, check] of today.entries()) {
 			const words = await missed.nth(at).innerText();
 			assert.ok(words.startsWith(check.prompt.slice(0, 24)), `the row names its question (${words})`);
-			assert.ok(words.length < check.prompt.length, `the row is shorter than the full question (${words.length} of ${check.prompt.length} characters)`);
+			assert.ok(!words.includes(check.prompt), 'the row holds the start of its question, not the whole of it');
+			assert.ok(words.includes(at ? 'I don’t know yet.' : 'the first one'), `the row keeps the learner's own words (${words})`);
 			assert.match(words, new RegExp(`${check.keyIdeas.length} ideas? not seen`));
 		}
 		await shot('door-missed');
@@ -167,30 +177,30 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 
 		// The same day: the session is still there after a reload, and the door stays shut.
 		await page.reload();
-		await expect(page.locator('#stage')).toContainText('Not through today.');
-		assert.equal(await page.getByRole('button', { name: 'Step up to the door' }).count(), 0);
+		await expect(page.locator('#stage')).toContainText('Not through');
+		assert.equal(await page.getByRole('button', { name: 'Start', exact: true }).count(), 0);
 		await page.getByRole('button', { name: 'Back to the tutor' }).click();
 		await expect(page.locator('#stage .turn.you').first()).toContainText('it looks at the results');
 
 		// The next day: a new try on the other questions; showing every idea opens the room.
 		await page.goto(`${origin}/room-lab.html?day=2026-12-17`);
-		await expect(page.locator('#stage')).toContainText('open for a new try');
-		await expect(page.locator('#stage')).toContainText('2 written questions.');
+		await expect(page.locator('#stage')).toContainText('A new day.');
+		await expect(page.locator('#stage')).toContainText('2 new questions.');
 		await shot('next-day');
-		await page.getByRole('button', { name: 'Step up to the door' }).click();
-		await expect(page.locator('.room-lab-card-q')).toHaveText(tomorrow[0].prompt);
+		await page.getByRole('button', { name: 'Start', exact: true }).click();
+		await expect(page.locator('#stage .room-lab-card-q')).toHaveText(tomorrow[0].prompt);
 		const stored = async () => (await store.read(`guest-room-lab-${viewport.width}`, 'utilitarianism', 'consequences')).record;
 		assert.ok((await stored()).teach.turns.length > 0, 'a new try keeps the lesson from the miss');
 		assert.equal(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.includes('room-lab')).length), 0, 'the page keeps no tries of its own');
 		await answer(page, 'RIGHT: the second one points to what would happen');
-		await expect(page.locator('.room-lab-card-q')).toHaveText(tomorrow[1].prompt);
+		await expect(page.locator('#stage .room-lab-card-q')).toHaveText(tomorrow[1].prompt);
 		// The last answer is lost on the way once: the page says so, and sending it again records one try.
 		net.doorDown = true;
 		await answer(page, 'RIGHT: stealing harms the owner');
 		await expect(page.locator('#status')).toContainText('could not be recorded');
 		net.doorDown = false;
 		await page.locator('#hand-in').click();
-		await expect(page.locator('#stage')).toContainText('You are through the door');
+		await expect(page.locator('#stage')).toContainText('You showed every idea.');
 		await expect(page.locator('#room-state')).toHaveText('Door passed');
 		assert.equal((await stored()).tries.length, 2, 'one try a day');
 		await shot('door-passed');
@@ -214,7 +224,7 @@ test('on the live site a guest is asked to sign in, and sees no room', async (t)
 	await expect(page.locator('#stage')).toContainText('Sign in to use this room.');
 	await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('href', '/login.html');
 	await expect(page.locator('#reset')).toBeHidden();
-	assert.equal(await page.getByRole('button', { name: 'Step up to the door' }).count(), 0);
+	assert.equal(await page.getByRole('button', { name: 'Start', exact: true }).count(), 0);
 	if (shots) await page.screenshot({ path: `${shots}/390-sign-in.png` });
 });
 
@@ -257,7 +267,7 @@ for (const viewport of [desktop, phone]) {
 		await expect(page.locator('.room-lab-foot')).toContainText('Door answers count on your map');
 		await expect(page.locator('.room-lab-foot')).toContainText('at least 20 hours apart');
 		await expect(page.locator('#reset')).toBeHidden();
-		await page.getByRole('button', { name: 'Step up to the door' }).click();
+		await page.getByRole('button', { name: 'Start', exact: true }).click();
 		await answer(page, 'RIGHT one');
 		await expect(page.locator('#room-state')).toContainText('2 of 2');
 		await back.click();
@@ -295,10 +305,12 @@ for (const viewport of [desktop, phone]) {
 		await expect(stamp).toHaveText('Door · Not tried');
 		await shot('map-rows');
 		await step.click();
-		await page.getByRole('button', { name: 'Step up to the door' }).click();
+		await page.getByRole('button', { name: 'Start', exact: true }).click();
 		await page.locator('#dont-know').click();
+		await page.locator('#hand-in').click();
 		await expect(page.locator('#room-state')).toContainText('2 of 2');
 		await page.locator('#dont-know').click();
+		await page.locator('#hand-in').click();
 		await page.getByRole('button', { name: 'Go to the tutor' }).click();
 		await expect(page.locator('#active-turn .turn-question')).toBeVisible();
 		await back.click();
@@ -390,7 +402,7 @@ test('return from a door selects the original conversation map, not a different 
 	await page.locator('.maps-book').filter({ hasText: 'My philosophy notes' }).click();
 	await expect(page.locator('#skill-map-practice')).toBeVisible();
 	await page.locator('.skill-map-bar').getByRole('link', { name: 'Step up to the door' }).click();
-	await page.getByRole('button', { name: 'Step up to the door' }).click();
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await answer(page, 'RIGHT one');
 	await expect(page.locator('#room-state')).toContainText('2 of 2');
 	await answer(page, 'RIGHT two');
@@ -423,7 +435,7 @@ for (const viewport of [desktop, phone]) {
 		await maps.saveMap(home, room.curated.map);
 		const { page, fits, shot } = await lab(t, viewport, { maps, userId, kind: 'registered' });
 		await page.goto(`${origin}/room-lab.html`);
-		await page.getByRole('button', { name: 'Step up to the door' }).click();
+		await page.getByRole('button', { name: 'Start', exact: true }).click();
 		const [first, second] = doorSet(room, 0);
 		await answer(page, first.prompt);
 		await expect(page.locator('#status')).toContainText('own words');
@@ -442,7 +454,7 @@ for (const viewport of [desktop, phone]) {
 			await expect(unsent).toHaveValue(draft);
 			await expect(unsent).toBeVisible();
 			if (!index) {
-				await expect(page.locator('.room-lab-card-q')).toHaveText(second.prompt);
+				await expect(page.locator('#stage .room-lab-card-q')).toHaveText(second.prompt);
 				await expect(page.locator('#door-answer')).toHaveValue('');
 			} else await expect(page.locator('#room-state')).toHaveText('Door passed');
 			await shot(`conflict-${index}`);
@@ -460,7 +472,7 @@ for (const viewport of [desktop, phone]) {
 		for (const id of [home, copy]) await maps.saveMap(id, room.curated.map);
 		const { page, fits, shot } = await lab(t, viewport, { maps, userId, kind: 'registered' });
 		await page.goto(`${origin}/room-lab.html`);
-		await page.getByRole('button', { name: 'Step up to the door' }).click();
+		await page.getByRole('button', { name: 'Start', exact: true }).click();
 		await answer(page, 'RIGHT one');
 		await expect(page.locator('#room-state')).toContainText('2 of 2');
 		await answer(page, 'RIGHT two');
@@ -488,3 +500,36 @@ for (const viewport of [desktop, phone]) {
 		assert.equal((await maps.mapChecks(home, [userId])).length, 2);
 	});
 }
+
+test('words on the sheet outlive a reload, and hide the key that would replace them', async (t) => {
+	const { page } = await lab(t, { width: 391, height: 844 });
+	await page.goto(`${origin}/room-lab.html?day=2026-12-16`);
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await page.locator('#door-answer').fill('Half a thought');
+	await expect(page.locator('#dont-know')).toBeHidden();
+	await page.reload();
+	await expect(page.locator('#door-answer')).toHaveValue('Half a thought');
+	await page.locator('#hand-in').click();
+	await expect(page.locator('#room-state')).toContainText('2 of 2');
+	await expect(page.locator('#door-answer')).toHaveValue('', 'the next question starts on a clean sheet');
+	assert.equal(await page.evaluate(() => Object.keys(sessionStorage).filter((key) => key.includes('door-draft')).length), 0, 'a handed-in answer leaves no draft');
+});
+
+test('a tap lifts the finished sheet off without holding up the next one; a key press and Reduce Motion do not', async (t) => {
+	const { page } = await lab(t, { width: 392, height: 844 });
+	const lifted = () => page.evaluate(() => window.lifted);
+	await page.addInitScript(() => { window.lifted = 0; addEventListener('animationstart', (event) => { if (event.animationName === 'room-lab-lift') window.lifted += 1; }); });
+	await page.goto(`${origin}/room-lab.html?day=2026-12-16`);
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await expect.poll(lifted).toBe(1);
+	await expect(page.locator('.is-lifted')).toHaveCount(0);
+	await page.locator('#door-answer').fill('one');
+	await page.locator('#door-answer').press('Control+Enter');
+	await expect(page.locator('#room-state')).toContainText('2 of 2');
+	assert.equal(await lifted(), 1, 'no motion after a key press');
+	await page.emulateMedia({ reducedMotion: 'reduce' });
+	await page.locator('#door-answer').fill('two');
+	await page.locator('#hand-in').click();
+	await expect(page.locator('#stage')).toContainText('Not through');
+	assert.equal(await lifted(), 1, 'no motion under Reduce Motion');
+});
