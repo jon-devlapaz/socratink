@@ -223,7 +223,8 @@ test('words written after a dropped connection still reach the learner while the
 test('an answer that will wait behind the See it card never shows while the reply runs (Astra on PR 728)', () => {
 	for (const words of ['Please don’t show me the answer.', "Don't give it away yet", 'No spoilers please', "I'm not sure I want the answer.",
 		// Seen here, it could be copied after Try once more and stored as the learner's own.
-		'Show me the answer because my exam is today.', 'Why is the sky blue? Show me the answer.', 'Just tell me the first digit', 'Just  tell  me, my exam is today.', 'Show\u00a0me it']) {
+		'Show me the answer because my exam is today.', 'Why is the sky blue? Show me the answer.', 'Just tell me the first digit', 'Just  tell  me, my exam is today.', 'Just tell\u00a0 me. I’m not sure yet.',
+		'A hint, but not the answer please']) {
 		const live = createLiveReply(words);
 		assert.equal(fold(live, [delta('It is 42.')]).markdown, '', words);
 		// A hint's mark may come first, then the answer, then the answer's own mark.
