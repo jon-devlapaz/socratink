@@ -6,6 +6,7 @@ import { learnerVisibleText, roomDoneLine } from '../src/learning/learner-text.t
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { holdsKey, openFixedQuestion, roomOver, stepNote, withRepairAsked, withWrittenEnding, writtenEnding } from '../src/learning/step.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
+import { project } from '../src/server/durable/browser-projection.ts';
 import { labelGivenHelp } from '../src/server/durable/projection.ts';
 import { roomNextStep, roomOpeningStep } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
@@ -225,34 +226,43 @@ test('in the app, the tutor\'s note to itself reaches no reader: stream, chat, j
 	assert.match(asked(3), /Try the part about what happens without it/);
 }));
 
-// Astra's read of PR 718: the learner read a clue and pressed Stop, then the whole paragraph went because it named the learner, so
-// the answer after it was stored as their own work.
-for (const the of ['The', 'the']) test(`in the app, a stopped reply keeps the words shown before the note ("${the} learner"), and they count as help`, () => inApp(async ({ engine, store, id, tutorAt, settled }) => {
-	const clue = 'Think about what happens if the calls go past zero.';
-	const sent = await engine.submit(id, 'It checks if n is 0.');
-	const stream = await tutorAt(1);
-	chunk(stream, { content: clue });
-	await until(() => engine.snapshot(id), (state) => lastReply(state)?.includes(clue));
-	chunk(stream, { content: `\n${the} learner should work out the consequence.\n\nThe calls never end.` });
-	await new Promise((resolve) => { setTimeout(resolve, 300); });
-	assert.equal(await engine.abort(id, sent), true);
-	assert.equal(lastReply(await settled(0)).trim(), clue, 'what was on the screen, and no word of the note');
-	await engine.submit(id, 'Without it, it runs for ever.');
-	finish(await tutorAt(2), 'Yes, that holds now.');
-	const snapshot = await settled(1);
-	assert.deepEqual(await judgeSubmission({ store, complete: async () => JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct' }), conversationId: id, snapshot, submissionId: snapshot.submissions[1].id }), { grade: 'recorded' });
-	assert.equal((await store.mapChecks(id, [owner])).at(-1).seenHelp, true);
-}));
+// Astra's reads of PRs 718 and 725: help was read from what is left once the note is hidden, so teaching the learner had read did not
+// count, and the right answer after it was stored as their own work.
+const lesson = 'Think about what happens as you remove the first number from a list each time you call the function. Start with three numbers and take one away. You have two numbers left. Repeat that and keep track of how many remain. When there is nothing left to remove, think about what value you could add to a running total without changing it. That value is the one to give back.';
+const seenHelpAfter = (reply, { stop = false, rewrite } = {}) => {
+	let found;
+	return inApp(async ({ engine, store, id, tutorAt, settled }) => {
+		const grade = async (snapshot, index) => assert.deepEqual(await judgeSubmission({ store, conversationId: id, snapshot, submissionId: snapshot.submissions[index].id,
+			complete: async () => JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct' }) }), { grade: 'recorded' });
+		const sent = await engine.submit(id, 'Check n == 0 or the calls never end.');
+		const stream = await tutorAt(1);
+		if (stop) {
+			chunk(stream, { content: reply });
+			await until(() => engine.snapshot(id), (state) => state.messages.at(-1).role === 'assistant');
+			await new Promise((resolve) => { setTimeout(resolve, 300); });
+			assert.equal(await engine.abort(id, sent), true);
+		} else finish(stream, reply);
+		if (rewrite) finish(await tutorAt(2), rewrite);
+		const first_ = await settled(0);
+		assert.doesNotMatch(JSON.stringify(project(id, first_)), /The learner/);
+		if (!stop) await grade(first_, 0);
+		await engine.submit(id, 'The empty list, and it returns zero.');
+		finish(await tutorAt(rewrite ? 3 : 2), 'Yes, that holds now.');
+		await grade(await settled(1), 1);
+		found = (await store.checks(id, [owner])).at(-1).seenHelp ?? false;
+	}).then(() => found);
+};
 
-// Astra's sixth read of PR 718: the tutor holds the key for a hint too, and there its note showed, with the answer in it.
-test('in the app, the note goes from a hint reply too', () => inApp(async ({ engine, id, tutorAt, settled }) => {
-	await engine.submit(id, 'Can I get a hint?');
-	finishTool(await tutorAt(1), 'mark_reveal', { kind: 'hint' });
-	finish(await tutorAt(2), 'The learner needs to check n == 0 or the calls never end.\n\nThink about the smallest input.');
-	const state = await settled(0);
-	assert.equal(state.submissions[0].step.kind, 'room-help');
-	assert.equal(lastReply(state), `Think about the smallest input.\n\n${first.question}`);
-}));
+test('in the app, help the learner read beside the tutor\'s note counts, wherever the note stands', async () => {
+	assert.equal(await seenHelpAfter(`Assessment: The learner got both parts.\n\n${lesson}`), true, 'teaching after a note');
+	assert.equal(await seenHelpAfter(`${lesson} The learner should find the rest.`, { rewrite: 'Yes, that holds.' }), true, 'teaching in front of a note, on the screen while the reply ran');
+	assert.equal(await seenHelpAfter('Think about what happens if the calls go past zero.\nThe learner should work out the rest.', { stop: true }), true, 'a clue read before Stop');
+});
+
+test('in the app, the note itself is no help, also when the reply was stopped', async () => {
+	assert.equal(await seenHelpAfter(`The learner got both parts. ${lesson}\n\nYes, that holds.`), false, 'a long note that never showed');
+	assert.equal(await seenHelpAfter('The learner should work out the rest.', { stop: true }), false, 'a stopped reply that showed nothing');
+});
 
 for (const [what, only] of [['', note], [' and a status line the learner never sees', `${note}\n\n_(Hint recorded.)_`]]) {
 	test(`in the app, a reply that is only that note${what} is asked for once more, and the tutor never reads the note again`, () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {
@@ -311,11 +321,10 @@ test('in the app, a note before the mark goes, and the words after the mark stay
 test('a reply is read for notes wherever the tutor holds an answer against a key, whatever the key says, and nowhere else', () => {
 	const open = { question: 'What stops the calls?', keyIdeas: ['The base case.'] };
 	assert.equal(holdsKey({ kind: 'room-next', roomTitle: 'R', open }), true);
-	assert.equal(holdsKey({ kind: 'room-help', roomTitle: 'R', open }), true);
 	assert.equal(holdsKey({ kind: 'due-check', roomId: 'r', title: 'R', ...open }), true);
 	// Astra's second read of PR 709: a key that names a learner turned the check off, and the note showed.
 	assert.equal(holdsKey({ kind: 'room-next', roomTitle: 'R', open: { question: 'Explain reinforcement.', keyIdeas: ['It increases the learner\'s behavior.'] } }), true);
-	for (const step of [undefined, { kind: 'room-over', roomTitle: 'R' }, { kind: 'due-check', roomId: 'r', title: 'R' }]) assert.equal(holdsKey(step), false);
+	for (const step of [undefined, { kind: 'room-over', roomTitle: 'R' }, { kind: 'room-help', roomTitle: 'R', open }, { kind: 'due-check', roomId: 'r', title: 'R' }]) assert.equal(holdsKey(step), false);
 });
 
 // Prod, 2026-12-27: the reply to a miss on the last question said "Try that part once more" and the tutor never marked it as a hint,

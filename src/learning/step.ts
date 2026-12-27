@@ -68,7 +68,7 @@ export function writtenDue(step: Step | undefined): WrittenDue | undefined {
  * the tutor's note about them (learner-text.ts withoutTutorNote). There is no exception for a lesson about some learner: a paragraph lost now and
  * then costs less than the answer shown before a second try. */
 export function holdsKey(step: Step | undefined): boolean {
-	return step?.kind === 'room-start' || step?.kind === 'room-next' || step?.kind === 'room-help' || writtenDue(step) !== undefined;
+	return step?.kind === 'room-start' || step?.kind === 'room-next' || writtenDue(step) !== undefined;
 }
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;

@@ -21,8 +21,8 @@ const markStatusLine = /(?:^|\n+)[ \t]*[*_]*(?:[([](?:hint|reveal|worked example
 // Splits after the blank lines, so what is kept stays as written: a code example keeps its indentation.
 const paragraphStart = /(?<=\n[ \t]*\n)(?![ \t]*\n)/u;
 // Spaces and formatting may stand between the words. "The learners" is a lesson.
-const namesLearner = /(?<!\p{L})the[\s*_]+learner(?!\p{L})/iu;
-const partialNamesLearner = /(?<!\p{L})t(?:h(?:e(?:[\s*_]+(?:l(?:e(?:a(?:r(?:n(?:e(?:r)?)?)?)?)?)?)?)?)?)?$/iu;
+const namesLearner = /The[\s*_]+learner(?!\p{L})/u;
+const partialNamesLearner = /T(?:h(?:e(?:[\s*_]+(?:l(?:e(?:a(?:r(?:n(?:e(?:r)?)?)?)?)?)?)?)?)?)?$/u;
 /** Sent once when a finished reply is only that note, so the learner is not left with an empty one. */
 export const tutorNoteRetryBody = 'Your reply was a note to yourself about the learner\'s answer, so the learner saw none of it. Write your reply to them now, speaking to them. If it gives help that you have not marked, call mark_reveal first.';
 const leadingMarkers = /^(?:«[A-Z][A-Z0-9_]*»\s*)+/u;
@@ -62,7 +62,7 @@ export function splitReasoning(raw: string): { text: string; reasoning: string }
 
 /** A reply to an answer that the tutor held against a written key (step.ts holdsKey), without the tutor's notes to itself
  * (prod, 2026-12-27: one held the missing idea). There the tutor speaks to the learner as "you", so a paragraph as written that
- * says "the learner" anywhere is about them, and goes whole. The caller's step decides that this is such a reply. No judging word
+ * says "The learner" anywhere is about them, and goes whole. The caller's step decides that this is such a reply. No judging word
  * does, and neither does what the learner would see before those words: each of those rules let some notes through (Astra's
  * audits of PRs 704, 709 and 710). The cost is a real paragraph lost when it says those words.
  * While the reply arrives (`arriving`), it stops at those words and the rest waits for the settled reply, because the live stream
@@ -71,6 +71,17 @@ export function withoutTutorNote(raw: string, arriving = false): string {
 	if (arriving) return raw.slice(0, (namesLearner.exec(raw) ?? partialNamesLearner.exec(raw))?.index);
 	if (!namesLearner.test(raw)) return raw;
 	return raw.replace(/\r\n?/gu, '\n').split(paragraphStart).filter((paragraph) => !namesLearner.test(paragraph)).join('').trimEnd();
+}
+
+/** What the learner may have read of a reply that held such a note, for credit alone and never shown: the words in front of the note
+ * were on the screen while the reply ran, and help in them was help. "…" stands for the note as a paragraph of its own, so teaching
+ * beside a note that opened the reply is not taken for the opening feedback (seen-help.ts). Undefined for a reply with no note. */
+export function seenBesideNote(raw: string): string | undefined {
+	if (!namesLearner.test(raw)) return undefined;
+	return raw.replace(/\r\n?/gu, '\n').split(paragraphStart).map((paragraph) => {
+		const note = namesLearner.exec(paragraph);
+		return note ? `…\n\n${paragraph.slice(0, note.index).trimEnd()}\n\n` : paragraph;
+	}).join('').trimEnd();
 }
 
 /** Whether all that a finished reply says is the tutor's note to itself, whatever else in it the learner never sees. */

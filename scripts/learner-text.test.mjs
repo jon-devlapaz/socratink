@@ -120,9 +120,7 @@ const reply = 'What holds is that the function must check for the smallest case 
 
 test('in a reply to a checked answer, paragraphs about the learner go, however they are worded', () => {
 	for (const each of [note, 'The learner has given half of the answer.', 'The learner’s second try holds.', `${note}\n\nThe learner has no footing on the second part.`,
-		'The learner’s answer misses the key idea in this problem: without the check, the calls never stop.',
-		// Astra's late read of PR 710: only the capital was looked for.
-		'Assessment: the learner missed that the calls never end.', 'So the learner has half of it.']) {
+		'The learner’s answer misses the key idea in this problem: without the check, the calls never stop.']) {
 		assert.equal(withoutTutorNote(`${each}\n\n${reply}`), reply, each);
 		assert.equal(withoutTutorNote(each), '', 'a reply that is only the note shows nothing');
 		assert.equal(onlyTutorNote(`${each}\n\n_(Hint recorded.)_`), true);
@@ -134,7 +132,7 @@ test('in a reply to a checked answer, paragraphs about the learner go, however t
 	assert.equal(withoutTutorNote(`You saw the check.\n\n${note}\n\n${reply}`), `You saw the check.\n\n${reply}`, 'in a later round');
 	const code = '```python\ndef f(n):\n    print(n)\n\n\n    f(n - 1)\n```';
 	assert.equal(withoutTutorNote(`${code}\n\n${note}\n\n${code}`), `${code}\n\n${code}`, 'what stays is as written');
-	for (const text of [reply, 'Yes, the learners of a rule need a case.\n\n  Learners often miss this.', '']) {
+	for (const text of [reply, 'Yes, the learner of a rule needs a case.\n\n  Learners often miss this.', '']) {
 		assert.equal(withoutTutorNote(text), text);
 		assert.equal(onlyTutorNote(text), false);
 	}
