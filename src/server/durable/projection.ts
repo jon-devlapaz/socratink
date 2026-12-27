@@ -5,7 +5,7 @@ import type { InputData, ProductMessage, ProductTool, Snapshot } from './contrac
 import { inputKind } from './contract.ts';
 import { messageText } from './extension.ts';
 import { messageRoute } from './provider.ts';
-import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, learnerVisibleText, onlyTutorNote, splitReasoning, tutorNoteRetryBody, withoutQuestionBesideCard, withoutTutorNote } from '../../learning/learner-text.ts';
+import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, learnerVisibleText, onlyTutorNote, opensOnTutorNote, splitReasoning, tutorNoteRetryBody, withoutQuestionBesideCard, withoutTutorNote } from '../../learning/learner-text.ts';
 import { cardHelpReveal, invitesAnotherTry } from '../../learning/mark-reveal.ts';
 import { questionnaireFromReplyData } from '../../questionnaire.ts';
 import { presentQuestionToolName } from '../../learning/present-question.ts';
@@ -48,9 +48,13 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	}
 	// Before anything reads a reply, so chat, stream, journal and practice cards all get the same words. The stored record keeps the note.
 	const keyed = new Map(snapshot.submissions.filter(({ step }) => holdsKey(step)).map((entry) => [entry.id, entry]));
+	const opened = new Set<ProductMessage>();
 	for (const message of snapshot.messages) {
 		const submission = keyed.get(message.submissionId);
-		if (submission && message.role === 'assistant') message.text = withoutTutorNote(message.text, !submission.outcome);
+		if (!submission || message.role !== 'assistant') continue;
+		const raw = message.text;
+		message.text = withoutTutorNote(raw, !submission.outcome);
+		if (submission.outcome && message.text !== raw && opensOnTutorNote(raw)) opened.add(message);
 	}
 	withoutTutorOpening(snapshot);
 	const hintCards = projectCardHints(snapshot, showEmptyHintNotice);
@@ -68,6 +72,11 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 		else if (message.role === 'assistant' && settled.has(message.submissionId)) message.text = instructionBeforeQuestion(message.text);
 	}
 	const projected = withRevealConsent(snapshot, consentRequired);
+	// Only for a reply that was shown: one behind a See it card is another message by now, and was no help.
+	for (const message of projected.messages) {
+		const submission = opened.has(message) && projected.submissions.find(({ id }) => id === message.submissionId);
+		if (submission) submission.openedOnNote = true;
+	}
 	// After the Try once more check, which reads the tutor's own words.
 	// A scripted room: code shows the next written question, or the room's ending, under the finished reply, and
 	// labels a question the tutor asks after the written ones ran out (step.ts).
