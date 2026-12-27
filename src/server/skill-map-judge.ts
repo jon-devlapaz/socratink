@@ -371,6 +371,10 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sitting || lostOpeningHelped || hinted || marked || helpedBy(previous!, replied.text, afterRight) }
 		: openingAsked);
 	if (!question) return {};
+	// The answer showed before its See it card (late-mark.ts), so what follows may be a copy, also past any press of Try once more.
+	const carded = snapshot.submissions.slice(0, index).findLast((earlier) => !earlier.tryOnceMore);
+	const readAnswer = carded?.readBeforeCard === true;
+	if (readAnswer) question = { ...question, seenHelp: true };
 	// The first answer to a page room is always stored with help (PEDAGOGY.md rule 5), whatever turns came before it.
 	if (firstAnswer) question = { ...question, seenHelp: true };
 	// A written question of the room that the last reply asked word for word (room-next) has its own key.
@@ -389,7 +393,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A message code knows is no answer (a hint press, "can you explain?") is never graded, so nothing is waited for. Nor is
 	// a first try in a page goal's chat.
 	let waitedMs: number | undefined;
-	if (fromReply && !sitting && !firstAnswer && !marked && !hinted && !afterRight && previous?.outcome === 'completed' && previous.step?.kind !== 'room-help'
+	if (fromReply && !sitting && !firstAnswer && !marked && !hinted && !readAnswer && !afterRight && previous?.outcome === 'completed' && previous.step?.kind !== 'room-help'
 		&& previous.step?.kind !== 'room-over' && !isNonAnswer(previous.text, { askedHint: previous.cardHelp?.kind === 'hint' })
 		&& helpedBy(previous, replied!.text, false) && !helpedBy(previous, replied!.text, true)) {
 		const started = Date.now();
@@ -404,6 +408,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		...(sitting ? { 'socratink.help.page_sitting': true } : {}),
 		...(lostOpeningHelped ? { 'socratink.help.lost_opening': true } : {}),
 		...(hinted ? { 'socratink.help.hint_asked': true } : {}),
+		...(readAnswer ? { 'socratink.help.read_before_card': true } : {}),
 		...(waitedMs === undefined ? {} : { 'socratink.help.waited_ms': waitedMs }) });
 	// A room of a library map grades an answer in that room. With no written key, the grader chose among every room of the
 	// map, and "You are here" follows this conversation's latest answer (dogfood swarm, 2026-12-17: it jumped to the goal
