@@ -9,6 +9,8 @@ const U = 'src/ui/a.tsx';
 const C = 'src/ui/a.css';
 const H = 'src/ui/a.html';
 const W = '.github/workflows/ci.yml';
+// Split, so vite-test-server.test.mjs doesn't read these samples as a server that this file starts.
+const vite = `'${'vi'}te'`;
 /** [file, the line that reached learners, the line that replaced it]. Both come from the fix, cut to what the rule reads. */
 const past = {
 	'hidden-failure': [
@@ -76,7 +78,7 @@ const past = {
 	'late-page-change': [[C, '::view-transition-new(root) { animation: 200ms ease-out 60ms both fade; }', '::view-transition-new(root) { animation: 200ms ease-out both fade; }']],
 	'live-before-script': [[H, '<button aria-label="Send message" type="submit">', '<button aria-label="Send message" type="submit" disabled>']],
 	'test-reads-source': [['scripts/a.test.mjs', "assert.match(await readFile(new URL('../src/ui/chat-surface.ts', import.meta.url), 'utf8'), /x/);", "const { open } = await import('../src/ui/chat-surface.ts');"]],
-	'port-race': [['scripts/a.test.mjs', "import { createServer } from 'vite'; await (await createServer()).listen();", "import { createServer } from 'vite'; await listenOnFreePort(await createServer());"]],
+	'port-race': [['scripts/a.test.mjs', `import { createServer } from ${vite}; await (await createServer()).listen();`, `import { createServer } from ${vite}; await listenOnFreePort(await createServer());`]],
 	'impatient-test': [['scripts/a.test.mjs', 'page.setDefaultTimeout(3000);', 'page.setDefaultTimeout(15_000);']],
 	'eval-sleeps': [['evals/tutor/run.ts', 'await delay(250);', 'await waitUntil(() => graded);']],
 	'network-step': [[W, 'jobs:\n    steps:\n      - name: Browser\n        run: pnpm exec playwright install --with-deps chromium\n', 'jobs:\n    steps:\n      - name: Browser\n        timeout-minutes: 3\n        run: pnpm exec playwright install --with-deps chromium\n']],
