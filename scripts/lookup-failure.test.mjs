@@ -138,11 +138,22 @@ describe('a map read that fails while no written question is open', () => {
 		it(`learner ${name} after the room ended: the chat goes on, and the message is still not graded`, () => room(async ({ send, sendWhile, submissions, record }) => {
 			for (const text of [...answers, 'A folder with no folders inside it.']) await send(text);
 			assert.equal(await sendWhile('learner', how, 'A leaf has no children, so the walk stops there.'), 202);
+			assert.equal((await submissions()).at(-1).outcome, 'completed');
 			assert.equal((await send('And it gives back its own value.')).status, 202);
 			assert.deepEqual((await record()).map(([, , graded]) => graded), [[0], [1], [2], [], []], 'only the answers to the room\'s three questions are graded');
 			assert.deepEqual((await submissions()).map(({ step }) => step?.kind), ['room-start', 'room-next', 'room-next', 'room-over', 'room-over']);
 		}));
 	}
+
+	it('the same in a chat that a typed topic opened, after its first room ended', () => chat(async ({ store, send, sendWhile, submissions }) => {
+		for (const text of ['I want to learn recursion.', ...answers, 'A folder with no folders inside it.']) await send(text);
+		assert.equal(await sendWhile('learner', failures.rejects, 'A leaf has no children, so the walk stops there.'), 202);
+		const sent = await submissions();
+		assert.deepEqual(sent.map(({ step, outcome }) => [step?.kind, outcome]),
+			[['curated-start', 'completed'], ['room-next', 'completed'], ['room-next', 'completed'], ['room-next', 'completed'], ['room-over', 'completed']]);
+		assert.deepEqual((await store.mapChecks(id, [owner])).map(({ submissionId }) => submissionId), sent.slice(1, 4).map((entry) => entry.id),
+			'only the answers to the room\'s three questions are graded');
+	}));
 });
 
 const said = (role, submissionId, ...parts) => ({ id: `${role}-${submissionId}`, role, display: 'visible', submissionId, parts });
