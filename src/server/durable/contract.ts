@@ -49,8 +49,9 @@ export type ProductMessage = {
 	data?: Record<string, unknown[]>; tools?: ProductTool[]; metadata?: { socratink?: ModelRouteRecord; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { id: string; name: string } };
 };
 type Submission = { id: string; text: string; outcome?: Outcome; error?: string; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string; step?: Step;
-	/** For credit alone, never sent to a browser: what the learner may have read of a reply that held the tutor's note (learner-text.ts seenBesideNote). */
-	seen?: string;
+	/** For credit alone, never sent to a browser: the tutor's note was cut from this finished reply. `live` is what the screen showed
+	 * before the note and then lost, and `opened` says that the cut took the reply's first paragraph. */
+	noteCut?: { live: string; opened: boolean };
 	/** The page that went with it, as the tutor was sent it. `text` is the learner's words alone. */
 	page?: { id: string; name: string; lead: string };
 	/** The page line this message's goal rests on (InputData). */

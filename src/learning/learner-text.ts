@@ -73,23 +73,16 @@ export function withoutTutorNote(raw: string, arriving = false): string {
 	return raw.replace(/\r\n?/gu, '\n').split(paragraphStart).filter((paragraph) => !namesLearner.test(paragraph)).join('').trimEnd();
 }
 
-/** What the learner may have read of a reply that held such a note, for credit alone and never shown: the words in front of the first
- * note, as far as the live reply showed them (`shownLive`), and the paragraphs with no note. "…" stands for that note as a paragraph of its own, so
- * teaching beside a note that opened the reply is not taken for the opening feedback (seen-help.ts). Undefined for a reply with no note. */
-export function seenBesideNote(raw: string, shownLive: (text: string) => string): string | undefined {
-	if (!namesLearner.test(raw)) return undefined;
-	const paragraphs = raw.replace(/\r\n?/gu, '\n').split(paragraphStart);
-	const first = paragraphs.findIndex((paragraph) => namesLearner.test(paragraph));
-	const front = learnerVisibleText(paragraphs[first]!.slice(0, namesLearner.exec(paragraphs[first]!)!.index)).trim();
-	const live = learnerVisibleText(paragraphs.slice(0, first).join('')) + front;
-	const heldBack = live.length - shownLive(live).length;
-	// The live reply stopped at the first note, so nothing in front of a later one was ever on the screen.
-	const read = paragraphs.map((paragraph, index) => {
-		if (index !== first) return namesLearner.test(paragraph) ? '' : paragraph;
-		return `${front.slice(0, Math.max(0, front.length - heldBack))}\n\n`;
-	});
-	if (!read.join('').trim()) return '';
-	return [...read.slice(0, first), '…\n\n', ...read.slice(first)].join('').trimEnd();
+/** Whether a reply opened with a paragraph that `withoutTutorNote` cuts, so its next paragraph is not the opening feedback (seen-help.ts). */
+export function opensOnTutorNote(raw: string): boolean {
+	return namesLearner.test(raw.trimStart().replace(/\r\n?/gu, '\n').split(paragraphStart)[0] ?? '');
+}
+
+/** What the screen showed while the reply arrived and lost when it finished: the words in front of the first note, when they share its
+ * paragraph. Empty when the note stood in a paragraph of its own, because all in front of it is still there. */
+export function shownBeforeTutorNote(raw: string): string {
+	const front = withoutTutorNote(raw, true).replace(/\r\n?/gu, '\n');
+	return /(?:^|\n[ \t]*\n)[\s*_]*$/u.test(front) ? '' : learnerVisibleText(front);
 }
 
 /** Whether all that a finished reply says is the tutor's note to itself, whatever else in it the learner never sees. */

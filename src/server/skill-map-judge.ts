@@ -4,7 +4,7 @@ import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, curatedForMap, isCurated } from '../learning/curated-maps.ts';
 import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, saysDontKnow, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
-import { laterHelpLine } from '../learning/learner-text.ts';
+import { laterHelpLine, learnerVisibleText } from '../learning/learner-text.ts';
 import { sentencesOf, wordsOf } from '../learning/page-goals.ts';
 import { goalMessage } from '../learning/page-room.ts';
 import { cleanPageLine, pageRoomId, pageRoomOf, recordCheck, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
@@ -173,7 +173,7 @@ async function roomTalk(options: TalkOptions) {
 		// Every reply in a visit to a page room that is not its later check is help for that check. Such a visit can store the
 		// room's first answer (gradeSubmission), and the feedback on it is help too.
 		if (mapIds.length > 0 && (talk || pageRoomOf(map, roomId))) {
-			return { owner, mapIds: [...new Set([...mapIds, ...pageKeys(undefined, picked)])], roomId, asked: submission.text, reply: { ...helpIn(reply, submission.seen), known: knownWords(map, roomId, submission.step) } };
+			return { owner, mapIds: [...new Set([...mapIds, ...pageKeys(undefined, picked)])], roomId, asked: submission.text, reply: { ...helpIn(reply), known: knownWords(map, roomId, submission.step) } };
 		}
 	}
 	// Any other reply in the chat of a page goal, before its map is written too, is help for other chats on the same goal or line.
@@ -181,15 +181,12 @@ async function roomTalk(options: TalkOptions) {
 	// Words known without any telling are those of the chat's own goal. A stopped goal message may have named the answer.
 	const goal = line ? page?.goal ?? submission.text : picked.at(-1);
 	return goal === undefined ? undefined : { owner, mapIds: pageKeys(line, [goal, ...picked]), roomId: pageRoomId, asked: submission.text,
-		reply: { ...helpIn(reply, submission.seen), known: codeWords(submission.step, goal) } };
+		reply: { ...helpIn(reply), known: codeWords(submission.step, goal) } };
 }
 
-/** What a reply's help is read from, and whether the learner could read any of it. What was beside a note only adds to the finished
- * reply, and only the paragraphs not in it, so no word is counted twice. */
-function helpIn(reply: ProductMessage | undefined, seen?: string) {
-	const shown = reply?.text ?? '';
-	const beside = seen?.split(/\n[ \t]*\n/).filter((paragraph) => /[^…\s]/u.test(paragraph) && !shown.includes(paragraph.trim())) ?? [];
-	const text = [shown, ...beside].filter(Boolean).join('\n\n');
+/** What a reply's help is read from, and whether the learner could read any of it. */
+function helpIn(reply: ProductMessage | undefined) {
+	const text = reply?.text ?? '';
 	return { text, revealed: revealed(reply), visible: Boolean(text.trim()) || revealed(reply) };
 }
 
@@ -218,7 +215,7 @@ async function laterCheckTalk(options: TalkOptions) {
 	const mapIds = talkMaps(map, home, due.roomId);
 	if (!mapIds.length) return undefined;
 	const reply = snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
-	return { owner, mapIds, roomId: due.roomId, asked: submission.text, reply: { ...helpIn(reply, submission.seen), known: knownWords(map, due.roomId, submission.step) } };
+	return { owner, mapIds, roomId: due.roomId, asked: submission.text, reply: { ...helpIn(reply), known: knownWords(map, due.roomId, submission.step) } };
 }
 
 async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): Promise<Judged> {
@@ -234,9 +231,13 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const dueAsked = submission.step?.kind === 'due-check' ? submission.step : undefined;
 	if (dueAsked && !dueAsked.question) return { grade: 'skipped' };
 	const replyTo = (id: string) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === id);
-	// Help is read from what the learner may have read, not from what is left once the tutor's note is hidden (Astra's read of PR 725).
-	// Both are read, and either can say help: what was beside a note only adds to what the finished reply shows.
-	const readIn = (entry: Snapshot['submissions'][number]) => [replyTo(entry.id)?.text ?? '', entry.seen ?? ''].filter((text) => text.trim());
+	// The finished reply is read as ever. What the screen showed before a note that was cut can only add help to that, and where the
+	// cut took the opening paragraph, no other is taken for the feedback (Astra's reads of PR 725).
+	type Entry = Snapshot['submissions'][number];
+	const helpTexts = (entry: Entry, text: string, afterRight: boolean) => [{ text, afterRight }, { text: entry.noteCut?.live ?? '', afterRight },
+		...(entry.noteCut?.opened ? [{ text: learnerVisibleText(text) }] : [])];
+	const helpedBy = (entry: Entry, text: string, afterRight: boolean) => helpTexts(entry, text, afterRight).some((read) => sawHelp({ ...read, revealed: false }));
+	const showed = (entry: Entry) => Boolean(replyTo(entry.id)?.text.trim() || entry.noteCut?.live.trim());
 	// A conversation started from a room of an earlier map works on that map: it draws none of its own.
 	const home = await store.mapHome(conversationId, [owner]);
 	const linked = home !== conversationId;
@@ -314,11 +315,11 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		// A help turn that was stopped or failed after it had shown words was still help, and the question stayed open.
 		if (earlier.step?.kind === 'room-help') {
 			if (done) helpTurns += 1;
-			else { lost += 1; partial ||= readIn(earlier).length > 0; }
+			else { lost += 1; partial ||= showed(earlier); }
 		}
 		else if (!done && (earlier.step?.kind === 'room-start' || earlier.step?.kind === 'room-next' || earlier.step?.kind === 'due-check')) {
 			lost += 1;
-			partial ||= readIn(earlier).length > 0;
+			partial ||= showed(earlier);
 		} else break;
 	}
 	// When nothing but such turns came before it, this is still the answer to the room's opening question.
@@ -345,8 +346,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// reply. With no help turn between, the help is what the reply that showed the question held.
 	const asker = snapshot.submissions[asked];
 	const askerReply = asker && replyTo(asker.id);
-	const askerHelped = () => !askerReply || revealed(askerReply) || readIn(asker).some((text) => sawHelp({ text, revealed: false,
-		afterRight: own.some((check) => check.submissionId === asker.id && check.kind !== 'placement' && check.result === 'correct') }));
+	const askerHelped = () => !askerReply || revealed(askerReply) || helpedBy(asker, askerReply.text,
+		own.some((check) => check.submissionId === asker.id && check.kind !== 'placement' && check.result === 'correct'));
 	// A typed topic's chat that sent its topic again (step.ts unopenedStart): every message before the opening that asked this
 	// question carried the start too, and its reply failed or was stopped. The learner read what such a reply showed while it
 	// ran. A hint marked there, or an explanation at length, is help for the answer to the question (Astra's audit of PR 707:
@@ -364,11 +365,11 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const openingLost = start?.step?.kind === 'curated-start' && start.outcome !== 'completed' && !submission.step;
 	const wantsHint = (earlier: Snapshot['submissions'][number]) => earlier.cardHelp?.kind === 'hint' || namesHint(earlier.text);
 	const lastSaid = snapshot.submissions.slice(0, index).findLast((earlier) => wantsHint(earlier) || !isNonAnswer(earlier.text));
-	const hinted = openingLost && lastSaid !== undefined && !lastSaid.step && wantsHint(lastSaid) && readIn(lastSaid).length > 0;
+	const hinted = openingLost && lastSaid !== undefined && !lastSaid.step && wantsHint(lastSaid) && showed(lastSaid);
 	const fromReply = !due && !(afterHelpOnly && openingAsked) && !stayedOpen && replied !== undefined;
 	let question = due ? { text: due.question, seenHelp: dueHelped }
 		: afterHelpOnly && openingAsked ? openingAsked
-		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sitting || lostOpeningHelped || hinted || marked || readIn(previous).some((text) => sawHelp({ text, revealed: false, afterRight })) }
+		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sitting || lostOpeningHelped || hinted || marked || helpedBy(previous!, replied.text, afterRight) }
 		: openingAsked);
 	if (!question) return {};
 	// The first answer to a page room is always stored with help (PEDAGOGY.md rule 5), whatever turns came before it.
@@ -391,7 +392,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	let waitedMs: number | undefined;
 	if (fromReply && !sitting && !firstAnswer && !marked && !hinted && !afterRight && previous?.outcome === 'completed' && previous.step?.kind !== 'room-help'
 		&& previous.step?.kind !== 'room-over' && !isNonAnswer(previous.text, { askedHint: previous.cardHelp?.kind === 'hint' })
-		&& readIn(previous).some(confirmationDecides)) {
+		&& helpedBy(previous, replied!.text, false) && !helpedBy(previous, replied!.text, true)) {
 		const started = Date.now();
 		const waited = await previousGrade(store, conversationId, owner, previous.id, options.gradeWaitMs ?? gradeWaitMs);
 		waitedMs = Date.now() - started;
@@ -400,7 +401,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	}
 	// A check stores seenHelp itself; these are its inputs: a marked reveal, or 60 statement words (seen-help.ts).
 	options.why?.({ 'socratink.help.marked': marked,
-		'socratink.help.statement_words': replied ? Math.max(0, ...readIn(previous).map((text) => teachingWordsIn({ text, afterRight }))) : 0, 'socratink.help.after_right': afterRight,
+		'socratink.help.statement_words': replied ? Math.max(...helpTexts(previous!, replied.text, afterRight).map(teachingWordsIn)) : 0, 'socratink.help.after_right': afterRight,
 		...(sitting ? { 'socratink.help.page_sitting': true } : {}),
 		...(lostOpeningHelped ? { 'socratink.help.lost_opening': true } : {}),
 		...(hinted ? { 'socratink.help.hint_asked': true } : {}),
@@ -501,11 +502,6 @@ async function shownOpeningOf(store: SkillMapStore, conversationId: string, home
 	// comes from the room's authored question with the same words. With none, no key is safe, and the answer is not graded.
 	const authored = (await libraryAt(store, home, mapOwners(owner!, home)))?.checks.get(roomId)?.find((check) => check.prompt === shown.question);
 	return authored ? { ...shown, keyIdeas: authored.keyIdeas, roomId } : null;
-}
-
-/** Whether the reply's words count as help only because the answer before was not graded right (seen-help.ts). */
-function confirmationDecides(text: string): boolean {
-	return sawHelp({ text, revealed: false }) && !sawHelp({ text, revealed: false, afterRight: true });
 }
 
 /** Waits up to `waitMs` for the grade of the answer before, and says whether it was right. One that never comes

@@ -5,7 +5,7 @@ import type { InputData, ProductMessage, ProductTool, Snapshot } from './contrac
 import { inputKind } from './contract.ts';
 import { messageText } from './extension.ts';
 import { messageRoute } from './provider.ts';
-import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, learnerVisibleText, onlyTutorNote, seenBesideNote, splitReasoning, tutorNoteRetryBody, withoutQuestionBesideCard, withoutTutorNote } from '../../learning/learner-text.ts';
+import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, learnerVisibleText, onlyTutorNote, opensOnTutorNote, shownBeforeTutorNote, splitReasoning, tutorNoteRetryBody, withoutQuestionBesideCard, withoutTutorNote } from '../../learning/learner-text.ts';
 import { cardHelpReveal, invitesAnotherTry, shownUnmarked } from '../../learning/mark-reveal.ts';
 import { questionnaireFromReplyData } from '../../questionnaire.ts';
 import { presentQuestionToolName } from '../../learning/present-question.ts';
@@ -48,14 +48,15 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	}
 	// Before anything reads a reply, so chat, stream, journal and practice cards all get the same words. The stored record keeps the note.
 	const keyed = new Map(snapshot.submissions.filter(({ step }) => holdsKey(step)).map((entry) => [entry.id, entry]));
-	const seen = new Map<ProductMessage, string>();
+	const cuts = new Map<ProductMessage, NonNullable<Snapshot['submissions'][number]['noteCut']>>();
 	for (const message of snapshot.messages) {
 		const submission = keyed.get(message.submissionId);
 		if (!submission || message.role !== 'assistant') continue;
-		const beside = seenBesideNote(message.text, (assistantText) => shownUnmarked({ assistantText, learnerText: submission.text,
-			revealed: Boolean(message.data?.reveal?.length), ...(submission.cardHelp ? { cardHelp: submission.cardHelp.kind } : {}) }));
-		if (beside !== undefined) seen.set(message, beside);
-		message.text = withoutTutorNote(message.text, !submission.outcome);
+		const raw = message.text;
+		message.text = withoutTutorNote(raw, !submission.outcome);
+		if (submission.outcome && message.text !== raw) cuts.set(message, { opened: opensOnTutorNote(raw), live: shownUnmarked({
+			assistantText: shownBeforeTutorNote(raw), learnerText: submission.text,
+			revealed: Boolean(message.data?.reveal?.length), ...(submission.cardHelp ? { cardHelp: submission.cardHelp.kind } : {}) }) });
 	}
 	withoutTutorOpening(snapshot);
 	const hintCards = projectCardHints(snapshot, showEmptyHintNotice);
@@ -75,8 +76,9 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	const projected = withRevealConsent(snapshot, consentRequired);
 	// Only for a reply that was shown: one behind a See it card is another message by now, and was no help.
 	for (const message of projected.messages) {
-		const submission = seen.has(message) && projected.submissions.find(({ id }) => id === message.submissionId);
-		if (submission) submission.seen = seen.get(message);
+		const cut = cuts.get(message);
+		const submission = cut && projected.submissions.find(({ id }) => id === message.submissionId);
+		if (submission) submission.noteCut = cut;
 	}
 	// After the Try once more check, which reads the tutor's own words.
 	// A scripted room: code shows the next written question, or the room's ending, under the finished reply, and
