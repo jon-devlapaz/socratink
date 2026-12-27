@@ -262,6 +262,8 @@ const rightTokens = JSON.stringify({ roomId: 'tokens', kind: 'recall', unprompte
 for (const [where, pieces, shows, help] of [
 	['after its own copy of the next written question', ['Yes, that is right.\n\n', `**${scene} ${asks}**`, `\n\n${answersIt}`], false, false],
 	['between the sentences of its own copy of it', [`Yes, that is right.\n\n${scene}`, `\n\n${answersIt}\n\n`, asks, ' I have noted your answer.'], true, true],
+	// Second review of PR 722, 2026-12-27: the first mark of such words went. Then the marks paired up wrong, and the words between them were not counted.
+	['between the sentences of its own copy of it, from a word in code marks on,', [`Yes, that is right.\n\n${scene}`, `\n\n\`replaying\` is not one token. ${answersIt} Here they are \`re\`, \`play\` and \`ing\`.\n\n`, asks], true, true],
 	['before its own copy of it', ['Yes, that is right.\n\n', `${answersIt}\n\n`, `${scene} ${asks}`], true, true],
 	['after its own copy of it, in one short line that reads as an instruction', ['Yes, that is right.\n\n', `${scene} ${asks}`, ' Remember that any word is spelled out from short pieces.'], false, false],
 ]) {
@@ -301,19 +303,44 @@ for (const [where, pieces, shows, help] of [
 	}));
 }
 
+// Second review of PR 722, 2026-12-27: Stop gave back what the running reply had held. The explanation stood in the stopped reply, which
+// shows its words once the learner writes on. The answer it explains was then stored as the learner's own work.
+test('a room reply that the learner stops shows no more than it did while it ran, also once they write on', () => engineFixture({
+	script: ['Let us start.', { holds: ['Yes, that is right.\n\n', `${scene} ${asks}`, `\n\n${answersIt}`] }, 'Yes.'], judge: () => rightTokens,
+}, async ({ options, settle }) => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true });
+	const chat = `${owner}:stop`;
+	const reply = async () => (await engine.snapshot(chat)).messages.filter((message) => message.role === 'assistant')[1]?.text ?? '';
+	try {
+		await engine.submit(chat, 'I want to learn how a language model writes.');
+		await settle();
+		const asked = await engine.submit(chat, 'It makes the tokens The, cat and sat, and the full stop is a token too.');
+		while (!(await reply()).includes(asks)) await delay(20);
+		await delay(1_000); // The explanation comes 300 ms after the copy.
+		assert.equal(await reply(), `Yes, that is right.\n\n${scene} ${asks}`, 'while it ran');
+		await engine.abort(chat, asked);
+		await settle();
+		assert.equal(await reply(), `Yes, that is right.\n\n${scene} ${asks}`, 'after Stop');
+		await engine.submit(chat, 'Its tokens are The, cat, sat and the full stop.');
+		await settle();
+		assert.equal(await reply(), `Yes, that is right.\n\n${scene} ${asks}`, 'after the next message');
+	} finally { await engine.close(); await store.close(); }
+}));
+
 // Second review of PR 722, 2026-12-27: a finished reply's short closing instruction is moved above its last question (learner-text.ts
 // instructionBeforeQuestion). In a reply that code ends on the written question, the move put a line that followed the tutor's own
 // copy inside that copy. The line had been held back while the reply ran, and showed once it ended. The copy of a question that
 // ends on such an instruction ("... Explain.") broke too, and the feedback was cut inside the word "explained".
-test('a finished room reply is the feedback that showed while it ran, then the written question, whatever short line follows the tutor\'s copy', async () => {
+test('a room reply reads the same while it runs, once it ended, after Stop and when it failed, whatever short line follows the tutor\'s copy of the question', async () => {
 	const feedback = 'You explained it well, and you show your reasoning step by step.';
 	const open = { question: 'What is a token?', keyIdeas: ['a piece of text'] };
-	const shown = async (step, text, status) => (await readSnapshot({
+	const shown = async (step, text, status, reason) => (await readSnapshot({
 		conversation: async () => ({}),
 		scanEntries: async () => ({ items: [
 			{ id: 'asked', kind: inputKind, data: { requestId: 'one', step }, model: [{ role: 'user', content: [{ type: 'text', text: 'My answer.' }] }] },
 			{ id: 'replied', kind: 'model', model: [{ role: 'assistant', content: [{ type: 'text', text }] }] }] }),
-		submissionByRequest: async () => ({ id: 'one', status }),
+		submissionByRequest: async () => ({ id: 'one', status, reason }),
 		findDocument: async () => undefined,
 	})).messages[1].text;
 	// Every library question that ends on an instruction, and one in four of the others: each question costs about 20 ms.
@@ -329,12 +356,17 @@ test('a finished room reply is the feedback that showed while it ran, then the w
 			{ kind: 'room-ask', roomId: 'page-1', roomTitle: 'Room', ask: written },
 		][index % 4];
 		for (const line of ['', ' Take your time.', ' Remember that it never stops.']) {
-			for (const [when, status] of [['while it runs', 'running'], ['once it ended', 'done']]) {
-				assert.equal(await shown(step, `${feedback}\n\n${written.question}${line}`, status), `${feedback}\n\n${written.question}`, `${when}, ${step.kind}: ${written.question}${line}`);
+			for (const [when, status, reason] of [['while it runs', 'running'], ['once it ended', 'done'], ['after Stop', 'unanswered', 'aborted'], ['after it failed', 'unanswered', 'failed']]) {
+				assert.equal(await shown(step, `${feedback}\n\n${written.question}${line}`, status, reason), `${feedback}\n\n${written.question}`, `${when}, ${step.kind}: ${written.question}${line}`);
 			}
 		}
 	}
-	assert.equal(await shown({ kind: 'room-over', roomTitle: 'Room' }, 'Good.\n\nWhat is a token? Take your time.', 'done'),
+	for (const step of [{ kind: 'room-next', roomTitle: 'Room', open }, { kind: 'due-check', roomId: 'room', title: 'Room', ...open }]) {
+		assert.equal(await shown(step, 'Good. Is a space one? Take your time.', 'done'), `Good. Is a space one? Take your time.\n\n${writtenEnding(step)}`, `the fixed ending, ${step.kind}`);
+	}
+	const asksItself = 'Good.\n\nWhat is a token? Take your time.';
+	for (const status of ['running', 'unanswered']) assert.equal(await shown({ kind: 'room-over', roomTitle: 'Room' }, asksItself, status, 'aborted'), asksItself, 'a reply that did not finish reads as it came');
+	assert.equal(await shown({ kind: 'room-over', roomTitle: 'Room' }, asksItself, 'done'),
 		'Good.\n\n*Practice · Not graded*\n\nTake your time. What is a token?', 'a reply that code ends on no question still ends on its own');
 });
 

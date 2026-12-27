@@ -64,10 +64,11 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 			snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id));
 	}
 	withoutCardBesideWrittenQuestion(snapshot, hintCards);
-	// Only once settled: a live reply only appends, so moving text while it streams would repeat it. Nor where code ends the reply
-	// on the written question (below): it ends on its one question already, and the move put a line that followed the tutor's own
-	// copy of that question inside the copy, where it stayed and showed (second review of PR 722, 2026-12-27).
-	const movable = new Set(snapshot.submissions.filter(({ outcome, step }) => outcome && !(outcome === 'completed' && writtenEnding(step))).map((entry) => entry.id));
+	// Only once finished: a live reply only appends, so moving text while it streams would repeat it, and one that failed or was
+	// stopped reads as it did while it ran. Nor where code ends the reply on the written question (below): it ends on its one
+	// question already, and the move put a line that followed the tutor's own copy of that question inside the copy, where it
+	// stayed and showed (second review of PR 722, 2026-12-27).
+	const movable = new Set(snapshot.submissions.filter(({ outcome, step }) => outcome === 'completed' && !writtenEnding(step)).map((entry) => entry.id));
 	for (const message of snapshot.messages) {
 		if (hintCards.has(message.submissionId)) continue;
 		if (message.role === 'assistant' && message.data?.questionnaire?.length) message.text = withoutQuestionBesideCard(message.text);
@@ -81,12 +82,12 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	}
 	// After the Try once more check, which reads the tutor's own words.
 	// A scripted room: code shows the next written question, or the room's ending, under the finished reply, and
-	// labels a question the tutor asks after the written ones ran out (step.ts). A reply that still runs shows none of
-	// the words that will go then. One that failed or was stopped keeps its words: the grade counts them as help.
+	// labels a question the tutor asks after the written ones ran out (step.ts). A reply that still runs shows none of the
+	// words that will go then, and neither does one that failed or was stopped: Stop would give the learner what was held back.
 	for (const submission of projected.submissions) {
-		if (!submission.step || (submission.outcome && submission.outcome !== 'completed')) continue;
+		if (!submission.step) continue;
 		const reply = projected.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
-		if (reply) reply.text = submission.outcome ? withWrittenEnding(reply.text, submission.step, Boolean(reply.data?.questionnaire?.length))
+		if (reply) reply.text = submission.outcome === 'completed' ? withWrittenEnding(reply.text, submission.step, Boolean(reply.data?.questionnaire?.length))
 			: withoutWordsAfterQuestion(reply.text, submission.step);
 	}
 	withoutRestoredQuestion(projected, hintCards);

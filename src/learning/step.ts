@@ -261,10 +261,15 @@ function ownCopy(text: string, ending: string): Stretch[] | undefined {
 	if (whole) return [whole];
 	const sentences = ending.match(/[^.?!]+[.?!]+/gu)?.map((sentence) => sentence.trim()).filter(Boolean) ?? [];
 	if (sentences.length < 2) return undefined;
-	// Each as a sentence of its own, with no word right before or after it: "Explain." is not in "You explained it well".
-	const found = sentences.map((sentence) => find(`(?<![\\p{L}\\p{N}][^\\S\\n]*)${loosely(sentence)}(?![^\\S\\n]*[\\p{L}\\p{N}])`));
+	// Up to four words count only as a sentence of their own, with no word right before or after it: "Explain." is not in "You
+	// explained it well". The words of a longer one are never in a row by chance, so "So what would each look like?" holds it too.
+	const found = sentences.map((sentence) => find(sentence.split(' ').length > 4 ? loosely(sentence)
+		: `(?<![\\p{L}\\p{N}][^\\S\\n]*)${loosely(sentence)}(?![^\\S\\n]*[\\p{L}\\p{N}])`));
 	return found.every((stretch) => stretch !== undefined) ? found.sort(([a], [b]) => a - b) : undefined;
 }
+
+/** Where a sentence that has its last word at `end` closes: after its question mark, quote or emphasis. */
+const closes = (text: string, end: number) => end + /^(?:\s*[.?!]+)?[^\s\p{L}\p{N}]*/u.exec(text.slice(end))![0].length;
 
 /** A room reply as the learner reads it: the tutor's feedback, then the room's next written question, word for word,
  * or the room's fixed ending. Code adds it, so no reply can change it or put words after it (runs 49613693899 and
@@ -288,16 +293,18 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
 	const kept = [copy ? text.slice(0, copy[0]![0]).replace(/\n[^\n.?!]{0,40}:[\s*_"“>]*$/u, '') : text];
 	let end = copy?.[0]![1] ?? 0;
 	for (const [start, until] of copy?.slice(1) ?? []) {
-		// From its first word on: the marks before it closed the sentence of the copy that it follows.
-		kept.push(text.slice(end, Math.max(end, start)).replace(/^[^\p{L}\p{N}]+/u, ''));
+		const between = text.slice(closes(text, end), Math.max(end, start)).trimStart();
+		// With no word in it, it is the copy's own: the marks its next sentence opens on.
+		if (/[\p{L}\p{N}]/u.test(between)) kept.push(between);
 		end = Math.max(end, until);
 	}
-	const feedback = kept.map((words) => words.replace(/[\s*_"“>]+$/u, '')).filter(Boolean).join('\n\n');
+	// A mark with a space before it opened the copy that came next, so it goes. One right after a word closes the tutor's own words.
+	const feedback = kept.map((words) => words.replace(/(?:(?<!\S)[*_"“>]+|\s)+$/u, '')).filter(Boolean).join('\n\n');
 	return feedback ? `${feedback}\n\n${shown}` : shown;
 }
 
-/** A room reply while it still runs: it shows nothing that code drops when it ends (withWrittenEnding), so the learner
- * reads no words that the grade of their next answer never sees. A reply that confirmed a right answer, wrote the next
+/** A room reply that still runs, failed or was stopped: it shows nothing that code drops from a finished one
+ * (withWrittenEnding), so the learner reads no words that the grade of their next answer never sees. A reply that confirmed a right answer, wrote the next
  * question itself and then gave its answer showed all of that, and the answer was stored as the learner's own work
  * (review of PR 716, 2026-12-27). The copy itself still shows, so the text on the screen only ever grows. */
 export function withoutWordsAfterQuestion(text: string, step: Step | undefined): string {
@@ -308,9 +315,7 @@ export function withoutWordsAfterQuestion(text: string, step: Step | undefined):
 	for (const ending of [writtenEnding(step), again]) {
 		const copy = ending ? ownCopy(text, ending) : undefined;
 		if (!copy) continue;
-		const end = Math.max(...copy.map(([, until]) => until));
-		// With the marks that close the copy: its question mark, quote or emphasis.
-		shown = Math.min(shown, end + /^[^\s\p{L}\p{N}]*/u.exec(text.slice(end))![0].length);
+		shown = Math.min(shown, closes(text, Math.max(...copy.map(([, until]) => until))));
 	}
 	return text.slice(0, shown);
 }

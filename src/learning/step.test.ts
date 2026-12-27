@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { formatQuestionnaireAnswers, questionnaireFromPresentQuestion } from '../questionnaire.ts';
 import { keepsRevealBack, nextStep, stepNote, withoutWordsAfterQuestion, withWrittenEnding, writtenEnding, type Step, type StepState } from './step.ts';
+import { curatedById, curatedLibrary } from './curated-maps.ts';
 import { laterHelpLine } from './learner-text.ts';
+import { sawHelp } from './seen-help.ts';
 
 // Failure cases: a re-check never comes due, comes due too early, interrupts the
 // learner's own move, repeats on back-to-back turns, counts a hidden reveal or a
@@ -233,6 +235,7 @@ describe('withWrittenEnding', () => {
 		}
 		assert.equal(withoutWordsAfterQuestion(`Good.\n\nNext question:\n\n${say} ${how} alpha bravo`, later), `Good.\n\nNext question:\n\n${say} ${how}`, 'its sentences the other way round');
 		assert.equal(withoutWordsAfterQuestion(`Good. ${how} Alpha. ${say} Bravo.`, later), `Good. ${how} Alpha. ${say}`, 'words between its sentences show, words after them do not');
+		assert.equal(withoutWordsAfterQuestion(`Good. ${say} ${how} Alpha. ${say}`, later), `Good. ${say} ${how}`, 'a sentence said again after the copy opens nothing');
 		// Only a first answer's reply may yet show the answered question again (withRepairAsked), so only that reply stops after a copy of it.
 		const quoted = `Close. ${open.question} alpha bravo`;
 		assert.equal(withoutWordsAfterQuestion(quoted, { ...later, repair: 'offer' }), `Close. ${open.question}`);
@@ -249,6 +252,7 @@ describe('withWrittenEnding', () => {
 			['You explained why the folder with no folders inside ends the search.', 'A function counts down from n to 0. Someone calls it with −3 and each call subtracts 1.', 'Does the base case protect it?', 'Explain.'],
 			['Yes, 1 in 5 is right, and you show your reasoning step by step.', 'An employee tests positive.', 'Should they be dismissed on this result alone?', 'Show your reasoning.'],
 			['Yes. That is why the outcome counts.', 'Pulling a lever kills one person instead of five. Why would someone who judges by consequences favour this?', 'Does it matter who pulls the lever?', 'Why?'],
+			['Yes. You said what happens, and why it stops there.', 'A function calls itself with n − 2 and stops when n == 0.', 'It is called with 5.', 'What happens, and why?'],
 		] as const) {
 			const written = { question: `${scene} ${asks} ${short}`, keyIdeas: ['the key'] };
 			const step: Step = { kind: 'room-next', roomTitle: 'Room', open, next: written };
@@ -257,11 +261,51 @@ describe('withWrittenEnding', () => {
 				assert.equal(withoutWordsAfterQuestion(`${feedback}\n\n${copy} alpha bravo`, step), `${feedback}\n\n${copy}`, `while it runs, ${copy}`);
 			}
 			assert.equal(withWrittenEnding(`${feedback}\n\n${scene} ${asks} Alpha bravo. ${short}`, step), `${feedback}\n\nAlpha bravo.\n\n${written.question}`, 'words between its sentences stay');
+			assert.equal(withWrittenEnding(`${feedback}\n\nAlpha\n\n${short.slice(0, -1)}\n\nBravo\n\n${scene} ${asks}`, step), `${feedback}\n\nAlpha\n\nBravo\n\n${written.question}`, 'a line break ends a sentence too, with no end mark');
+			assert.equal(withWrittenEnding(`${feedback}\n\nSo ${written.question}`, step), `${feedback}\n\nSo\n\n${written.question}`, 'a whole copy is one after a word too');
 			// What the rule gives up: a sentence that runs on from other words is no piece. The tutor's words then all show, stay and count.
 			const near = `${feedback}\n\n${scene} ${asks} Please ${short.toLowerCase()} Alpha bravo.`;
 			assert.equal(withoutWordsAfterQuestion(near, step), near);
 			assert.equal(withWrittenEnding(near, step), `${near}\n\n${written.question}`);
 		}
+	});
+
+	// Second review of PR 722, 2026-12-27: with that rule for longer sentences too, a copy with "So what would each look like?" in it was
+	// no copy. The scene showed twice, its words were counted twice, and an answer after no help at all was stored "with help".
+	it('takes a copy with a word more before a longer sentence for the copy, so the question shows once and counts as no help', () => {
+		let copies = 0;
+		for (const { prompt: question, keyIdeas } of curatedLibrary().flatMap(({ id }) => [...curatedById(id)!.checks.values()].flat())) {
+			const step: Step = { kind: 'room-next', roomTitle: 'Room', open, next: { question, keyIdeas } };
+			const sentences = question.match(/[^.?!]+[.?!]+["”’)]*/gu)!.map((sentence) => sentence.trim());
+			for (const [index, sentence] of sentences.entries()) {
+				if (sentence.split(' ').length <= 4) continue;
+				const near = `Yes, that is right.\n\n${[...sentences.slice(0, index), `So ${sentence[0]!.toLowerCase()}${sentence.slice(1)}`, ...sentences.slice(index + 1)].join(' ')}`;
+				const finished = withWrittenEnding(near, step);
+				assert.equal(finished, `Yes, that is right.\n\nSo\n\n${question}`);
+				assert.equal(withoutWordsAfterQuestion(`${near} Alpha bravo.`, step), near, 'while it runs');
+				assert.equal(sawHelp({ text: finished, revealed: false, afterRight: true }), false, question);
+				copies += 1;
+			}
+		}
+		assert.ok(copies > 300);
+	});
+
+	// Second review of PR 722, 2026-12-27: every mark before the first word between the copy's sentences went. "−3 never gets there"
+	// became "3 never gets there", and a code block lost its opening fence, so its closing one took the explanation and the written
+	// question into the block, where the grade counts no words.
+	it('keeps the tutor\'s own words with the marks they open and close on, and drops only the marks of the copy', () => {
+		const [how, say] = ['How would you count the items in a list recursively?', 'Say what the smaller problem is and how you use its answer.'];
+		const counting = { question: `${how} ${say}`, keyIdeas: ['count the rest'] };
+		const step: Step = { kind: 'room-next', roomTitle: 'Recursive step', open, next: counting };
+		for (const own of ['−3 never gets there.', '`f(0)` stops at `0`.', '```js\nf(n - 1)\n```\n\nThen it adds one.', 'Then it adds one.\n\n```js\nf(n - 1)\n```', '- One item.\n- Two items.', '> The rest of the list.\n\nYou wrote that.', '**Smaller** by one.', 'It is **smaller.**', 'You wrote "the rest"', '…and one more.']) {
+			for (const [open1, close1, open2] of [['', '', ''], ['**', '**', '**'], ['“', '”', '“'], ['> ', '', '> ']]) {
+				assert.equal(withWrittenEnding(`Good.\n\n${open1}${how}${close1}\n\n${own}\n\n${open2}${say}`, step), `Good.\n\n${own}\n\n${counting.question}`);
+			}
+			assert.equal(withWrittenEnding(`${own}\n\n**${counting.question}**`, step), `${own}\n\n${counting.question}`, 'before a whole copy');
+			assert.equal(withWrittenEnding(own, step), `${own}\n\n${counting.question}`, 'with no copy');
+		}
+		assert.equal(withWrittenEnding(`Good. ${how.replace('?', ' ?')} Alpha. ${say}`, step), `Good.\n\nAlpha.\n\n${counting.question}`, 'a space before the question mark, as in French');
+		assert.equal(withWrittenEnding(`Good. ${say}\n- ${how}`, step), `Good.\n\n${counting.question}`, 'a bullet between swapped sentences, with no words, is the copy\'s own');
 	});
 
 	it('ends the room in fixed words after the last written question', () => {
