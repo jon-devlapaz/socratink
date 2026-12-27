@@ -16,7 +16,7 @@ export async function menuHarness() {
 	}
 	const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 	return {
-		/** With `library`, the session turns the curated library on and Home shows the question cards. */
+		/** With `library`, the session turns the curated library on and Home shows its shelf. */
 		async page(t, width, { library = false } = {}) {
 			const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
 			t.after(() => context.close());
@@ -32,7 +32,7 @@ export async function menuHarness() {
 					userId: 'guest-menu-test', aliases: [], kind: 'guest', ...(library && { library: true }),
 				} });
 				if (library && url.pathname === '/api/library') return route.fulfill({ json: { library: curatedLibrary() } });
-				// A guest with no maps: Home is Begin (discovery.tsx).
+				// A learner with no maps: Home has no desk (discovery.tsx).
 				if (library && url.pathname === '/api/maps') return route.fulfill({ json: { maps: [] } });
 				if (url.pathname.startsWith('/api/agents/chat/')) return route.fulfill({ json: {
 					v: 1, conversationId: 'synthetic', messages: [], settlements: [],

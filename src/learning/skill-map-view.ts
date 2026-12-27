@@ -524,7 +524,7 @@ export function otherMaps(maps: readonly MapListing[], openId: string | undefine
  * of yet. An archived copy of a library map is not offered again: Restore brings it back with its answers. */
 export function myMapsParts<Entry extends { id: string }>(maps: readonly MapListing[], library: readonly Entry[]) {
 	const copied = new Set(maps.flatMap((map) => map.library ? [map.library] : []));
-	return { active: maps.filter((map) => !map.archived), archived: maps.filter((map) => map.archived),
+	return { copied, active: maps.filter((map) => !map.archived), archived: maps.filter((map) => map.archived),
 		addable: library.filter((entry) => !copied.has(entry.id)) };
 }
 

@@ -5,7 +5,7 @@
 // restores an archived map. A cover opens the map page itself, where the learner renames or archives the map
 // (nothing is deleted); the close-up that did this before was a second map page (map consolidation, Jon
 // 2026-12-11: "The maps and the views of the maps need to be consolidated"). A library map on the shelf opens on
-// Home's question card, the one way into the library, where Begin makes the learner's own copy (PR 6).
+// Home, the one way into the library, where Begin makes the learner's own copy (PR 6).
 // The first room opens on its assigned reading, and the map page carries the shelf's name.
 // Every control shows keyboard focus (dogfood 2026-12-08). Checked at 390, light and dark (phone only since 2026-12-17).
 import assert from 'node:assert/strict';
@@ -78,9 +78,9 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			facts.offered = await maps.locator('#maps-library > li').evaluateAll((items) => items.map((item) => item.dataset.library));
 			await shot(tab, `${size}-1-empty-with-library`);
 			facts.cuesMissing = await controlsWithoutFocusCue(tab, '#maps-dialog');
-			// A library map opens on Home's question card, the one way into the library (map consolidation PR 6,
+			// A library map opens on Home, the one way into the library (map consolidation PR 6,
 			// 2026-12-11): the learner finds where they stand there, or starts at the beginning, and either makes their copy.
-			await Promise.all([tab.waitForNavigation(), maps.getByRole('button', { name: /^What turns a language model/ }).click()]);
+			await Promise.all([tab.waitForNavigation(), maps.getByRole('button', { name: 'Engineering AI agents' }).click()]);
 			const homeMap = tab.locator('.discovery-preview');
 			await homeMap.waitFor();
 			await settle();
@@ -234,7 +234,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		if (library) {
 			assert.equal(facts.empty, 'No maps yet. Add one from the library, or ask Socratink about any topic.');
 			assert.ok(facts.offered.includes('ai-agents'), facts.offered.join(' | '));
-			assert.equal(facts.homeMap, 'What turns a language model into an agent that can do real work?', 'a library card opens its map on Home');
+			assert.equal(facts.homeMap, 'What turns a language model into an agent that can do real work?', 'a library book opens its map on Home');
 			assert.deepEqual(facts.homeMapActions, ['Find where I stand', 'Start at the beginning'], 'placement is the way in');
 			assert.equal(facts.addedTitle, 'Engineering AI agents', 'a library copy keeps its library name');
 			assert.equal(facts.switcherLibrary, 'Add from the library', 'the title switcher leads to the library');

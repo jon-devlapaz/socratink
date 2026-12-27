@@ -1,11 +1,10 @@
-/* Home's desk for a learner who has maps (home-desk.tsx). It leads the library screen; the library cards
- * follow under "Start something new". One card on top, the room that has waited longest, asked as a question.
+/* Home's desk for a learner who has maps (home-desk.tsx). It leads Home; the writing box and
+ * the library's shelf follow (begin.css). One card on top, the room that has waited longest, asked as a question.
  * Paper, ink and rule; teal only for rooms ready to check and focus. No side stripes, no scores.
- * Motion: one short ease-out arrival, a fade alone on Reduce Motion. Loaded after discovery-cards.css. */
+ * Motion: one short ease-out arrival, a fade alone on Reduce Motion. Loaded after discovery-map.css. */
 
 .home-desk {
 	box-sizing: border-box;
-	width: min(60rem, 100%);
 	margin: 0 auto;
 	/* Yohaku: the desk keeps the first-visit heading's air under the header rule. */
 	padding: var(--space-6) 0 0;
@@ -27,17 +26,13 @@
 
 .home-desk-top {
 	display: grid;
-	grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+	grid-template-columns: minmax(0, 1fr);
 	align-items: start;
 	gap: var(--space-6) var(--space-8);
 	margin-top: var(--space-8);
 }
 
-.home-desk-top:not(:has(.home-desk-waiting)) {
-	grid-template-columns: minmax(0, 40rem);
-}
-
-/* The card: the library's paper flash card, held straight, with the map's cover in its corner. */
+/* The card: one sheet of paper, held straight, with the map's cover in its corner. */
 .home-desk-card {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr) 5.5rem;
@@ -270,46 +265,16 @@
 	outline-offset: 2px;
 }
 
-/* The library under the desk: a section heading, not the page's question. */
-.discovery-library[data-desk] .discovery-new {
-	margin: var(--space-16) 0 0;
-	color: var(--muted);
-	font: 500 calc(var(--text-sm) * var(--type-scale, 1)) / var(--leading-normal) var(--font-sans);
-	text-align: start;
-	outline: none;
-}
-
-.discovery-library[data-desk] .discovery-cards {
-	margin-top: var(--space-6);
-}
-
-/* One frame line (gridlines pass, Dec 13): on a phone the desk sits on the page's 16px margin, as the header
- * and the library do. From 640px up, the desk, "Start something new" and the library
- * row start on the header's edge (72rem, 2rem in), so the brand, the card and the first library card share it. */
+/* On a phone the desk sits on the page's 16px margin, as the header does. On a wide screen it is as wide as the
+ * library's shelf (begin.css), so the desk, the writing box and the shelf stand on one middle line. */
 @media (min-width: 40rem) {
-	.home-desk,
-	.discovery-library[data-desk] .discovery-new,
-	.discovery-library[data-desk] .discovery-cards {
-		box-sizing: border-box;
-		width: min(var(--page), 100%);
-		margin-inline: auto;
-		padding-inline: var(--space-8);
-	}
-
 	.home-desk {
+		width: min(47.5rem, 100%);
 		padding-top: var(--space-12);
-	}
-
-	.discovery-library[data-desk] .discovery-cards {
-		justify-content: start;
 	}
 }
 
 @media (max-width: 69.99rem) {
-	.home-desk-top {
-		grid-template-columns: minmax(0, 1fr);
-	}
-
 	.home-desk-maps ul {
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-2);
@@ -334,24 +299,6 @@
 
 	.home-desk-map {
 		grid-template-columns: 2.75rem minmax(0, 1fr);
-	}
-
-	/* The heading and the deck's key share one line, so the key stays above the fold under the desk. */
-	.discovery-new-row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0 var(--space-4);
-		margin-top: var(--space-12);
-	}
-
-	.discovery-library[data-desk] .discovery-new {
-		margin-top: 0;
-	}
-
-	.discovery-new-row > .discovery-deck-row {
-		margin-top: 0;
 	}
 }
 

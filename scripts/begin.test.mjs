@@ -3,12 +3,12 @@ import { test } from 'node:test';
 import { curatedLibrary } from '../src/learning/curated-maps.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { guestCardGrace, guestTurnLimit } from '../src/config/guest-turns.ts';
-import { cardMarks, expect, front, libraryHeading, openApp, userId } from './home-browser.mjs';
+import { cardMarks, expect, homeHeading, openApp, shelfBooks, userId } from './home-browser.mjs';
 
-// Begin, a new learner's Home, signed in or not (discovery.tsx, begin.css), in a real browser with the server's routes scripted. Failure cases:
-// the composer is not real or not in view; the shelf opens nothing or
-// See all shows no card; Back strands the learner; the drawer opens over the cards; the page scrolls sideways on a phone;
-// words typed on Home are lost when a room is begun from it; a learner whose map list failed is taken for a new one.
+// Begin, Home with the library, with and without a desk (discovery.tsx, begin.css), in a real browser with the server's routes scripted. Failure cases:
+// the composer is not real or not in view; the shelf opens nothing,
+// or leaves out a map; Back strands the learner; the old question cards come back (Jon, 2026-12-27); the page scrolls sideways on a phone;
+// words typed on Home are lost when a room is begun from it; a learner whose map list failed gets no way on.
 
 test('Begin gives a fresh guest a real composer, a shelf and a way back to their words', async (t) => {
 	const { page, posts } = await openApp(t, { fresh: true });
@@ -16,30 +16,17 @@ test('Begin gives a fresh guest a real composer, a shelf and a way back to their
 	const heading = page.getByRole('heading', { name: 'What would you like to understand?' });
 	await expect(heading).toBeVisible({ timeout: 3000 });
 	await expect(field).toBeInViewport();
-	await expect(page.getByRole('button', { name: 'Or name your own' })).toBeHidden();
 	await expect(page.getByRole('button', { name: 'Try an example' })).toHaveCount(0);
 	await field.fill('Why do tides happen?');
 	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
 	await expect(page.getByRole('heading', { name: /calling itself/ })).toBeVisible();
 	await page.goBack();
 	await expect(heading).toBeVisible();
-	await page.getByRole('button', { name: 'See all' }).click();
-	await expect(libraryHeading(page)).toBeVisible();
-	await page.getByRole('button', { name: 'Back to study' }).click();
 	await expect(field).toHaveValue('Why do tides happen?');
 	assert.equal(posts.length, 0);
 	await page.getByRole('button', { name: 'Send message', exact: true }).click();
 	await expect(heading).toBeHidden();
 	assert.deepEqual(posts.map((post) => post.body.body), ['Why do tides happen?']);
-});
-
-test('See all on Begin opens the cards with the composer drawer shut, so the deck key is not under it', async (t) => {
-	const { page } = await openApp(t, { fresh: true, viewport: { width: 375, height: 667 } });
-	await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
-	await page.getByRole('button', { name: 'See all' }).click();
-	await expect(libraryHeading(page)).toBeVisible();
-	assert.equal(await page.evaluate(() => document.body.classList.contains('home-drawer-open')), false, 'the drawer opened over the cards');
-	await expect(page.getByRole('button', { name: 'Next card' })).toBeInViewport({ ratio: 1 });
 });
 
 test('words typed on Home wait there: a room begun from Home leaves them, and the logo brings them back', async (t) => {
@@ -55,35 +42,12 @@ test('words typed on Home wait there: a room begun from Home leaves them, and th
 	await expect(page.locator('#message')).toHaveValue('Why do tides happen?');
 });
 
-test('a cover that is not its pile\'s top card still leaves See all with a card in front', async (t) => {
-	const { page } = await openApp(t, { fresh: true });
-	await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
-	await page.getByRole('button', { name: 'How a language model writes', exact: true }).click();
-	await page.getByRole('button', { name: 'Find where I stand' }).waitFor();
-	await page.goBack();
-	await page.getByRole('button', { name: 'See all' }).click();
-	await expect(libraryHeading(page)).toBeVisible();
-	await expect(front(page)).toBeVisible();
-});
-
-test('Back shuts the composer drawer, so it never covers the next deck', async (t) => {
-	const { page } = await openApp(t, { fresh: true, viewport: { width: 375, height: 667 } });
-	await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
-	await page.getByRole('button', { name: 'See all' }).click();
-	await page.getByRole('button', { name: 'Or name your own' }).click();
-	await page.locator('#message').fill('My own topic');
-	await page.goBack();
-	await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
-	await page.getByRole('button', { name: 'See all' }).click();
-	await expect(libraryHeading(page)).toBeVisible();
-	assert.equal(await page.evaluate(() => document.body.classList.contains('home-drawer-open')), false, 'the drawer stayed open over the deck');
-	await expect(page.getByRole('button', { name: 'Next card' })).toBeInViewport({ ratio: 1 });
-	await expect(page.locator('#message')).toHaveValue('My own topic');
-});
+const recursionMap = { id: `${userId}:curated-recursion`, title: 'Recursion', library: 'recursion', cleared: 0, rooms: 1, lastActiveAt: '2026-12-13T09:00:00.000Z',
+	due: [{ id: 'a', title: 'Base case', at: '2026-12-10T09:00:00.000Z' }], shape: { rooms: [{ id: 'a', state: 'open', goal: true, due: true }], doors: [] } };
 
 test('Begin never scrolls sideways on a phone: the shelf scrolls, the page does not', async (t) => {
-	for (const width of [320, 375, 390]) {
-		const { page } = await openApp(t, { fresh: true, viewport: { width, height: 740 } });
+	for (const [width, start] of [[320, { fresh: true }], [375, { fresh: true }], [390, { fresh: true }], [320, { maps: [recursionMap] }]]) {
+		const { page } = await openApp(t, { ...start, viewport: { width, height: 740 } });
 		await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
 		const overflow = await page.evaluate(() => [document.documentElement, document.body, document.querySelector('.conversation-layout'), document.querySelector('.app-canvas')]
 			.filter(Boolean).map((el) => el.scrollWidth - el.clientWidth));
@@ -91,23 +55,56 @@ test('Begin never scrolls sideways on a phone: the shelf scrolls, the page does 
 	}
 });
 
-for (const [who, guest] of [['guest', true], ['signed-in learner', false]]) {
-	test(`a returning ${who} whose map list fails gets the cards, not Begin: an unknown desk is not an empty one`, async (t) => {
-		const { page } = await openApp(t, { guest, mapsFail: true });
-		await expect(libraryHeading(page)).toBeVisible();
-		assert.equal(await page.getByRole('heading', { name: 'What would you like to understand?' }).count(), 0);
-	});
+const everyBook = curatedLibrary().map((topic) => topic.topic);
 
-	test(`a returning ${who} with no maps lands on Begin`, async (t) => {
-		const { page } = await openApp(t, { guest, maps: [] });
-		await expect(page.getByRole('heading', { name: 'What would you like to understand?' })).toBeVisible();
+// Jon, 2026-12-27: "remove all of the cards like that... Our North Star ui is the first encounter". The question cards
+// stood behind See all, under the desk, and wherever the map list was slow or failed.
+for (const [who, options, books] of [
+	['a guest with no maps', { guest: true, maps: [] }, everyBook],
+	['a signed-in learner with no maps', { maps: [] }, everyBook],
+	['a learner whose map list fails', { mapsFail: true }, everyBook],
+	['a learner whose map list is slow', { late: { maps: 6_000 } }, everyBook],
+	['a learner with a library map', { maps: [recursionMap] }, everyBook.filter((topic) => topic !== 'Recursion')],
+	['a learner with every library map', { maps: curatedLibrary().map((topic) => ({ ...recursionMap, id: `${userId}:curated-${topic.id}`, library: topic.id })) }, everyBook],
+]) {
+	test(`Home for ${who} is the writing box and the shelf, with no question cards`, async (t) => {
+		const { page, posts } = await openApp(t, options);
+		await expect(homeHeading(page)).toBeVisible();
+		assert.deepEqual(await shelfBooks(page).locator('b').allTextContents(), books);
+		assert.equal(await page.locator('.home-desk').count(), (options.maps ?? []).length ? 1 : 0);
+		assert.equal(await page.getByText('Pick one. Socratink asks').count(), 0);
+		assert.equal(await page.getByRole('button', { name: /^(See all|Next card|Or name your own)$/ }).count(), 0);
+		await page.locator('#message').fill('Why do tides happen?');
+		await page.getByRole('button', { name: 'Send message', exact: true }).click();
+		await expect(homeHeading(page)).toBeHidden();
+		assert.deepEqual(posts.map((post) => post.body.body), ['Why do tides happen?']);
 	});
 }
+
+test('on a wide screen every book stands on the shelf with nothing to scroll', async (t) => {
+	for (const width of [768, 1440]) {
+		const { page } = await openApp(t, { maps: [], viewport: { width, height: 900 } });
+		await expect(homeHeading(page)).toBeVisible();
+		for (const book of await shelfBooks(page).all()) await expect(book).toBeInViewport({ ratio: 1 });
+		assert.ok(await page.locator('.begin-books').evaluate((row) => row.scrollWidth <= row.clientWidth), `${width}px: the shelf scrolls`);
+	}
+});
+
+test('Back from a map returns to its book, in view and with focus', async (t) => {
+	const { page } = await openApp(t, { maps: [recursionMap] });
+	await page.getByRole('button', { name: 'Utilitarianism', exact: true }).click();
+	await page.getByRole('button', { name: 'Find where I stand' }).waitFor();
+	await page.goBack();
+	const book = page.getByRole('button', { name: 'Utilitarianism', exact: true });
+	await expect(book).toBeFocused();
+	// The desk stands above the shelf, so the book is below the fold until the page brings it back.
+	await expect(book).toBeInViewport({ ratio: 1 });
+});
 
 // New topic with no turns left opened Home with a live composer, and the first message was refused (#393).
 for (const [name, options, heading] of [
 	['Begin', { late: { maps: 1 } }, (page) => page.getByRole('heading', { name: 'What would you like to understand?' })],
-	['the cards', { mapsFail: true }, libraryHeading],
+	['Begin after a failed map list', { mapsFail: true }, homeHeading],
 	['Home without the library', { library: false }, (page) => page.getByRole('heading', { name: 'What do you want to learn?' })],
 ]) {
 	test(`a guest with no turns left meets the sign-in card on ${name}, before writing anything`, async (t) => {
@@ -200,7 +197,7 @@ test('after sign-in in another tab, the next read of the conversation opens this
 	await expect(page.locator('#guest-turns-notice')).toBeEmpty();
 });
 
-test('an unfinished placement answer survives See all, its pile and Back to study', async (t) => {
+test('an unfinished placement answer survives Home', async (t) => {
 	const { page } = await openApp(t, { fresh: true });
 	const answer = page.getByLabel('Your answer');
 	await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
@@ -210,40 +207,9 @@ test('an unfinished placement answer survives See all, its pile and Back to stud
 	await page.goBack();
 	await page.goBack();
 	await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
-	await page.getByRole('button', { name: 'See all' }).click();
-	await expect(libraryHeading(page)).toBeVisible();
-	await page.getByRole('button', { name: 'Back to study' }).click();
 	await page.getByRole('button', { name: 'How a language model writes', exact: true }).click();
 	await page.getByRole('button', { name: 'Find where I stand' }).click();
 	await expect(answer).toHaveValue('It predicts the next word');
-});
-
-test('browsing the cards never moves an unfinished answer: another map opens clean, and a flip loses nothing', async (t) => {
-	const typeThenLeave = async (page, cover) => {
-		await page.getByRole('heading', { name: 'What would you like to understand?' }).waitFor();
-		await page.getByRole('button', { name: cover, exact: true }).click();
-		await page.getByRole('button', { name: 'Find where I stand' }).click();
-		await page.getByLabel('Your answer').fill('My unfinished answer');
-		await page.goBack();
-		await page.goBack();
-		await page.getByRole('button', { name: 'See all' }).click();
-		await expect(libraryHeading(page)).toBeVisible();
-	};
-	// A wide screen: another pile's map opens with an empty answer, not the Recursion draft.
-	const wide = await openApp(t, { fresh: true, viewport: { width: 1440, height: 900 } });
-	await typeThenLeave(wide.page, 'Recursion');
-	await wide.page.locator('.discovery-card', { hasText: 'What turns a language model into an agent' }).click();
-	await wide.page.locator('.discovery-card', { hasText: 'What turns a language model into an agent' }).click();
-	await wide.page.getByRole('button', { name: 'Find where I stand' }).click();
-	await expect(wide.page.getByLabel('Your answer')).toHaveValue('');
-	// A phone: a flip through the deck keeps the open map's draft.
-	const phone = await openApp(t, { fresh: true });
-	await typeThenLeave(phone.page, 'How a language model writes');
-	await phone.page.getByRole('button', { name: 'Next card' }).click();
-	await phone.page.getByRole('button', { name: 'Back to study' }).click();
-	await phone.page.getByRole('button', { name: 'How a language model writes', exact: true }).click();
-	await phone.page.getByRole('button', { name: 'Find where I stand' }).click();
-	await expect(phone.page.getByLabel('Your answer')).toHaveValue('My unfinished answer');
 });
 
 test('the logo and a reload keep a placement under way for its own map; another map opens clean', async (t) => {
