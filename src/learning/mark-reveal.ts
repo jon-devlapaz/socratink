@@ -107,18 +107,18 @@ const givesReason = /^(?:because|since)\s+/i;
 /** What may be left of "I don't know ..." beside it: the answer itself, or how to do it. "Which step I got wrong" is another thing to tell. */
 const notKnown = /^(?:(?:the (?:full )?answer|this|that|it|any(?:thing| of (?:this|it))|(?:how|where|what) to (?:do|start|begin|answer|solve)(?: (?:this|that|it))?)(?: at all)?)?$/i;
 
-/** One plain question about the subject, opening the message: "Why is the sky blue? Just tell me the answer" asks for that answer
- * (#133). A question that speaks of the learner, the tutor, or the answer itself ("What does the answer start with?") is not one. */
-const openingTask = /^\s*(?:why|what|how|when|where|who|which)\b(?! (?:about|if|not)\b)(?:(?!\b(?:i|me|my|you|your|u|we|us|answers?|just|only|hints?|clues?|first|part|letters?|then|instead|without|not)\b)[^.,:;!?()\n—])*\?/i;
+/** The question that opens a chat: "Why is the sky blue? Just tell me the answer" asks for that answer (#133). */
+const openingTask = /^\s*(?:why|what|how|when|where|who|which)\b(?! about\b)[^.,:;!?()\n—]*\?/i;
 
 /** What the learner's words say about being shown the answer. `yes`: the whole message is a clear request, made only of words
  * listed above. Any other word, before or after the request, may narrow it ("just the first letter"), delay it or take it back, and
- * no list holds every way to say that (Astra's reads of PRs 705 and 718). Only a plain question may open the message, and only when the
- * request then names the answer: "What does it rhyme with? Just tell me" asks for the rhyme (Astra's second read of PR 718).
+ * no list holds every way to say that (Astra's reads of PRs 705 and 718). Only a chat's first message (`opensChat`) may put its question
+ * before a request that names the answer. Later, a question beside the request may be about the answer held back: "What rhymes with it?".
  * `unsure`: a request with anything else beside it, any no, or a wish for only a hint. `unsaid`: neither. */
-function saidAboutAnswer(learnerText: string): 'yes' | 'unsure' | 'unsaid' {
+function saidAboutAnswer(learnerText: string, opensChat: boolean): 'yes' | 'unsure' | 'unsaid' {
 	const said = ownWords(learnerText).replace(/[’‘]/gu, "'");
-	const clauses = (/\banswer$/i.test(answerRequest.exec(said)?.[0] ?? '') ? said.replace(openingTask, '') : said).split(/[.,:;!?()\n]|\s[-–—]\s|—/u)
+	const task = opensChat && /\banswer$/i.test(answerRequest.exec(said)?.[0] ?? '') ? openingTask.exec(said)?.[0] ?? '' : '';
+	const clauses = said.slice(holdsBack.test(task) ? 0 : task.length).split(/[.,:;!?()\n]|\s[-–—]\s|—/u)
 		.map((clause) => clause.trim().replace(/\s+/gu, ' ').replace(/ please$/iu, '')).filter(Boolean)
 		.map((clause) => {
 			const rest = clause.replace(notKnowing, '');
@@ -139,8 +139,8 @@ function saidAboutAnswer(learnerText: string): 'yes' | 'unsure' | 'unsaid' {
 /** Whether the answer may show without a See it card. When the learner's words leave it unsure, Socratink asks first (Jon,
  * 2026-12-26), whatever the tutor marked: one more press is cheaper than an answer they did not want. A tutor's `requested`
  * mark counts only when the words say nothing either way. Which written question comes next still goes by `asksForAnswer`. */
-export const allowsAnswer = (learnerText: string): boolean => saidAboutAnswer(learnerText) === 'yes';
-export const refusesAnswer = (learnerText: string): boolean => saidAboutAnswer(learnerText) === 'unsure';
+export const allowsAnswer = (learnerText: string, opensChat = false): boolean => saidAboutAnswer(learnerText, opensChat) === 'yes';
+export const refusesAnswer = (learnerText: string, opensChat = false): boolean => saidAboutAnswer(learnerText, opensChat) === 'unsure';
 
 function ownWords(learnerText: string): string {
 	if (learnerText.startsWith(questionnaireAnswerPrefix) || learnerText.startsWith(steeringPrefix)) return '';

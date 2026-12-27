@@ -284,6 +284,10 @@ for (const kind of ['full_answer', 'worked_example']) {
 		const later = await f.turn("Just tell me if I'm right: it is 41.", kind, protectedText);
 		assert.ok(questionnaireFromParts(later.reply.parts), 'asking to check an attempt is not asking for the answer');
 		assert.doesNotMatch(JSON.stringify(later.reply), /The answer|42\./);
+		// Later in the chat, the question beside the request may be about the answer held back (Astra's third read of PR 718).
+		const clue = await f.turn('What rhymes with it but won’t give it away? Just tell me the answer.', kind, protectedText);
+		assert.ok(questionnaireFromParts(clue.reply.parts), 'a question in a later message keeps the card');
+		assert.doesNotMatch(JSON.stringify(clue.reply), /The answer|42\./);
 	}));
 
 	test(`${kind}: a request not to be told the answer keeps the See it card`, async () => fixture(async (f) => {

@@ -195,6 +195,12 @@ test('only a plain request lets the answer show: any no beside it keeps the card
 		'What does it rhyme with? Just tell me.',
 		'How does it start? just tell me',
 		'Which half is enough? just tell me',
+		// Astra's third read of PR 718: in a quiz, a question beside the request may ask for less than the answer.
+		'What rhymes with it but won’t give it away? Just tell me the answer.',
+		'What is a spoiler-free description of the city? Just tell me the answer to this.',
+		'How long is it? Just tell me the answer to this.',
+		'What does it rhyme with? Just tell me the answer to this.',
+		'Why is the sky blue? Give me the answer.',
 		'Solve 2x + 3 = 7. Give me the answer.',
 		'I want you to tell me the answer because my exam is today',
 	]) assert.equal(allowsAnswer(text), false, text);
@@ -221,12 +227,13 @@ test('only a plain request lets the answer show: any no beside it keeps the card
 		"Just tell me the answer. I don't know where to start.",
 		'I am not sure, can you please show me the full answer?',
 		'Please just tell me the answer, I have never studied this.',
-		'Why is the sky blue? Give me the answer.',
-		'Why do the seasons change on Earth? just tell me the answer',
 		'Yes please tell me the answer',
 		'yeah just tell me',
 		'Tell me the answer now, thanks',
 	]) assert.equal(allowsAnswer(text), true, text);
+	// The first message of a chat may ask its question beside the request (#133): no answer is held back yet.
+	for (const text of ['Why is the sky blue? Give me the answer.', 'Why do the seasons change on Earth? just tell me the answer', 'What happens when water boils? Just tell me the answer.']) assert.equal(allowsAnswer(text, true), true, text);
+	for (const text of ['Why is the sky blue? Just tell me.', 'What about the first letter? Tell me the answer.', 'How do I solve it without spoilers? Tell me the answer.', 'Why is the sky blue? Tell me the answer. Actually, no.']) assert.equal(allowsAnswer(text, true), false, text);
 	for (const text of ["Don't give me the answer, just a hint.", "Please don't give the answer away.", 'A hint, without telling me the answer', "don't spoil it", 'Avoid telling me the answer', 'Hint only, no answer please', "Please don't tell me. Just a hint.", "I don't think you should.", 'Just tell me, am I right?', 'Just tell me: is 41 correct?', "Just tell me if I'm right.", 'Just tell me please, am I right?',
 		"I don't know but don't spoil it.", "I don't know but no spoilers please.", "I'm not sure, I want to figure it out myself.", "I'm not sure I want the answer.", "I don't know if you should.", "I don't have to see the answer yet.", 'If you tell me the answer I learn less.', 'Just a hint.']) assert.equal(refusesAnswer(text), true, text);
 	for (const text of ['Just tell me the answer.', "I don't know the answer", "I don't understand this.", "I don't know yet", "I don't know the answer yet.", "I don't have a clue", "I don't know where to start.", 'What is the answer?', 'Am I right?', 'Can you explain all of it?']) assert.equal(refusesAnswer(text), false, text);
