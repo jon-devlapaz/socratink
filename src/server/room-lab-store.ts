@@ -68,7 +68,7 @@ function createPostgresRoomLabStore(client: AuthPgClient): RoomLabStore {
 
 export function createSqliteRoomLabStore(filename: string): RoomLabStore {
 	if (filename !== ':memory:') mkdirSync(dirname(filename), { recursive: true });
-	const database = new DatabaseSync(filename);
+	const database = new DatabaseSync(filename, { timeout: 5000 });
 	database.exec(CREATE_SQL);
 	const p: P = (n) => `?${n}`;
 	return {

@@ -63,6 +63,9 @@ export function checkMap(curated) {
 				const sentence = room.lesson.split(/(?<=[.!?])\s+/u).find((line) => share(ideaWords, words(line)) >= 0.8);
 				if (sentence) flags.push({ rule: 'lesson-states-key', detail: `${idea} <- ${sentence}` });
 			}
+			// A room asks its questions in order in one sitting, so an earlier prompt must not hold a later answer (PR 540).
+			const told = ideaWords.size >= 4 && room.checks.slice(0, item.q - 1).findIndex((earlier) => share(ideaWords, words(earlier.prompt)) >= 0.5);
+			if (typeof told === 'number' && told >= 0) flags.push({ rule: 'earlier-prompt-states-key', detail: `${idea} <- Q${told + 1}` });
 		}
 		for (const other of all.slice(at + 1)) {
 			const overlap = jaccard(prompt, words(other.prompt));

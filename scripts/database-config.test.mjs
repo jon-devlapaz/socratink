@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { resolveDatabaseTarget } from '../src/config/database.ts';
+import { sharedPostgresPool } from '../src/server/postgres-pool.ts';
 
 describe('resolveDatabaseTarget', () => {
 	const connectionString = 'postgresql://database.internal/socratink';
@@ -42,4 +43,19 @@ describe('resolveDatabaseTarget', () => {
 			name: 'Error', message: 'DATABASE_URL is required for durable hosted conversations.',
 		}));
 	}
+});
+
+it('on Vercel, a used database connection keeps the function awake until it can close, so idle ones never fill the database', (t) => {
+	const request = Symbol.for('@vercel/request-context');
+	const [before, { VERCEL_URL, VERCEL_REGION }] = [globalThis[request], process.env];
+	t.after(() => {
+		globalThis[request] = before;
+		for (const [name, value] of Object.entries({ VERCEL_URL, VERCEL_REGION })) if (value === undefined) delete process.env[name]; else process.env[name] = value;
+	});
+	t.mock.timers.enable({ apis: ['setTimeout'] });
+	const awake = [];
+	globalThis[request] = { get: () => ({ waitUntil: (work) => awake.push(work) }) };
+	Object.assign(process.env, { VERCEL_URL: 'socratink.test', VERCEL_REGION: 'test1' });
+	sharedPostgresPool('postgres://nobody:nothing@127.0.0.1:1/none').emit('release');
+	assert.equal(awake.length, 1);
 });

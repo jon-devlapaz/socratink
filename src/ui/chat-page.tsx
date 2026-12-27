@@ -260,7 +260,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const checkRoom = async (room: HomeRoom, wanted: () => boolean) => {
 		if (!session) return false;
 		const next = namespacedConversationId(session.user.userId, randomId());
-		try { await linkSkillMap(next, room.mapId, room.id); } catch { return false; }
+		try { await linkSkillMap(next, room.mapId, room.id, undefined, false); } catch { return false; }
 		if (!wanted()) return false;
 		seedDueCheck(next, room);
 		return goTo(next);
@@ -289,7 +289,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		try {
 			await saveCuratedMap(home);
 			if (!wanted()) return false;
-			await linkSkillMap(next, home, room.id, use);
+			await linkSkillMap(next, home, room.id, use, false);
 		} catch { return false; }
 		if (!wanted()) return false;
 		markRoomStart(next, { roomTitle: room.title, canDo: room.canDo, ...(said ? { said } : said === '' ? { skipped: true } : {}) });
@@ -406,7 +406,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					</div>
 					{railMap && <MapRail map={railMap.view} news={railMap.news} ready={newMap} onOpen={openMap} />}
 				</header>
-				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'drawing' : undefined}>
+				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'drawing' : 'off'}>
 					<RoomCheck.Provider value={roomCheck}>
 					<PageRoom.Provider value={Boolean(railMap && loneRoom(railMap.view))}>
 					<ConversationLayout {...content}

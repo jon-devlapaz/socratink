@@ -237,6 +237,14 @@ test('393x659: a sent answer and Thinking rest on the writing field, in view', a
 	}, { message: 'after the reply the learner’s answer starts just below the top fade' }).toBe(true);
 });
 
+// Break-ui, 2026-12-17: on the shortest phone the writing card grew until one line of the question was left.
+test('320x568: a long answer being written leaves most of the screen to the question above it', async (t) => {
+	const page = await openApp(t, { width: 320, height: 568 }, askedStep);
+	await page.locator('#message').fill('The water pushes up with a force equal to the weight it moves aside. '.repeat(12));
+	const share = await page.locator('#message').evaluate((field) => field.offsetHeight / innerHeight);
+	assert.ok(share < 1 / 3, `the writing field takes ${Math.round(share * 100)}% of the screen`);
+});
+
 // Final dogfood 2026-12-15, item 10: "Thinking" stayed above the reply's words while they streamed in, so the page
 // said the tutor was still thinking under words it was already writing. The words replace it, from its place.
 test('390x844: the reply\'s first words take Thinking\'s place, and Thinking leaves', async (t) => {

@@ -6,6 +6,7 @@ import { project } from '../src/server/durable/browser-projection.ts';
 import { formatQuestionnaireAnswers } from '../src/questionnaire.ts';
 import { learnerVisibleText } from '../src/learning/learner-text.ts';
 import { createLiveReply } from '../src/ui/live-reply.ts';
+import { createStreamClient } from '../src/ui/client/conversation-stream.ts';
 
 // Failure cases: live text differs from the settled reply; a half-arrived
 // marker flashes; reasoning or other event kinds leak into the text; supplied
@@ -201,4 +202,20 @@ test('the settled reply joins text and keeps ordered data and metadata from its 
 		data: { reveal: [{ kind: 'hint' }, { kind: 'partial' }], score: [1] },
 		metadata: { routedModel: 'tutor' },
 	});
+});
+
+test('words written after a dropped connection still reach the learner while the reply runs', async (t) => {
+	const schedule = setTimeout;
+	t.mock.method(globalThis, 'setTimeout', (callback) => schedule(callback, 0));
+	const snapshot = (outcome) => ({ messages: [{ role: 'user', submissionId: 'first', parts: [] }], settlements: outcome ? [{ submissionId: 'first', outcome }] : [] });
+	const words = (delta) => ({ type: 'message-delta', messageId: 'reply', kind: 'text', delta });
+	const connections = [[words('The Moon')], [words('The Moon'), words(' pulls the ocean.')], []];
+	t.mock.method(globalThis, 'fetch', async () => {
+		const events = connections.shift();
+		return new Response([{ type: 'conversation-reset', snapshot: snapshot(connections.length ? undefined : 'completed') }, ...events]
+			.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''));
+	});
+	let shown = '';
+	await createStreamClient({ url: '/conversation' }).read('first', { onEvent: (event) => { shown += event.delta ?? ''; } });
+	assert.equal(shown, 'The Moon pulls the ocean.');
 });

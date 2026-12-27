@@ -215,6 +215,7 @@ test('the opening the page reads says what the visit is, and says nothing for a 
 // question is a study visit: its answers are stored. Going back to it under "Practice won't move your check" would
 // break that promise, so practice starts its own visit. An open practice visit is the one to go back to.
 test('Practice now never goes back into a visit whose answers count', async (t) => {
+	t.mock.timers.enable({ apis: ['Date'], now: day(20) });
 	const store = createSqliteSkillMapStore(':memory:');
 	t.after(() => store.close());
 	await store.saveMap(home, curated.map);
@@ -240,9 +241,9 @@ test('Practice now never goes back into a visit whose answers count', async (t) 
 	assert.deepEqual(await judgeSubmission({ store, complete: grader({}), conversationId: study, snapshot: { ...snapshot, submissions: [{ id: 'first', text: said, outcome: 'completed' }], messages: [{ role: 'user', submissionId: 'first', text: said }] }, submissionId: 'first', now: hourAgo }), { grade: 'recorded' });
 	assert.ok(Date.parse((await roomOf(store)).nextCheckAt) > Date.now());
 	const practice = `${owner}:practice`;
-	// Links are ordered by the millisecond they were made, then by id. Two made in one millisecond would put the study
-	// visit last, so the practice visit waits for the next one, as a learner's second press always does.
-	await new Promise((resolve) => setTimeout(resolve, 2));
+	// Links are ordered by the millisecond they were made, then by id. Two made in one millisecond put the study visit
+	// last, so the learner's second press comes later on a clock this test moves: without it this fails every run, not one in six.
+	t.mock.timers.tick(1000);
 	assert.deepEqual(await link(practice), { linked: true, opening: true }, 'practice starts its own visit');
 	assert.equal(await store.linkMode(practice, [owner]), 'practice');
 	histories.set(practice, { revision: 1, messages: [], submissions: [{ id: 'p1', text: said, outcome: 'completed', step: asked(q2, q3) }] });

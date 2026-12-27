@@ -1,4 +1,4 @@
-import type { ModelApi, ReasoningEffort } from '../../config/chat-model.ts';
+import type { chatProviderId, ModelApi, ReasoningEffort } from '../../config/chat-model.ts';
 import type { DatabaseTarget } from '../../config/database.ts';
 import type { ModelRouteRecord } from '../../config/model-route.ts';
 import type { LearnerPage } from '../../config/chat-wire.ts';
@@ -32,6 +32,8 @@ export function hintCardSource(input: Pick<InputData, 'cardHelp' | 'hintCardFrom
 	return input.cardHelp?.kind === 'hint' ? input.cardHelp.sourceId : input.hintCardFrom;
 }
 export type ModelConfig = ModelSelection & {
+	/** The one provider the engine calls (provider.ts operatorApiModel); any other is refused when a chat starts. */
+	provider: typeof chatProviderId;
 	apiKey?: string; baseUrl?: string; reasoning?: boolean; contextWindow?: number; maxTokens?: number;
 	/** Models the gateway tries in order when the primary model fails. */
 	fallbackModelIds?: readonly string[];
