@@ -58,7 +58,7 @@ export function markRevealRetryReason(input: {
 const answerRequest = /\b(?:(?:just )?(?:tell|give|show) me the (?:full )?answer\b|just tell me(?: it)?(?=[\s.!]*$))/im;
 
 const noIdea = /\b(?:i (?:don['’]?t|do not) know|idk|no idea|not a clue|(?:i['’]?ve|i have) never (?:studied|learned|learnt|heard of|seen))\b/i;
-const hintRequest = /\b(?:hints?|clues?)\b/i;
+const hintRequest = /\b(?:hint|clue)\b/i;
 
 /** True when a short message of the learner's own says they have nothing to attempt
  * ("I don't know, I have never studied this"). Teaching then is what they need, so it
@@ -68,10 +68,10 @@ export function saysNoIdea(learnerText: string): boolean {
 	return learnerText.trim().split(/\s+/).length <= 15 && noIdea.test(learnerText);
 }
 
-/** True when the learner's own words name a hint, however long the message. Credit goes by this: a long request for a hint is one
- * too, and an attempt that holds the word costs at most a "with help". */
+/** True when the learner's own words name a hint, however long the message. Only credit goes by this, where a wrong
+ * yes costs a "with help". What a room does with a message goes by `asksForHint`, where a wrong yes loses a real answer. */
 export function namesHint(learnerText: string): boolean {
-	return hintRequest.test(ownWords(learnerText));
+	return /\b(?:hints?|clues?)\b/i.test(ownWords(learnerText));
 }
 
 /** True when a short message of the learner's own asks for a hint ("Can I get a hint?", the Hint key under a reply).
