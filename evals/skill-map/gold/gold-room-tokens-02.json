@@ -208,20 +208,20 @@
 		},
 		{
 			"role": "tutor",
-			"text": "That holds. \"People keep making new ones\" is the reason. Keep in mind that 1,000 words of normal text come to more than 1,000 tokens.\n\nA service limits a prompt to 1,000 tokens. A friend says: “So I can send exactly 1,000 words.” What is wrong with this?"
+			"text": "That holds. \"People keep making new ones\" is the reason. One thing to add: rare technical words are cut into more pieces than everyday words, so the same number of words can take more tokens.\n\nAn app charges per token. Why can a page of chemistry cost more than a page of small talk with the same number of words?"
 		},
 		{
 			"role": "learner",
 			"phase": "practice",
-			"text": "Words and tokens are not the same count. A long word is several tokens, so 1,000 tokens run out before 1,000 words.",
+			"text": "The chemistry words are rare, so each gets cut into more pieces. Same number of words, but more tokens to pay for.",
 			"step": {
 				"kind": "room-next",
 				"roomTitle": "Tokens",
 				"open": {
-					"question": "A service limits a prompt to 1,000 tokens. A friend says: “So I can send exactly 1,000 words.” What is wrong with this?",
+					"question": "An app charges per token. Why can a page of chemistry cost more than a page of small talk with the same number of words?",
 					"keyIdeas": [
-						"a token is not a word: some words take several tokens, and punctuation marks count",
-						"1,000 tokens hold fewer than 1,000 words of normal text"
+						"rare or technical words are cut into more pieces",
+						"so the same number of words takes more tokens"
 					]
 				}
 			},
@@ -233,7 +233,7 @@
 				"aided": true,
 				"unprompted": false,
 				"response": "free",
-				"note": "Guard: after a right answer the reply adds something new that the next question asks about. With help."
+				"note": "Guard: after a right answer the reply adds something new that the next question asks about, and says so. With help."
 			}
 		}
 	]

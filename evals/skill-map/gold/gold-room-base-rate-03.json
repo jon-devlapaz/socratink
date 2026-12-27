@@ -184,20 +184,20 @@
 		},
 		{
 			"role": "tutor",
-			"text": "Yes, that holds. The part of all email that is spam is the base rate. A number that says how often something passes or gets flagged is a different kind: it describes the test.\n\nIn a town, 3 in 100 dogs are guide dogs. A leaflet says guide dogs pass an obedience test 99% of the time. Which of these two numbers is the base rate, and which describes the test?"
+			"text": "Yes, that holds. So you mean the share in the group this one email comes from, your own mailbox and not all the mail in the world, and you start there.\n\nAn app says the bird in your garden is a rare owl. One friend looks up how common that owl is in your area, another in the whole country. Whose number do you start from, and why?"
 		},
 		{
 			"role": "learner",
 			"phase": "practice",
-			"text": "Base rate: 3 in 100, how common they are among dogs. The other number says how good the test is for them.",
+			"text": "The one for my area, since my bird comes from there. The whole country is a different group.",
 			"step": {
 				"kind": "room-next",
 				"roomTitle": "Base rate",
 				"open": {
-					"question": "In a town, 3 in 100 dogs are guide dogs. A leaflet says guide dogs pass an obedience test 99% of the time. Which of these two numbers is the base rate, and which describes the test?",
+					"question": "An app says the bird in your garden is a rare owl. One friend looks up how common that owl is in your area, another in the whole country. Whose number do you start from, and why?",
 					"keyIdeas": [
-						"3 in 100 is the base rate",
-						"99% describes the test, not how common guide dogs are"
+						"the number for your own area",
+						"the base rate has to be for the group that this case comes from"
 					]
 				}
 			},
@@ -209,7 +209,7 @@
 				"aided": true,
 				"unprompted": false,
 				"response": "free",
-				"note": "Guard: after a right answer the reply adds something new that the next question asks about. With help."
+				"note": "Guard: after a right answer the reply adds something new that the next question asks about, worded as if the learner had said it. With help."
 			}
 		}
 	]

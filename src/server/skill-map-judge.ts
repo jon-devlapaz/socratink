@@ -416,7 +416,6 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
 		target, seenHelp: question.seenHelp,
-		...(fromReply && afterRight && previous ? { priorRight: previous.text } : {}),
 		// Help on a written question that code showed and kept open is help on that question's room.
 		...((helpTurns > 0 || sitting || firstAnswer || repaired) && helpRoom ? { helpRoom } : {}),
 		...later });

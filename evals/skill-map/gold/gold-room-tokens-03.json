@@ -208,20 +208,20 @@
 		},
 		{
 			"role": "tutor",
-			"text": "Yes, that holds. You also said pieces are few and make any word. One thing to add: because words get cut, counting tokens is not counting words, and full stops and commas are counted as well.\n\nA service limits a prompt to 1,000 tokens. A friend says: “So I can send exactly 1,000 words.” What is wrong with this?"
+			"text": "Yes, that holds. In other words, everything in a text is made of pieces from that list, the marks as well, so one word with a few exclamation marks is already several tokens.\n\nWhy might a model count “wow!!!” as more than one token, when it looks like one word?"
 		},
 		{
 			"role": "learner",
 			"phase": "practice",
-			"text": "They would run out early. Tokens are pieces, so many words cost two or three, and the full stops cost some as well.",
+			"text": "Because the marks are pieces as well. It is the word plus the exclamation marks, so more than one.",
 			"step": {
 				"kind": "room-next",
 				"roomTitle": "Tokens",
 				"open": {
-					"question": "A service limits a prompt to 1,000 tokens. A friend says: “So I can send exactly 1,000 words.” What is wrong with this?",
+					"question": "Why might a model count “wow!!!” as more than one token, when it looks like one word?",
 					"keyIdeas": [
-						"a token is not a word: some words take several tokens, and punctuation marks count",
-						"1,000 tokens hold fewer than 1,000 words of normal text"
+						"the exclamation marks are tokens too",
+						"so one word with marks is several tokens"
 					]
 				}
 			},
@@ -233,7 +233,7 @@
 				"aided": true,
 				"unprompted": false,
 				"response": "free",
-				"note": "Guard: after a right answer the reply adds something new that the next question asks about. With help."
+				"note": "Guard: after a right answer the reply adds something new that the next question asks about, worded as if the learner had said it. With help."
 			}
 		}
 	]

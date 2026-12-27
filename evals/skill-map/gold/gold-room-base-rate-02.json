@@ -184,20 +184,20 @@
 		},
 		{
 			"role": "tutor",
-			"text": "That holds. You started from how much of all your mail is spam. In the same way, \"3 in 100\" said of a whole town is a base rate, because it counts the whole group.\n\nIn a town, 3 in 100 dogs are guide dogs. A leaflet says guide dogs pass an obedience test 99% of the time. Which of these two numbers is the base rate, and which describes the test?"
+			"text": "That holds. You started from how much of all your mail is spam. One thing to add: when the ordinary cases are very many, even a small share of false flags makes more flags than the few real ones do.\n\nA car alarm goes off on a few nights each year. Do most of those alarms come from thieves or from passing cats, and why?"
 		},
 		{
 			"role": "learner",
 			"phase": "practice",
-			"text": "The 3 in 100, since that counts the guide dogs in the town. The 99% is about how the exam goes.",
+			"text": "From cats. There are so many nights with no thief that the few false alarms on them still outnumber the real ones.",
 			"step": {
 				"kind": "room-next",
 				"roomTitle": "Base rate",
 				"open": {
-					"question": "In a town, 3 in 100 dogs are guide dogs. A leaflet says guide dogs pass an obedience test 99% of the time. Which of these two numbers is the base rate, and which describes the test?",
+					"question": "A car alarm goes off on a few nights each year. Do most of those alarms come from thieves or from passing cats, and why?",
 					"keyIdeas": [
-						"3 in 100 is the base rate",
-						"99% describes the test, not how common guide dogs are"
+						"from passing cats, the harmless cause",
+						"nights without a thief are so many that even rare false alarms outnumber the real ones"
 					]
 				}
 			},
@@ -209,7 +209,7 @@
 				"aided": true,
 				"unprompted": false,
 				"response": "free",
-				"note": "Guard: after a right answer the reply adds something new that the next question asks about. With help."
+				"note": "Guard: after a right answer the reply adds something new that the next question asks about, and says so. With help."
 			}
 		}
 	]

@@ -184,20 +184,20 @@
 		},
 		{
 			"role": "tutor",
-			"text": "Yes, that holds. \"My starting chance\" is the right way to put it. Watch out for figures like a pass rate: they tell you how a test behaves, never how common the thing is.\n\nIn a town, 3 in 100 dogs are guide dogs. A leaflet says guide dogs pass an obedience test 99% of the time. Which of these two numbers is the base rate, and which describes the test?"
+			"text": "Yes, that holds. You picked the number that is about the whole group, not one about how the filter behaves, and that is what makes it a base rate.\n\nA shop loses 1 in 50 parcels. Its tracker spots 90% of the lost ones. Which number is the base rate, and what does the other one describe?"
 		},
 		{
 			"role": "learner",
 			"phase": "practice",
-			"text": "3 in 100 is the base rate, how common guide dogs are. 99% describes the test, not how common they are.",
+			"text": "1 in 50, because it is about all the parcels. The 90% is about how the tracker behaves.",
 			"step": {
 				"kind": "room-next",
 				"roomTitle": "Base rate",
 				"open": {
-					"question": "In a town, 3 in 100 dogs are guide dogs. A leaflet says guide dogs pass an obedience test 99% of the time. Which of these two numbers is the base rate, and which describes the test?",
+					"question": "A shop loses 1 in 50 parcels. Its tracker spots 90% of the lost ones. Which number is the base rate, and what does the other one describe?",
 					"keyIdeas": [
-						"3 in 100 is the base rate",
-						"99% describes the test, not how common guide dogs are"
+						"1 in 50 is the base rate",
+						"90% describes the tracker, not how common lost parcels are"
 					]
 				}
 			},
@@ -209,7 +209,7 @@
 				"aided": true,
 				"unprompted": false,
 				"response": "free",
-				"note": "Guard: after a right answer the reply adds something new that the next question asks about. With help."
+				"note": "Guard: after a right answer the reply adds something new that the next question asks about, worded as if the learner had said it. With help."
 			}
 		}
 	]

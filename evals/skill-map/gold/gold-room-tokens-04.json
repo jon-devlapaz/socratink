@@ -183,7 +183,7 @@
 		{
 			"role": "learner",
 			"phase": "practice",
-			"text": "Because a dictionary of whole words always misses something, like names and new slang. Pieces cover those.",
+			"text": "Because a dictionary of whole words always misses something, like names and new slang. A small set of pieces can spell those too.",
 			"step": {
 				"kind": "room-next",
 				"roomTitle": "Tokens",
@@ -208,20 +208,20 @@
 		},
 		{
 			"role": "tutor",
-			"text": "That holds, and names and slang are good cases. Suppose a page has 750 words: it may well come to 1,000 tokens, since some words are cut in two and marks count.\n\nA service limits a prompt to 1,000 tokens. A friend says: “So I can send exactly 1,000 words.” What is wrong with this?"
+			"text": "That holds. As you say, pieces cover names and slang, by which you mean that different languages share the same pieces and one list serves them all.\n\nSomeone writes one message half in English and half in Swahili. How can a model with one list of pieces read both halves?"
 		},
 		{
 			"role": "learner",
 			"phase": "practice",
-			"text": "The friend mixes up tokens and words. Some words are more than one token, so the limit is fewer words than that.",
+			"text": "The languages use the same pieces, so the one list does for both halves. It needs no second list.",
 			"step": {
 				"kind": "room-next",
 				"roomTitle": "Tokens",
 				"open": {
-					"question": "A service limits a prompt to 1,000 tokens. A friend says: “So I can send exactly 1,000 words.” What is wrong with this?",
+					"question": "Someone writes one message half in English and half in Swahili. How can a model with one list of pieces read both halves?",
 					"keyIdeas": [
-						"a token is not a word: some words take several tokens, and punctuation marks count",
-						"1,000 tokens hold fewer than 1,000 words of normal text"
+						"the two languages share the same pieces",
+						"so one list is enough, with no separate list for each language"
 					]
 				}
 			},
@@ -233,7 +233,7 @@
 				"aided": true,
 				"unprompted": false,
 				"response": "free",
-				"note": "Guard: after a right answer the reply adds something new that the next question asks about. With help."
+				"note": "Guard: after a right answer the reply adds something new that the next question asks about, worded as if the learner had said it. With help."
 			}
 		}
 	]

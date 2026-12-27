@@ -208,20 +208,20 @@
 		},
 		{
 			"role": "tutor",
-			"text": "Yes, that holds. You named both the endless new words and the small set of pieces. It also means that one long word can use up several tokens, and that a comma uses one too, so a text has more tokens than words.\n\nA service limits a prompt to 1,000 tokens. A friend says: “So I can send exactly 1,000 words.” What is wrong with this?"
+			"text": "Yes, that holds. So what you are saying is that the list of pieces stays short, and that a made-up name costs several pieces while an everyday word costs one.\n\nA game makes up the name “Zorbixal” for a hero. Does the model need more or fewer tokens for it than for “the”, and why?"
 		},
 		{
 			"role": "learner",
 			"phase": "practice",
-			"text": "A token is not a word. Some words take several tokens and punctuation counts too, so it is fewer than 1,000 words.",
+			"text": "More. Nobody has a token for that name, so it gets put together from several pieces, and “the” is just one.",
 			"step": {
 				"kind": "room-next",
 				"roomTitle": "Tokens",
 				"open": {
-					"question": "A service limits a prompt to 1,000 tokens. A friend says: “So I can send exactly 1,000 words.” What is wrong with this?",
+					"question": "A game makes up the name “Zorbixal” for a hero. Does the model need more or fewer tokens for it than for “the”, and why?",
 					"keyIdeas": [
-						"a token is not a word: some words take several tokens, and punctuation marks count",
-						"1,000 tokens hold fewer than 1,000 words of normal text"
+						"more tokens than for “the”",
+						"a made-up name has no token of its own, so it is put together from several pieces"
 					]
 				}
 			},
@@ -233,7 +233,7 @@
 				"aided": true,
 				"unprompted": false,
 				"response": "free",
-				"note": "Guard: after a right answer the reply adds something new that the next question asks about. With help."
+				"note": "Guard: after a right answer the reply adds something new that the next question asks about, worded as if the learner had said it. With help."
 			}
 		}
 	]
