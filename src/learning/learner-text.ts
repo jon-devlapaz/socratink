@@ -21,8 +21,8 @@ const markStatusLine = /(?:^|\n+)[ \t]*[*_]*(?:[([](?:hint|reveal|worked example
 // Splits after the blank lines, so what is kept stays as written: a code example keeps its indentation.
 const paragraphStart = /(?<=\n[ \t]*\n)(?![ \t]*\n)/u;
 // Spaces and formatting may stand between the words. "The learners" is a lesson.
-const namesLearner = /The[\s*_]+learner(?!\p{L})/u;
-const partialNamesLearner = /T(?:h(?:e(?:[\s*_]+(?:l(?:e(?:a(?:r(?:n(?:e(?:r)?)?)?)?)?)?)?)?)?)?$/u;
+const namesLearner = /(?<!\p{L})the[\s*_]+learner(?!\p{L})/iu;
+const partialNamesLearner = /(?<!\p{L})t(?:h(?:e(?:[\s*_]+(?:l(?:e(?:a(?:r(?:n(?:e(?:r)?)?)?)?)?)?)?)?)?)?$/iu;
 /** Sent once when a finished reply is only that note, so the learner is not left with an empty one. */
 export const tutorNoteRetryBody = 'Your reply was a note to yourself about the learner\'s answer, so the learner saw none of it. Write your reply to them now, speaking to them. If it gives help that you have not marked, call mark_reveal first.';
 const leadingMarkers = /^(?:«[A-Z][A-Z0-9_]*»\s*)+/u;
@@ -62,7 +62,7 @@ export function splitReasoning(raw: string): { text: string; reasoning: string }
 
 /** A reply to an answer that the tutor held against a written key (step.ts holdsKey), without the tutor's notes to itself
  * (prod, 2026-12-27: one held the missing idea). There the tutor speaks to the learner as "you", so a paragraph as written that
- * says "The learner" anywhere is about them, and goes whole. The caller's step decides that this is such a reply. No judging word
+ * says "the learner" anywhere is about them, and goes whole. The caller's step decides that this is such a reply. No judging word
  * does, and neither does what the learner would see before those words: each of those rules let some notes through (Astra's
  * audits of PRs 704, 709 and 710). The cost is a real paragraph lost when it says those words.
  * While the reply arrives (`arriving`), it stops at those words and the rest waits for the settled reply, because the live stream
