@@ -32,7 +32,7 @@ export async function menuHarness() {
 					userId: 'guest-menu-test', aliases: [], kind: 'guest', ...(library && { library: true }),
 				} });
 				if (library && url.pathname === '/api/library') return route.fulfill({ json: { library: curatedLibrary() } });
-				// A learner with no maps: Home has no desk (discovery.tsx).
+				// A learner with no maps: Home names no next step (discovery.tsx).
 				if (library && url.pathname === '/api/maps') return route.fulfill({ json: { maps: [] } });
 				if (url.pathname.startsWith('/api/agents/chat/')) return route.fulfill({ json: {
 					v: 1, conversationId: 'synthetic', messages: [], settlements: [],

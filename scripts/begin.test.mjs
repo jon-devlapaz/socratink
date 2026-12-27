@@ -5,7 +5,7 @@ import { appConfig } from '../src/config/app.config.ts';
 import { guestCardGrace, guestTurnLimit } from '../src/config/guest-turns.ts';
 import { cardMarks, expect, homeHeading, openApp, shelfBooks, userId } from './home-browser.mjs';
 
-// Begin, Home with the library, with and without a desk (discovery.tsx, begin.css), in a real browser with the server's routes scripted. Failure cases:
+// Begin, Home with the library, with and without a next step (discovery.tsx, begin.css), in a real browser with the server's routes scripted. Failure cases:
 // the composer is not real or not in view; the shelf opens nothing,
 // or leaves out a map; Back strands the learner; the old question cards come back (Jon, 2026-12-27); the page scrolls sideways on a phone;
 // words typed on Home are lost when a room is begun from it; a learner whose map list failed gets no way on.
@@ -58,7 +58,7 @@ test('Begin never scrolls sideways on a phone: the shelf scrolls, the page does 
 const everyBook = curatedLibrary().map((topic) => topic.topic);
 
 // Jon, 2026-12-27: "remove all of the cards like that... Our North Star ui is the first encounter". The question cards
-// stood behind See all, under the desk, and wherever the map list was slow or failed.
+// stood behind See all, under the learner's next step, and wherever the map list was slow or failed.
 for (const [who, options, books] of [
 	['a guest with no maps', { guest: true, maps: [] }, everyBook],
 	['a signed-in learner with no maps', { maps: [] }, everyBook],
@@ -71,7 +71,7 @@ for (const [who, options, books] of [
 		const { page, posts } = await openApp(t, options);
 		await expect(homeHeading(page)).toBeVisible();
 		assert.deepEqual(await shelfBooks(page).locator('b').allTextContents(), books);
-		assert.equal(await page.locator('.home-desk').count(), (options.maps ?? []).length ? 1 : 0);
+		assert.equal(await page.locator('.home-next').count(), (options.maps ?? []).length ? 1 : 0);
 		assert.equal(await page.getByText('Pick one. Socratink asks').count(), 0);
 		assert.equal(await page.getByRole('button', { name: /^(See all|Next card|Or name your own)$/ }).count(), 0);
 		await page.locator('#message').fill('Why do tides happen?');
@@ -97,7 +97,7 @@ test('Back from a map returns to its book, in view and with focus', async (t) =>
 	await page.goBack();
 	const book = page.getByRole('button', { name: 'Utilitarianism', exact: true });
 	await expect(book).toBeFocused();
-	// The desk stands above the shelf, so the book is below the fold until the page brings it back.
+	// On a phone the book is below the fold until the page brings it back.
 	await expect(book).toBeInViewport({ ratio: 1 });
 });
 
@@ -325,4 +325,49 @@ test('an unfinished answer comes back only under the question it was written for
 		assert.deepEqual(aside.map((each) => [each.roomId, each.prompt, each.words]), [[recursion.questions[1].roomId, recursion.questions[1].prompt, stale]]);
 		assert.ok(!posts.some((post) => JSON.stringify(post.body ?? {}).includes(stale)));
 	}
+});
+
+// Jon, 2026-12-27, on a phone with an unfinished room: the big card stood over the First Encounter and pushed the books off
+// the screen. The next step is one line, and the heading and the box stay where a new learner has them, at the top.
+test('a learner with work gets the same Home: heading, box, one line to their next step, books, and Your maps', async (t) => {
+	const { page } = await openApp(t, { guest: true, maps: [{ ...recursionMap, due: [], next: { id: 'call-stack', title: 'Call stack', canDo: 'Trace the calls', here: true } }] });
+	const step = page.getByRole('region', { name: 'Your next step' });
+	const tops = [];
+	for (const part of [homeHeading(page), page.locator('#chat'), step.getByRole('button', { name: 'Continue Call stack' }), page.getByRole('heading', { name: 'From the library' })]) {
+		await expect(part).toBeInViewport({ ratio: 1 });
+		tops.push((await part.boundingBox()).y);
+	}
+	assert.deepEqual(tops, [...tops].sort((a, b) => a - b));
+	await expect(shelfBooks(page).first()).toBeInViewport();
+	assert.equal(await step.getByRole('button').count(), 1);
+	const [box, line] = await Promise.all([page.locator('#chat'), step.getByRole('button')].map((part) => part.boundingBox()));
+	assert.ok(Math.abs(box.x + box.width / 2 - line.x - line.width / 2) < 1, 'the line is centred under the box');
+	// A guest on a phone has no other way from Home to their maps.
+	await page.getByRole('region', { name: 'From the library' }).getByRole('button', { name: 'Your maps' }).click();
+	await expect(page.locator('#maps-page')).toBeVisible();
+});
+
+test('the underline draws itself the first time a device shows Home, and only then', async (t) => {
+	const { page } = await openApp(t, { maps: [], motion: true });
+	const drawing = () => page.locator('.begin-ink path').evaluate((path) => getComputedStyle(path).animationName);
+	const drawn = () => page.evaluate((key) => localStorage.getItem(key), appConfig.beginDrawnStorageKey);
+	assert.equal(await drawing(), 'begin-ink');
+	// The mark waits for the stroke: a page left before it was drawn has not shown it.
+	assert.equal(await drawn(), null);
+	await expect.poll(drawn).toBe('1');
+	await page.reload();
+	await expect(homeHeading(page)).toBeVisible();
+	assert.equal(await drawing(), 'none');
+	await expect(page.locator('.begin-ink path')).toBeVisible();
+});
+
+// Home said a check would count as with help, and Your maps said "without help" about the same check (Fable, 2026-12-27).
+test('Your maps says the same as Home about a check that will count as with help', async (t) => {
+	const room = { ...recursionMap.due[0], helpedUntil: new Date(Date.now() + 3_600_000).toISOString() };
+	const { page } = await openApp(t, { maps: [{ ...recursionMap, due: [room] }] });
+	const warned = /^You worked on this room with the tutor .* will count as with help/;
+	await expect(page.getByRole('region', { name: 'Your next step' }).getByText(warned)).toBeVisible();
+	await page.getByRole('button', { name: 'Your maps' }).click();
+	await expect(page.locator('#maps-ready').getByText(warned)).toBeVisible();
+	await expect(page.locator('#maps-ready')).not.toContainText('without help');
 });
