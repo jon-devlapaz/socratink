@@ -18,13 +18,8 @@ import { presentQuestionRetryBodies, withoutListedChoices } from './present-ques
 const noTextCorrections: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked, presentQuestionRetryBodies.asText];
 // A line that only says a mark was made, which the tutor writes after its own tool call (eval run 52032969239).
 const markStatusLine = /(?:^|\n+)[ \t]*[*_]*(?:[([](?:hint|reveal|worked example|partial(?: answer)?|full answer) (?:recorded|marked)\.?[)\]]?|reveal recorded\.)[*_]*[ \t]*(?=\n|$)/giu;
-// The tutor's judgment of the answer, written to itself before the words meant for the learner (prod, 2026-12-27). It can hold
-// the missing idea. Opening on the learner is not enough: a lesson may discuss some learner's answer. The paragraph must also
-// judge the answer against the question's key, as the step note asks the tutor to do, and not name an example.
-const aboutLearner = /^The learner(?:['’]s\b| (?:has|have|just|only|now|correctly|answer(?:s|ed)|sa(?:ys|id)|nam(?:es|ed)|g(?:ives|ave)|show(?:s|ed)|wr(?:ites|ote)|ask(?:s|ed)|le(?:aves|ft))\b)/u;
-const judgesAnswer = /\b(?:key ideas?|working idea|repair case|(?:first|second|third) case|written question|no footing|(?:is|are) missing|misses|leaves? out|left out|says? nothing|half of the answer|(?:does not|doesn['’]t|did not|didn['’]t) (?:say|name|mention|cover|explain|address)|(?:answer|reply|response|try|attempt) (?:holds|is (?:right|wrong|correct|incorrect|partial|incomplete)))\b/iu;
-const namesExample = /\bin (?:this|the|that|our) (?:\w+ )?(?:example|problem|story|scenario|case study|passage|dialogue|study)\b/iu;
 const paragraphEnd = /\n[ \t]*\n\s*/u;
+const opensOnLearner = /^The learner\b/u;
 const mayOpenOnLearner = 'The learner';
 /** Sent once when a finished reply is only that note, so the learner is not left with an empty one. */
 export const tutorNoteRetryBody = 'Your reply was a note to yourself about the learner\'s answer, so the learner saw none of it. Write your reply to them now, speaking to them. If it gives help that you have not marked, call mark_reveal first.';
@@ -63,28 +58,36 @@ export function splitReasoning(raw: string): { text: string; reasoning: string }
 	return { text, reasoning: reasoning.replaceAll(thinkOpen, '').replaceAll(thinkClose, '').trim() };
 }
 
-/** A reply without the tutor's notes to itself at its start. While it arrives (`arriving`), a first paragraph that may still
- * turn out to be one is held back whole, because the live stream can never take shown text back. A reply that is only a note
- * is empty: the learner must not read it, and the tutor is asked for the reply (extension.ts). */
+/** A reply to an answer that the tutor held against a written key (step.ts holdsKey), without the tutor's notes to itself at its
+ * start (prod, 2026-12-27: one held the missing idea). There the tutor speaks to the learner as "you", so a paragraph that opens
+ * on "The learner" is about them, not to them. The caller's step decides that this is such a reply, and no wording does: a
+ * list of judging words let some notes through and took lesson text away (Astra's audits of PRs 704 and 709).
+ * While the reply arrives (`arriving`), a first paragraph that may still be a note is held back whole, because the live stream
+ * can never take shown text back. A reply that is only a note is empty, and the tutor is asked for the reply (extension.ts). */
 export function withoutTutorNote(raw: string, arriving = false): string {
 	let text = raw.replace(/\r\n?/gu, '\n').trimStart().replace(leadingMarkers, '').trimStart();
-	let dropped = false;
-	for (;;) {
+	if (arriving && (partialLeadingMarker.test(text) || mayOpenOnLearner.startsWith(text))) return '';
+	if (!opensOnLearner.test(text)) return raw;
+	while (opensOnLearner.test(text)) {
 		const end = paragraphEnd.exec(text);
-		const first = end ? text.slice(0, end.index) : text;
-		if (arriving && !end && (first.startsWith(mayOpenOnLearner) || mayOpenOnLearner.startsWith(first))) return '';
-		if (!aboutLearner.test(first) || !judgesAnswer.test(first) || namesExample.test(first)) return dropped ? text : raw;
 		if (!end) return '';
 		text = text.slice(end.index + end[0].length);
-		dropped = true;
 	}
+	return arriving && mayOpenOnLearner.startsWith(text) ? '' : text;
+}
+
+/** Whether all that a finished reply says is the tutor's note to itself, whatever else in it the learner never sees. */
+export function onlyTutorNote(raw: string): boolean {
+	const { text } = splitReasoning(raw);
+	const rest = withoutTutorNote(text);
+	return rest !== text && !learnerVisibleText(rest).trim();
 }
 
 /** What the learner may see of reply text, complete or still arriving. A half
  * arrived leading marker shows nothing, and a reveal note never takes the
  * question with it. */
 export function learnerVisibleText(text: string): string {
-	const own = withoutTutorNote(splitReasoning(text).text).replace(leadingMarkers, '');
+	const own = splitReasoning(text).text.replace(leadingMarkers, '');
 	const unmarked = own.replace(markStatusLine, '');
 	const visible = withoutToolCallJson(unmarked === own ? own : unmarked.trim());
 	if (partialLeadingMarker.test(visible)) return '';

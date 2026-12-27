@@ -63,6 +63,13 @@ export function writtenDue(step: Step | undefined): WrittenDue | undefined {
 	return step?.kind === 'due-check' && step.question !== undefined && step.keyIdeas !== undefined ? step as WrittenDue : undefined;
 }
 
+/** Whether the step's note gives the tutor a written key to hold the learner's answer against, so that a reply opening on "The learner" is
+ * the tutor's note about them (learner-text.ts withoutTutorNote). Not where the question itself is about a learner. */
+export function holdsKey(step: Step | undefined): boolean {
+	const asked = step?.kind === 'room-start' || step?.kind === 'room-next' ? answered(step) : writtenDue(step);
+	return asked !== undefined && !/\blearner/iu.test([asked.question, ...asked.keyIdeas].join(' '));
+}
+
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
 type Sent = { id: string; text?: string; outcome?: string; step?: Step; goalLine?: string; cardHelp?: unknown; tryOnceMore?: boolean };

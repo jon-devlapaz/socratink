@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { answerCards } from '../src/learning/answer-card.ts';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
-import { roomDoneLine } from '../src/learning/learner-text.ts';
+import { learnerVisibleText, roomDoneLine } from '../src/learning/learner-text.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
-import { openFixedQuestion, roomOver, stepNote, withRepairAsked, withWrittenEnding, writtenEnding } from '../src/learning/step.ts';
+import { holdsKey, openFixedQuestion, roomOver, stepNote, withRepairAsked, withWrittenEnding, writtenEnding } from '../src/learning/step.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { roomNextStep, roomOpeningStep } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
@@ -224,24 +224,39 @@ test('in the app, the tutor\'s note to itself reaches no reader: stream, chat, j
 	assert.match(asked(3), /Try the part about what happens without it/);
 }));
 
-test('in the app, a reply that is only that note is asked for once more, and the learner sees the reply', () => inApp(async ({ engine, id, tutorAt, settled }) => {
+for (const [what, only] of [['', note], [' and a status line the learner never sees', `${note}\n\n_(Hint recorded.)_`]]) {
+	test(`in the app, a reply that is only that note${what} is asked for once more, and the tutor never reads the note again`, () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {
+		await engine.submit(id, 'It checks if n is 0.');
+		finish(await tutorAt(1), only);
+		finishTool(await tutorAt(2), 'mark_reveal', { kind: 'hint' });
+		finish(await tutorAt(3), pointer);
+		assert.equal(learnerVisibleText(lastReply(await settled(0))), `${pointer}\n\n${first.question}`);
+		await engine.submit(id, 'Without it, it runs for ever.');
+		finish(await tutorAt(4), 'Yes, that holds now.');
+		await settled(1);
+		assert.doesNotMatch(asked(4), /calls never end|note to yourself/);
+		assert.match(asked(4), /Try the part about what happens without it/);
+	}));
+}
+
+// Marked first, the pointer comes in a later round: the note before it must not make the whole reply look like a note.
+test('in the app, a note before the mark goes, and the words after the mark stay with no second ask', () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {
 	await engine.submit(id, 'It checks if n is 0.');
-	finish(await tutorAt(1), note);
-	finishTool(await tutorAt(2), 'mark_reveal', { kind: 'hint' });
-	finish(await tutorAt(3), pointer);
+	const round = await tutorAt(1);
+	chunk(round, { content: note });
+	finishTool(round, 'mark_reveal', { kind: 'hint' });
+	finish(await tutorAt(2), pointer);
 	assert.equal(lastReply(await settled(0)), `${pointer}\n\n${first.question}`);
+	await engine.submit(id, 'Without it, it runs for ever.');
+	finish(await tutorAt(3), 'Yes, that holds now.');
+	await settled(1);
+	assert.doesNotMatch(asked(3), /calls never end/);
 }));
 
-// Astra's read of PR 703: read as giving up, the second try lost its place, its explanation went behind See it, and Try once more offered a third.
-test('in the app, a second try that starts with "I don\'t know" is still the last one, and its explanation shows', () => inApp(async ({ engine, id, tutorAt, settled }) => {
-	await engine.submit(id, 'It never stops.');
-	finishTool(await tutorAt(1), 'mark_reveal', { kind: 'hint' });
-	finish(await tutorAt(2), pointer);
-	await settled(0);
-	await engine.submit(id, 'I don\'t know, maybe it checks if n is negative?');
-	finishTool(await tutorAt(3), 'mark_reveal', { kind: 'full_answer' });
-	finish(await tutorAt(4), 'It checks for the smallest case first and stops there.');
-	const state = await settled(1);
-	assert.equal(lastReply(state), `It checks for the smallest case first and stops there.\n\n${second.question}`);
-	assert.equal(state.submissions[1].step.repair, 'used');
-}));
+test('a reply is read for notes only where the tutor holds an answer against a key, and the question is not about a learner', () => {
+	const open = { question: 'What stops the calls?', keyIdeas: ['The base case.'] };
+	assert.equal(holdsKey({ kind: 'room-next', roomTitle: 'R', open }), true);
+	assert.equal(holdsKey({ kind: 'due-check', roomId: 'r', title: 'R', ...open }), true);
+	assert.equal(holdsKey({ kind: 'room-next', roomTitle: 'R', open: { ...open, question: 'What does the learner pick?' } }), false);
+	for (const step of [undefined, { kind: 'room-over', roomTitle: 'R' }, { kind: 'room-help', roomTitle: 'R', open }, { kind: 'due-check', roomId: 'r', title: 'R' }]) assert.equal(holdsKey(step), false);
+});

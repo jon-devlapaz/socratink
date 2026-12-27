@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { replyFrom } from '../src/config/chat-wire.ts';
-import { hidesToolCallJson, instructionBeforeQuestion, learnerVisibleText, splitReasoning, withoutQuestionBesideCard, withoutTutorNote } from '../src/learning/learner-text.ts';
+import { hidesToolCallJson, instructionBeforeQuestion, learnerVisibleText, onlyTutorNote, splitReasoning, withoutQuestionBesideCard, withoutTutorNote } from '../src/learning/learner-text.ts';
 import { initialProgress, progressEvents } from '../src/server/durable/browser-events.ts';
 import { project } from '../src/server/durable/browser-projection.ts';
 import { displayedAssistantTurn } from '../src/ui/chat-turns.ts';
@@ -118,34 +118,32 @@ test('a line that only reports a recorded mark is never shown', () => {
 const note = 'The learner\'s answer names the stopping check ("n is 0") but says nothing about what happens without it. The key idea that the calls never end is missing. So this is the repair case: a working idea with a missing part.';
 const reply = 'What holds is that the function must check for the smallest case first. Try that part once more.';
 
-test('the tutor\'s judgment of the answer, written to itself, is never shown', () => {
-	for (const each of [note, 'The learner has given half of the answer.', 'The learner’s second try holds.', `${note}\n\nThe learner has no footing on the second part.`]) {
-		assert.equal(learnerVisibleText(`${each}\n\n${reply}`), reply, each);
-		assert.equal(learnerVisibleText(each), '', 'a reply that is only the note shows nothing');
+test('in a reply to a checked answer, opening paragraphs about the learner go, however they are worded', () => {
+	for (const each of [note, 'The learner has given half of the answer.', 'The learner’s second try holds.', `${note}\n\nThe learner has no footing on the second part.`,
+		'The learner’s answer misses the key idea in this problem: without the check, the calls never stop.']) {
+		assert.equal(withoutTutorNote(`${each}\n\n${reply}`), reply, each);
+		assert.equal(withoutTutorNote(each), '', 'a reply that is only the note shows nothing');
+		assert.equal(onlyTutorNote(`${each}\n\n_(Hint recorded.)_`), true);
+		assert.equal(onlyTutorNote(`${each}\n\n${reply}`), false);
 	}
-	assert.equal(learnerVisibleText(`«ANSWER» ${note}\r\n\r\n${reply}`), reply, 'behind a marker, with Windows line ends');
+	assert.equal(withoutTutorNote(`«ANSWER» ${note}\r\n\r\n${reply}`), reply, 'behind a marker, with Windows line ends');
+	for (const text of [reply, 'Yes, that holds.\n\nThe learner\'s answer is wrong. Why?', 'Learners often miss this.', '']) {
+		assert.equal(withoutTutorNote(text), text);
+		assert.equal(onlyTutorNote(text), false);
+	}
 });
 
-test('a lesson that discusses some learner\'s answer stays', () => {
-	for (const text of [
-		'The learner’s answer in this example is 12.\n\nWhat mistake did they make?',
-		'The learner\'s answer in this example is wrong.\n\nWhy?',
-		'The learner in reinforcement learning picks an action.\n\nThen the world answers.',
-		'The learner\'s permit lets you drive with an adult.\n\nWhat comes next?',
-		'The learner says 12.\n\nWhat would you say?',
-		'Yes, that holds.\n\nThe learner\'s answer is wrong. Why?',
-		'The learner is an agent.', 'The', 'The learner',
-	]) assert.equal(learnerVisibleText(text), text, text);
+test('anywhere else, a lesson that opens on some learner\'s answer stays', () => {
+	const lesson = 'The learner’s answer is wrong because 3 × 4 is 12, not 7.\n\nWhich operation did they use?';
+	assert.equal(learnerVisibleText(lesson), lesson);
 });
 
-test('while a reply arrives, a first paragraph that may be that note is held back, and nothing shown is taken back', () => {
-	for (const [raw, shown] of [[`«ANSWER» ${note}\n\n${reply}`, reply], [`${note}\r\n\r\n${reply}`, reply],
-		['The learner in reinforcement learning picks an action.\n\nThen the world answers.', undefined], ['The cell splits.', undefined]]) {
+test('while a reply arrives, a first paragraph that may be that note is held back, and nothing sent is taken back', () => {
+	for (const [raw, shown] of [[`«ANSWER» ${note}\n\n${reply}`, reply], [`${note}\r\n\r\n${reply}`, reply], ['Then it stops.', undefined], ['«ANSWER» The cell splits.', undefined]]) {
 		let last = '';
 		for (let end = 1; end <= raw.length; end += 1) {
-			const now = learnerVisibleText(withoutTutorNote(raw.slice(0, end), true));
-			assert.ok(now.startsWith(last.trimEnd()), `${JSON.stringify(last)} was taken back at ${end}`);
-			assert.ok(!now.includes('stopping check'));
+			const now = withoutTutorNote(raw.slice(0, end), true);
+			assert.ok(now.startsWith(last), `${JSON.stringify(last)} was taken back at ${end}`);
 			last = now;
 		}
 		assert.equal(last, shown ?? raw);

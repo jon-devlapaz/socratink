@@ -271,9 +271,6 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	// A hint or another choice of how to go on leaves the question open. Code showed it, so the note must name it for the tutor.
 	// So does a message that code can tell is not an answer: a bare "ok", a short request, a question of the learner's own.
 	if (leavesOpen(input)) return { kind: 'room-help', roomTitle: room.title, open };
-	const tries = practice ? {} : repairFor(state, open);
-	// After a repair even "I don't know, maybe ..." is the second try: its explanation shows at once, and no Try once more offers a third.
-	const repaired = tries.repair === 'used';
 	return { kind: 'room-next', roomTitle: room.title, open, ...(after?.question && after.keyIdeas ? { next: { question: after.question, keyIdeas: after.keyIdeas } } : {}),
-		...(noAttempt(input) ? { noAttempt: true as const, ...(repaired ? { repair: 'used' as const } : {}) } : tries) };
+		...(noAttempt(input) ? { noAttempt: true as const } : practice ? {} : repairFor(state, open)) };
 }
