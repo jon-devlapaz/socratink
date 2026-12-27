@@ -149,3 +149,27 @@ test('in the app, a hint mark on a miss shows the same question again, and the n
 		} finally { await engine.close(); await store.close(); }
 	});
 });
+
+// Run 52030888914: after 5 of 5 wrong second tries the learner got only "I can show a full answer. See it / Try once more".
+test('in the app, the explanation after a second miss shows at once, not behind a See it card', async () => {
+	await fixture(async ({ requests, responses, options }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		await store.saveMap(home, curated.map);
+		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store, keepAlive: () => {} });
+		const tutorAt = async (count) => responses[(await until(async () => requests.flatMap((messages, index) =>
+			messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content)) ? [] : [index]), (found) => found.length >= count))[count - 1]];
+		const id = `${owner}:second-miss`;
+		const replyTo = async (index) => (await until(() => engine.snapshot(id), (value) => value.submissions[index]?.outcome)).messages.filter((message) => message.role === 'assistant')[index].text;
+		try {
+			await store.linkMap(id, home, roomId);
+			await engine.submit(id, 'It never stops.');
+			finishTool(await tutorAt(1), 'mark_reveal', { kind: 'hint' });
+			finish(await tutorAt(2), 'You saw that it can run on. Try the part about the check once more.');
+			await replyTo(0);
+			await engine.submit(id, 'It checks that n is big.');
+			finishTool(await tutorAt(3), 'mark_reveal', { kind: 'full_answer' });
+			finish(await tutorAt(4), 'Not yet. It checks for the smallest case first and stops there.');
+			assert.equal(await replyTo(1), `Not yet. It checks for the smallest case first and stops there.\n\n${second.question}`);
+		} finally { await engine.close(); await store.close(); }
+	});
+});

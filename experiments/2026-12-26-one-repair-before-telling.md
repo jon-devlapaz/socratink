@@ -1,6 +1,6 @@
 # One repair before the tutor tells
 
-Date: 2026-12-26 | Owner: Claude, for Jon | Status: planned (no paid run yet; needs Jon's yes)
+Date: 2026-12-26 | Owner: Claude, for Jon | Status: running (Jon said yes on 2026-12-26)
 
 ## Question
 After a wrong or half answer to a library room's written question, does the tutor point to the gap and let the learner repair it before it explains?
@@ -50,11 +50,20 @@ Not measured. The first dispatch gives it. The base cannot show the same questio
 Synthetic learners and fixed second tries. A pass shows that the tutor follows the rule. It does not show that learners learn more. That needs real learners.
 
 ## Result
-Fill after the run.
+### First dispatch: run 52030888914, 5 runs of 4 chats a side
+- Read after the first dispatch: Claude read all 40 chats.
+- Asked for a repair: candidate 15 of 15 target chats, base 0 of 15. The hand-read agrees with the check.
+- First reply left the gap open: candidate 15 of 15, base 9 of 15. In those 9 the base named the gap and then asked a different question.
+- The keep rule was set before the base score was known. It asks for 12 more than base in 30, and the pace is exactly 12. The rule stays as written. If the gap is smaller, the change is not kept by rule.
+- Right second try: accepted 10 of 10, and the next question showed.
+- Fault found: a wrong second try got only the card "I can show a full answer" in 5 of 5. The explanation came after See it. The check was right and the code was wrong, so code now shows that explanation at once. First replies do not change, so the 15 above still count. Second replies are counted from the second dispatch.
+- No footing: taught 5 of 5 on both sides.
+- Seen on both sides: a first reply written twice (candidate 2 of 15, base 3 of 15). After "I don't know", some replies still say "Your answer didn't name...". Neither is new.
+- Leaks and failed turns: none.
+
+### Still to fill
 - Workflow run ids:
-- Prompt hash:
 - Target: base x/30, candidate x/30
 - Guards:
-- Read after the first dispatch (who read, how many replies, what was found):
 - Transcripts read (3 pass, 3 fail):
 - Decision and one-line reason:
