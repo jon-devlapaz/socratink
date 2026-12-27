@@ -7,7 +7,7 @@ import { expect, openApp, userId } from './home-browser.mjs';
 // lesson: a guest saw the first-time screen. Real browser, scripted routes; Home's words are held in home-next.test.mjs.
 const open = { id: `${userId}:goal`, goal: 'Explain why water moves toward the side with more dissolved in it', at: '2026-12-12T09:00:00.000Z' };
 const due = { id: `${userId}:map`, title: 'Recursion', cleared: 0, rooms: 1, lastActiveAt: '2026-12-13T09:00:00.000Z',
-	due: [{ id: 'base-case', title: 'Base case', at: '2026-12-10T09:00:00.000Z' }], shape: { rooms: [{ id: 'base-case', state: 'open', goal: true, due: true }], doors: [] } };
+	due: [{ id: 'base-case', title: 'Base case', canDo: 'Say when it stops', at: '2026-12-10T09:00:00.000Z' }], shape: { rooms: [{ id: 'base-case', state: 'open', goal: true, due: true }], doors: [] } };
 const next = (page) => page.getByRole('region', { name: 'Your next step' });
 const goalLine = (page) => next(page).getByRole('button', { name: `Continue: ${open.goal}` });
 const begin = (page) => page.getByRole('heading', { name: 'What would you like to understand?' });
