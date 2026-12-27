@@ -169,13 +169,14 @@ export function markRoomStart(conversationId: string, start: RoomStart) {
 	}
 }
 
-/** Words left in Home's composer when another conversation is opened from Home wait for the
- * learner's next Home in this tab: another conversation opens, so they would sit under the Home they left, where nothing leads back (Astra, PR 632). */
+/** Words left in Home's composer when another conversation is opened from Home wait for the learner's next Home in this
+ * tab: they would sit under the Home they left, where nothing leads back (Astra, PR 632). No words clears any kept before. */
 const homeDraftKey = (userId: string) => `socratink-home-draft:${userId}`;
 
 export function keepHomeDraft(userId: string, text: string) {
 	try {
 		if (text.trim()) sessionStorage.setItem(homeDraftKey(userId), text);
+		else sessionStorage.removeItem(homeDraftKey(userId));
 	} catch {
 	}
 }

@@ -227,10 +227,12 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	 * they were typed on, nothing leads back to them (Astra, PR 632 and PR 724). A chat's own words stay with that chat. */
 	const goTo = (conversationId: string) => {
 		if (!session) return false;
-		if (!session.hasConversation() && !session.showsRoom()) {
-			keepHomeDraft(session.user.userId, document.querySelector<HTMLTextAreaElement>('#message')?.value ?? '');
-		}
-		return session.switchConversation(conversationId);
+		const fromHome = !session.hasConversation() && !session.showsRoom();
+		if (fromHome) keepHomeDraft(session.user.userId, document.querySelector<HTMLTextAreaElement>('#message')?.value ?? '');
+		const switched = session.switchConversation(conversationId);
+		// Still on Home: its composer has the words, and a copy would bring them back after the learner deletes them.
+		if (!switched && fromHome) keepHomeDraft(session.user.userId, '');
+		return switched;
 	};
 	/** Back to a room's open conversation. On a one-room map (a goal from the learner's page) the one already on screen
 	 * only needs the page over it closed: a switch would reload it and reset the learner's other tabs. */

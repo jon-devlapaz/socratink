@@ -96,6 +96,35 @@ test('words typed on Home wait for the next Home when a room is opened from its 
 	await expect(page.locator('#message')).toHaveValue(words);
 });
 
+// Failure case (Astra, PR 724): the way out failed, the learner deleted their words, and the next Home brought them back.
+test('words deleted after a line failed to open do not come back, on this Home or the next', async (t) => {
+	const { page } = await openApp(t, { open });
+	const blockSwitch = () => page.evaluate((key) => {
+		const { setItem } = Storage.prototype;
+		Storage.prototype.setItem = function (name, value) {
+			if (name === key) { Storage.prototype.setItem = setItem; throw new Error('full'); }
+			return setItem.call(this, name, value);
+		};
+	}, appConfig.chatConversationStorageKey);
+	const failThenDelete = async () => {
+		await page.locator('#message').fill('Private words to delete');
+		await blockSwitch();
+		await goalLine(page).click();
+		await expect(next(page).getByRole('alert')).toBeVisible();
+		await page.locator('#message').fill('');
+	};
+	await failThenDelete();
+	await page.reload();
+	await expect(goalLine(page)).toBeVisible();
+	await expect(page.locator('#message')).toHaveValue('');
+	await failThenDelete();
+	await goalLine(page).click();
+	await expect(page.getByText('What do you think happens?')).toBeVisible();
+	await page.getByRole('button', { name: 'Home', exact: true }).click();
+	await expect(goalLine(page)).toBeVisible();
+	await expect(page.locator('#message')).toHaveValue('');
+});
+
 test('a room name with no spaces breaks over lines and never makes Home scroll sideways', async (t) => {
 	const title = 'Pneumonoultramicroscopicsilicovolcanoconiosis';
 	const { page } = await openApp(t, { maps: [{ ...due, due: [{ ...due.due[0], title }] }], viewport: { width: 320, height: 640 } });
