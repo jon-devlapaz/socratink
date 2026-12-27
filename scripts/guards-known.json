@@ -11,15 +11,16 @@
 	"class-with-no-style": {
 		"src/ui/chat-markdown.tsx": 1,
 		"src/ui/gauntlet.html": 1,
-		"src/ui/home-desk.tsx": 1,
 		"src/ui/map-switcher.tsx": 1,
-		"src/ui/room-lab.html": 1,
 		"src/ui/skill-map.tsx": 1,
 		"src/ui/tray.tsx": 1,
 		"src/ui/turn-view.tsx": 1
 	},
 	"clipped-mark": {
 		"src/ui/styles.css": 1
+	},
+	"empty-line-takes-room": {
+		"src/ui/room-lab.css": 1
 	},
 	"eval-sleeps": {
 		"evals/tutor/remote.ts": 1,
@@ -29,12 +30,11 @@
 		"src/ui/room-lab-page.ts": 1
 	},
 	"field-hides-lines": {
-		"src/ui/card.css": 1,
 		"src/ui/questionnaire.css": 1,
+		"src/ui/room-lab.css": 1,
 		"src/ui/tray.css": 1
 	},
 	"field-zooms": {
-		"src/ui/card.css": 1,
 		"src/ui/feedback.css": 2
 	},
 	"help-left-out": {
@@ -62,7 +62,7 @@
 		"src/ui/flow-transition.ts": 1,
 		"src/ui/gauntlet-page.ts": 2,
 		"src/ui/hand-note.tsx": 1,
-		"src/ui/home-desk.tsx": 1,
+		"src/ui/home-next.tsx": 1,
 		"src/ui/room-lab-page.ts": 1,
 		"src/ui/session.ts": 4,
 		"src/ui/skill-map.tsx": 1,
@@ -111,9 +111,8 @@
 		"src/server/durable/engine.ts": 1
 	},
 	"motion-not-reduced": {
-		"src/ui/discovery-cards.css": 1,
 		"src/ui/hand.css": 1,
-		"src/ui/home-desk.css": 1,
+		"src/ui/room-lab.css": 1,
 		"src/ui/settings.css": 1,
 		"src/ui/skill-map.css": 1,
 		"src/ui/tray.css": 1
@@ -143,9 +142,6 @@
 	"open-quote-in-prompt": {
 		"src/learning/placement.ts": 1,
 		"src/learning/skill-map-grader.ts": 1
-	},
-	"opens-what": {
-		"src/ui/discovery.tsx": 1
 	},
 	"phone-quote": {
 		"evals/tutor/checks.ts": 11,
@@ -179,7 +175,6 @@
 		"src/ui/chat-surface.tsx": 1,
 		"src/ui/client/read-page.ts": 1,
 		"src/ui/journal.tsx": 2,
-		"src/ui/room-lab-page.ts": 1,
 		"src/ui/skill-map.tsx": 2
 	},
 	"server-left-open": {
@@ -195,7 +190,6 @@
 		"scripts/sound-cues.test.mjs": 1
 	},
 	"time-in-own-words": {
-		"src/ui/card-page.tsx": 1,
 		"src/ui/room-lab-page.ts": 1
 	},
 	"track-too-wide": {
@@ -208,7 +202,6 @@
 		"src/ui/tray.css": 1
 	},
 	"wait-says-little": {
-		"src/ui/card-page.tsx": 1,
 		"src/ui/discovery.tsx": 1
 	},
 	"wait-that-says-nothing": {

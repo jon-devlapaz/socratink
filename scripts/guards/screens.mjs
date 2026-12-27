@@ -226,7 +226,7 @@ export const treeRules = {
 				if (/::/.test(field) || /^(?:input|textarea)(?:\[[^\]]*\])*$/.test(selector)) return false;
 				if (!/^(?:input|textarea)\b(?!.*(?:radio|checkbox))/.test(field) && !names(field).some((name) => typed.has(name))) return false;
 				const size = [...body.matchAll(/(?<![\w-])font(?:-size)?\s*:([^;]*)/g)].at(-1)?.[1] ?? '';
-				return /inherit|\dem\b|--type-scale|--text-(?:xs|sm|label)\b/.test(size) && !/max\(\s*(?:16px|1rem|var\(--text-base\))/.test(size);
+				return /inherit|\dem\b|--type-scale|--text-(?:xs|sm|label)\b/.test(size) && !/max\(\s*(?:16px|1rem|var\(--text-(?:base|reading)\))/.test(size);
 			}).map(({ file, selector }) => ({ file, what: selector }));
 		},
 		stops: 'an iPhone zooms the page when a learner taps a field whose words are under 16px, and they must pinch back out (#516)',
@@ -291,6 +291,6 @@ export const pastTrees = {
 	],
 	'field-zooms': [
 		{ 'src/ui/a.tsx': 'const field = <input className="maps-name" />;', [C]: '.maps-name { font: inherit; }' },
-		{ 'src/ui/a.tsx': 'const field = <input className="maps-name" />;', [C]: '.maps-name { font: inherit; font-size: max(16px, 1em); }' },
+		{ 'src/ui/a.tsx': 'const field = <input className="maps-name" />;', [C]: '.maps-name { font: inherit; font-size: max(16px, 1em); } .maps-name:focus { font-size: max(var(--text-reading), 1em); }' },
 	],
 };
