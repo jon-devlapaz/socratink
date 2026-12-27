@@ -25,7 +25,7 @@ type SkillMapProps = { open: boolean; conversationId: string; offeredRoomId?: st
 	onMaps?: () => void;
 	/** Opens another of the learner's maps on this page, from the title's switcher. */
 	onSwitch?: (id: string) => void;
-	/** Takes the learner to Home's question cards, the one way into the library; set only while the library is on. */
+	/** Takes the learner to Home's shelf, the one way into the library; set only while the library is on. */
 	onLibrary?: () => void;
 	/** Starts a new conversation at this room. Resolves false when it could not. */
 	onPractice?: (map: MapView, room: Room, wanted: () => boolean) => Promise<boolean>;

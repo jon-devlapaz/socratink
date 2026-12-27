@@ -20,7 +20,6 @@ function forgetHere(userId: string) {
 			for (const key of Object.keys(kept)) if (key.includes(userId) || kept.getItem(key)?.includes(userId)) kept.removeItem(key);
 		} catch {}
 	}
-	removeBrowserStorage(appConfig.homeCardStorageKey);
 	removeBrowserStorage(appConfig.homeCardOpenStorageKey);
 }
 

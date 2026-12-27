@@ -43,43 +43,32 @@ test('Back closes the menu and a dialog, and stays in Socratink', async t => {
 	expect(await page.evaluate(() => history.length)).toBe(entries + 1);
 });
 
-test('Back steps back through the discovery screens to the question cards', async t => {
+test('Back steps back through the discovery screens to Home', async t => {
 	const page = await harness.page(t, 390, { library: true });
 	const url = page.url();
-	const cards = page.getByRole('heading', { name: /^Pick one\./ });
-	const card = page.locator('[data-front] .discovery-card');
-	const find = page.getByRole('button', { name: 'Find where I stand' });
-	// A guest with no maps lands on Begin: its "See all" is one step in, and Back goes back to it.
 	const begin = page.getByRole('heading', { name: 'What would you like to understand?' });
-	await page.getByRole('button', { name: 'See all' }).click();
-	await card.click();
+	const book = page.getByRole('button', { name: 'Recursion', exact: true });
+	const find = page.getByRole('button', { name: 'Find where I stand' });
+	await book.click();
 	await expect(find).toBeVisible();
 	await back(page);
-	await expect(cards).toBeVisible();
+	await expect(begin).toBeVisible();
 
-	await card.click();
+	await book.click();
 	await find.click();
 	await expect(page.getByLabel('Your answer')).toBeVisible();
 	await back(page);
 	await expect(find).toBeVisible();
 	await back(page);
-	await expect(cards).toBeVisible();
+	await expect(begin).toBeVisible();
 	expect(page.url()).toBe(url);
 
 	// The screen's own Back takes its entry away too.
-	await card.click();
-	await page.getByRole('button', { name: 'All questions' }).click();
-	await expect(cards).toBeVisible();
-	await card.click();
-	await back(page);
-	await expect(cards).toBeVisible();
+	await book.click();
+	await page.getByRole('button', { name: 'Back', exact: true }).click();
+	await expect(begin).toBeVisible();
+	await book.click();
 	await back(page);
 	await expect(begin).toBeVisible();
 	expect(page.url()).toBe(url);
-
-	// A map opened from Begin's shelf steps back to Begin.
-	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
-	await expect(find).toBeVisible();
-	await back(page);
-	await expect(begin).toBeVisible();
 });

@@ -32,7 +32,7 @@ export async function fetchLibrary(asked: Promise<LibraryEntry[] | undefined> = 
 const libraryAgainWithinMs = 15_000;
 
 /** When the first ask got no answer in time, asks once more and gives the library when it comes. A cold first visit
- * answered after the 3 s limit in 10 of 29 loads, and Home then stayed without its cards until a reload (dogfood swarm
+ * answered after the 3 s limit in 10 of 29 loads, and Home then stayed without its shelf until a reload (dogfood swarm
  * on prod, 2026-12-17). An ask that was answered, even with no maps, is not asked again. */
 export async function askForLibraryAgain(first: Promise<LibraryEntry[] | undefined>, ask = () => askForLibrary(libraryAgainWithinMs)): Promise<LibraryEntry[] | undefined> {
 	if (await first) return undefined;
@@ -41,8 +41,8 @@ export async function askForLibraryAgain(first: Promise<LibraryEntry[] | undefin
 	return library;
 }
 
-/** Sends the next Home to the library (map consolidation PR 6, 2026-12-11): on one card's map, so the learner
- * finds where they stand there, or with no card on the question cards themselves. Home is the one way into the
+/** Sends the next Home to the library (map consolidation PR 6, 2026-12-11): on one library map, so the learner
+ * finds where they stand there, or with none on its first screen. Home is the one way into the
  * library. */
 export function openHomeLibrary(topicId?: string) {
 	if (topicId) writeBrowserStorage(appConfig.homeCardOpenStorageKey, topicId);

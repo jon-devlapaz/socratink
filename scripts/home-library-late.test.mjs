@@ -9,7 +9,7 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 // Failure case (dogfood swarm on prod, 2026-12-17): on a cold first visit the library answered after Home's 3 s limit
 // in 10 of 29 loads. Home then showed without its question cards and never asked again, so a new learner saw only
 // "What do you want to learn?" until a reload.
-test('a library that answers after Home stopped waiting still brings its cards, from a second ask', async (t) => {
+test('a library that answers after Home stopped waiting still brings its shelf, from a second ask', async (t) => {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -48,10 +48,10 @@ test('a library that answers after Home stopped waiting still brings its cards, 
 	const errors = [];
 	page.on('pageerror', (error) => errors.push(error.message));
 	await page.goto(origin);
-	// Home shows as it is once the first ask runs out of time, with no cards yet.
+	// Home shows as it is once the first ask runs out of time, with no shelf yet.
 	await page.locator('#message').waitFor({ state: 'visible', timeout: 10_000 });
-	await page.locator('[id^="discovery-topic-"]').first().waitFor({ state: 'visible', timeout: 10_000 });
+	await page.locator('.begin-book').first().waitFor({ state: 'visible', timeout: 10_000 });
 	assert.equal(asks, 2, 'one ask at the start, one more when it got no answer');
-	assert.ok(await page.locator('[id^="discovery-topic-"]').count() >= 1);
+	assert.ok(await page.locator('.begin-book').count() >= 1);
 	assert.deepEqual(errors, []);
 });

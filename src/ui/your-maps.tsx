@@ -2,22 +2,23 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
-import { mapProgress, myMapsParts, readyToCheck, roomCount, type MapListing, type MapShape } from '../learning/skill-map-view.ts';
+import { mapProgress, myMapsParts, readyToCheck, type MapListing, type MapShape } from '../learning/skill-map-view.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
 import { fetchMapList, readLibrary, updateMap } from './client/skill-map.ts';
+import { LibraryShelf } from './library-shelf.tsx';
 import { layoutMap } from './skill-map-layout.ts';
 
 type MapsState = { kind: 'loading' | 'error' } | { kind: 'loaded'; maps: MapListing[] };
 type Heading = RefObject<HTMLHeadingElement | null>;
 
 type YourMapsProps = { open: boolean; onClose: () => void; onCloseFocus: () => void; onSelect: (id: string, offeredRoomId?: string) => void;
-	/** Opens Home on a library map's question card, the one way into the library. False when it could not. */
+	/** Opens Home on a library map, the one way into the library. False when it could not. */
 	onLibrary: (topicId: string) => boolean };
 
 /** "Your maps": the rooms ready to check across every map first, then a shelf of maps, each drawn as its
  * own constellation, and the library's maps to add. A cover opens the map page, where the map can be
  * renamed or archived (archiving deletes nothing); there is no second, smaller map page in between
- * (map consolidation, 2026-12-11). A library map opens on Home's question card, where the learner finds
+ * (map consolidation, 2026-12-11). A library map is a book on the shelf Home shows, and opens on Home, where the learner finds
  * where they stand and begins, which gives them their own copy: one way into the library (PR 6). */
 export function YourMapsDialog({ open, onClose, onCloseFocus, onSelect, onLibrary }: YourMapsProps) {
 	return (
@@ -92,7 +93,7 @@ function MapsPage({ onClose, onSelect, onLibrary }: Pick<YourMapsProps, 'onClose
 			)}
 			{state.kind === 'loaded' && (
 				<div id="maps-page">
-					<Shelf parts={parts} library={library.length > 0} fields={new Map(library.map((entry) => [entry.id, entry.field]))} heading={heading} busy={busy} onOpen={onSelect}
+					<Shelf parts={parts} library={library} fields={new Map(library.map((entry) => [entry.id, entry.field]))} heading={heading} busy={busy} onOpen={onSelect}
 						onEntry={(id) => { if (!onLibrary(id)) setNews(conversationSwitchGuidance); }}
 						onRestore={(map) => void change(() => updateMap(map.id, { archived: false }), `${map.title} is back in Your maps.`)} />
 				</div>
@@ -103,7 +104,7 @@ function MapsPage({ onClose, onSelect, onLibrary }: Pick<YourMapsProps, 'onClose
 
 type Parts = ReturnType<typeof myMapsParts<LibraryEntry>>;
 
-function Shelf({ parts, library, fields, heading, busy, onOpen, onEntry, onRestore }: { parts: Parts; library: boolean;
+function Shelf({ parts, library, fields, heading, busy, onOpen, onEntry, onRestore }: { parts: Parts; library: LibraryEntry[];
 	/** Each library map's broad field, by library id, for the band of a card copied from it. */
 	fields: Map<string, string>; heading: Heading;
 	busy: boolean; onOpen: YourMapsProps['onSelect']; onEntry: (id: string) => void; onRestore: (map: MapListing) => void }) {
@@ -117,7 +118,7 @@ function Shelf({ parts, library, fields, heading, busy, onOpen, onEntry, onResto
 			<DialogDescription id={empty ? 'maps-empty' : 'maps-summary'} className="history-note">
 				{!empty ? 'Choose a map to open it.'
 					: parts.archived.length ? 'Every map is archived. Restore one below to use it again.'
-						: library ? 'No maps yet. Add one from the library, or ask Socratink about any topic.' : 'Your maps appear here after Socratink draws one.'}
+						: library.length ? 'No maps yet. Add one from the library, or ask Socratink about any topic.' : 'Your maps appear here after Socratink draws one.'}
 			</DialogDescription>
 			{first && firstMap && (
 				<section className="maps-section" aria-labelledby="maps-ready-title">
@@ -171,22 +172,7 @@ function Shelf({ parts, library, fields, heading, busy, onOpen, onEntry, onResto
 			{parts.addable.length > 0 && (
 				<section className="maps-section" aria-labelledby="maps-library-title">
 					<h3 id="maps-library-title" className="maps-kicker">From the library</h3>
-					{/* A library map shows its question side: the Home card's question on ruled lines, over the same band.
-					 * The question is how the learner knows it here, so it leads in reading order too. */}
-					<ul id="maps-library" aria-label="Library maps">
-						{parts.addable.map((entry) => (
-							<li key={entry.id} data-library={entry.id}>
-								<button type="button" className="maps-question" onClick={() => onEntry(entry.id)}>
-									<span className="maps-question-hook">{entry.hook}</span>
-									<span className="maps-quiet">{entry.course} · {roomCount(entry.rooms.length)}</span>
-									<span className="maps-band">
-										<span className="maps-title">{entry.topic}</span>
-										<span className="maps-field">{entry.field}</span>
-									</span>
-								</button>
-							</li>
-						))}
-					</ul>
+					<LibraryShelf id="maps-library" library={library} owned={parts.copied} onOpen={(entry) => onEntry(entry.id)} />
 				</section>
 			)}
 			{parts.archived.length > 0 && (

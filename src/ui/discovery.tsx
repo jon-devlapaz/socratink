@@ -1,36 +1,35 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type FormEvent, type RefObject, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { pageGoals } from './client/page-goals.ts';
 import { tray } from './client/tray.ts';
 import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { InkKey } from './ink-key.tsx';
+import { bookId, LibraryShelf } from './library-shelf.tsx';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
-import { libraryPiles, pileCount } from '../learning/library-piles.ts';
-import { roomCount } from '../learning/skill-map-view.ts';
 import { curatedHomeId, placementHeadline, placementMarkWords, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { appConfig } from '../config/app.config.ts';
 import { mapUseLimit } from '../learning/map-use.ts';
-import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from './client/browser-storage.ts';
+import { readBrowserStorage, removeBrowserStorage } from './client/browser-storage.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { saveCuratedMap, sendPlacement } from './client/discovery.ts';
 import { clearPlacementDraft, readPlacementDraft, writePlacementDraft } from './client/placement-draft.ts';
 import { flowName, flowTo } from './flow-transition.ts';
 import { useStillWanted } from './still-wanted.ts';
 
-/** Home with the library: pick a question, see its map, find where you
- * stand, then begin. The library lays its questions out as paper flash cards side by side, and a
- * phone holds them as a deck: a first visitor sees what Socratink does (it asks) before reading
- * anything about it. Each card is the way in. Code asks the placement questions and the server grades them (placement-route.ts);
- * the tutor joins when the learner begins a room. The composer below the cards stays the way to name any
- * other topic. Shown only while the conversation is empty (discovery.css). */
+/** Home with the library: say what you would like to understand, or take a book from the shelf. A book opens its
+ * map, where the learner can find where they stand, then begin. Code asks the placement questions and the server
+ * grades them (placement-route.ts); the tutor joins when the learner begins a room. Shown only while the
+ * conversation is empty (discovery.css). */
 
 type Room = LibraryEntry['rooms'][number];
-type Screen = 'begin' | 'library' | 'preview' | 'place' | 'result';
+type Screen = 'home' | 'preview' | 'place' | 'result';
 /** `said` is empty when the learner pressed "I don't know yet". */
 type Answer = { said: string; mark: PlacementMark | 'pending' };
 
 type DiscoveryProps = {
 	library: LibraryEntry[];
+	/** Library maps the learner already has: their desk holds them, so the shelf leaves them out. */
+	owned?: ReadonlySet<string>;
 	userId: string;
 	onOpenMap?: (id: string) => void;
 	/** Opens a conversation on the room. False when it could not open, so the page can say so. */
@@ -38,12 +37,8 @@ type DiscoveryProps = {
 	 * `use` is where they said they will use the map, when they said. */
 	/** Opens the room, unless `wanted` says the learner has gone another way meanwhile. */
 	onBegin: (entry: LibraryEntry, room: Room, said: string | undefined, use: string | undefined, wanted: () => boolean) => Promise<boolean>;
-	/** Home's desk for a learner who has maps (home-desk.tsx): it leads the library screen, and the cards
-	 * below it become "Start something new". */
+	/** Home's desk for a learner who has maps (home-desk.tsx): it stands above the writing box. */
 	desk?: ReactNode;
-	/** Home opens on Begin (a writing box, with the library as a shelf under it) instead of the cards: a guest
-	 * with no maps yet. Its "See all" opens the cards. */
-	begin?: boolean;
 	/** Another page (History, Your maps, Settings) is open over Home. */
 	away?: boolean;
 };
@@ -52,62 +47,28 @@ type DiscoveryProps = {
 const holdMs = 800;
 /** Room for any honest answer, and far below what the server takes (chat-message.ts). */
 const maxAnswer = 1_000;
-const homePlaceholder = 'Photosynthesis, the French Revolution…';
-const beginPlaceholder = 'I’m trying to understand why prices rise…';
+const homePlaceholder = 'I’m trying to understand why prices rise…';
 /** With the learner's page in the tray: not a summary of it, the part they are stuck on. */
 const pagePlaceholder = 'What doesn’t make sense yet?';
-/** Told on each change of Home's screen (home-drawer.tsx shuts on it). */
+/** Told on each change of Home's screen. */
 export const homeScreenEvent = 'socratink:home-screen';
 const counts = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'];
 /** Authored icons in the composer's 1.5 stroke (conversation-layout.tsx), not text glyphs. */
 const backIcon = <svg className="discovery-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M14.5 6 8.5 12l6 6" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 const sendIcon = <svg className="discovery-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 19V5.5M6.5 11 12 5.5 17.5 11" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" /></svg>;
-/** One drag on the question card: where it began, and the finger's last speed in px/ms. */
-type Drag = { id: number; x: number; y: number; lastX: number; lastT: number; dx: number; speed: number; axis?: 'x' | 'y' };
-/** Emil Kowalski's numbers for a small card: under 300ms, ease-out, a short travel, fast snap-back. */
-const leavePx = 56;
-const leaveMs = 200;
-const enterPx = 40;
-const enterMs = 260;
-const snapMs = 180;
-/** Below this width the cards stack into a deck, one in front (discovery.css). */
-const deckQuery = '(max-width: 39.99rem)';
-const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-/** Moves the card on the compositor only: transform and opacity, by a transition that a finger can catch. */
-function place(element: HTMLElement, x: number, opacity: number, ms: number) {
-	// The press (discovery-cards.css) keeps its own short ease beside the move.
-	element.style.transition = ms ? `transform ${ms}ms var(--ease-out), opacity ${ms}ms var(--ease-out), scale 120ms var(--ease-out)` : 'none';
-	element.style.transform = x ? `translate3d(${x}px, 0, 0)` : '';
-	element.style.opacity = opacity === 1 ? '' : String(opacity);
-}
-/** An open pile is one step in from the piles, and each screen of a map is one step more. From Begin the cards
- * are one step in, and a map opened from Begin's shelf is one step in from Begin. */
-const stepsTo = (screen: Screen, pile: boolean, under = 0) => screen === 'begin' ? 0 : (screen === 'library' ? 0 : screen === 'preview' ? 1 : 2) + (pile ? 1 : 0) + under;
+/** Each screen of a map is one step in from Home. */
+const stepsTo = (screen: Screen) => screen === 'home' ? 0 : screen === 'preview' ? 1 : 2;
 const lowerFirst = (text: string) => text.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '');
 
-export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: beginHome, away }: DiscoveryProps) {
+export function Discovery({ library, owned, userId, onBegin, onOpenMap, desk, away }: DiscoveryProps) {
 	// A card another page sent the learner to opens on its map, once (Your maps, the map title's switcher).
 	const [sent] = useState(() => library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardOpenStorageKey).value));
-	const [screen, setScreen] = useState<Screen>(sent ? 'preview' : beginHome ? 'begin' : 'library');
-	/** A map opened from Begin's shelf steps back to Begin, not to the cards. */
-	const fromShelf = useRef(false);
-	/** How many steps the cards stand above Home's first screen: one under Begin, unless the map came from its shelf. */
-	const under = () => beginHome && !fromShelf.current ? 1 : 0;
-	// The phone deck opens on the card the learner last looked at; a card gone from the library falls back to the first.
-	/** One pile of cards for each subject (library-piles.ts). With no pile open the cards on show are the piles' top
-	 * cards; a pile that holds several maps opens into its own cards, and a pile of one is its map. */
-	const piles = libraryPiles(library);
-	const pileOf = (topic: LibraryEntry) => piles.find((pile) => pile.field === topic.field)!;
-	const [open, setOpen] = useState<string>();
-	/** The open pile as `go` and Back see it at once, before the next render. */
-	const opened = useRef<string>(undefined);
-	// The piles start shut, so the card last looked at stands for its pile: the pile's top card.
-	const [entry, setEntry] = useState(() => sent ?? pileOf(library.find((topic) => topic.id === readBrowserStorage(appConfig.homeCardStorageKey).value) ?? library[0]!).maps[0]!);
+	const [screen, setScreen] = useState<Screen>(sent ? 'preview' : 'home');
+	const [entry, setEntry] = useState(() => sent ?? library[0]!);
 	// A map another page sent the learner to opens on its kept writing, if this tab has some (placement-draft.ts).
 	const [kept] = useState(() => sent && readPlacementDraft(userId, sent.id, sent.questions));
 	const [answers, setAnswers] = useState<Answer[]>(() => (kept?.answers ?? []) as Answer[]);
-	/** The map the answers, the draft and the use line belong to. It changes only when another map is opened, never
-	 * while the learner browses the cards (Astra, PR 632). */
+	/** The map the answers, the draft and the use line belong to. It changes only when another map is opened. */
 	const owner = useRef(sent?.id ?? '');
 	const [draft, setDraft] = useState(() => kept?.draft ?? '');
 	/** Where the learner will use this map: one optional line on the preview, kept with the map (map-use.ts). It is asked
@@ -118,7 +79,6 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	const [picked, setPicked] = useState<number>();
 	const [begin, setBegin] = useState<'idle' | 'starting' | 'map' | 'failed'>('idle');
 	const [news, setNews] = useState('');
-	useEffect(() => { writeBrowserStorage(appConfig.homeCardStorageKey, entry.id); }, [entry.id]);
 	useEffect(() => { removeBrowserStorage(appConfig.homeCardOpenStorageKey); }, []);
 	useEffect(() => {
 		// A sent answer shown through the hold is not a draft.
@@ -144,22 +104,11 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	};
 	// A map opened from another page takes focus on its heading, as a move between screens does.
 	const moved = useRef(Boolean(sent));
-	/** The library's question card, moved by hand while a finger drags it (no React state per move). */
-	const card = useRef<HTMLButtonElement>(null);
-	const drag = useRef<Drag>(undefined);
-	/** Set while one question leaves: which way the next one comes in from (1 = the right). */
-	const entering = useRef<1 | -1>(undefined);
-	const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
-	const flipping = useRef(false);
 	/** The screen being shown or on its way in: a screen change waits a frame for the glide (flow-transition.ts),
 	 * so a Back pressed in that frame steps back from where the learner is going, not from where they were. */
 	const target = useRef(screen);
 	/** Back's history entries follow the target at once, so Back works from the moment a screen is chosen. */
-	const [steps, setSteps] = useState(() => stepsTo(screen, false, under()));
-	/** Back from a map to the cards: that card takes its question back from the heading. */
-	const returning = useRef(false);
-	/** A sideways drag on the phone deck is not a press on its card. */
-	const dragged = useRef(false);
+	const [steps, setSteps] = useState(() => stepsTo(screen));
 
 	useEffect(() => {
 		const input = document.querySelector<HTMLTextAreaElement>('#message');
@@ -171,7 +120,6 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 		document.body.classList.add('discovery-on');
 		return () => {
 			clearTimeout(hold.current);
-			clearTimeout(leaving.current);
 			document.body.classList.remove('discovery-on', 'discovery-deep', 'discovery-begin');
 			if (input) {
 				const shown = input.dataset.homePlaceholder;
@@ -224,21 +172,24 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	useEffect(() => {
 		const input = document.querySelector<HTMLTextAreaElement>('#message');
 		if (!input) return;
-		const words = goal ?? (hasPage ? pagePlaceholder : screen === 'begin' ? beginPlaceholder : homePlaceholder);
+		const words = goal ?? (hasPage ? pagePlaceholder : homePlaceholder);
 		input.dataset.homePlaceholder = words;
 		if (!document.body.classList.contains('conversation-empty')) return;
 		input.placeholder = words;
-	}, [screen, hasPage, goal]);
+	}, [hasPage, goal]);
 	// Each screen starts at its top with focus on its heading; placement puts the caret in the answer.
 	useEffect(() => {
-		document.body.classList.toggle('discovery-deep', screen !== 'library' && screen !== 'begin');
-		document.body.classList.toggle('discovery-begin', screen === 'begin');
-		// A new screen starts with the composer drawer shut, so it never covers the screen Back or a key brings in.
+		document.body.classList.toggle('discovery-deep', screen !== 'home');
+		document.body.classList.toggle('discovery-begin', screen === 'home');
 		window.dispatchEvent(new Event(homeScreenEvent));
 		if (!moved.current) return;
 		heading.current?.closest('.conversation-layout')?.scrollTo({ top: 0 });
-		// Flipping to another question keeps focus on the button pressed; coming back lands on Start.
-		if (screen === 'library') { if (!flipping.current) (document.getElementById(`discovery-topic-${entry.id}`) ?? document.getElementById(`discovery-topic-${pileOf(entry).maps[0]!.id}`))?.focus({ preventScroll: true }); flipping.current = false; }
+		// Back from a map lands on its book, brought into view: a desk can stand between the top and the shelf.
+		if (screen === 'home') {
+			const book = document.getElementById(bookId(entry.id));
+			book?.scrollIntoView({ block: 'center', inline: 'nearest' });
+			book?.focus({ preventScroll: true });
+		}
 		else if (screen === 'place') field.current?.focus({ preventScroll: true });
 		else {
 			// A map sent from another page mounts before the page shows Home (chat-surface sets conversation-empty),
@@ -254,26 +205,15 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 			focusShown(true);
 			return () => cancelAnimationFrame(frame);
 		}
-	}, [screen, entry, open]);
+	}, [screen, entry]);
 
-	// The next question comes in from the side the last one left toward, already moving, and settles.
-	useLayoutEffect(() => {
-		const from = entering.current;
-		entering.current = undefined;
-		const element = card.current;
-		if (!from || !element) return;
-		place(element, from * enterPx, 0, 0);
-		element.getBoundingClientRect();
-		place(element, 0, 1, enterMs);
-	}, [entry]);
-
-	/** Moving between the screens of one map keeps the learner's answers: Back costs nothing. Browsing the cards
-	 * (`entry`, the deck's place) changes nothing; only opening another map starts it clean. */
+	/** Moving between the screens of one map keeps the learner's answers: Back costs nothing. Only opening
+	 * another map starts it clean. */
 	const go = (next: Screen, topic = entry, room?: number) => {
 		clearTimeout(hold.current);
 		callOff();
 		moved.current = true;
-		if (next !== 'library' && next !== 'begin' && topic.id !== owner.current) {
+		if (next !== 'home' && topic.id !== owner.current) {
 			owner.current = topic.id;
 			run.current += 1;
 			// Writing this tab kept for the map comes back (the logo or a reload left it); any other map opens clean.
@@ -282,19 +222,10 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 			setDraft(kept?.draft ?? '');
 			setUse(kept?.use ?? '');
 		}
-		returning.current = target.current === 'preview' && next === 'library';
 		const from = target.current;
 		target.current = next;
-		if (from === 'begin') fromShelf.current = next === 'preview';
-		if (next === 'begin') fromShelf.current = false;
-		// Back from a map lands among the cards of its pile, also for a map another page sent the learner to.
-		// "See all" on Begin opens the cards with every pile shut.
-		if (next === 'library' && from !== 'library') opened.current = from !== 'begin' && pileOf(topic).maps.length > 1 ? topic.field : undefined;
-		if (next === 'begin') opened.current = undefined;
-		const pile = opened.current;
-		setSteps(stepsTo(next, pile !== undefined, under()));
+		setSteps(stepsTo(next));
 		const apply = () => {
-			setOpen(pile);
 			// A sent answer shown through the hold is not a draft: it must not wait in the field for the next question.
 			if (lifting) setDraft('');
 			setEntry(topic);
@@ -304,28 +235,14 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 			setNews('');
 			setScreen(next);
 		};
-		// Another screen of the same flow glides there (only crossfades with Reduce Motion); flipping between
-		// library cards keeps its own motion.
+		// Another screen of the same flow glides there (only crossfades with Reduce Motion).
 		if (next !== from) flowTo(apply);
 		else apply();
 	};
 
-	// Browser Back does what the screen's own Back does, and leaves Socratink only from the cards.
-	/** Opens a pile onto its cards, or shuts the open one: focus lands on the pile's first card, then back on the pile. */
-	const setPile = (field: string | undefined, top: LibraryEntry) => {
-		if (leaving.current !== undefined) return;
-		moved.current = true;
-		opened.current = field;
-		setOpen(field);
-		setEntry(top);
-		setSteps(stepsTo('library', field !== undefined, under()));
-	};
-	const shutPile = () => setPile(undefined, pileOf(entry).maps[0]!);
+	// Browser Back does what the screen's own Back does, and leaves Socratink only from Home.
 	const stepBack = () => {
-		const at = target.current;
-		if (at === 'begin') return;
-		if (at === 'library') { if (opened.current === undefined && beginHome) go('begin'); else shutPile(); return; }
-		go(at !== 'preview' ? 'preview' : fromShelf.current ? 'begin' : 'library');
+		if (target.current !== 'home') go(target.current === 'preview' ? 'home' : 'preview');
 	};
 	useBackSteps(steps, stepBack);
 
@@ -373,130 +290,11 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
 	const back = (
 		<Button variant="ghost" className="discovery-quiet discovery-back" type="button"
 			onClick={stepBack}>
-			{backIcon}{screen === 'preview' && !fromShelf.current ? 'All questions' : 'Back'}
+			{backIcon}Back
 		</Button>
 	);
 
-	if (screen === 'begin') return <Begin heading={heading} library={library} onOpen={(topic) => go('preview', topic)} onAll={() => go('library')} />;
-
-	if (screen === 'library') {
-		const pile = open === undefined ? undefined : piles.find((each) => each.field === open);
-		const shown = pile ? pile.maps : piles.map((each) => each.maps[0]!);
-		// The map whose work is open stays `entry`; with its pile shut ("See all" from Begin) its pile's top card stands for it,
-		// so its unsent answer is kept and the deck still has a card in front.
-		const inFront = shown.find((topic) => topic.id === entry.id) ?? shown.find((topic) => topic.field === entry.field) ?? shown[0]!;
-		const at = shown.indexOf(inFront);
-		/** Sends the question off toward `step`'s far side (1 = forward, off to the left), from where a drag
-		 * left it and at the drag's speed, then brings the next one in. */
-		const flip = (step: 1 | -1, from = 0, speed = 0) => {
-			const next = shown[(at + step + shown.length) % shown.length]!;
-			const element = card.current;
-			if (next.id === inFront.id || leaving.current !== undefined) return;
-			const done = () => { leaving.current = undefined; flipping.current = true; go('library', next); };
-			if (!element || reducedMotion()) { done(); return; }
-			const to = -step * Math.max(leavePx, Math.abs(from) + leavePx);
-			const ms = speed ? Math.min(leaveMs, Math.max(120, Math.abs(to - from) / speed)) : leaveMs;
-			place(element, to, 0, ms);
-			entering.current = step;
-			// Ease-out has the card nearly gone a little past halfway: the next one starts there, so the
-			// page never sits empty between the two.
-			leaving.current = setTimeout(done, Math.round(ms * 0.55));
-		};
-		const down = (event: ReactPointerEvent<HTMLButtonElement>) => {
-			dragged.current = false;
-			// Only the phone deck moves by hand; laid-out cards are pressed, not dragged.
-			if (event.button !== 0 || leaving.current !== undefined || !matchMedia(deckQuery).matches) return;
-			drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, lastX: event.clientX, lastT: event.timeStamp, dx: 0, speed: 0 };
-		};
-		const move = (event: ReactPointerEvent<HTMLButtonElement>) => {
-			const now = drag.current;
-			const element = card.current;
-			if (!now || now.id !== event.pointerId || !element) return;
-			const dx = event.clientX - now.x;
-			if (!now.axis) {
-				if (Math.max(Math.abs(dx), Math.abs(event.clientY - now.y)) < 8) return;
-				now.axis = Math.abs(dx) > Math.abs(event.clientY - now.y) ? 'x' : 'y';
-				if (now.axis === 'x') { element.setPointerCapture(event.pointerId); element.dataset.dragging = ''; dragged.current = true; }
-			}
-			if (now.axis !== 'x') return;
-			const dt = event.timeStamp - now.lastT;
-			if (dt > 0) now.speed = (event.clientX - now.lastX) / dt;
-			now.lastX = event.clientX;
-			now.lastT = event.timeStamp;
-			now.dx = dx;
-			// The card is the finger: no easing while it is down, and it fades as it goes.
-			place(element, dx, 1 - Math.min(Math.abs(dx) / element.offsetWidth, 1) * 0.6, 0);
-		};
-		const up = (event: ReactPointerEvent<HTMLButtonElement>) => {
-			const now = drag.current;
-			const element = card.current;
-			if (!now || now.id !== event.pointerId) return;
-			drag.current = undefined;
-			if (now.axis !== 'x' || !element) return;
-			delete element.dataset.dragging;
-			// A long drag or a quick flick both count; anything else snaps straight back.
-			const far = Math.abs(now.dx) > element.offsetWidth * 0.3;
-			const flick = Math.abs(now.speed) > 0.4 && Math.sign(now.speed) === Math.sign(now.dx);
-			if (event.type === 'pointerup' && (far || flick)) flip(now.dx < 0 ? 1 : -1, now.dx, Math.abs(now.speed));
-			else place(element, 0, 1, snapMs);
-		};
-		const deckRow = shown.length > 1 && (
-			<div className="discovery-deck-row">
-				<Button variant="ghost" className="discovery-quiet" type="button" onClick={() => flip(1)}>Next card</Button>
-				<span className="discovery-pager" aria-hidden="true">{shown.map((topic) => <i key={topic.id} data-on={topic.id === inFront.id || undefined} />)}</span>
-				{/* The dots are hidden from a screen reader, so a polite status names the card in front after a flip. */}
-				<span className="sr-only" role="status">{`Card ${at + 1} of ${shown.length}: ${inFront.hook}`}</span>
-			</div>
-		);
-		return (
-			<section className="discovery discovery-library" aria-labelledby={desk ? undefined : 'discovery-title'} data-desk={desk ? '' : undefined}
-				onKeyDown={(event) => { if (pile && event.key === 'Escape') { event.stopPropagation(); shutPile(); } }}>
-				{desk}
-				{beginHome && !pile && (
-					<Button variant="ghost" className="discovery-quiet discovery-back" type="button" onClick={() => go('begin')}>{backIcon}Back to study</Button>
-				)}
-				{/* Under the desk the deck's key rides on the heading's line: under the cards it fell below a phone's fold (phone dogfood, 2026-12-17). */}
-				{desk ? <div className="discovery-new-row"><h2 id="discovery-title" ref={heading} tabIndex={-1} className="discovery-new">Start something new</h2>{deckRow}</div>
-					: <h1 id="discovery-title" ref={heading} tabIndex={-1}>Pick one. Socratink asks, you&nbsp;answer.</h1>}
-				{pile && (
-					<p className="discovery-pile-head">
-						<Button variant="ghost" className="discovery-quiet discovery-back" type="button" onClick={shutPile}>{backIcon}All subjects</Button>
-						<span className="discovery-field">{pile.field}</span>
-					</p>
-				)}
-				<ul className="discovery-cards" aria-label={pile ? `${pile.field} questions` : 'Questions'} data-pile-open={pile ? '' : undefined}>
-					{shown.map((topic, index) => {
-						const front = topic.id === inFront.id;
-						const size = pile ? 1 : pileOf(topic).maps.length;
-						return (
-							<li key={topic.id} data-front={front || undefined} data-pile={pile ? undefined : size > 1 ? 'many' : 'one'}>
-								{!pile && <span className="discovery-tab" id={`discovery-tab-${topic.id}`}><span className="discovery-field">{topic.field}</span> <span className="discovery-tab-count">{pileCount(size)}</span></span>}
-								<button ref={front ? card : undefined} id={`discovery-topic-${topic.id}`} type="button" className="discovery-card"
-									aria-describedby={pile ? `discovery-ideas-${topic.id}` : `discovery-tab-${topic.id} discovery-ideas-${topic.id}`} data-tilt={index % 3}
-									aria-expanded={size > 1 ? false : undefined}
-									onPointerDown={front ? down : undefined} onPointerMove={front ? move : undefined}
-									onPointerUp={front ? up : undefined} onPointerCancel={front ? up : undefined}
-									onClick={(event) => {
-										// Only the card pressed carries its question onto the map page; the others fade with the page.
-										event.currentTarget.querySelector<HTMLElement>('.discovery-hook-words')?.style.setProperty('--flow-name', `question-${topic.id}`);
-										if (!dragged.current) { if (size > 1) setPile(topic.field, topic); else go('preview', topic); }
-										dragged.current = false;
-									}}>
-									<span className="discovery-card-head">
-										<span className="discovery-ideas" id={`discovery-ideas-${topic.id}`}>{roomCount(topic.rooms.length)}</span>
-									</span>
-									<span className="discovery-hook"><span className="discovery-hook-words" style={returning.current && front ? flowName(`question-${topic.id}`) : undefined}>{topic.hook}</span></span>
-									<span className="discovery-caption">{topic.course}</span>
-								</button>
-							</li>
-						);
-					})}
-				</ul>
-				{!desk && deckRow}
-				<p className="discovery-footnote">You answer first, and Socratink teaches what you miss. Come back later to see what you can still explain without help.</p>
-			</section>
-		);
-	}
+	if (screen === 'home') return <Begin library={library} owned={owned} desk={desk} onOpen={(topic) => go('preview', topic)} />;
 
 	if (screen === 'preview') {
 		const placed = answers.length >= entry.questions.length;
@@ -690,56 +488,25 @@ function Trail({ entry, answers, start, onPick, onStart, starting }: TrailProps)
 	return onPick ? <fieldset className="discovery-choose"><legend className="sr-only">Where to begin</legend>{trail}</fieldset> : trail;
 }
 
-/** One cloth for each subject: the map pins' cobalt, moss and oxblood, and two quieter bindings. */
-const cloths = [1, 2, 3, 4, 5].map((n) => `var(--cloth-${n})`);
-/** A small line engraving on each cover, by subject: a figure that holds itself, two overlapping groups,
- * a balance, a network, and lines of type. */
-const engravings: Record<string, ReactNode> = {
-	'Computer science': <><rect x="14" y="10" width="72" height="60" /><rect x="26" y="20" width="48" height="40" /><rect x="38" y="30" width="24" height="20" /><rect x="46" y="37" width="8" height="6" /></>,
-	Psychology: <><circle cx="40" cy="40" r="24" /><circle cx="60" cy="40" r="24" /><circle cx="50" cy="40" r="3" /></>,
-	Humanities: <><path d="M50 12v54M30 66h40M18 26h64" /><path d="M18 26 8 48h20zM82 26 72 48h20z" /></>,
-	'Artificial intelligence': <><circle cx="20" cy="22" r="4" /><circle cx="20" cy="58" r="4" /><circle cx="50" cy="40" r="5" /><circle cx="80" cy="22" r="4" /><circle cx="80" cy="58" r="4" /><path d="M24 24 46 37M24 56 46 43M54 37 76 24M54 43 76 56" /></>,
-};
-const typeLines = <><path d="M16 22h68M16 34h68M16 46h52M16 58h60" /></>;
-
-/** Begin: Home's first screen for a new learner. The heading and its line stand over the composer, which is the
- * real one in the dock (begin.css brings it up under them); the library stands under it as a shelf of covers, each
- * opening its map, and "See all" opens the cards. */
-function Begin({ heading, library, onOpen, onAll }: { heading: RefObject<HTMLHeadingElement | null>; library: LibraryEntry[];
-	onOpen: (topic: LibraryEntry) => void; onAll: () => void }) {
-	const [slot, setSlot] = useState<HTMLElement | null>(null);
+/** Begin: Home's writing box and shelf. The heading stands over the composer, which is the real one in the dock
+ * (begin.css brings it up under them); the whole library stands under it as a shelf of covers, each opening its map.
+ * A learner with maps has their desk first, and a smaller heading over the box. */
+function Begin({ library, owned, desk, onOpen }: { library: LibraryEntry[]; owned?: ReadonlySet<string>; desk?: ReactNode; onOpen: (topic: LibraryEntry) => void }) {
+	const Heading = desk ? 'h2' : 'h1';
+	// On the way back from a map the shelf's place is already on the page, so its books are there to take focus.
+	const [slot, setSlot] = useState<HTMLElement | null>(() => document.getElementById('home-shelf'));
 	useLayoutEffect(() => { setSlot(document.getElementById('home-shelf')); }, []);
 	return (
-		<section className="discovery discovery-begin" aria-labelledby="discovery-title">
-			<h1 id="discovery-title" ref={heading} tabIndex={-1}>
+		<section className="discovery discovery-begin" aria-labelledby={desk ? undefined : 'discovery-title'} data-desk={desk ? '' : undefined}>
+			{desk}
+			<Heading id="discovery-title" className="begin-title">
 				What would you like to <span className="begin-ink">understand?<svg viewBox="0 0 145 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 7Q51 1 143 5" /></svg></span>
-			</h1>
-			<p className="begin-line">Say it however it comes out. Socratink asks, you answer, and it teaches what you miss.</p>
+			</Heading>
+			{!desk && <p className="begin-line">Say it however it comes out. Socratink asks, you answer, and it teaches what you miss.</p>}
 			{slot && createPortal(
 				<section className="begin-shelf" aria-labelledby="begin-shelf-title">
-					<div className="begin-shelf-head">
-						<h2 id="begin-shelf-title">From the library</h2>
-						<Button variant="ghost" className="discovery-quiet begin-all" type="button" onClick={onAll}>
-							See all<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h13M13 7l5 5-5 5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-						</Button>
-					</div>
-					<ul className="begin-books">
-						{library.map((topic, index) => (
-							<li key={topic.id}>
-								<button type="button" className="begin-book" aria-describedby={`begin-book-${topic.id}`}
-									style={{ '--cloth': cloths[index % cloths.length] } as CSSProperties} onClick={() => onOpen(topic)}>
-									{/* The cover's name is its title alone; the series line, art and subject are decoration. */}
-									<span className="begin-binding">
-										<span className="begin-series" aria-hidden="true">Socratink · {String(index + 1).padStart(2, '0')}</span>
-										<b>{topic.topic}</b>
-										<svg className="begin-engraving" viewBox="0 0 100 80" fill="none" aria-hidden="true">{engravings[topic.field] ?? typeLines}</svg>
-										<span className="begin-subject" aria-hidden="true">{topic.field}</span>
-									</span>
-								</button>
-								<span className="sr-only" id={`begin-book-${topic.id}`}>{topic.hook}</span>
-							</li>
-						))}
-					</ul>
+					<h2 id="begin-shelf-title">From the library</h2>
+					<LibraryShelf library={library} owned={owned} onOpen={onOpen} />
 				</section>,
 				slot,
 			)}

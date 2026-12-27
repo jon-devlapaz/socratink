@@ -116,7 +116,7 @@ await journey('focus-cues', async ({ state, newLearner, record, shot }) => {
 		await seedCleared(state, (await desk.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'))).split(':')[0]);
 		await desk.reload();
 		await desk.locator('.home-desk-open').waitFor();
-		await check('home-desk', '.discovery-library', desk);
+		await check('home-desk', '.conversation-layout', desk);
 
 		record(size, missing);
 		const unseen = Object.fromEntries(Object.entries(missing).filter(([, controls]) => controls.length));
