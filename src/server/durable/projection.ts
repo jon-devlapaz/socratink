@@ -52,6 +52,7 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 		const submission = keyed.get(message.submissionId);
 		if (submission && message.role === 'assistant') message.text = withoutTutorNote(message.text, !submission.outcome);
 	}
+	withoutTutorOpening(snapshot);
 	const hintCards = projectCardHints(snapshot, showEmptyHintNotice);
 	labelCardHelp(snapshot);
 	for (const submission of snapshot.submissions) {
@@ -79,6 +80,21 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	projected.messages = projected.messages.filter((message) => message.role === 'user'
 		|| message.text || message.reasoning || message.tools?.length || Object.keys(message.data ?? {}).length);
 	return projected;
+}
+
+/** Code writes the whole reply that opens a typed topic's room (step.ts withWrittenEnding), so the learner never reads the
+ * tutor's own words, marks or cards there. They used to show while the reply ran and then go, and the answer after an
+ * explanation in them was stored as the learner's own work (Fable's audit of PR 707, 2026-12-27). A stopped or failed
+ * opening shows nothing. */
+function withoutTutorOpening(snapshot: Snapshot) {
+	const openings = new Set(snapshot.submissions.filter(({ step }) => step?.kind === 'curated-start' && writtenEnding(step)).map((entry) => entry.id));
+	for (const message of snapshot.messages) {
+		if (message.role !== 'assistant' || !openings.has(message.submissionId)) continue;
+		message.text = '';
+		delete message.reasoning;
+		delete message.tools;
+		delete message.data;
+	}
 }
 
 /** Socratink shows the written question under a room reply, and the tutor is told to ask none. A question card it adds
