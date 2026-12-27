@@ -66,34 +66,40 @@ async function start() {
 
 	/** Someone else can sign in from another tab while this page is open. Coming back to it, the page asks who is signed in: for
 	 * another learner it starts again, and while it cannot tell, it shows nothing. A quick answer hides nothing, so the screen
-	 * does not flash. Words typed before the answer are not kept, since they may not be this learner's. */
+	 * does not flash. Changing the account means leaving this page, so what is typed or pressed between coming back and the
+	 * answer is the confirmed learner's only if nobody left in between. Until then it is not saved or sent. */
 	const main = requireElement<HTMLElement>('main');
 	let asked = 0;
 	let hideLate: number | undefined;
 	const checking = () => hideLate !== undefined;
+	/** The words in the two boxes when the check began. */
+	let before: [string, string] = ['', ''];
+	/** A send pressed while a check is open: these exact words go once the learner is known. The boxes are locked until then. */
+	let pressed: { text: string | undefined } | undefined;
 	let writingAt: Element | null = null;
-	/** The words in the two boxes when the check began. What was typed after that may be someone else's, so hiding the page drops it. */
-	let before: string[] | undefined;
-	/** Pressed while a check is open: sent once the learner is known, and dropped if the page hides first. */
-	let sendLater: (() => void) | undefined;
 	const hide = (hidden: boolean) => {
 		if (main.hidden === hidden) return;
-		if (hidden) {
-			writingAt = document.activeElement;
-			sendLater = undefined;
-			if (before && !busy) [paper.input.value, desk.input.value] = before as [string, string];
-			written();
-		}
+		if (hidden) writingAt = document.activeElement;
 		main.hidden = hidden;
 		$('unsure').hidden = !hidden;
 		if (!hidden && writingAt instanceof HTMLElement) writingAt.focus();
 	};
+	/** Someone left, or came back, before the page knew who was here: what was typed or pressed since the check began is dropped. */
+	const dropUnknown = () => {
+		if (!checking()) return;
+		if (pressed) { pressed = undefined; lock(false); }
+		if (busy) return;
+		[paper.input.value, desk.input.value] = before;
+		written();
+	};
 	const checkLearner = async () => {
 		if (document.visibilityState !== 'visible') return;
 		const ask = ++asked;
-		// One second from the first check without an answer. Coming back again does not start it over.
-		before ??= [paper.input.value, desk.input.value];
-		hideLate ??= window.setTimeout(() => hide(true), 1000);
+		if (!checking()) {
+			before = [paper.input.value, desk.input.value];
+			// One second from the first check without an answer. Coming back again does not start it over.
+			hideLate = window.setTimeout(() => hide(true), 1000);
+		}
 		const held = await readSession();
 		if (ask !== asked) return;
 		if (held === undefined) return hide(true);
@@ -104,15 +110,17 @@ async function start() {
 		}
 		clearTimeout(hideLate);
 		hideLate = undefined;
-		before = undefined;
 		hide(false);
+		const send = pressed;
+		pressed = undefined;
+		if (send) lock(false);
 		if (!writing().shell.hidden && !busy) keepDraft(writing().input.value);
-		const send = sendLater;
-		sendLater = undefined;
-		send?.();
+		if (send) void submit(send.text);
 	};
-	for (const back of ['focus', 'pageshow', 'online']) addEventListener(back, () => void checkLearner());
-	document.addEventListener('visibilitychange', () => void checkLearner());
+	addEventListener('blur', dropUnknown);
+	for (const back of ['focus', 'pageshow']) addEventListener(back, () => { dropUnknown(); void checkLearner(); });
+	document.addEventListener('visibilitychange', () => { dropUnknown(); void checkLearner(); });
+	addEventListener('online', () => void checkLearner());
 	const lookAgain = $<HTMLButtonElement>('look-again');
 	lookAgain.addEventListener('click', () => void checkLearner());
 	lookAgain.disabled = false;
@@ -151,7 +159,7 @@ async function start() {
 		input.placeholder = options.placeholder ?? 'Write your answer';
 		if (!on) return;
 		input.value = options.words ?? '';
-		if (before) before = [paper.input.value, desk.input.value];
+		before = [paper.input.value, desk.input.value];
 		written();
 		hint();
 		settle();
@@ -176,8 +184,10 @@ async function start() {
 	const lock = (locked: boolean) => { busy = locked; for (const { input, send } of [paper, desk]) { input.readOnly = locked; send.disabled = locked; } dontKnow.disabled = locked; written(); };
 	/** An answer or a message kept in this tab until the server has it, so a reload or a phone that drops the page loses no words. */
 	const draftKey = () => `socratink-door-draft:${user.userId}:${mapId}:${roomId}:${state.tries.length}:${state.door}`;
-	const keptDraft = () => { try { return sessionStorage.getItem(draftKey()) ?? ''; } catch { return ''; } };
-	const keepDraft = (words: string) => { if (checking()) return; try { if (words) sessionStorage.setItem(draftKey(), words); else sessionStorage.removeItem(draftKey()); } catch { /* Private mode: the words stay on the sheet. */ } };
+	const kept = (key: string) => { try { return sessionStorage.getItem(key) ?? ''; } catch { return ''; } };
+	const keep = (key: string, words: string) => { try { if (words) sessionStorage.setItem(key, words); else sessionStorage.removeItem(key); } catch { /* Private mode: the words stay on the page. */ } };
+	const keptDraft = () => kept(draftKey());
+	const keepDraft = (words: string) => { if (!checking()) keep(draftKey(), words); };
 	/** The paper follows its words: the lines run on under a long answer, an empty sheet cannot be handed in, and "I don’t know
 	 * yet" is an answer the learner can still take back, because at the door it counts as one. */
 	const written = () => {
@@ -236,6 +246,18 @@ async function start() {
 		}));
 	}
 
+	/** Words the room has moved on from: shown apart, so they are neither lost nor taken for what the page asks now. */
+	const setAside = (notice: string, name: string, words: string) => {
+		if (words) {
+			const label = el('label', 'gauntlet-answer gauntlet-small', name);
+			const unsent = el('textarea', '');
+			unsent.value = words;
+			label.append(unsent);
+			stage.prepend(label);
+		}
+		stage.prepend(el('p', 'gauntlet-small', notice));
+	};
+
 	function door() {
 		const at = state.door!;
 		const questions = state.questions ?? [];
@@ -254,20 +276,12 @@ async function start() {
 			const reply = await call({ action: 'door', attempt: state.tries.length, question: at, ...(text === undefined ? { dontKnow: true } : { answer: text }) });
 			if (!take(reply)) { status.textContent = reply?.error?.message ?? 'This answer could not be recorded. Send it again.'; return; }
 			const draft = paper.input.value;
-			try { sessionStorage.removeItem(forgetDraft); } catch { /* Nothing was kept. */ }
+			keep(forgetDraft, '');
 			turnSheet();
 			home();
 			if (reply.alreadyAnswered) {
 				// Keep the draft out of the new question's form, even if the other tab finished the paper.
-				const notice = el('p', 'gauntlet-small', `Question ${at + 1} was already answered in another tab.`);
-				if (draft) {
-					const label = el('label', 'gauntlet-answer gauntlet-small', 'Unsent answer');
-					const unsent = el('textarea', '');
-					unsent.value = draft;
-					label.append(unsent);
-					stage.prepend(label);
-				}
-				stage.prepend(notice);
+				setAside(`Question ${at + 1} was already answered in another tab.`, 'Unsent answer', draft);
 			}
 		};
 	}
@@ -330,9 +344,13 @@ async function start() {
 		const held = () => state.teach ?? { turns: [], worked: [] };
 		const arrived = () => held().turns.slice(turn).some(({ who, text }) => who === 'learner' && text === sending);
 		const turns = () => sending !== undefined && !arrived() ? [...held().turns, { who: 'learner' as const, text: sending }] : held().turns;
-		// Words left from before the page was opened. A message that did reach the server is not offered again.
+		// Words left from before the page was opened, and how many turns there were if they had been sent. Sent words that did
+		// reach the server are not offered again.
+		const key = draftKey();
 		const draft = keptDraft();
-		const unsent = held().turns.findLast(({ who }) => who === 'learner')?.text === draft.trim() ? '' : draft;
+		const sentAt = kept(`${key}:sent`);
+		const unsent = sentAt && held().turns.slice(Number(sentAt)).some(({ who, text }) => who === 'learner' && text === draft.trim()) ? '' : draft;
+		const attempt = state.tries.length;
 		next();
 		setMode('desk');
 		const gaps = el('p', 'room-lab-gaps');
@@ -372,6 +390,14 @@ async function start() {
 			waiting.scrollIntoView({ block: 'end' });
 			const reply = await call({ action: 'teach', ...(sending === undefined ? {} : { text: sending, turn }) });
 			const answered = take(reply);
+			if (answered && (state.door !== undefined || !state.teach || state.tries.length !== attempt)) {
+				// Another tab began or finished a later try, so this session is over.
+				keep(key, '');
+				keep(`${key}:sent`, '');
+				lock(false);
+				home();
+				return setAside('This session with the tutor ended in another tab.', 'Unsent message', sending ?? unsent);
+			}
 			// The server did not keep the message: refused, or another tab wrote first. The words go back in the box to send again.
 			const refused = sending === undefined ? undefined : reply?.error?.message ?? (answered && !arrived() ? 'Another tab wrote here first. Your words are still in the box.' : undefined);
 			lock(false);
@@ -396,12 +422,15 @@ async function start() {
 			paint();
 			compose(true, { placeholder: 'Your reply', words });
 			keepDraft(words);
+			// The two go together: while the page asks who is here the draft stays, and so does the mark that it was sent.
+			if (!checking()) keep(`${key}:sent`, '');
 			if (held().worked.length >= last.gaps.length) next(button('Done for today', false, home));
 		};
 		onSend = async (text) => {
 			if (text === undefined) return;
 			sending = text;
 			turn = held().turns.length;
+			keep(`${key}:sent`, String(turn));
 			paint();
 			desk.input.value = '';
 			await ask();
@@ -412,8 +441,8 @@ async function start() {
 
 	const submit = async (text: string | undefined) => {
 		if (busy || (text !== undefined && !text)) return;
-		if (checking()) return void (sendLater = () => writing().form.requestSubmit());
 		lock(true);
+		if (checking()) return void (pressed = { text });
 		await onSend(text).finally(() => lock(false));
 	};
 	for (const { form, input } of [paper, desk]) {
