@@ -101,15 +101,12 @@ export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlyS
 	const completed = new Set(snapshot.submissions.filter((s) => s.outcome === 'completed').map((s) => s.id));
 	const attempts = new Map(snapshot.submissions.filter((s) => s.tryOnceMore).map((s) => [s.id, tryOnceMoreRule(s.step)]));
 	const failed = new Set<string>();
-	const first = snapshot.submissions[0];
 	const messages = snapshot.messages.flatMap((message): ProductMessage[] => {
 		if (message.role === 'user') {
-			// A step means that a written question was on the screen before the learner wrote anything.
-			const opensChat = message.submissionId === first?.id && !first.step;
 			const card = pending ? consentCard(pending) : undefined;
 			permission = (card !== undefined && message.text === formatQuestionnaireAnswers(card, [{ name: 'item', values: ['see-it'] }]))
-				|| allowsAnswer(message.text, opensChat);
-			refused = refusesAnswer(message.text, opensChat);
+				|| allowsAnswer(message.text);
+			refused = refusesAnswer(message.text);
 			pending = undefined;
 			return [message];
 		}

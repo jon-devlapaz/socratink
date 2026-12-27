@@ -55,7 +55,7 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 					};
 					// The learner's own words asked for the answer, so the reveal they got was requested,
 					// whether or not the tutor set the flag (#133).
-					if (call.name === revealToolName && !result.isError && allowsAnswer(learnerText(entries), await opensChat(entries[0], api, context))) {
+					if (call.name === revealToolName && !result.isError && allowsAnswer(learnerText(entries))) {
 						const details = result.details as { reveal?: object[] } | undefined;
 						result = { ...result, details: { ...details,
 							reveal: (details?.reveal ?? []).map((reveal) => ({ ...reveal, requested: true })) } };
@@ -223,19 +223,6 @@ function revealed(entries: readonly EntryRecord[]): boolean {
 function learnerText(entries: readonly EntryRecord[]): string {
 	const input = entries.find((entry) => entry.kind === inputKind);
 	return splitPage(input?.model?.map(messageText).join('') ?? '', inputData(input)?.page).words;
-}
-
-/** Whether this is the chat's first message, with no written question on the screen before it (reveal-consent.ts reads it the same way). */
-async function opensChat(input: EntryRecord | undefined, api: HookApi, context: Context): Promise<boolean> {
-	if (!input || inputData(input)?.step) return false;
-	let cursor;
-	do {
-		const page = await api.entries({ order: 'ascending' }, 100, cursor, context);
-		const first = page.items.find((entry) => entry.kind === inputKind);
-		if (first) return first.id === input.id;
-		cursor = page.next;
-	} while (cursor);
-	return false;
 }
 
 async function currentInputEntries(api: HookApi, context: Context, includeConsentInput = false): Promise<EntryRecord[]> {
