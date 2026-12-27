@@ -5,7 +5,7 @@ import type { LabView, StoredTurn } from '../learning/room-lab.ts';
 import { requireElement } from './dom.ts';
 import wordmark from './brand-wordmark.png';
 import { tutorTurn } from './room-lab-turn.tsx';
-import { readOrCreateSession } from './session.ts';
+import { readOrCreateSession, readSession } from './session.ts';
 import { offerTutorPick, tutorField } from './tutor-pick.ts';
 import { watchSystemAppearance } from './theme.ts';
 import './transcript.css';
@@ -58,7 +58,64 @@ async function start() {
 
 	const call = async (body: Record<string, unknown>): Promise<(Partial<State> & { error?: { message: string } }) | undefined> => fetch(path, { method: 'POST', credentials: 'same-origin',
 		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: mapId, room: roomId, from: from || undefined, day: requestedDay(), ...tutorField(), ...body }),
-	}).then((response) => response.ok || response.status === 400 ? response.json() : undefined).catch(() => undefined);
+	}).then((response) => {
+		// Refused: this browser may hold someone else's session by now.
+		if (response.status === 401 || response.status === 403) void checkLearner();
+		return response.ok || response.status === 400 ? response.json() : undefined;
+	}).catch(() => undefined);
+
+	/** Someone else can sign in from another tab while this page is open. Coming back to it, the page asks who is signed in: for
+	 * another learner it starts again, and while it cannot tell, it shows nothing. A quick answer hides nothing, so the screen
+	 * does not flash. Words typed before the answer are not kept, since they may not be this learner's. */
+	const main = requireElement<HTMLElement>('main');
+	let asked = 0;
+	let hideLate: number | undefined;
+	const checking = () => hideLate !== undefined;
+	let writingAt: Element | null = null;
+	/** The words in the two boxes when the check began. What was typed after that may be someone else's, so hiding the page drops it. */
+	let before: string[] | undefined;
+	/** Pressed while a check is open: sent once the learner is known, and dropped if the page hides first. */
+	let sendLater: (() => void) | undefined;
+	const hide = (hidden: boolean) => {
+		if (main.hidden === hidden) return;
+		if (hidden) {
+			writingAt = document.activeElement;
+			sendLater = undefined;
+			if (before && !busy) [paper.input.value, desk.input.value] = before as [string, string];
+			written();
+		}
+		main.hidden = hidden;
+		$('unsure').hidden = !hidden;
+		if (!hidden && writingAt instanceof HTMLElement) writingAt.focus();
+	};
+	const checkLearner = async () => {
+		if (document.visibilityState !== 'visible') return;
+		const ask = ++asked;
+		// One second from the first check without an answer. Coming back again does not start it over.
+		before ??= [paper.input.value, desk.input.value];
+		hideLate ??= window.setTimeout(() => hide(true), 1000);
+		const held = await readSession();
+		if (ask !== asked) return;
+		if (held === undefined) return hide(true);
+		if (held?.userId !== user.userId) {
+			main.hidden = true;
+			// The address after # names the last learner's map.
+			return location.replace(location.pathname + location.search);
+		}
+		clearTimeout(hideLate);
+		hideLate = undefined;
+		before = undefined;
+		hide(false);
+		if (!writing().shell.hidden && !busy) keepDraft(writing().input.value);
+		const send = sendLater;
+		sendLater = undefined;
+		send?.();
+	};
+	for (const back of ['focus', 'pageshow', 'online']) addEventListener(back, () => void checkLearner());
+	document.addEventListener('visibilitychange', () => void checkLearner());
+	const lookAgain = $<HTMLButtonElement>('look-again');
+	lookAgain.addEventListener('click', () => void checkLearner());
+	lookAgain.disabled = false;
 
 	const sheet = $('sheet');
 	/** A key press turns the sheet at once: motion there only slows the writer down. */
@@ -78,7 +135,7 @@ async function start() {
 		top.inert = true;
 		top.setAttribute('aria-hidden', 'true');
 		Object.assign(top.style, { top: `${sheet.offsetTop}px`, left: `${sheet.offsetLeft}px`, width: `${sheet.offsetWidth}px`, height: `${sheet.offsetHeight}px` });
-		requireElement('main').append(top);
+		main.append(top);
 		top.addEventListener('animationend', (event) => { if (event.target === top) top.remove(); });
 	};
 	const show = (...nodes: HTMLElement[]) => {
@@ -94,6 +151,7 @@ async function start() {
 		input.placeholder = options.placeholder ?? 'Write your answer';
 		if (!on) return;
 		input.value = options.words ?? '';
+		if (before) before = [paper.input.value, desk.input.value];
 		written();
 		hint();
 		settle();
@@ -116,10 +174,10 @@ async function start() {
 		return node;
 	};
 	const lock = (locked: boolean) => { busy = locked; for (const { input, send } of [paper, desk]) { input.readOnly = locked; send.disabled = locked; } dontKnow.disabled = locked; written(); };
-	/** An answer kept in this tab until it is handed in, so a reload or a phone that drops the page loses no words. */
+	/** An answer or a message kept in this tab until the server has it, so a reload or a phone that drops the page loses no words. */
 	const draftKey = () => `socratink-door-draft:${user.userId}:${mapId}:${roomId}:${state.tries.length}:${state.door}`;
 	const keptDraft = () => { try { return sessionStorage.getItem(draftKey()) ?? ''; } catch { return ''; } };
-	const keepDraft = (words: string) => { try { if (words) sessionStorage.setItem(draftKey(), words); else sessionStorage.removeItem(draftKey()); } catch { /* Private mode: the words stay on the sheet. */ } };
+	const keepDraft = (words: string) => { if (checking()) return; try { if (words) sessionStorage.setItem(draftKey(), words); else sessionStorage.removeItem(draftKey()); } catch { /* Private mode: the words stay on the sheet. */ } };
 	/** The paper follows its words: the lines run on under a long answer, an empty sheet cannot be handed in, and "I don’t know
 	 * yet" is an answer the learner can still take back, because at the door it counts as one. */
 	const written = () => {
@@ -136,7 +194,7 @@ async function start() {
 	/** The page is three places: the threshold (before and after a test), the test paper, and the tutor's desk. */
 	const setMode = (next: typeof mode) => {
 		mode = next;
-		requireElement<HTMLElement>('main').dataset.mode = next;
+		main.dataset.mode = next;
 		// What a try counts for is said before it starts and after it ends, not while the learner thinks.
 		$('door-credit').hidden = next !== 'threshold';
 	};
@@ -267,8 +325,14 @@ async function start() {
 	async function teachView(last: Try) {
 		// What the server holds, plus a message of the learner's that is on its way there.
 		let sending: string | undefined;
+		// How many turns there were when it was sent: the same words from there on are this message, not a new one.
+		let turn = 0;
 		const held = () => state.teach ?? { turns: [], worked: [] };
-		const turns = () => sending !== undefined && held().turns.at(-1)?.who !== 'learner' ? [...held().turns, { who: 'learner' as const, text: sending }] : held().turns;
+		const arrived = () => held().turns.slice(turn).some(({ who, text }) => who === 'learner' && text === sending);
+		const turns = () => sending !== undefined && !arrived() ? [...held().turns, { who: 'learner' as const, text: sending }] : held().turns;
+		// Words left from before the page was opened. A message that did reach the server is not offered again.
+		const draft = keptDraft();
+		const unsent = held().turns.findLast(({ who }) => who === 'learner')?.text === draft.trim() ? '' : draft;
 		next();
 		setMode('desk');
 		const gaps = el('p', 'room-lab-gaps');
@@ -306,31 +370,49 @@ async function start() {
 			waiting.append(label);
 			log.append(waiting);
 			waiting.scrollIntoView({ block: 'end' });
-			const reply = await call({ action: 'teach', ...(sending === undefined ? {} : { text: sending }) });
+			const reply = await call({ action: 'teach', ...(sending === undefined ? {} : { text: sending, turn }) });
+			const answered = take(reply);
+			// The server did not keep the message: refused, or another tab wrote first. The words go back in the box to send again.
+			const refused = sending === undefined ? undefined : reply?.error?.message ?? (answered && !arrived() ? 'Another tab wrote here first. Your words are still in the box.' : undefined);
 			lock(false);
-			if (!take(reply)) {
+			if (refused) {
+				const words = sending;
+				sending = undefined;
+				paint();
+				waiting.className = 'turn error';
+				waiting.replaceChildren(el('p', '', refused));
+				log.append(waiting);
+				return compose(true, { placeholder: 'Your reply', words });
+			}
+			if (!answered) {
 				waiting.className = 'turn error';
 				waiting.replaceChildren(el('p', '', 'The tutor could not reply.'));
+				// The box is put away until the tutor answers, so there is only ever one unsent message.
+				compose(false);
 				return next(button('Try again', true, () => { next(); void ask(); }));
 			}
+			const words = sending === undefined ? unsent : '';
 			sending = undefined;
 			paint();
-			compose(true, { placeholder: 'Your reply' });
+			compose(true, { placeholder: 'Your reply', words });
+			keepDraft(words);
 			if (held().worked.length >= last.gaps.length) next(button('Done for today', false, home));
 		};
 		onSend = async (text) => {
 			if (text === undefined) return;
 			sending = text;
+			turn = held().turns.length;
 			paint();
 			desk.input.value = '';
 			await ask();
 		};
-		if (held().turns.at(-1)?.who === 'tutor') compose(true, { placeholder: 'Your reply' });
+		if (held().turns.at(-1)?.who === 'tutor') compose(true, { placeholder: 'Your reply', words: unsent });
 		else await ask();
 	}
 
 	const submit = async (text: string | undefined) => {
 		if (busy || (text !== undefined && !text)) return;
+		if (checking()) return void (sendLater = () => writing().form.requestSubmit());
 		lock(true);
 		await onSend(text).finally(() => lock(false));
 	};
@@ -342,6 +424,7 @@ async function start() {
 		});
 	}
 	paper.input.addEventListener('input', edited);
+	desk.input.addEventListener('input', () => keepDraft(desk.input.value));
 	dontKnow.addEventListener('click', () => { paper.input.value = dontKnowWords; edited(); settle(); });
 	$('reset').addEventListener('click', async () => { if (take(await call({ action: 'reset' }))) home(); });
 

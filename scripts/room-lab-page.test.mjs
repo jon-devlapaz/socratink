@@ -15,8 +15,8 @@ import { mountRoomLabRoute } from '../src/server/room-lab-route.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
-/** Set to make the stand-in server drop the next door answer, as a lost connection would. */
-const net = { doorDown: false };
+/** Set to make the stand-in server drop the next door answer, as a lost connection would, or its tutor fail to reply. */
+const net = { doorDown: false, tutorDown: false, dropReply: false, race: undefined, out: false, teachDown: false, slowDoor: false };
 const store = createSqliteRoomLabStore(':memory:');
 
 // The room lab page in a real browser, on the real route with a stand-in model. Failure cases: a miss at the door
@@ -46,6 +46,7 @@ function model() {
 		return JSON.stringify({ ideas: ideas.map(() => /RIGHT/.test(prompt.match(/Answer: (".*")/)[1])), slip: 'picked the wrong speaker' });
 	};
 	const converse = async (context) => {
+		if (net.tutorDown) throw new Error('the tutor is down');
 		const said = context.messages[0].content;
 		const results = context.messages.filter((message) => message.role === 'toolResult').length;
 		if (results > 0) return { content: [{ type: 'text', text: 'Yes. You said it yourself: it is the results that count for that speaker. Call it `judge(results)`.' }] };
@@ -63,7 +64,7 @@ function model() {
 async function lab(t, { width, height, colorScheme }, session) {
 	const app = new Hono();
 	const registered = session?.kind === 'registered';
-	mountRoomLabRoute(app, { store, maps: session?.maps, standIn: !session, registered: async () => registered, modelFor: async () => model() });
+	mountRoomLabRoute(app, { store: { ...store, write: async (...args) => { const race = net.race; net.race = undefined; await race?.(); return store.write(...args); } }, maps: session?.maps, standIn: !session, registered: async () => registered, modelFor: async () => model() });
 	if (session) {
 		mountSkillMapRoute(app, session.maps, undefined, { store, learner: async () => registered ? session.userId : undefined });
 		mountPlacementRoute(app, { store: session.maps, modelFor: async () => model() });
@@ -76,6 +77,8 @@ async function lab(t, { width, height, colorScheme }, session) {
 		if (url.origin !== origin) return route.abort();
 		if (session) {
 			const { userId, kind, maps } = session;
+			if (url.pathname === appConfig.sessionPath && session.unread === 'slow') await new Promise((resolve) => { setTimeout(resolve, 400); });
+			else if (url.pathname === appConfig.sessionPath && session.unread) return session.unread === 'fails' ? route.fulfill({ status: 500, json: {} }) : undefined;
 			if (url.pathname === appConfig.sessionPath) return route.fulfill({ json: { userId, aliases: [], kind, library: true } });
 			if (url.pathname === appConfig.libraryPath) return route.fulfill({ json: { library: curatedLibrary() } });
 			if (url.pathname === appConfig.mapsPath) return route.fulfill({ json: { maps: await maps.listMaps([userId]) } });
@@ -92,9 +95,14 @@ async function lab(t, { width, height, colorScheme }, session) {
 		if (url.pathname === '/api/session') return route.fulfill({ json: { userId: `guest-room-lab-${width}`, aliases: [], kind: 'guest' } });
 		if (url.pathname.endsWith('/room-lab') && route.request().method() === 'POST') {
 			if (net.doorDown && route.request().postDataJSON().action === 'door') return route.fulfill({ status: 500, json: {} });
+			const { action } = route.request().postDataJSON();
+			if (net.teachDown && action === 'teach') return route.abort();
+			if (net.slowDoor && action === 'door') await new Promise((resolve) => { setTimeout(resolve, 500); });
+			if (net.out) return route.fulfill({ status: 401, json: {} });
 			const response = await app.request(`/${url.pathname.split('/').at(-2)}/room-lab`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: route.request().postData() });
 			const body = await response.text();
 			sent.push(body);
+			if (net.dropReply) return route.abort();
 			return route.fulfill({ status: response.status, contentType: 'application/json', body });
 		}
 		if (url.pathname.startsWith('/api/')) return route.abort();
@@ -555,4 +563,230 @@ test('a tap lifts the finished sheet off without holding up the next one; a key 
 	await page.locator('#hand-in').click();
 	await expect(page.locator('#stage')).toContainText('Not through');
 	assert.equal(await lifted(), 1, 'no motion under Reduce Motion');
+});
+
+/** Alice's signed-in page, on a phone, and what the browser does when a tab comes back into view. `session` says who is signed in now. */
+async function alices(t, width) {
+	const maps = createSqliteSkillMapStore(':memory:');
+	t.after(() => maps.close());
+	const session = { maps, userId: `alice-${width}`, kind: 'registered' };
+	const { page, sent } = await lab(t, { width, height: 844 }, session);
+	await page.goto(`${origin}/room-lab.html#from=${encodeURIComponent(`alice-${width}:typed`)}`);
+	await page.getByRole('button', { name: 'Start', exact: true }).click();
+	await expect(page.locator('#room-state')).toContainText('1 of 2');
+	return { page, sent, session, back: () => page.evaluate(() => { window.dispatchEvent(new Event('focus')); }) };
+}
+const missBoth = async (page) => {
+	await answer(page, 'Alice private one');
+	await expect(page.locator('#room-state')).toContainText('2 of 2');
+	await answer(page, 'Alice private two');
+	await expect(page.locator('#stage')).toContainText('Alice private two');
+};
+
+test('a learner’s missed answers leave the screen once someone else is signed in', async (t) => {
+	const { page, session, back } = await alices(t, 393);
+	await missBoth(page);
+	session.userId = 'bob-393';
+	await back();
+	await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+	await expect(page.locator('body')).not.toContainText('Alice private');
+	assert.doesNotMatch(await page.locator('#back-map').getAttribute('href'), /alice/u, 'nor does the way back lead to her map');
+});
+
+test('words typed after someone else signs in are never kept as the first learner’s answer', async (t) => {
+	const { page, session, back } = await alices(t, 394);
+	await page.locator('#door-answer').fill('Alice half a thought');
+	session.unread = 'hangs';
+	session.userId = 'bob-394';
+	await back();
+	await page.locator('#door-answer').fill('Bob private');
+	session.unread = undefined;
+	await back();
+	await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+	session.userId = 'alice-394';
+	await back();
+	await expect(page.locator('#door-answer')).toHaveValue('Alice half a thought');
+});
+
+test('while the page cannot tell who is signed in it shows nothing, and then it all comes back', async (t) => {
+	const { page, session, back } = await alices(t, 395);
+	await page.locator('#door-answer').fill('Alice half a thought');
+	for (const unread of ['hangs', 'fails']) {
+		session.unread = unread;
+		await back();
+		await expect(page.getByText('can’t tell who is signed in')).toBeVisible();
+		await expect(page.locator('#door-answer')).toBeHidden();
+		session.unread = undefined;
+		await page.getByRole('button', { name: 'Look again' }).click();
+		await expect(page.locator('#door-answer')).toHaveValue('Alice half a thought');
+		await expect(page.locator('#door-answer')).toBeFocused();
+	}
+	await page.locator('#hand-in').click();
+	await expect(page.locator('#room-state')).toContainText('2 of 2');
+});
+
+test('after the tutor fails, only Try again shows, and the next message is one of its own', async (t) => {
+	const { page, box, said } = await atTheDesk(t, 396);
+	net.tutorDown = true;
+	await answer(page, 'My first reply');
+	await expect(page.locator('#stage')).toContainText('The tutor could not reply.');
+	await expect(box).toBeHidden();
+	net.tutorDown = false;
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(page.locator('#stage')).toContainText('Right, the second.');
+	await answer(page, 'My second thought');
+	await expect(page.locator('.pending')).toHaveCount(0);
+	await expect(page.locator('.turn.you')).toHaveText(['My first reply', 'My second thought']);
+	assert.deepEqual(await said(), ['My first reply', 'My second thought']);
+});
+
+test('a message that never reached the server is still there after a reload', async (t) => {
+	const { page, box, back } = await atTheDesk(t, 403);
+	net.teachDown = true;
+	await answer(page, 'Written on a train');
+	await expect(page.locator('#stage')).toContainText('The tutor could not reply.');
+	await back();
+	await page.reload();
+	await page.getByRole('button', { name: 'Back to the tutor' }).click();
+	await expect(box).toHaveValue('Written on a train');
+});
+
+test('a message sent while the page cannot tell who is signed in is dropped, and a quick check sends it', async (t) => {
+	const { page, session, box, back, said } = await atTheDesk(t, 404);
+	session.unread = 'hangs';
+	await back();
+	await answer(page, 'Bob private');
+	await expect(box).toBeHidden();
+	session.unread = undefined;
+	await back();
+	await expect(box).toBeVisible();
+	await expect(page.locator('body')).not.toContainText('Bob private');
+	await expect(box).toHaveValue('');
+	assert.deepEqual(await said(), []);
+	session.unread = 'slow';
+	await back();
+	await answer(page, 'Alice again');
+	await expect(page.locator('#stage')).toContainText('Right, the second.');
+	assert.deepEqual(await said(), ['Alice again']);
+});
+
+test('an answer accepted while a slow check is open does not come back on the next question', async (t) => {
+	t.after(() => { net.slowDoor = false; });
+	const { page, session, back } = await alices(t, 405);
+	net.slowDoor = true;
+	await answer(page, 'Alice first answer');
+	session.unread = 'hangs';
+	await back();
+	await expect(page.getByText('can’t tell who is signed in')).toBeVisible();
+	session.unread = undefined;
+	await back();
+	await expect(page.locator('#room-state')).toContainText('2 of 2');
+	await expect(page.locator('#door-answer')).toHaveValue('');
+});
+
+test('a message from another tab, sent while the tutor owes a reply, is kept', async (t) => {
+	t.after(() => { net.tutorDown = false; });
+	const { page } = await alices(t, 397);
+	await missBoth(page);
+	await page.getByRole('button', { name: 'Go to the tutor' }).click();
+	await expect(page.locator('#message')).toBeVisible();
+	const other = await page.context().newPage();
+	await other.goto(page.url());
+	await other.getByRole('button', { name: 'Back to the tutor' }).click();
+	await expect(other.locator('#message')).toBeVisible();
+	net.tutorDown = true;
+	await answer(page, 'From the first tab');
+	await expect(page.locator('#stage')).toContainText('The tutor could not reply.');
+	net.tutorDown = false;
+	await answer(other, 'From the other tab');
+	await expect(other.locator('.turn.you')).toHaveText(['From the first tab', 'From the other tab']);
+});
+
+/** Alice at the tutor's desk, after missing both questions, with the tutor's first turn on the page. */
+async function atTheDesk(t, width) {
+	t.after(() => { Object.assign(net, { tutorDown: false, dropReply: false, race: undefined, out: false, teachDown: false }); });
+	const held = await alices(t, width);
+	await missBoth(held.page);
+	await held.page.getByRole('button', { name: 'Go to the tutor' }).click();
+	await expect(held.page.locator('#message')).toBeVisible();
+	const said = async () => (await store.read(`alice-${width}`, room.mapId, room.roomId)).record.teach.turns.filter(({ who }) => who === 'learner').map(({ text }) => text);
+	return { ...held, box: held.page.locator('#message'), said };
+}
+
+test('words typed while the page cannot tell who is signed in are dropped, not left in the box', async (t) => {
+	const { page, session, back } = await alices(t, 398);
+	await page.locator('#door-answer').fill('Alice half a thought');
+	session.unread = 'hangs';
+	await back();
+	await page.locator('#door-answer').fill('Bob private');
+	await expect(page.locator('#door-answer')).toBeHidden();
+	session.unread = undefined;
+	await back();
+	await expect(page.locator('#door-answer')).toBeVisible();
+	await expect(page.locator('#door-answer')).toHaveValue('Alice half a thought');
+	await page.reload();
+	await expect(page.locator('#door-answer')).toHaveValue('Alice half a thought');
+});
+
+test('a message the server refuses says why and goes back in the box, and a shorter one can be sent', async (t) => {
+	const { page, box, said } = await atTheDesk(t, 399);
+	await answer(page, 'x'.repeat(16_001));
+	await expect(page.locator('.turn.error')).toContainText('16,000');
+	await expect(box).toHaveValue('x'.repeat(16_001));
+	await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+	await answer(page, 'Shorter now');
+	await expect(page.locator('#stage')).toContainText('Right, the second.');
+	assert.deepEqual(await said(), ['Shorter now']);
+});
+
+test('a reply lost on the way back does not add the message twice', async (t) => {
+	const { page, said } = await atTheDesk(t, 400);
+	net.dropReply = true;
+	await answer(page, 'Said once');
+	await expect(page.locator('#stage')).toContainText('The tutor could not reply.');
+	net.dropReply = false;
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(page.locator('#stage')).toContainText('Right, the second.');
+	await expect(page.locator('.turn.you')).toHaveText(['Said once']);
+	assert.deepEqual(await said(), ['Said once']);
+});
+
+test('a message that loses to another tab goes back in the box', async (t) => {
+	const { page, box, said } = await atTheDesk(t, 401);
+	const at = ['alice-401', room.mapId, room.roomId];
+	net.race = async () => {
+		const { record, version } = await store.read(...at);
+		await store.write(...at, { ...record, teach: { ...record.teach, turns: [...record.teach.turns, { who: 'learner', text: 'From the other tab' }] } }, version);
+	};
+	await answer(page, 'From this tab');
+	await expect(page.locator('.turn.error')).toContainText('Another tab wrote here first');
+	await expect(box).toHaveValue('From this tab');
+	// Reopened before the other tab's message is answered, the page fetches that reply first and still holds these words.
+	await page.reload();
+	await page.getByRole('button', { name: 'Back to the tutor' }).click();
+	await expect(page.locator('#stage')).toContainText('Right, the second.');
+	await expect(box).toHaveValue('From this tab');
+	await page.locator('#send').click();
+	await expect(page.locator('.pending')).toHaveCount(0);
+	await expect(page.locator('.turn.you')).toHaveText(['From the other tab', 'From this tab']);
+	assert.deepEqual(await said(), ['From the other tab', 'From this tab']);
+});
+
+test('a message sent after the session ended is still there when the learner is back', async (t) => {
+	const { page, session, box } = await atTheDesk(t, 402);
+	net.out = true;
+	session.userId = 'someone-else';
+	await answer(page, 'Not yet sent');
+	await expect(page.getByText('could not be opened')).toBeVisible();
+	await expect(page.locator('body')).not.toContainText('Not yet sent');
+	net.out = false;
+	session.userId = 'alice-402';
+	await page.reload();
+	await page.getByRole('button', { name: 'Back to the tutor' }).click();
+	await expect(box).toHaveValue('Not yet sent');
+	await page.locator('#send').click();
+	await expect(page.locator('#stage')).toContainText('Right, the second.');
+	await page.reload();
+	await page.getByRole('button', { name: 'Back to the tutor' }).click();
+	await expect(box).toHaveValue('');
 });

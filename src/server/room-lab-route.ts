@@ -36,7 +36,7 @@ type RoomLabOptions = {
 	registered?: (context: Context) => Promise<boolean>;
 	gradeWithinMs?: number; teachWithinMs?: number;
 };
-type Body = { action?: unknown; from?: unknown; attempt?: unknown; question?: unknown; map?: unknown; room?: unknown; day?: unknown; answer?: unknown; dontKnow?: unknown; text?: unknown; tutor?: unknown };
+type Body = { action?: unknown; from?: unknown; attempt?: unknown; question?: unknown; map?: unknown; room?: unknown; day?: unknown; answer?: unknown; dontKnow?: unknown; text?: unknown; turn?: unknown; tutor?: unknown };
 
 export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 	const { store } = options;
@@ -146,8 +146,12 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 				if (typeof body.text !== 'string' || body.text.trim() === '') return invalid(c, 'Write a reply.');
 				const tooLong = learnerMessageLengthError(body.text);
 				if (tooLong) return invalid(c, tooLong);
-				// The learner's message is kept before the tutor is called. Sent again after a failed reply, it is not added twice.
-				if (teach.turns.at(-1)?.who !== 'learner') {
+				// The learner's message is kept before the tutor is called. Sent again after a failed or lost reply, it is not added
+				// twice: `turn` is how many turns the page held when it was sent. Other words, from another tab, are a message of their own.
+				const sentAt = typeof body.turn === 'number' && Number.isInteger(body.turn) && body.turn >= 0 ? body.turn : teach.turns.length - 1;
+				const kept = teach.turns.slice(Math.max(0, sentAt)).some((turn) => turn.who === 'learner' && turn.text === body.text);
+				if (kept && teach.turns.at(-1)?.who === 'tutor') return view(record);
+				if (!kept) {
 					if (teach.turns.length + 2 > maxTurns) return invalid(c, 'This session is full for today.');
 					teach = { ...teach, turns: [...teach.turns, { who: 'learner', text: body.text }] };
 					if (!await store.write(...at, { ...record, teach }, from)) return view((await store.read(...at)).record);
