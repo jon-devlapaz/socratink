@@ -122,21 +122,16 @@ export const watchHome = () => {
 	};
 	requestAnimationFrame(look);
 };
-export const libraryHeading = (page) => page.getByRole('heading', { name: 'Pick one. Socratink asks, you answer.' });
+/** Home's writing box: the first thing on Home, or under the desk of a learner who has maps. */
+export const homeHeading = (page) => page.getByRole('heading', { name: 'What would you like to understand?' });
 
-/** Press the card asked for: on a phone, deal through the deck until it is in front. */
+/** The books on Home's shelf, by their titles. */
+export const shelfBooks = (page) => page.getByRole('region', { name: 'From the library' }).getByRole('button');
+
+/** Take the book whose map asks `hook` from Home's shelf. */
 export async function openTopic(page, hook) {
-	const card = page.locator('.discovery-card:visible', { hasText: hook });
-	await page.locator('.discovery-card:visible').first().waitFor();
-	for (let flips = 0; await card.count() === 0; flips += 1) {
-		assert.ok(flips < 4, `no library question matches ${hook}`);
-		await page.getByRole('button', { name: 'Next card' }).click();
-	}
-	await card.click();
+	await page.locator('.begin-books > li', { hasText: hook }).getByRole('button').click();
 }
-
-/** The card in front of the phone deck. */
-export const front = (page) => page.locator('.discovery-cards > li[data-front] .discovery-card');
 
 /** The placement card's head: one mark per question, its grade once landed, else the question asked now or open. */
 export const cardMarks = (page) => page.locator('.discovery-sheet-marks .discovery-mark').evaluateAll((all) => all.map((mark) => mark.dataset.mark ?? (mark.dataset.here ? 'here' : 'open')));

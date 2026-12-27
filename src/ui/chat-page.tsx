@@ -81,23 +81,20 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const newMap = hasMap && !mapSeen;
 	// The curated maps Home lists; empty while the library is off.
 	const [library, setLibrary] = useState<LibraryEntry[]>([]);
-	// The learner's maps in use, for Home's desk; empty for a first visit, so Home shows the library alone.
+	// The learner's maps in use, for Home's desk; empty for a first visit, so Home shows no desk.
 	const [deskMaps, setDeskMaps] = useState<MapListing[]>([]);
 	/** The page goal the learner left before its written question, so it has no map: Home's way back to its chat. */
 	const [openGoal, setOpenGoal] = useState<OpenGoal>();
-	/** The map list answered: an empty desk then means no maps, not a list that failed or was slow. */
-	const [mapsKnown, setMapsKnown] = useState(false);
-	// Under the desk, "Start something new" leaves out the library maps the learner already has, unless none would be left.
-	const owned = new Set(deskMaps.map((listing) => listing.library));
-	const unowned = library.filter((entry) => !owned.has(entry.id));
-	const newLibrary = unowned.length > 0 ? unowned : library;
+	// Under the desk, the shelf leaves out the library maps the learner already has, unless none would be left.
+	const owned = new Set(deskMaps.flatMap((listing) => listing.library ?? []));
+	const ownsAll = library.every((entry) => owned.has(entry.id));
 	const brand = useRef<HTMLButtonElement>(null);
 	const menuTrigger = useRef<HTMLButtonElement>(null);
 	/** Which control asked to leave this conversation: the logo goes Home, the menu's New topic starts one. */
 	const [leaveFrom, setLeaveFrom] = useState<'home' | 'new-topic'>('new-topic');
 	/** Going Home deletes nothing that is known to be there, so its key is not red. */
 	const [leavePlain, setLeavePlain] = useState(false);
-	/** Counts the logo's taps on a blank Home: each one brings Home back to its question cards. */
+	/** Counts the logo's taps on a blank Home: each one brings Home back to its first screen. */
 	const [homeVisit, setHomeVisit] = useState(0);
 	const settingsTrigger = useRef<HTMLButtonElement>(null);
 	const skipMenuFocus = useRef(false);
@@ -134,21 +131,20 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		// With the library off there is nothing to ask for: Home shows as it is.
 		if (!session.user.library) { showHomeWithoutLibrary(); return; }
 		let active = true;
-		// The desk and the cards land together, so the cards never jump down when the maps arrive. A slow or
+		// The desk and the shelf land together, so the shelf never jumps down when the maps arrive. A slow or
 		// failed map list shows Home without the desk, never a longer wait. A guest minted just now has no maps.
 		const maps = session.user.fresh ? Promise.resolve<Awaited<ReturnType<typeof fetchHomeMaps>>>({ maps: [] })
 			: Promise.race([Promise.resolve(session.maps?.answer).then((known) => known ?? fetchHomeMaps(session.conversationId)).catch(() => undefined), new Promise<undefined>((done) => setTimeout(() => done(undefined), deskWithinMs))]);
 		const asked = libraryAnswer ?? askForLibrary();
 		void Promise.all([fetchLibrary(asked), maps]).then(([found, listed]) => {
 			if (!active) return;
-			setMapsKnown(listed !== undefined);
 			const inUse = (listed?.maps ?? []).filter((each) => !each.archived);
 			if (inUse.length) setMapsOn(true);
 			setDeskMaps(inUse);
 			setOpenGoal(listed?.open);
 			setLibrary(found);
 		});
-		// No answer in time: Home shows without its cards, and they arrive when a second ask is answered.
+		// No answer in time: Home shows without its shelf, and it arrives when a second ask is answered.
 		void askForLibraryAgain(asked).then((late) => {
 			if (active && late?.length) setLibrary(late);
 		});
@@ -290,7 +286,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		keepHomeDraft(session.user.userId, document.querySelector<HTMLTextAreaElement>('#message')?.value ?? '');
 		return session.switchConversation(next);
 	};
-	/** The library has one way in, Home's question cards, so placement is always offered (map consolidation PR 6,
+	/** The library has one way in, Home's shelf, so placement is always offered (map consolidation PR 6,
 	 * 2026-12-11). A new, empty conversation shows Home, on `topicId`'s map when given; the one the learner leaves
 	 * stays in History with its unsent words, as Practice leaves it. */
 	const toLibrary = (topicId?: string) => {
@@ -322,7 +318,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		openDialog('start-over');
 	};
 	/** The logo goes Home (Jon 2026-12-13). While the tutor replies, as New topic does, it waits. On Home itself
-	 * (a card's map or placement included) it goes back to the question cards; a draft in the composer stays. */
+	 * (a library map or its placement included) it goes back to the first screen; a draft in the composer stays. */
 	const goHome = () => {
 		if (!session || startOverDisabled) return;
 		if (!session.hasConversation() && !session.showsRoom()) { setHomeVisit((visit) => visit + 1); return; }
@@ -405,8 +401,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					<RoomCheck.Provider value={roomCheck}>
 					<PageRoom.Provider value={Boolean(railMap && loneRoom(railMap.view))}>
 					<ConversationLayout {...content}
-						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin} away={Boolean(page)}
-							begin={session.user.kind === 'guest' && mapsKnown && deskMaps.length === 0 && !openGoal}
+						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} owned={ownsAll ? undefined : owned} userId={session.user.userId} onBegin={begin} away={Boolean(page)}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
 							desk={deskMaps.length > 0 || openGoal ? <HomeDesk away={Boolean(page)} registered={session.user.kind === 'registered'} maps={deskMaps} open={openGoal} onOpenGoal={backToGoal} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
 								onAllMaps={() => openDialog('maps')} /> : undefined} /> : undefined} />

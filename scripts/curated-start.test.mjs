@@ -158,7 +158,7 @@ test('with the setting off, the first turn is unchanged', async () => {
 // did not know a hint in it, and the answer after that hint was stored as the learner's own work.
 const correct = JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
 for (const [name, lost, lookupDown] of [['failed', { fails: true }], ['was stopped', { holds: 'Let us' }], ['failed, with the learner lookup down on the next message', { fails: true }, true]]) {
-	test(`a curated topic whose opening reply ${name} opens its room on the next message`, () => engineFixture({ script: [lost, 'Let us start.', 'Think about the smallest input it could get.', 'Yes.'], judge: () => correct }, async ({ options, settle }) => {
+	test(`a curated topic whose opening reply ${name} opens its room on the next message`, () => engineFixture({ script: [lost, 'Let us start.', 'Think about the smallest input it could get.', 'Yes.'], judge: () => correct }, async ({ options, settle, requests }) => {
 		const store = createSqliteSkillMapStore(':memory:');
 		let down = false;
 		const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true,
@@ -168,7 +168,7 @@ for (const [name, lost, lookupDown] of [['failed', { fails: true }], ['was stopp
 		try {
 			const first = await engine.submit(id, 'I want to learn recursion.');
 			if (lost.holds) {
-				while (!(await read()).messages.some((message) => message.role === 'assistant' && message.text)) await delay(20);
+				while (!requests.length) await delay(20);
 				await engine.abort(id, first);
 			}
 			await settle();
@@ -217,39 +217,37 @@ test('after a lost opening, only a message that names the topic again opens the 
 	} finally { await engine.close(); await store.close(); }
 }));
 
-// Failure case (Astra's audit of PR 707): the room opened on the second try, and the grade read only the reply that opened
-// it. A hint that the stopped opening before it had shown while it ran was forgotten, so the right answer after it was
-// stored as the learner's own work.
-const hint = [{ calls: 'mark_reveal', input: { kind: 'hint' } }, { holds: 'Think of zero: what would make the countdown stop there?' }];
-for (const [name, lost, helped] of [['a marked hint', hint, true], ['no help', [{ holds: 'Let us' }], false]]) {
-	test(`the answer after a stopped opening that showed ${name} is stored ${helped ? 'as an answer after help' : 'as the learner\'s own work'}`, () => engineFixture({ script: [...lost, 'Let us start.', 'Yes.', 'Yes.'], judge: () => correct }, async ({ options, settle }) => {
+// Failure cases (audits of PR 707): code writes the whole opening, but the tutor's own words showed while the reply ran. A
+// hint or an explanation read there was help that the grade did not know of, on a first message as after a lost opening. So
+// the learner sees none of them, and the answer to the question is their own work.
+const taught = 'It must check for the base case, n is zero, or the calls never end. '.repeat(6);
+for (const [name, lost] of [['marks a hint', [{ calls: 'mark_reveal', input: { kind: 'hint' } }, { holds: ['Think of zero: ', 'what would make the countdown stop there?'] }]], ['explains at length', [{ holds: [taught, taught] }]]]) {
+	test(`the opening of a typed topic shows nothing of a reply that ${name}, live or stopped`, () => engineFixture({ script: [...lost, taught, 'Yes.'], judge: () => correct }, async ({ options, settle, requests }) => {
 		const store = createSqliteSkillMapStore(':memory:');
 		const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true });
-		const read = () => engine.snapshot(id);
+		const shown = async () => (await engine.snapshot(id)).messages.filter((message) => message.role === 'assistant').map(({ text, tools, data }) => [text, tools, data]);
 		const send = async (text) => { await engine.submit(id, text); await settle(); };
 		try {
 			const first = await engine.submit(id, 'I want to learn recursion.');
-			while (!(await read()).messages.some((message) => message.role === 'assistant' && message.text)) await delay(20);
+			while (requests.length < lost.length) await delay(20);
+			for (let look = 0; look < 20; look += 1) { assert.deepEqual(await shown(), [], 'while the reply runs'); await delay(30); }
 			await engine.abort(id, first);
 			await settle();
+			assert.deepEqual(await shown(), [], 'after Stop');
 			await send('I want to learn recursion.');
+			const opening = await shown();
+			assert.deepEqual(opening, [[opening[0][0], undefined, undefined]]);
+			assert.ok(opening[0][0].endsWith(firstQuestion) && !opening[0][0].includes('zero'), 'the finished opening is code\'s own words');
 			await send('It must check whether n is zero first, or the calls never end.');
-			await send('The empty list, and it returns 0.');
-			const { submissions, messages } = await read();
-			assert.deepEqual(submissions.map(({ step, outcome }) => [step?.kind, outcome]),
-				[['curated-start', 'aborted'], ['curated-start', 'completed'], ['room-next', 'completed'], ['room-next', 'completed']]);
-			const [stopped, opened] = submissions.map((entry) => messages.find((message) => message.role === 'assistant' && message.submissionId === entry.id));
-			assert.equal(stopped.text, lost.at(-1).holds, 'the stopped opening keeps the words it showed');
-			assert.ok(opened.text.endsWith(firstQuestion), 'under it, the room opens on its written question');
-			assert.deepEqual((await store.mapChecks(id, [owner])).map(({ submissionId, item, seenHelp }) => [submissionId, item, seenHelp]),
-				[[submissions[2].id, 0, helped], [submissions[3].id, 1, false]], 'help before the room opened is help on its first question, and not on the one after');
+			const { submissions } = await engine.snapshot(id);
+			assert.deepEqual((await store.mapChecks(id, [owner])).map(({ submissionId, item, seenHelp }) => [submissionId, item, seenHelp]), [[submissions[2].id, 0, false]]);
 		} finally { await engine.close(); await store.close(); }
 	}));
 }
 
 test('help that any failed or stopped opening had shown counts for the first written answer: a marked hint or an explanation at length', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
-	const taught = 'Every recursive function needs a case that it can answer without calling itself. That case is the base case. A countdown from n stops when n reaches zero and returns there. '
+	const explained = 'Every recursive function needs a case that it can answer without calling itself. That case is the base case. A countdown from n stops when n reaches zero and returns there. '
 		+ 'Without that check each call makes another call with a smaller number, the numbers go below zero, and the calls go on until the program runs out of room and stops with an error.';
 	const hinted = { outcome: 'aborted', reply: 'Think of zero.', data: { reveal: [{ kind: 'hint' }] } };
 	const silent = { outcome: 'failed', reply: '' };
@@ -277,7 +275,7 @@ test('help that any failed or stopped opening had shown counts for the first wri
 		return check.seenHelp;
 	};
 	try {
-		assert.equal(await seenHelp([{ outcome: 'failed', reply: taught }]), true, 'an explanation at length, before the reply failed');
+		assert.equal(await seenHelp([{ outcome: 'failed', reply: explained }]), true, 'an explanation at length, before the reply failed');
 		assert.equal(await seenHelp([hinted, silent]), true, 'a marked hint, two tries back');
 		assert.equal(await seenHelp([{ outcome: 'aborted', reply: 'Let us' }, hinted]), true, 'or in the try just before the room opened');
 		assert.equal(await seenHelp([hinted], { tries: [silent] }), true, 'also when the reply to a first try at the answer was lost');

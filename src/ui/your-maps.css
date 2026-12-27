@@ -1,6 +1,6 @@
 /* Your maps: rooms ready to check first, then a shelf of map cards, each map drawn as its own
- * constellation, then the library's questions. Paper and ink; teal only where a room is ready to check.
- * Every map is a card (map cards build, 2026-12-15): the Home card's face and edge, a band with its name and
+ * constellation, then the library's books (begin.css). Paper and ink; teal only where a room is ready to check.
+ * Every map of the learner's is a card (map cards build, 2026-12-15): the map page's face and edge, a band with its name and
  * field at its foot, as on the map page. */
 
 #maps-page {
@@ -145,10 +145,9 @@
 	stroke: var(--goal);
 }
 
-/* A card on the shelf: the Home card's face and edge (discovery-cards.css), with a lighter lift, as cards in a row. */
+/* A card on the shelf: a sheet of paper's face and edge, with a lighter lift, as cards in a row. */
 .maps-ready,
-.maps-book,
-.maps-question {
+.maps-book {
 	box-sizing: border-box;
 	border: var(--line-hair) solid var(--rule);
 	border-radius: var(--radius-sm);
@@ -193,16 +192,14 @@
 	min-height: var(--tap);
 }
 
-/* The shelf and the library: one card under another, the way a hand of cards is read. */
-#maps-list,
-#maps-library {
+/* The learner's maps: one card under another, the way a hand of cards is read. */
+#maps-list {
 	display: grid;
 	grid-template-columns: minmax(0, 1fr);
 	gap: var(--space-3);
 }
 
-.maps-book,
-.maps-question {
+.maps-book {
 	display: flex;
 	flex-direction: column;
 	width: 100%;
@@ -212,26 +209,23 @@
 	text-align: start;
 	cursor: pointer;
 	-webkit-tap-highlight-color: transparent;
-	/* A press sets the card down a little, as a Home card (discovery-cards.css). */
+	/* A press sets the card down a little. */
 	transition: scale 120ms var(--ease-out), translate 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
-.maps-book:active,
-.maps-question:active {
+.maps-book:active {
 	scale: 0.99;
 }
 
 @media (hover: hover) and (pointer: fine) {
-	.maps-book:hover,
-	.maps-question:hover {
+	.maps-book:hover {
 		translate: 0 -2px;
 		box-shadow: var(--shadow-lift);
 	}
 }
 
 /* Keyboard focus: the 2px teal line every key draws, round at the card's corners. */
-.maps-book:focus-visible,
-.maps-question:focus-visible {
+.maps-book:focus-visible {
 	outline: var(--line-focus) solid var(--accent);
 	outline-offset: 3px;
 }
@@ -299,19 +293,21 @@
 	margin-top: 0.2rem;
 }
 
-/* A library map's question side: the question on ruled lines, as on the Home card and the map page. */
-.maps-question-hook {
-	--rule-step: 1.625rem;
-	margin: var(--space-3) var(--space-4) 0;
-	background: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--rule-step) - 1px),
-		var(--ink-wash) calc(var(--rule-step) - 1px), var(--ink-wash) var(--rule-step));
-	font: 400 var(--serif-xs) / var(--rule-step) var(--font-serif);
-	letter-spacing: -0.005em;
-	text-wrap: balance;
+/* Room for a shadow and a keyboard ring inside the row that scrolls. */
+#maps-page #maps-library {
+	padding: var(--space-2) var(--space-2) var(--space-6);
 }
 
-.maps-question > .maps-quiet {
-	padding: var(--space-2) var(--space-4) var(--space-3);
+/* This page is narrower than Home, so past a phone the books stand closer and all five fit. */
+@media (min-width: 40rem) {
+	#maps-page #maps-library {
+		gap: var(--space-4);
+	}
+
+	#maps-page #maps-library > li {
+		width: calc((100% - 4 * var(--space-4)) / 5);
+		min-width: 0;
+	}
 }
 
 .maps-archived-row {
@@ -366,20 +362,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.maps-book,
-	.maps-question {
+	.maps-book {
 		transition: none;
 	}
 
-	.maps-book:active,
-	.maps-question:active {
+	.maps-book:active {
 		scale: none;
 	}
 }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
-	.maps-book:hover,
-	.maps-question:hover {
+	.maps-book:hover {
 		translate: none;
 	}
 }

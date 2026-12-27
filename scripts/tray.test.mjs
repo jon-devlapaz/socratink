@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { maxPageLength } from '../src/config/chat-message.ts';
 import { describeFile } from '../src/ui/client/tray.ts';
-import { expect, libraryHeading, openApp, userId } from './home-browser.mjs';
+import { expect, openApp, userId } from './home-browser.mjs';
 import { pdfOf } from './pdf-fixture.mjs';
 
 // The tray at the foot of Home (tray.tsx, tray.css), in a real browser with the server's routes scripted. Failure cases:
@@ -609,21 +609,6 @@ test('a file dropped while the menu is open leaves the tray shut and does not op
 	await expect(page.getByRole('dialog', { name: 'Your pages' })).toBeHidden();
 });
 
-test('Home with the cards has one drawer at its foot, and the key in it opens the same tray', async (t) => {
-	const { page } = await openApp(t, { fresh: true, viewport: { width: 320, height: 640 } });
-	await begin(page).waitFor();
-	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-	await page.getByRole('button', { name: 'See all' }).click();
-	await expect(libraryHeading(page)).toBeVisible();
-	await expect(page.locator('.tray-lip')).toBeHidden();
-	await page.getByRole('button', { name: 'Or name your own' }).click();
-	const key = page.locator('.tray-open');
-	await key.click();
-	await expect(page.getByRole('dialog', { name: 'Your pages' })).toBeVisible();
-	await page.getByRole('button', { name: 'Done' }).click();
-	await expect(key).toBeInViewport();
-});
-
 test('the tray leaves with Home when a conversation begins', async (t) => {
 	const { page } = await openApp(t, { fresh: true });
 	await begin(page).waitFor();
@@ -783,7 +768,7 @@ test('the folder comes and goes without moving the field or the shelf', async (t
 	assert.deepEqual(await places(), before);
 });
 
-test('the pages under the field give a finger 44px, on Begin and in the cards’ drawer', async (t) => {
+test('the pages under the field give a finger 44px, on Home', async (t) => {
 	const { page } = await withGoals(t);
 	const reach = () => page.locator('.tray-more').evaluate((key) => {
 		const { left, width, top, height } = key.getBoundingClientRect();
@@ -793,11 +778,6 @@ test('the pages under the field give a finger 44px, on Begin and in the cards’
 	});
 	await expect(page.locator('.tray-more')).toBeVisible();
 	assert.ok(await reach() >= 43, `${await reach()}px on Begin`);
-	await page.getByRole('button', { name: 'See all' }).click();
-	await page.getByRole('button', { name: 'Or name your own' }).click();
-	await expect(page.locator('.tray-more')).toBeInViewport();
-	await page.waitForTimeout(400);
-	assert.ok(await reach() >= 43, `${await reach()}px in the drawer`);
 });
 
 test('words taken from a goal show at once, though the goal was still coming up', async (t) => {

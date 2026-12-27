@@ -161,18 +161,16 @@ function cardLift(page, card, behind) {
 // Map cards build, step 8 (2026-12-15): in dark a card has no shadow to lift it, and the map's card read flat on the
 // desk (face 1.11:1 against the page, Astra). The map deck's face (the map page, Your maps) now sits a step lighter in
 // dark. Failure case: the dark card's face or edge melts into the page.
-test('in dark, the map\'s card and the shelf\'s cards lift off the page', async (t) => {
+test('in dark, the map\'s card and the learner\'s map cards lift off the page', async (t) => {
 	const { page } = await openApp(t, { colorScheme: 'dark', library: true });
 	await openMap(page);
 	const map = await cardLift(page, '#skill-map-dialog .skill-map-card', '#skill-map-dialog');
 	assert.ok(map.face >= 1.25 && map.edge >= 1.5, `the map's card stands off the page (face ${map.face}:1, edge ${map.edge}:1)`);
 	await openShelf(page);
-	for (const card of ['#maps-list .maps-book', '#maps-library .maps-question']) {
-		// The shelf reads the learner's maps and the library apart, so either can arrive last.
-		await expect(page.locator(card).first()).toBeVisible();
-		const lift = await cardLift(page, card, '#maps-dialog');
-		assert.ok(lift.face >= 1.25 && lift.edge >= 1.5, `${card} stands off the page (face ${lift.face}:1, edge ${lift.edge}:1)`);
-	}
+	const card = '#maps-list .maps-book';
+	await expect(page.locator(card).first()).toBeVisible();
+	const lift = await cardLift(page, card, '#maps-dialog');
+	assert.ok(lift.face >= 1.25 && lift.edge >= 1.5, `${card} stands off the page (face ${lift.face}:1, edge ${lift.edge}:1)`);
 });
 
 test('the map page renames and archives its own map, and Archive can be taken back', async (t) => {
@@ -234,8 +232,8 @@ test('a cover on the shelf opens the map page itself, with no smaller page in be
 // Map cards build, step 5 (2026-12-15): the shelf showed each map as a bare cover with its name and a count, and
 // the library as a row that scrolled sideways, so on a phone a card the keyboard reached could sit off the screen.
 // Now each map is the card its page opens on: its cover and the room to work in, over a band with its name and
-// field; a library map shows its question side on ruled lines. Cards stack, and each shows keyboard focus.
-test('each map on the shelf is a card that says where to work next, and the library shows its questions', async (t) => {
+// field. A library map is a book, as on Home (founder, 2026-12-27: the question cards go). Each shows keyboard focus.
+test('each map on the shelf is a card that says where to work next, and the library is Home\'s shelf of books', async (t) => {
 	const { page } = await openApp(t, { library: true });
 	await openMap(page);
 	await page.locator('#skill-map-switch').click();
@@ -248,16 +246,14 @@ test('each map on the shelf is a card that says where to work next, and the libr
 		face: button.querySelector('.maps-face').getBoundingClientRect().toJSON(), first: button.firstElementChild.className }));
 	assert.ok(parts.band.top >= parts.face.bottom - 1, 'the band sits at the card\'s foot');
 	assert.equal(parts.first, 'maps-band', 'a screen reader hears the map\'s name first');
-	const questions = page.locator('#maps-library .maps-question');
-	await expect(questions).toHaveCount(4);
+	const books = page.locator('#maps-library .begin-book');
+	await expect(books).toHaveCount(4);
 	const utilitarianism = curatedLibrary().find((entry) => entry.id === 'utilitarianism');
-	const side = page.locator('#maps-library li[data-library="utilitarianism"] .maps-question');
-	await expect(side.locator('.maps-question-hook')).toHaveText(utilitarianism.hook);
-	await expect(side.locator('.maps-band > *')).toHaveText([utilitarianism.topic, utilitarianism.field]);
-	await expect(side.locator('.maps-quiet')).toHaveText(`${utilitarianism.course} · 7 rooms`);
-	assert.match(await side.locator('.maps-question-hook').evaluate((hook) => getComputedStyle(hook).backgroundImage), /linear-gradient/, 'the question sits on ruled lines');
+	const book = page.getByRole('button', { name: utilitarianism.topic, exact: true });
+	await expect(book).toHaveAccessibleDescription(utilitarianism.hook);
+	await expect(book.locator('.begin-series')).toHaveText('Socratink · 03');
 	// Every card on the page is in view when the keyboard reaches it, and shows a ring.
-	for (const target of [card, ...(await questions.all())]) {
+	for (const target of [card, ...(await books.all())]) {
 		await target.focus();
 		await page.keyboard.press('Shift+Tab');
 		await page.keyboard.press('Tab');
@@ -745,7 +741,7 @@ test('Tab past a sheet\'s last control brings its first into view, and Shift+Tab
 		if (dialog === '#maps-dialog') await openShelf(page);
 		await expect(page.locator(dialog)).toBeVisible();
 		// While the shelf loads, Done is its only control. Measure the loop after its cards arrive.
-		if (dialog === '#maps-dialog') await expect(page.locator('#maps-library .maps-question').last()).toBeVisible();
+		if (dialog === '#maps-dialog') await expect(page.locator('#maps-library .begin-book').last()).toBeVisible();
 		const controls = page.locator(`${dialog} :is(button, a[href], input):visible:not([disabled]):not([tabindex="-1"])`);
 		const name = (control) => control.evaluate((each) => each.id || each.textContent.trim().slice(0, 24));
 		const [first, last] = [await name(controls.first()), await name(controls.last())];

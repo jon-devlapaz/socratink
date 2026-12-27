@@ -2,7 +2,7 @@
 // Feature: learning-loop. Origin: Jon 2026-12-15, pilot held "until our learning loop e2e is flawless"; the bar is the
 // whole loop start to finish, 10 runs in a row with zero failures (scripts/learning-loop.mjs repeats this file).
 // One new learner on a library map (the pilot map, Base rates, unless LOOP_MAP names another), acting only through the page:
-//   day 1: Home, the library card, placement (right, wrong, "I don't know yet"), the result, the first room's lesson and
+//   day 1: Home, the book on its shelf, placement (right, wrong, "I don't know yet"), the result, the first room's lesson and
 //   written question, every written question in order until the room says it is done (PR 532), the map page's marks,
 //   answers, "with help" verdict and next check, Your words and Your maps agreeing with the map page.
 //   Failure paths on the way: a grade call that fails once (retried), a grade that fails twice (caught up on the next
@@ -23,7 +23,6 @@ import { holdStream, journey, roomBack, roomState, waitForReply } from '../learn
 // learner in, which is the map's second room. Room names and the lesson come from the map's file.
 const maps = {
 	'base-rates': {
-		card: /positive test/,
 		placed: 'The base rate is 1 in 200, or 0.5 percent: how common the condition is before any test is run.',
 		answers: [
 			'A 90% hit rate flags 90 percent of the sick, so 45 of 50 sick people; a 10% false-alarm rate flags 20 of 200 healthy people.',
@@ -32,7 +31,6 @@ const maps = {
 		due: 'I would ask for the hit rate and the false-alarm rate. One figure is not enough, since a test can catch most real cases and still flag many healthy people.',
 	},
 	'language-models': {
-		card: /chatbot doing/,
 		placed: 'It makes a token for The, a token for cat, a token for sat, and the full stop is one more token of its own.',
 		answers: [
 			'The other tokens share the 10 percent that is left, because the odds over every possible next token add up to 100 percent.',
@@ -46,8 +44,6 @@ const plan = maps[mapId];
 if (!plan) throw new Error(`learning-loop knows no map "${mapId}". Known: ${Object.keys(maps).join(', ')}.`);
 const curated = JSON.parse(readFileSync(new URL(`../../../../src/learning/curated-maps/${mapId}.json`, import.meta.url), 'utf8'));
 const [solid, room, third] = curated.map.rooms;
-// The subject as Home's pile tab prints it: the broad field only, in sentence case (curated-maps.ts fieldName).
-const field = curated.field.replace(/\s*\(.*$/u, '').replace(/^\p{Ll}/u, (first) => first.toUpperCase());
 const { lesson, checks } = curated.rooms.find((entry) => entry.room === room.id);
 const written = checks.map((check) => check.prompt);
 const escaped = (words) => words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -132,27 +128,8 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	const startCalls = await model.calls();
 	const { answers } = plan;
 
-	// Day 1. Home, the pilot map's library card, its preview.
-	const card = tab.locator('.discovery-card:visible', { hasText: plan.card });
-	// A new guest lands on Begin: its "See all" opens the library cards.
-	await tab.getByRole('button', { name: 'See all' }).click();
-	await tab.locator('.discovery-card:visible').first().waitFor();
-	// Home shows one pile for each subject. A map that is not its pile's top card is reached through the pile.
-	const pile = tab.locator('.discovery-cards > li:visible', { has: tab.locator('.discovery-tab', { hasText: field }) }).locator('.discovery-card');
-	// On a phone the cards are a deck: let each one finish sliding in before reading which is on top.
-	const deal = async (wanted) => {
-		for (let i = 0; i < 10 && await wanted.count() === 0; i += 1) {
-			await tab.getByRole('button', { name: 'Next card' }).click();
-			await tab.waitForTimeout(600);
-		}
-	};
-	await deal(pile);
-	if (await card.count() === 0) {
-		await pile.click();
-		await tab.getByRole('button', { name: 'All subjects' }).waitFor();
-		await deal(card);
-	}
-	await card.click();
+	// Day 1. Home, the pilot map's book on the shelf, its preview.
+	await tab.getByRole('button', { name: curated.topic, exact: true }).click();
 	await tab.getByRole('button', { name: 'Find where I stand' }).click();
 
 	// Placement: right, wrong, "I don't know yet". The scripted grader grades by length.
