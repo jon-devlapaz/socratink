@@ -155,3 +155,17 @@ test('while a reply arrives, a paragraph that may be that note is held back, and
 		assert.equal(last, shown ?? raw);
 	}
 });
+
+// Astra's reads of PR 709: text the learner never sees hid the note from the check, before it and then inside it. So every kind of it, in every place.
+test('nothing that the learner never sees lets a note through, wherever it stands, live or settled', () => {
+	const idea = 'The missing idea is that the calls never end.';
+	const unseen = ['_(Hint recorded.)_\n', '«ANSWER» ', '«ANSWER» «PLAN» ', '(mark_reveal: hint) ', 'I call mark_reveal first. ', 'No answer given. ', '**', '> '];
+	const firsts = ['The learner has a partial answer.', 'The learner needs a hint without giving the answer.', 'The learner has a partial answer, so I should call mark_reveal for a hint.', 'The learner is close (no reveal yet).'];
+	const notes = firsts.flatMap((first) => [`${first} ${idea}`, ...unseen.flatMap((each) => [`${each}${first} ${idea}`, `${each}\n\n${first} ${idea}`, `${first} ${each}${idea}`, `${first} ${idea}\n${each}`])]);
+	for (const each of notes) for (const around of [[each, reply], ['You saw the check.', each, reply]]) {
+		const raw = around.join('\n\n');
+		assert.doesNotMatch(withoutTutorNote(raw), /never end/, `settled: ${raw}`);
+		assert.match(learnerVisibleText(withoutTutorNote(raw)), /Try that part once more\.$/);
+		for (let end = 1; end <= raw.length; end += 1) assert.doesNotMatch(withoutTutorNote(raw.slice(0, end), true), /never end/, `live: ${raw.slice(0, end)}`);
+	}
+});
