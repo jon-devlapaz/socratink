@@ -172,6 +172,22 @@ for (const [name, lost, lookupDown] of [['failed', { fails: true }], ['was stopp
 	}));
 }
 
+// Failure case (review of PR 707): any next message took the start again, also one with other words. The tutor's reply to
+// those words was then replaced by the room's opening and never counted as help, so the answer after it was stored as the
+// learner's own work, and a goal from the learner's page was answered in this room. Send again sends the topic again.
+test('after a lost opening, only a message that names the topic again opens the room', () => engineFixture({ script: [{ fails: true }, 'I am here.', { fails: true }, 'Let us start.'], judge: () => correct }, async ({ options, settle }) => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true, learnerIds: async (user) => [user] });
+	const walk = async (chat, next) => {
+		for (const text of ['I want to learn recursion.', next]) { await engine.submit(chat, text); await settle(); }
+		return (await engine.snapshot(chat)).submissions.map(({ step, outcome }) => [step?.kind, outcome === 'completed']);
+	};
+	try {
+		assert.deepEqual(await walk(id, 'Hello? Are you there?'), [['curated-start', false], [undefined, true]], 'other words: no step, as before');
+		assert.deepEqual(await walk(id.replace('one', 'two'), 'Recursion, please.'), [['curated-start', false], ['curated-start', true]]);
+	} finally { await engine.close(); await store.close(); }
+}));
+
 test('only a start that no reply completed is given again, and one stored before it named its room and key is left as it was', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
 	try {
@@ -181,6 +197,7 @@ test('only a start that no reply completed is given again, and one stored before
 		assert.deepEqual(chat(sent('failed'), sent('aborted')), step);
 		assert.equal(chat(sent('failed'), sent('completed')), undefined, 'a completed reply opened the room');
 		assert.equal(chat(sent('failed'), { id: 'two', text: 'Hello?', outcome: 'completed' }), undefined, 'a chat that went on with no step stays as it is');
+		assert.equal(chat(sent('failed'), { id: 'two', text: 'Hello?', outcome: 'failed' }), undefined, 'also when that message got no reply either');
 		const { roomId: _room, keyIdeas: _key, ...legacy } = step;
 		assert.equal(chat(sent('failed', legacy)), undefined);
 	} finally { await store.close(); }
