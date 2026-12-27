@@ -11,8 +11,8 @@ def flags(wt,f):
     try: s=json.load(open(wt+'/package.json'))['scripts']
     except Exception: return []
     for v in s.values():
-        if f in v and '--import tsx' in v: return ['--import','tsx']
-    return []
+        if f in v: return ['--import','tsx'] if '--import tsx' in v else []
+    return ['--import','tsx'] if f.startswith('scripts/') and os.path.exists(wt+'/node_modules/tsx') else []
 def needsdist(wt,f):
     try: t=open(f'{wt}/{f}').read()
     except Exception: return False
