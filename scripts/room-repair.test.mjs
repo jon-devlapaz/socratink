@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { answerCards } from '../src/learning/answer-card.ts';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
-import { roomDoneLine } from '../src/learning/learner-text.ts';
+import { learnerVisibleText, roomDoneLine } from '../src/learning/learner-text.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
-import { openFixedQuestion, roomOver, stepNote, withRepairAsked, withWrittenEnding, writtenEnding } from '../src/learning/step.ts';
+import { holdsKey, openFixedQuestion, roomOver, stepNote, withRepairAsked, withWrittenEnding, writtenEnding } from '../src/learning/step.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { roomNextStep, roomOpeningStep } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
-import { finish, finishTool, fixture, until } from './durable-engine-fixture.mjs';
+import { chunk, finish, finishTool, fixture, until } from './durable-engine-fixture.mjs';
 
 // Failure case: in a library room one miss was enough for the tutor to tell. The note asked it to name what was missing, and
 // Socratink then showed the next written question, so the learner never repaired their own idea (100 simulated learners on
@@ -185,4 +185,102 @@ test('in the app, the explanation after a second miss shows at once, not behind 
 			assert.equal(await replyTo(1), `Not yet. It checks for the smallest case first and stops there.\n\n${second.question}`);
 		} finally { await engine.close(); await store.close(); }
 	});
+});
+
+// Prod, 2026-12-27: the reply to a miss opened on the tutor's note to itself, which held the missing idea. Hiding it in the chat
+// alone left it in the journal, on practice cards and in the tutor's own history (Astra's audit of PR 704).
+const note = 'The learner\'s answer names the stopping check. The key idea that the calls never end is missing. So this is the repair case.';
+const pointer = 'You saw the check. Try the part about what happens without it once more.';
+const inApp = (play) => fixture(async ({ requests, responses, options }) => {
+	const store = createSqliteSkillMapStore(':memory:');
+	await store.saveMap(home, curated.map);
+	const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store, keepAlive: () => {} });
+	const id = `${owner}:note`;
+	const tutorTurns = () => requests.flatMap((messages, index) => messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content)) ? [] : [index]);
+	const tutorAt = async (count) => responses[(await until(async () => tutorTurns(), (found) => found.length >= count))[count - 1]];
+	const settled = (index) => until(() => engine.snapshot(id), (value) => value.submissions[index]?.outcome);
+	try {
+		await store.linkMap(id, home, roomId);
+		await play({ engine, id, tutorAt, settled, asked: (count) => JSON.stringify(requests[tutorTurns()[count - 1]]) });
+	} finally { await engine.close(); await store.close(); }
+});
+const lastReply = (snapshot) => snapshot.messages.filter((message) => message.role === 'assistant').at(-1)?.text;
+
+test('in the app, the tutor\'s note to itself reaches no reader: stream, chat, journal card or its next request', () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {
+	await engine.submit(id, 'It checks if n is 0.');
+	finishTool(await tutorAt(1), 'mark_reveal', { kind: 'hint' });
+	const stream = await tutorAt(2);
+	chunk(stream, { content: `«ANSWER» ${note}` });
+	await new Promise((resolve) => { setTimeout(resolve, 300); });
+	assert.doesNotMatch(JSON.stringify((await engine.snapshot(id)).messages.map(({ text }) => text)), /never end/);
+	finish(stream, `\n\n${pointer}`);
+	const state = await settled(0);
+	assert.equal(lastReply(state), `${pointer}\n\n${first.question}`);
+	assert.equal(answerCards(state, new Map([[state.submissions[0].id, roomId]]), false).get(state.submissions[0].id).feedback, pointer);
+	await engine.submit(id, 'Without it, it runs for ever.');
+	finish(await tutorAt(3), 'Yes, that holds now.');
+	await settled(1);
+	assert.doesNotMatch(asked(3), /calls never end/);
+	assert.match(asked(3), /Try the part about what happens without it/);
+}));
+
+for (const [what, only] of [['', note], [' and a status line the learner never sees', `${note}\n\n_(Hint recorded.)_`]]) {
+	test(`in the app, a reply that is only that note${what} is asked for once more, and the tutor never reads the note again`, () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {
+		await engine.submit(id, 'It checks if n is 0.');
+		finish(await tutorAt(1), only);
+		finishTool(await tutorAt(2), 'mark_reveal', { kind: 'hint' });
+		finish(await tutorAt(3), pointer);
+		assert.equal(learnerVisibleText(lastReply(await settled(0))), `${pointer}\n\n${first.question}`);
+		await engine.submit(id, 'Without it, it runs for ever.');
+		finish(await tutorAt(4), 'Yes, that holds now.');
+		await settled(1);
+		assert.doesNotMatch(asked(4), /calls never end|note to yourself/);
+		assert.match(asked(4), /Try the part about what happens without it/);
+	}));
+}
+
+// Astra's third read of PR 709: the retry for the note used up the one that asks for a missing mark, so the learner lost the second try.
+test('in the app, an unmarked hint written after that retry is still sent back for its mark, and the question stays open', () => inApp(async ({ engine, id, tutorAt, settled }) => {
+	await engine.submit(id, 'It checks if n is 0.');
+	finish(await tutorAt(1), note);
+	finish(await tutorAt(2), 'Hint: Trace one more call without the check. Try that part again.');
+	finishTool(await tutorAt(3), 'mark_reveal', { kind: 'hint' });
+	const state = await settled(0);
+	assert.equal(state.submissions[0].step.repair, 'asked');
+	assert.match(lastReply(state), /Trace one more call/);
+	assert.ok(lastReply(state).endsWith(first.question));
+}));
+
+test('in the app, a status line before the note does not let it through', () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {
+	await engine.submit(id, 'It checks if n is 0.');
+	finishTool(await tutorAt(1), 'mark_reveal', { kind: 'hint' });
+	finish(await tutorAt(2), `_(Hint recorded.)_\n\n${note}\n\n${pointer}`);
+	assert.equal(learnerVisibleText(lastReply(await settled(0))), `${pointer}\n\n${first.question}`);
+	await engine.submit(id, 'Without it, it runs for ever.');
+	finish(await tutorAt(3), 'Yes, that holds now.');
+	await settled(1);
+	assert.doesNotMatch(asked(3), /calls never end/);
+}));
+
+// Marked first, the pointer comes in a later round: the note before it must not make the whole reply look like a note.
+test('in the app, a note before the mark goes, and the words after the mark stay with no second ask', () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {
+	await engine.submit(id, 'It checks if n is 0.');
+	const round = await tutorAt(1);
+	chunk(round, { content: note });
+	finishTool(round, 'mark_reveal', { kind: 'hint' });
+	finish(await tutorAt(2), pointer);
+	assert.equal(lastReply(await settled(0)), `${pointer}\n\n${first.question}`);
+	await engine.submit(id, 'Without it, it runs for ever.');
+	finish(await tutorAt(3), 'Yes, that holds now.');
+	await settled(1);
+	assert.doesNotMatch(asked(3), /calls never end/);
+}));
+
+test('a reply is read for notes wherever the tutor holds an answer against a key, whatever the key says, and nowhere else', () => {
+	const open = { question: 'What stops the calls?', keyIdeas: ['The base case.'] };
+	assert.equal(holdsKey({ kind: 'room-next', roomTitle: 'R', open }), true);
+	assert.equal(holdsKey({ kind: 'due-check', roomId: 'r', title: 'R', ...open }), true);
+	// Astra's second read of PR 709: a key that names a learner turned the check off, and the note showed.
+	assert.equal(holdsKey({ kind: 'room-next', roomTitle: 'R', open: { question: 'Explain reinforcement.', keyIdeas: ['It increases the learner\'s behavior.'] } }), true);
+	for (const step of [undefined, { kind: 'room-over', roomTitle: 'R' }, { kind: 'room-help', roomTitle: 'R', open }, { kind: 'due-check', roomId: 'r', title: 'R' }]) assert.equal(holdsKey(step), false);
 });

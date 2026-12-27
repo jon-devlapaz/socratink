@@ -9,8 +9,8 @@ import { steeringMessages } from '../../config/chat-message.ts';
 import { systemPrompt } from '../../learning/chat-policy.ts';
 import { presentQuestionRetryBodies, presentQuestionRetryReason } from '../../learning/present-question.ts';
 import { allowsAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
-import { learnerVisibleText } from '../../learning/learner-text.ts';
-import { owesSeeItWords, seeItRetryBody, wordCount, writtenEnding } from '../../learning/step.ts';
+import { learnerVisibleText, onlyTutorNote, tutorNoteRetryBody } from '../../learning/learner-text.ts';
+import { holdsKey, owesSeeItWords, seeItRetryBody, wordCount, writtenEnding } from '../../learning/step.ts';
 import { logSeeItFloor } from '../logging.ts';
 import { revealToolName } from '../../reveal.ts';
 import { executeLearningTool as executeTool, learningToolDefinitions as toolDefinitions } from '../../learning/tools.ts';
@@ -131,6 +131,9 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 						return valid || triedCorrection(entries, rule.correction) ? undefined : { continue: rule.correction };
 					}
 					const messages = entries.flatMap((entry) => entry.model ?? []);
+					// First: the mark-only corrections below ask for no text, which would leave the learner nothing to read. Its own retry, once a
+					// turn, so the reply written next is still sent back for help it did not mark (Astra's third read of PR 709).
+					if (holdsKey(inputData(entries[0])?.step) && !triedCorrection(entries, tutorNoteRetryBody) && onlyTutorNote(replySoFar(entries, answer))) return { continue: tutorNoteRetryBody };
 					const alreadyRetried = corrections(entries).length > 0;
 					// After See it the reply must explain. This check comes first: a short reply that says "The answer is"
 					// would otherwise draw the mark-only correction and end on it (Astra's audit of PR 602).
@@ -170,7 +173,7 @@ function inputData(entry?: EntryRecord): InputData | undefined {
 /** The text the tutor has written this turn, the answer still arriving included; a round's text counts once. */
 function replySoFar(entries: readonly EntryRecord[], answer?: Message, after = -1): string {
 	const texts = entries.slice(after + 1).flatMap((entry) => (entry.model ?? []).flatMap((message) => message.role === 'assistant' ? [messageText(message)] : []));
-	return [...new Set([...texts, ...(answer ? [messageText(answer)] : [])])].join(' ');
+	return [...new Set([...texts, ...(answer ? [messageText(answer)] : [])])].join('\n\n');
 }
 
 /** Where the See it note was sent back, as a message or as a card's error result. */

@@ -1,6 +1,6 @@
 # One repair before the tutor tells
 
-Date: 2026-12-26 | Owner: Claude, for Jon | Status: running (Jon said yes on 2026-12-26)
+Date: 2026-12-26 | Owner: Claude, for Jon | Status: kept by Jon (merged as PR 703 on 2026-12-26)
 
 ## Question
 After a wrong or half answer to a library room's written question, does the tutor point to the gap and let the learner repair it before it explains?
@@ -77,3 +77,4 @@ Synthetic learners and fixed second tries. A pass shows that the tutor follows t
 - Third dispatch: not run. It would only take the three script guards from 5 to 10 runs.
 - Spend: about $5, estimated from 202 turns. The log does not print cache writes or the grader.
 - Decision: the target is met, and the drop rule "any new leak" is hit. So the rule does not keep this change by itself. The leak is fixed in code after the run, not proven by a new paid run. The keep is Jon's call.
+- Prod check after the merge (guest, room base-case, 4 answers): the repair step, the "with help" mark, the explanation after a second miss and the next question all worked. **1 of 2 misses opened on the tutor's note to itself** ("The learner's answer names..."), and the note held the missing idea. None of the 175 eval replies did this. Where the tutor holds an answer against a written key, such a paragraph is now dropped everywhere the reply is read (PR 709).

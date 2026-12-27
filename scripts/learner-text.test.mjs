@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { replyFrom } from '../src/config/chat-wire.ts';
-import { hidesToolCallJson, instructionBeforeQuestion, learnerVisibleText, splitReasoning, withoutQuestionBesideCard } from '../src/learning/learner-text.ts';
+import { hidesToolCallJson, instructionBeforeQuestion, learnerVisibleText, onlyTutorNote, splitReasoning, withoutQuestionBesideCard, withoutTutorNote } from '../src/learning/learner-text.ts';
 import { initialProgress, progressEvents } from '../src/server/durable/browser-events.ts';
 import { project } from '../src/server/durable/browser-projection.ts';
 import { displayedAssistantTurn } from '../src/ui/chat-turns.ts';
@@ -112,4 +112,46 @@ test('a line that only reports a recorded mark is never shown', () => {
 	}
 	assert.equal(learnerVisibleText(`${pointer}\n\n_(Hint recorded.)_\n\nWhat is 10% of 990?`), `${pointer}\n\nWhat is 10% of 990?`);
 	for (const text of ['The hint recorded in the log was wrong.', 'Hint recorded temperatures are noisy, so average them.', '- The nurse recorded the answer.', 'Steps:\n\nHint recorded\n\nAnswer checked']) assert.equal(learnerVisibleText(text), text);
+});
+
+// Prod, 2026-12-27, first miss after PR 703: the reply opened on the tutor's judgment of the answer, and that held the missing idea.
+const note = 'The learner\'s answer names the stopping check ("n is 0") but says nothing about what happens without it. The key idea that the calls never end is missing. So this is the repair case: a working idea with a missing part.';
+const reply = 'What holds is that the function must check for the smallest case first. Try that part once more.';
+
+test('in a reply to a checked answer, paragraphs about the learner go, however they are worded', () => {
+	for (const each of [note, 'The learner has given half of the answer.', 'The learner’s second try holds.', `${note}\n\nThe learner has no footing on the second part.`,
+		'The learner’s answer misses the key idea in this problem: without the check, the calls never stop.']) {
+		assert.equal(withoutTutorNote(`${each}\n\n${reply}`), reply, each);
+		assert.equal(withoutTutorNote(each), '', 'a reply that is only the note shows nothing');
+		assert.equal(onlyTutorNote(`${each}\n\n_(Hint recorded.)_`), true);
+		assert.equal(onlyTutorNote(`${each}\n\n${reply}`), false);
+	}
+	for (const before of ['«ANSWER» ', '**', '_(Hint recorded.)_\n', '_(Hint recorded.)_\n\n', '{"kind":"hint","target":"the check"}\n\n', `${note}\n\n«ANSWER» `, '_(Hint recorded.)_\r\n\r\n«ANSWER» «PLAN» ']) {
+		assert.equal(learnerVisibleText(withoutTutorNote(`${before}${note}\r\n\r\n${reply}`)), reply, `behind ${JSON.stringify(before)}`);
+	}
+	assert.equal(withoutTutorNote(`You saw the check.\n\n${note}\n\n${reply}`), `You saw the check.\n\n${reply}`, 'in a later round');
+	for (const text of [reply, 'Yes, the learner of a rule needs a case.\n\n  Learners often miss this.', '']) {
+		assert.equal(withoutTutorNote(text), text);
+		assert.equal(onlyTutorNote(text), false);
+	}
+});
+
+test('anywhere else, a lesson that opens on some learner\'s answer stays', () => {
+	const lesson = 'The learner’s answer is wrong because 3 × 4 is 12, not 7.\n\nWhich operation did they use?';
+	assert.equal(learnerVisibleText(lesson), lesson);
+});
+
+test('while a reply arrives, a paragraph that may be that note is held back, and nothing sent is taken back', () => {
+	for (const [raw, shown] of [[`«ANSWER» ${note}\n\n${reply}`, reply], [`${note}\r\n\r\n${reply}`, reply], ['Then it stops.', undefined], ['«ANSWER» The cell splits.', undefined],
+		[`_(Hint recorded.)_\n\n«ANSWER» ${note}\n\n${reply}`, `_(Hint recorded.)_\n\n${reply}`], [`You saw it.\n\n${note}\n\n${reply}`, `You saw it.\n\n${reply}`]]) {
+		let last = '';
+		for (let end = 1; end <= raw.length; end += 1) {
+			const now = withoutTutorNote(raw.slice(0, end), true);
+			assert.doesNotMatch(now, /never end|stopping check/);
+			// As the stream sends it (browser-events.ts progressEvents): a shorter text sends nothing, and a longer one must go on from what was sent.
+			assert.ok(now.startsWith(last) || last.startsWith(now), `${JSON.stringify(last)} was taken back at ${end}`);
+			if (now.length > last.length) last = now;
+		}
+		assert.equal(last, shown ?? raw);
+	}
 });

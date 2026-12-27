@@ -7,7 +7,7 @@ import { productRegistry } from './extension.ts';
 import { findGoalLine, typedGoal } from './goal-pick.ts';
 import { pageLead } from './learner-page.ts';
 import { feedbackExtension } from './feedback-extension.ts';
-import { hiddenQuestionRounds, readSnapshot } from './projection.ts';
+import { hiddenQuestionRounds, readSnapshot, tutorNoteEdits } from './projection.ts';
 import { conversationModels, modelRef, providerErrorType, providerHttpStatus } from './provider.ts';
 import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
 import { steeringMessages } from '../../config/chat-message.ts';
@@ -292,8 +292,13 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const previous = state.submissions.at(-1);
 				const canceled = previous?.outcome === 'aborted';
-				const edits = canceled ? await canceledTurnEdits(owner.root)
-					: previous?.tryOnceMore ? await rejectedTryOnceMoreEdits(owner.root, previous, context) : await hiddenRoundEdits(owner.root);
+				const lastTurn = previous && !canceled && !previous.tryOnceMore ? await lastTurnEntries(owner.root) : [];
+				// A round the learner never saw, because it only asked a question again, leaves the tutor's history too: the tutor then
+				// reads the question the learner answered (audit, 2026-12-15).
+				const hidden = hiddenQuestionRounds(lastTurn);
+				const edits: ContextEdit[] = canceled ? await canceledTurnEdits(owner.root)
+					: previous?.tryOnceMore ? await rejectedTryOnceMoreEdits(owner.root, previous, context)
+						: [...hidden.map((target) => ({ action: 'omit' as const, target })), ...tutorNoteEdits(lastTurn, hidden)];
 				const submissionId = edits.length ? await owner.root.commit(async (tx) => {
 					const submitted = await owner.root.submit(tx, input);
 					await tx.appendEntry(owner.root.id, { kind: canceled ? 'socratink.canceled-turn-context' : previous?.tryOnceMore ? 'socratink.try-once-more-context' : 'socratink.hidden-round-context', edits });
@@ -304,7 +309,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				if (picked) bestEffort(() => options.logPick?.({ conversationId: id, submissionId: String(submissionId), ...picked }));
 				if (repeated) report('repeated_send', { conversationId: id, submissionId: last.id });
 				// The tutor asked twice in one reply and the learner saw one question: count it, as it breaks one-question.
-				if (previous && !canceled && !previous.tryOnceMore && edits.length) report('question_round_hidden', { conversationId: id, submissionId: previous.id });
+				if (previous && hidden.length) report('question_round_hidden', { conversationId: id, submissionId: previous.id });
 				return String(submissionId);
 			} catch (error) {
 				if (error instanceof DueLookupError) report('due_lookup_failed', { conversationId: id });
@@ -462,9 +467,8 @@ async function bounded<T>(read: Promise<T>): Promise<BoundedRead<T>> {
 	try { return await Promise.race([settled, late]); } finally { clearTimeout(timer); }
 }
 
-/** A round of the last turn that the learner never saw, because it only asked a question again, leaves the
- * tutor's history too: the tutor then reads the question the learner answered (audit, 2026-12-15). */
-async function hiddenRoundEdits(root: Conversation): Promise<ContextEdit[]> {
+/** The last turn, from the learner's message on. */
+async function lastTurnEntries(root: Conversation): Promise<EntryRecord[]> {
 	const turn: EntryRecord[] = [];
 	let cursor: Cursor | undefined;
 	scan: do {
@@ -475,7 +479,7 @@ async function hiddenRoundEdits(root: Conversation): Promise<ContextEdit[]> {
 		}
 		cursor = page.next;
 	} while (cursor);
-	return hiddenQuestionRounds(turn).map((target) => ({ action: 'omit', target }));
+	return turn;
 }
 
 /** The learner took a canceled turn back, so the tutor never reads its message
