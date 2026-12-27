@@ -6,6 +6,7 @@ import { learnerVisibleText, roomDoneLine } from '../src/learning/learner-text.t
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { holdsKey, openFixedQuestion, roomOver, stepNote, withRepairAsked, withWrittenEnding, writtenEnding } from '../src/learning/step.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
+import { labelGivenHelp } from '../src/server/durable/projection.ts';
 import { roomNextStep, roomOpeningStep } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
@@ -311,3 +312,28 @@ test('in the app, a reply that asks for another try keeps the question open thou
 	const repaired = (await store.checks(id, [owner])).find((check) => check.submissionId === over.submissions[3].id);
 	assert.deepEqual([repaired.result, repaired.aided, repaired.item], ['correct', true, 2]);
 }));
+
+// Review of PR 713: "try the search again" about the program, not the learner, kept a question open that was answered right.
+test('in the app, a right answer ends the room though its reply says that something tries again', () => inApp(async ({ engine, id, tutorAt, settled }) => {
+	for (const [index, reply] of ['Yes, that holds.', 'Yes, that holds.', 'Yes, that holds. Without those two stops, the call would open the next folder and try the search again.'].entries()) {
+		await engine.submit(id, 'A right answer.');
+		finish(await tutorAt(index + 1), reply);
+		await settled(index);
+	}
+	const over = await settled(2);
+	assert.ok(lastReply(over).endsWith(roomDoneLine));
+	assert.ok(roomOver(over));
+}));
+
+test('a chat stored before code read the invitation, which moved on, stays as the learner saw it', () => {
+	const room = (open, next) => ({ kind: 'room-next', roomTitle: 'R', open, next, repair: 'offer' });
+	const labels = (...steps) => {
+		const snapshot = { submissions: steps.map((step, index) => ({ id: `${index}`, text: 'An answer.', outcome: 'completed', step })),
+			messages: steps.map((_, index) => ({ role: 'assistant', submissionId: `${index}`, text: 'Try that part once more.' })) };
+		labelGivenHelp(snapshot);
+		return snapshot.messages.map((message) => message.data?.reveal?.[0].kind);
+	};
+	assert.deepEqual(labels(room(third), { kind: 'room-over', roomTitle: 'R' }), [undefined, undefined]);
+	assert.deepEqual(labels(room(first, second), room(second, third)), [undefined, 'hint'], 'only the open one is asked again');
+	assert.deepEqual(labels(room(first, second), { ...room(first, second), repair: 'used' }, room(second, third)), ['hint', undefined, 'hint'], 'a repair that was used keeps its label');
+});

@@ -106,9 +106,9 @@ const squeezed = (text: string) => text.replace(/\s+/gu, ' ').trim().toLowerCase
 /** Help that the words show and the tutor never marked. A completed reply to the card's Hint or I don't know gave assistance, so it
  * carries that help label (#65). So does a reply that asks for another try at a library room's written question: the hint mark is what
  * keeps the question open (step.ts withRepairAsked). Without it "Try that part once more" showed above the room's end (prod, 2026-12-27). */
-function labelGivenHelp(snapshot: Snapshot) {
-	for (const { id, outcome, cardHelp, step } of snapshot.submissions) {
-		const offered = (step?.kind === 'room-start' || step?.kind === 'room-next') && step.repair === 'offer';
+export function labelGivenHelp(snapshot: Snapshot) {
+	for (const [index, { id, outcome, cardHelp, step }] of snapshot.submissions.entries()) {
+		const offered = (step?.kind === 'room-start' || step?.kind === 'room-next') && step.repair === 'offer' && !movedOn(step, snapshot.submissions.slice(index + 1));
 		if (outcome !== 'completed' || (!cardHelp && !offered)) continue;
 		const reply = snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === id);
 		if (!reply || reply.data?.reveal?.length
@@ -116,6 +116,15 @@ function labelGivenHelp(snapshot: Snapshot) {
 		if (cardHelp) (reply.data ??= {}).reveal = [cardHelpReveal(cardHelp.kind, cardHelp.target)];
 		else if (invitesAnotherTry(learnerVisibleText(reply.text))) (reply.data ??= {}).reveal = [{ kind: 'hint' }];
 	}
+}
+
+/** Whether the chat went past this answer's question. Chats stored before code read the invitation did, and stay as they were. */
+function movedOn(step: { next?: { question: string } }, later: Snapshot['submissions']): boolean {
+	for (const { step: after } of later) {
+		if (after?.kind === 'room-over') return true;
+		if (after?.kind === 'room-next' || after?.kind === 'room-help') return after.open.question === step.next?.question;
+	}
+	return false;
 }
 
 async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, entry: EntryRecord): Promise<ProductMessage> {

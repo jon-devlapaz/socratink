@@ -30,12 +30,24 @@ describe('invitesAnotherTry', () => {
 		'Please try that part once more.', 'Then try the return value once more.', 'Try once more, and this time say what happens with a word the model has never seen.',
 		'Think about the word that\'s hardest for the model to read, then try that part once more.', 'The sum is right.\n\n**Try that part again.**',
 		'Give that part another try.', 'Want to try that part once more?', 'Try that part once more.\n\nWhich speaker judges by consequences?',
+		'The search does start there — try that part once more.', '- Try that part again', '(Try again.)', 'Try f(0.5) again.', 'Try that part (the return value, e.g. 0) once more.',
+		'Try that part once more.\n\nLook at the second line of the code.', 'Look at the sum and try that part again.', 'You saw the check. Try the part about what happens without it once more.',
 	]) it(text, () => assert.equal(invitesAnotherTry(text), true));
 	for (const text of [
 		'', 'Yes, that holds. The function answers there without calling itself again.', 'Check 10% of 990 again, because that count changes the total.',
 		'You also said it answers "without calling itself again", and that is what makes each one a base case.', 'There is no need to try again.',
-		'If you try the same call again, it gives the same value.', 'Try that part once more.\n\nThe missing part is that every call needs a stop.',
+		'If you try the same call again, it gives the same value.',
+		// Review of PR 713: each of these asked a learner with a right answer the same question again.
+		'Yes, that holds. Without those two stops, the call would open the next folder and try the search again.', 'Yes, that holds. It sees the error text and can then try the call again.',
+		'Yes, that holds. The model reads the error, so it can fix the call and try it again.', 'Yes, that holds. Without a base case it would just try again forever.',
+		'Yes, that holds. The food follows the press, so the rat will come back and try the lever again.', 'Yes, that holds. You do not have to give it another try.',
+		'Yes, that holds. No need to take another shot at it.', 'Yes, that holds now. Next time you meet one of these, try the same check again.',
 	]) it(`not: ${text}`, () => assert.equal(invitesAnotherTry(text), false));
+	it('reads a very long reply at once', () => {
+		const started = performance.now();
+		for (const part of ['\n\r', '?', 'give ', 'look, then ', 'try ']) invitesAnotherTry(part.repeat(50_000));
+		assert.ok(performance.now() - started < 500);
+	});
 });
 
 test('the words in an unmarked card answer never prove the help button was pressed', () => {
