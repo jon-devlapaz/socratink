@@ -4,7 +4,7 @@ import { readBrowserStorage, removeBrowserStorage, writeBrowserStorage } from '.
 /** The half-written answer on one card of the one-card trial (card.html), kept in this browser until it is sent. It is keyed
  * by the card, whose id names its learner, and it holds the exact question it was written for, so words never come back on
  * another card, under another question or for another learner. All tabs of this browser share the one draft. */
-type Written = Pick<OneCard, 'id' | 'question' | 'turns'>;
+type Written = Pick<OneCard, 'id' | 'question' | 'turns' | 'last' | 'unsent'>;
 const key = (card: Written) => `socratink-card-draft:${card.id}`;
 
 /** The draft, or '' when there is none or the card already holds these words from a send after they were written: the receipt
@@ -19,8 +19,19 @@ export function readCardDraft(card: Written): string {
 	return '';
 }
 
-/** False when the browser would not keep it, so the page never says it did. No words is no draft. */
+/** The words of a last try whose reply failed, or '' when there are none or the learner erased them here. */
+export function unsentWords(card: Written): string {
+	try {
+		const kept = JSON.parse(readBrowserStorage(key(card)).value ?? 'null') as { erased?: unknown } | null;
+		if (kept?.erased === card.last) return '';
+	} catch {}
+	return card.unsent ?? '';
+}
+
+/** False when the browser would not keep it, so the page never says it did. No words is no draft, but words the learner
+ * erased after a failed reply are still in the stored conversation, so this browser keeps which message they were. */
 export function writeCardDraft(card: Written, words: string): boolean {
+	if (!words && card.unsent) return writeBrowserStorage(key(card), JSON.stringify({ erased: card.last }));
 	if (words) return writeBrowserStorage(key(card), JSON.stringify({ question: card.question, words, turns: card.turns.length }));
 	removeBrowserStorage(key(card));
 	return true;

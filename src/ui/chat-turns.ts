@@ -7,6 +7,7 @@ import {
 	cardReasoningLead,
 	questionnaireAnswerPrefix,
 	questionnaireFromParts,
+	isQuestionnaireTool,
 	sameQuestion,
 	type CardAnswer,
 	type CardHelpAction,
@@ -237,6 +238,7 @@ export function visibleTurnsFromHistory(
 ): DisplayedTurn[] {
 	const visible: DisplayedTurn[] = [];
 	const lastShown = new Map<string | undefined, DisplayedTurn>();
+	const finished = new Set(history.settlements.flatMap(({ submissionId, outcome }) => outcome === 'completed' ? [submissionId] : []));
 	const stopped = new Map(history.settlements.flatMap(({ submissionId, outcome }) =>
 		outcome === 'completed' ? [] : [[submissionId, outcome] as const]));
 	const supersededSubmissionIds = supersededFailedSubmissionIds(history);
@@ -250,16 +252,23 @@ export function visibleTurnsFromHistory(
 			lastShown.set(message.submissionId, visible.at(-1)!);
 			continue;
 		}
+		// A call its reply left unfinished runs no more, and has nothing to show.
+		const tools = toolsFromParts(message.parts).filter((call) => call.state !== 'running' || !stopped.has(message.submissionId ?? ''));
 		const turn = displayedAssistantTurn({
 			text,
 			questionnaire: questionnaireFromParts(message.parts),
 			submissionId: message.submissionId,
 			reveal: revealFromParts(message.parts),
 			modelRoute: modelRouteLabel(message.metadata),
-			// A call its reply left unfinished runs no more, and has nothing to show.
-			tools: toolsFromParts(message.parts).filter((call) => call.state !== 'running' || !stopped.has(message.submissionId ?? '')),
+			tools,
 		});
-		if (!turn) continue;
+		if (!turn) {
+			// The tutor's question failed and it wrote nothing: without a line, a finished reply would leave the learner's words unanswered.
+			if (finished.has(message.submissionId ?? '') && tools.some((call) => isQuestionnaireTool(call.name) && call.state === 'failed')) {
+				visible.push({ role: 'Assistant', text: 'Socratink could not show its question. Send your message again.' });
+			}
+			continue;
+		}
 		visible.push(turn);
 		lastShown.set(message.submissionId, turn);
 	}

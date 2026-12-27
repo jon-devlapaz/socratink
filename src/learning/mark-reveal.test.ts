@@ -105,6 +105,25 @@ test('a request for the answer counts anywhere in the learner\'s own words, incl
 	]) assert.equal(asksForAnswer(text), false, text);
 });
 
+test('saying no to the answer does not let it show, and saying no to something else does not take a request back', async () => {
+	const { allowsAnswer } = await import('./mark-reveal.ts');
+	for (const text of [
+		"Don't give me the answer, just a hint.",
+		'Please do not just tell me the answer',
+		"I don’t want you to tell me the answer yet",
+		'Never show me the full answer.',
+		'Why is the sky blue?\nNo need to tell me the answer.',
+	]) assert.equal(allowsAnswer(text), false, text);
+	for (const text of [
+		'I do not know, just tell me the answer',
+		"Don't give me a hint, just give me the answer",
+		"Don't tell me the answer. Actually, just tell me the answer.",
+		"Why don't you just tell me the answer?",
+		'Why not just tell me the answer?',
+		"I don't get it. Just tell me.",
+	]) assert.equal(allowsAnswer(text), true, text);
+});
+
 test('a short "I don\'t know" or "never studied this" is a pass, not an attempt with a hedge', async () => {
 	const { saysNoIdea } = await import('./mark-reveal.ts');
 	for (const text of ["I don't know, I have never studied this.", 'Still no idea, sorry. I have never studied this.', 'idk', "I don't know.", 'I don’t know', 'I’ve never heard of it']) {

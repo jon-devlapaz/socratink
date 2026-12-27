@@ -63,8 +63,21 @@ export function asksForHint(learnerText: string): boolean {
  * message, including a first message that also asks the question. Card answers,
  * steering, quoted lines and fenced code are not the learner's request. */
 export function asksForAnswer(learnerText: string): boolean {
-	if (learnerText.startsWith(questionnaireAnswerPrefix) || learnerText.startsWith(steeringPrefix)) return false;
+	return answerRequest.test(ownWords(learnerText));
+}
+
+const refused = /\b(?:do(?:n['’]?t| not)|(?<!\bwhy )not|never|no need to)\s+(?:(?:want|need|like)\s+(?:you\s+)?to\s+|please\s+|ever\s+|just\s+|even\s+)*$/i;
+
+/** True when the learner's words let the answer show without a See it card: they ask for it at least once, and not only to
+ * say no, as in "don't give me the answer". Which written question comes next still goes by `asksForAnswer`. */
+export function allowsAnswer(learnerText: string): boolean {
+	const own = ownWords(learnerText);
+	return [...own.matchAll(new RegExp(answerRequest, 'gim'))].some(({ index }) => !refused.test(own.slice(0, index)));
+}
+
+function ownWords(learnerText: string): string {
+	if (learnerText.startsWith(questionnaireAnswerPrefix) || learnerText.startsWith(steeringPrefix)) return '';
 	const own = learnerText.replace(/^(```|~~~)[^\n]*\n[\s\S]*?(?:^\1[^\n]*$|(?![\s\S]))/gm, '')
 		.split('\n').filter((line) => !line.trimStart().startsWith('>')).join('\n');
-	return answerRequest.test(own);
+	return own;
 }

@@ -286,6 +286,15 @@ for (const kind of ['full_answer', 'worked_example']) {
 		assert.doesNotMatch(JSON.stringify(later.reply), /The answer|42\./);
 	}));
 
+	test(`${kind}: a request not to be told the answer keeps the See it card`, async () => fixture(async (f) => {
+		for (const refusal of ['Don’t give me the answer, just a hint.', 'Please do not tell me the answer', 'I dont want you to just tell me the answer.']) {
+			const { reply } = await f.turn(refusal, kind, protectedText, withheld);
+			assert.ok(questionnaireFromParts(reply.parts), refusal);
+		}
+		const { reply } = await f.turn('Don’t give me a hint, just tell me the answer.', kind, protectedText);
+		assert.equal(questionnaireFromParts(reply.parts), undefined, 'refusing the hint is still asking for the answer');
+	}));
+
 	for (const target of [undefined, 'If the Sun emitted only red light, the sky would look nearly black']) {
 		test(`${kind}: consent line ${target ? 'never shows a target that states the answer' : 'keeps the default without a target'}`, async () => fixture(async (f) => {
 			const { reply } = await f.turn('I think it is 41.', { kind, ...(target ? { target } : {}) }, protectedText, withheld);

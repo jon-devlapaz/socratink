@@ -6,7 +6,7 @@ import type { CardTurn, OneCard } from '../learning/one-card.ts';
 import { formatQuestionnaireAnswers } from '../questionnaire.ts';
 import wordmark from './brand-wordmark.png';
 import { Markdown } from './chat-markdown.tsx';
-import { readCardDraft, watchCardDraft, writeCardDraft } from './client/card-draft.ts';
+import { readCardDraft, unsentWords, watchCardDraft, writeCardDraft } from './client/card-draft.ts';
 import { needsSignIn, notTheirs, openCard, readCards, replySettled, sendToCard } from './client/one-card.ts';
 import { requireElement } from './dom.ts';
 import { inkMarks, inkSegments } from './ink-marks.ts';
@@ -27,7 +27,14 @@ const helped = (card: OneCard) => card.turns.some((turn) => turn.withHelp);
 /** What is happening, in words, and the one key that helps. `retry` reads the cards again. */
 type Notice = { text: string; retry?: true; signIn?: true };
 
+/** One learner's visit. When someone else signs in, or this learner signs out, a new visit takes its place, so nothing of
+ * theirs stays on the screen and an answer still on its way to them lands on a page that is gone. */
 function CardPage() {
+	const [visit, setVisit] = useState(0);
+	return <Visit key={visit} onGone={() => setVisit(visit + 1)} />;
+}
+
+function Visit({ onGone }: { onGone: () => void }) {
 	const [userId, setUserId] = useState<string>();
 	const [cards, setCards] = useState<OneCard[]>();
 	const [notice, setNotice] = useState<Notice>();
@@ -68,17 +75,10 @@ function CardPage() {
 			setCards(stored);
 			return stored;
 		} catch (error) {
-			// Someone else signed in, or this learner signed out, since the page was read: nothing of theirs stays on the screen.
-			if (notTheirs(error)) {
-				setCards(undefined);
-				setUserId(undefined);
-				setDeskId(undefined);
-				setKept(undefined);
-				void start();
-			}
+			if (notTheirs(error)) onGone();
 			return undefined;
 		}
-	}, [userId, start]);
+	}, [userId, onGone]);
 
 	const unfinished = cards?.find((card) => card.state !== 'finished');
 	const replying = cards?.find((card) => card.state === 'replying');
@@ -202,7 +202,7 @@ function Card({ card, name, notice, sending, settled, onSend, onKeep }: { card: 
 	/** The draft as this browser last kept it. */
 	const stored = useRef<string>(undefined);
 	stored.current ??= readCardDraft(card);
-	const [words, setWords] = useState(() => stored.current || card.unsent || '');
+	const [words, setWords] = useState(() => stored.current || unsentWords(card));
 	const [draft, setDraft] = useState<'kept' | 'not-kept' | undefined>(() => stored.current ? 'kept' : undefined);
 	const waiting = sending !== undefined || card.state === 'replying';
 	const writing = card.state === 'open' && !waiting && !settled;
@@ -213,8 +213,8 @@ function Card({ card, name, notice, sending, settled, onSend, onKeep }: { card: 
 	useEffect(() => { heading.current?.focus({ preventScroll: true }); }, []);
 	// A failed reply gives the words back.
 	useEffect(() => {
-		if (card.unsent !== undefined) setWords((now) => now || card.unsent!);
-	}, [card.unsent]);
+		setWords((now) => now || unsentWords(card));
+	}, [card.last, card.unsent]);
 	// Words the server has now are on the card, so the field empties for the next try. Words it does not have stay.
 	useEffect(() => {
 		const since = card.turns.slice(shown.current);

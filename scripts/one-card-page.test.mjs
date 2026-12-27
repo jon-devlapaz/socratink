@@ -20,12 +20,17 @@ after(async () => { try { await browser?.close(); } finally { await server?.clos
 async function desk(t, cards) {
 	const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 	t.after(() => context.close());
-	const api = { cards, sent: [], down: false, learner: 'learner', onSend: undefined };
+	const api = { cards, sent: [], down: false, learner: 'learner', onSend: undefined, hold: undefined };
 	await context.route('**/api/**', async (route) => {
 		const { pathname } = new URL(route.request().url());
 		const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 		if (pathname.endsWith('/session')) return json({ userId: api.learner, aliases: [], kind: 'guest' });
 		if (api.down) return route.abort();
+		if (pathname.endsWith('/one-card') && api.hold && pathname.includes(api.learner)) {
+			const body = { cards: api.cards };
+			await api.hold();
+			return json(body);
+		}
 		if (pathname.endsWith('/one-card')) return pathname.includes(api.learner) ? json({ cards: api.cards }) : json({ error: { type: 'forbidden', message: 'No.' } }, 403);
 		if (route.request().method() !== 'POST') return route.abort();
 		api.sent.push(route.request().postDataJSON());
@@ -215,6 +220,40 @@ test('nothing of one learner stays on the screen after another signs in', async 
 	assert.equal(await field(page).inputValue(), '');
 	assert.equal(await page.getByRole('link', { name: /My cards/ }).count(), 0);
 	assert.ok(!(await page.locator('body').textContent()).includes('private'));
+});
+
+test('a slow answer to one learner never shows after another signs in', async (t) => {
+	const { api, open } = await desk(t, [card(1, first, answered('My private answer.')), card(2, second)]);
+	const page = await open();
+	const focus = () => page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	let arrive;
+	const late = page.waitForResponse((response) => response.url().endsWith('learner%3Aone-card/one-card') && response.status() === 200);
+	const asked = new Promise((resolve) => { api.hold = () => { resolve(); return new Promise((done) => { arrive = done; }); }; });
+	await focus();
+	await asked;
+	api.hold = undefined;
+	api.learner = 'someone-else';
+	api.cards = [{ ...card(1, first), id: 'someone-else:one-card-1' }];
+	await focus();
+	await page.getByText('Card 01').waitFor();
+	assert.equal(await page.getByRole('link', { name: /My cards/ }).count(), 0);
+	arrive();
+	await (await late).finished();
+	await page.waitForTimeout(200);
+	assert.equal(await page.getByText('Card 02').count(), 0);
+	assert.equal(await page.getByRole('link', { name: /My cards/ }).count(), 0, 'the earlier learner’s cards stay away');
+});
+
+test('words erased after a failed reply stay erased, and a later failure still gives its words back', async (t) => {
+	const { api, open } = await desk(t, [card(1, first, { last: '1', failed: true, unsent: 'I take this back.' })]);
+	const page = await open();
+	assert.equal(await field(page).inputValue(), 'I take this back.');
+	await field(page).fill('');
+	await page.reload();
+	assert.equal(await field(page).inputValue(), '');
+	assert.equal(await field(await open()).inputValue(), '', 'and in another tab');
+	api.cards = [card(1, first, { last: '2', failed: true, unsent: 'A later try.' })];
+	assert.equal(await field(await open()).inputValue(), 'A later try.');
 });
 
 test('words on their way come back when they are refused, though another tab wrote and sent meanwhile', async (t) => {

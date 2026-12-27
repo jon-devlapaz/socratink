@@ -2,7 +2,7 @@ import type { Context } from '@earendil-works/chord/context';
 import type { ContextEdit, Conversation, Cursor } from '@earendil-works/pi-durable';
 import { formatQuestionnaireAnswers, parseQuestionnaireDefinition, questionnaireFromPresentQuestion, type QuestionnaireDefinition } from '../../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../../reveal.ts';
-import { asksForAnswer, revealCue } from '../../learning/mark-reveal.ts';
+import { allowsAnswer, revealCue } from '../../learning/mark-reveal.ts';
 import type { Step } from '../../learning/step.ts';
 import { inputKind, type ProductMessage, type Snapshot } from './contract.ts';
 
@@ -104,7 +104,7 @@ export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlyS
 		if (message.role === 'user') {
 			const card = pending ? consentCard(pending) : undefined;
 			permission = (card !== undefined && message.text === formatQuestionnaireAnswers(card, [{ name: 'item', values: ['see-it'] }]))
-				|| asksForAnswer(message.text);
+				|| allowsAnswer(message.text);
 			pending = undefined;
 			return [message];
 		}
