@@ -53,6 +53,8 @@ export async function verifySignInBrowser({ browser, app, fixture }) {
 		await expect(settings.getByRole('link', { name: 'Sign out' })).toBeVisible();
 		await settings.getByRole('button', { name: 'Done', exact: true }).click();
 		await expect(composer).toBeEnabled();
+		// Signed in with no maps, Home is still Begin, as it was for the guest.
+		await expect(page.getByRole('heading', { name: 'What would you like to understand?' })).toBeVisible();
 		await page.reload();
 		await expect(composer).toBeEnabled();
 		await page.locator('#settings-trigger').click();

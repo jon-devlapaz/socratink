@@ -406,7 +406,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					<PageRoom.Provider value={Boolean(railMap && loneRoom(railMap.view))}>
 					<ConversationLayout {...content}
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={newLibrary} userId={session.user.userId} onBegin={begin} away={Boolean(page)}
-							begin={session.user.kind === 'guest' && mapsKnown && deskMaps.length === 0 && !openGoal}
+							begin={mapsKnown && deskMaps.length === 0 && !openGoal}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
 							desk={deskMaps.length > 0 || openGoal ? <HomeDesk away={Boolean(page)} registered={session.user.kind === 'registered'} maps={deskMaps} open={openGoal} onOpenGoal={backToGoal} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} onOpen={openListedMap}
 								onAllMaps={() => openDialog('maps')} /> : undefined} /> : undefined} />
