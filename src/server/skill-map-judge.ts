@@ -351,11 +351,14 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// The due question is the one the screen showed, whatever a help reply said since. An answer after a help turn, or
 	// after a stopped reply that had already shown words, is never the learner's own work.
 	const dueHelped = due !== undefined && (helpTurns > 0 || partial);
-	// A chat with no open written question has no room-help step, so the learner's own words say that the reply before was a
-	// hint, also when the tutor did not mark it, and also past a bare "ok" (Astra's late read of PR 707).
+	// A typed topic whose opening failed has no written question on the screen, so no room-help step. There the learner's own words say
+	// that the reply before was a hint, also when the tutor did not mark it, and also past a bare "ok" (Astra's late read of PR 707).
+	// Nowhere else: "Quiz me on recursion without hints" opens a room and is no help (Astra's seventh read of PR 718).
+	const start = snapshot.submissions[0];
+	const openingLost = start?.step?.kind === 'curated-start' && start.outcome !== 'completed' && !submission.step;
 	const wantsHint = (earlier: Snapshot['submissions'][number]) => earlier.cardHelp?.kind === 'hint' || namesHint(earlier.text);
 	const lastSaid = snapshot.submissions.slice(0, index).findLast((earlier) => wantsHint(earlier) || !isNonAnswer(earlier.text));
-	const hinted = lastSaid !== undefined && wantsHint(lastSaid) && Boolean(replyTo(lastSaid.id)?.text.trim());
+	const hinted = openingLost && lastSaid !== undefined && !lastSaid.step && wantsHint(lastSaid) && Boolean(replyTo(lastSaid.id)?.text.trim());
 	const fromReply = !due && !(afterHelpOnly && openingAsked) && !stayedOpen && replied !== undefined;
 	let question = due ? { text: due.question, seenHelp: dueHelped }
 		: afterHelpOnly && openingAsked ? openingAsked

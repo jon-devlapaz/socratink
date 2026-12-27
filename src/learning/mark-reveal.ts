@@ -71,7 +71,7 @@ export function saysNoIdea(learnerText: string): boolean {
 /** True when the learner's own words name a hint, however long the message. Only credit goes by this, where a wrong
  * yes costs a "with help". What a room does with a message goes by `asksForHint`, where a wrong yes loses a real answer. */
 export function namesHint(learnerText: string): boolean {
-	return /\b(?:hints?|clues?)\b/i.test(ownWords(learnerText));
+	return /\b(?:hints?|clues?|nudges?)\b/i.test(ownWords(learnerText));
 }
 
 /** True when a short message of the learner's own asks for a hint ("Can I get a hint?", the Hint key under a reply).
