@@ -170,10 +170,10 @@ function saidAboutAnswer(learnerText: string): 'yes' | 'unsure' | 'unsaid' {
 export const allowsAnswer = (learnerText: string): boolean => saidAboutAnswer(learnerText) === 'yes';
 export const refusesAnswer = (learnerText: string): boolean => saidAboutAnswer(learnerText) === 'unsure';
 
-const namesAnswer = /\b(?:answers?|solutions?|spoil\w*|hints?|clues?|(?:tell|show|give) me|(?:tell|show|give) (?:it|that|this) away|say it)\b/i;
+const namesAnswer = /\b(?:answers?|solutions?|spoil\w*|hints?|clues?|(?:tell|show|give)\s+me|(?:tell|show|give)\s+(?:it|that|this)\s+away|say\s+it)\b/i;
 /** True when an answer to this message would wait behind the See it card, and the message is about the answer ("Please don't show me
- * the answer", "Show me the answer because my exam is today"). The reply then waits for its reveal mark or its end, because the tutor
- * may write the answer first and mark it after, and an answer read that way would pass for the learner's own. */
+ * the answer", "Show me the answer because my exam is today"). The reply then shows only once it has ended, because the tutor may
+ * write the answer first and mark it after, and an answer read that way would pass for the learner's own. */
 export const holdsBackAnswer = (learnerText: string): boolean => refusesAnswer(learnerText) && namesAnswer.test(ownWords(learnerText));
 
 function ownWords(learnerText: string): string {

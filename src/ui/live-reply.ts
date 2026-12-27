@@ -14,8 +14,9 @@ export type LiveReplyView = { markdown: string; reveal?: RevealDefinition };
  * message's text parts already joined, and a reply is its last message.
  * Supplied content shows only with its reveal mark: the mark comes from the
  * mark_reveal call as soon as it arrives, and text the server would still
- * check for an unmarked reveal waits for that call or for settlement. So does
- * every reply to a message whose answer would wait behind the card. A hold
+ * check for an unmarked reveal waits for that call or for settlement. A reply
+ * to a message whose answer would wait behind the card always waits for
+ * settlement: a hint's mark can come first and the answer's mark last. A hold
  * never takes away text already shown: it keeps the last shown text, frozen.
  * A question card, once it arrives, takes the text's own question away, as
  * the settled reply does (#163). */
@@ -51,12 +52,13 @@ export function createLiveReply(learnerText: string, cardHelp?: QuestionnaireHel
 			return false;
 		},
 		view(): LiveReplyView {
+			if (holdsBackAnswer(learnerText)) return { markdown: '' };
 			const latest = learnerVisibleText([...texts.values()].at(-1) ?? '');
 			const text = card ? withoutQuestionBesideCard(latest) : latest;
 			const unmarked = markRevealRetryReason({
 				revealed: Boolean(reveal), learnerText, cardHelp, assistantText: text, alreadyRetried: false,
 			});
-			if (unmarked || (!reveal && holdsBackAnswer(learnerText))) return { markdown: shown };
+			if (unmarked) return { markdown: shown };
 			shown = text;
 			return reveal ? { markdown: text, reveal } : { markdown: text };
 		},
