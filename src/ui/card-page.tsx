@@ -101,18 +101,27 @@ function Visit({ onGone }: { onGone: () => void }) {
 	}, [refresh]);
 	useEffect(() => { if (replying && !notice?.retry) void follow(replying); }, [replying, notice, follow]);
 
-	// Back from another app or tab: someone else may be signed in, whatever this page is waiting for.
+	/** Back from another app or tab: someone else may be signed in, whatever this page is waiting for. While that cannot be
+	 * told, nothing of this learner shows. A quick answer hides nothing, so the screen does not flash. */
+	const [unsure, setUnsure] = useState(false);
+	const asking = useRef(0);
+	const whose = useCallback(async () => {
+		const from = learner.current;
+		if (document.visibilityState !== 'visible' || !from) return;
+		const ask = ++asking.current;
+		const slow = setTimeout(() => { if (ask === asking.current) setUnsure(true); }, 1000);
+		const held = await readSession();
+		clearTimeout(slow);
+		if (ask !== asking.current) return;
+		if (held !== undefined && held?.userId !== from) onGone();
+		else setUnsure(held === undefined);
+	}, [onGone]);
 	useEffect(() => {
-		const seen = async () => {
-			const from = learner.current;
-			if (document.visibilityState !== 'visible' || !from) return;
-			const held = await readSession();
-			if (held !== undefined && held?.userId !== from) onGone();
-		};
+		const seen = () => { void whose(); };
 		document.addEventListener('visibilitychange', seen);
 		addEventListener('focus', seen);
 		return () => { document.removeEventListener('visibilitychange', seen); removeEventListener('focus', seen); };
-	}, [onGone]);
+	}, [whose]);
 
 	// Back from another app or tab: the card may have moved on.
 	useEffect(() => {
@@ -190,18 +199,26 @@ function Visit({ onGone }: { onGone: () => void }) {
 		}}>Look again</button>}
 	</div>;
 
-	return <main className="one-card-shell">
-		<header className="one-card-head">
-			<a className="brand-lockup" href="/"><span className="brand-mark" aria-hidden="true" /><img className="brand-name" src={wordmark} alt="" /><span className="sr-only">Socratink home</span></a>
-			{cards && (desk ? others > 0 && <a className="discovery-quiet" href="#cards">My cards · {others}</a>
-				: read && <a className="discovery-quiet" href="#cards">Back to my cards</a>)}
-		</header>
-		{!cards ? line ?? <p className="one-card-wait" role="status">Opening your card</p>
-			: desk ? <Card key={desk.id} card={desk} name={cardName(cards, desk)} notice={line}
-				sending={sending?.cardId === desk.id ? sending : undefined} onSend={(body, words) => void send(desk, body, words)} onKeep={() => void keep(desk)} />
-			: read && read.state === 'finished' ? <Card key={read.id} card={read} name={cardName(cards, read)} notice={line} settled />
-			: <Stack cards={cards} kept={cards.find((card) => card.id === kept)} notice={line} opening={opening} unfinished={unfinished} onAnother={() => void another()} />}
-	</main>;
+	return <>
+		{unsure && <main className="one-card-shell">
+			<div className="one-card-notice" role="alert">
+				<p>Socratink can’t tell who is signed in, so your card is hidden. Check your connection.</p>
+				<button className="gauntlet-button" type="button" onClick={() => void whose()}>Look again</button>
+			</div>
+		</main>}
+		<main className="one-card-shell" hidden={unsure}>
+			<header className="one-card-head">
+				<a className="brand-lockup" href="/"><span className="brand-mark" aria-hidden="true" /><img className="brand-name" src={wordmark} alt="" /><span className="sr-only">Socratink home</span></a>
+				{cards && (desk ? others > 0 && <a className="discovery-quiet" href="#cards">My cards · {others}</a>
+					: read && <a className="discovery-quiet" href="#cards">Back to my cards</a>)}
+			</header>
+			{!cards ? line ?? <p className="one-card-wait" role="status">Opening your card</p>
+				: desk ? <Card key={desk.id} card={desk} name={cardName(cards, desk)} notice={line}
+					sending={sending?.cardId === desk.id ? sending : undefined} onSend={(body, words) => void send(desk, body, words)} onKeep={() => void keep(desk)} />
+				: read && read.state === 'finished' ? <Card key={read.id} card={read} name={cardName(cards, read)} notice={line} settled />
+				: <Stack cards={cards} kept={cards.find((card) => card.id === kept)} notice={line} opening={opening} unfinished={unfinished} onAnother={() => void another()} />}
+		</main>
+	</>;
 }
 
 function noticeFor(error: unknown, otherwise: string): Notice {

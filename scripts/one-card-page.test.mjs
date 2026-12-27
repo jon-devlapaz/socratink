@@ -20,10 +20,11 @@ after(async () => { try { await browser?.close(); } finally { await server?.clos
 async function desk(t, cards) {
 	const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 	t.after(() => context.close());
-	const api = { cards, sent: [], down: false, learner: 'learner', onSend: undefined, hold: undefined };
+	const api = { cards, sent: [], down: false, unknown: false, learner: 'learner', onSend: undefined, hold: undefined };
 	await context.route('**/api/**', async (route) => {
 		const { pathname } = new URL(route.request().url());
 		const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+		if (pathname.endsWith('/session') && api.unknown) return route.abort();
 		if (pathname.endsWith('/session')) return json({ userId: api.learner, aliases: [], kind: 'guest' });
 		if (api.down) return route.abort();
 		if (pathname.endsWith('/one-card') && api.hold && pathname.includes(api.learner)) {
@@ -280,6 +281,36 @@ test('words on their way are gone from the screen once another learner is signed
 	assert.equal(await field(page).inputValue(), '');
 });
 
+test('nothing of the learner shows while the page cannot tell who is signed in, and it all comes back', async (t) => {
+	const { api, open } = await desk(t, [card(1, first)]);
+	const page = await open();
+	await field(page).fill('My private words.');
+	let arrive;
+	api.onSend = () => new Promise((resolve) => { arrive = resolve; });
+	await press(page, 'Send');
+	await page.getByText('Sending').waitFor();
+	api.unknown = api.down = true;
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await page.getByText('can’t tell who is signed in').waitFor();
+	assert.equal(await page.getByText('My private words.').isVisible(), false);
+	arrive('lost');
+	await page.waitForTimeout(200);
+	assert.equal(await field(page).isVisible(), false);
+	api.unknown = api.down = false;
+	await press(page, 'Look again');
+	await field(page).waitFor();
+	assert.equal(await field(page).inputValue(), 'My private words.');
+	api.unknown = true;
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	await page.getByText('can’t tell who is signed in').waitFor();
+	api.unknown = false;
+	api.learner = 'someone-else';
+	api.cards = [{ ...card(1, first), id: 'someone-else:one-card-1' }];
+	await press(page, 'Look again');
+	await field(page).waitFor();
+	assert.equal(await field(page).inputValue(), '');
+});
+
 test('words erased in a tab that has not heard the reply failed stay erased', async (t) => {
 	const { api, open } = await desk(t, [card(1, first)]);
 	const [one, two] = [await open(), await open()];
@@ -295,6 +326,8 @@ test('words erased in a tab that has not heard the reply failed stay erased', as
 	}
 	api.cards = [card(1, first, { last: '2', failed: true, unsent: 'A later try.' })];
 	assert.equal(await field(await open()).inputValue(), 'A later try.');
+	api.cards = [card(1, first, { last: '3', failed: true, unsent: 'I take this back.' })];
+	assert.equal(await field(await open()).inputValue(), 'I take this back.', 'the same words, sent again elsewhere, are a new try');
 });
 
 test('words erased after a failed reply stay erased, and a later failure still gives its words back', async (t) => {

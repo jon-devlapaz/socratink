@@ -105,7 +105,7 @@ test('a request for the answer counts anywhere in the learner\'s own words, incl
 	]) assert.equal(asksForAnswer(text), false, text);
 });
 
-test('saying no to the answer does not let it show, and saying no to something else does not take a request back', async () => {
+test('only a plain request lets the answer show: any no beside it keeps the card, and not knowing is not a no', async () => {
 	const { allowsAnswer, refusesAnswer } = await import('./mark-reveal.ts');
 	for (const text of [
 		"Don't give me the answer, just a hint.",
@@ -121,11 +121,18 @@ test('saying no to the answer does not let it show, and saying no to something e
 		"I'd rather you didn't tell me the answer.",
 		'Show me the answer? No, not yet.',
 		'Give me the answer. Never mind.',
+		'Tell me the answer. Actually, no.',
+		'Please do not\ntell me the answer.',
+		'Tell me the answer.\nNo.',
+		'Tell me the answer... wait, scratch that',
+		'No hints. Just tell me the answer.',
+		"Don't give me a hint, just give me the answer",
 	]) assert.equal(allowsAnswer(text), false, text);
 	for (const text of [
 		'I do not know, just tell me the answer',
-		"Don't give me a hint, just give me the answer",
-		"Don't tell me the answer. Actually, just tell me the answer.",
+		'I have no idea, just tell me the answer',
+		"I can't do this, just tell me the answer",
+		"I've never studied this. Just tell me the answer.",
 		"Why don't you just tell me the answer?",
 		'Why not just tell me the answer?',
 		"I don't get it. Just tell me.",
