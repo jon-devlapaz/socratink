@@ -341,15 +341,20 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const askerReply = asker && replyTo(asker.id);
 	const askerHelped = () => !askerReply || sawHelp({ text: askerReply.text, revealed: revealed(askerReply),
 		afterRight: own.some((check) => check.submissionId === asker.id && check.kind !== 'placement' && check.result === 'correct') });
+	// A typed topic's chat that sent its topic again (step.ts unopenedStart): every message before the opening that asked this
+	// question carried the start too, and its reply failed or was stopped. The learner read what such a reply showed while it
+	// ran. A hint marked there, or an explanation at length, is help for the answer to the question (Astra's audit of PR 707:
+	// the right answer after a hint and Stop was stored as the learner's own work).
+	const lostOpeningHelped = asker?.step?.kind === 'curated-start' && snapshot.submissions.slice(0, asked).some((lost) => sawHelp(helpIn(replyTo(lost.id))));
 	const stayedOpen = (helpTurns > 0 || lost > 0) && submission.step?.kind === 'room-next'
-		? { text: submission.step.open.question, seenHelp: sitting || helpTurns > 0 || partial || askerHelped() } : undefined;
+		? { text: submission.step.open.question, seenHelp: sitting || helpTurns > 0 || partial || lostOpeningHelped || askerHelped() } : undefined;
 	// The due question is the one the screen showed, whatever a help reply said since. An answer after a help turn, or
 	// after a stopped reply that had already shown words, is never the learner's own work.
 	const dueHelped = due !== undefined && (helpTurns > 0 || partial);
 	const fromReply = !due && !(afterHelpOnly && openingAsked) && !stayedOpen && replied !== undefined;
 	let question = due ? { text: due.question, seenHelp: dueHelped }
 		: afterHelpOnly && openingAsked ? openingAsked
-		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sitting || sawHelp({ text: replied.text, revealed: marked, afterRight }) }
+		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sitting || lostOpeningHelped || sawHelp({ text: replied.text, revealed: marked, afterRight }) }
 		: openingAsked);
 	if (!question) return {};
 	// The first answer to a page room is always stored with help (PEDAGOGY.md rule 5), whatever turns came before it.
@@ -359,6 +364,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const written = writtenRoom && submission.step?.kind === 'room-next' ? { roomId: writtenRoom, keyIdeas: submission.step.open.keyIdeas } : undefined;
 	// A message that left a written question open (room-help: a hint, a side question, a bare "ok") answered nothing.
 	if (submission.step?.kind === 'room-help') return { grade: 'skipped' };
+	// A message that opens a typed topic's room answers nothing either, whatever a stopped opening before it had shown.
+	if (submission.step?.kind === 'curated-start') return { grade: 'skipped' };
 	// A press of See it or Try once more chooses how to go on: it answers no question on the subject, and code knows it.
 	if (replied && submission.text.startsWith(questionnaireAnswerPrefix) && asksConsent(replied)) return { grade: 'skipped' };
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
@@ -381,6 +388,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	options.why?.({ 'socratink.help.marked': marked,
 		'socratink.help.statement_words': replied ? teachingWordsIn({ text: replied.text, afterRight }) : 0, 'socratink.help.after_right': afterRight,
 		...(sitting ? { 'socratink.help.page_sitting': true } : {}),
+		...(lostOpeningHelped ? { 'socratink.help.lost_opening': true } : {}),
 		...(waitedMs === undefined ? {} : { 'socratink.help.waited_ms': waitedMs }) });
 	// A room of a library map grades an answer in that room. With no written key, the grader chose among every room of the
 	// map, and "You are here" follows this conversation's latest answer (dogfood swarm, 2026-12-17: it jumped to the goal
