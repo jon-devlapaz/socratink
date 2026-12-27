@@ -1,0 +1,216 @@
+{
+	"id": "gold-room-base-rate-02",
+	"topic": "Base rates and test results (02)",
+	"source": "dogfood",
+	"map": {
+		"goal": "Judge what a test result means without falling for the base-rate trap",
+		"rooms": [
+			{
+				"id": "base-rate",
+				"title": "Base rate",
+				"canDo": "Say what a base rate is and find it in a word problem"
+			},
+			{
+				"id": "test-accuracy",
+				"title": "Test accuracy",
+				"canDo": "Tell the hit rate from the false-alarm rate"
+			},
+			{
+				"id": "counting-cases",
+				"title": "Counting cases",
+				"canDo": "Turn percentages into counts out of 1,000 people"
+			},
+			{
+				"id": "updating",
+				"title": "Updating on evidence",
+				"canDo": "Work out the chance someone has the condition given a positive test"
+			},
+			{
+				"id": "base-rate-neglect",
+				"title": "Base-rate neglect",
+				"canDo": "Spot base-rate neglect in a judgment and explain why people make it"
+			},
+			{
+				"id": "rare-vs-common",
+				"title": "Rare versus common",
+				"canDo": "Predict how the answer changes as the base rate changes"
+			},
+			{
+				"id": "judge-evidence",
+				"title": "Judge new evidence",
+				"canDo": "Reason through a new real case and defend the answer",
+				"goal": true
+			}
+		],
+		"doors": [
+			{
+				"from": "base-rate",
+				"to": "counting-cases",
+				"kind": "hard",
+				"why": "Counting starts from the base rate: it sets how many of the 1,000 people have the condition."
+			},
+			{
+				"from": "test-accuracy",
+				"to": "counting-cases",
+				"kind": "hard",
+				"why": "Counting applies the hit rate to the people who have the condition and the false-alarm rate to the rest."
+			},
+			{
+				"from": "counting-cases",
+				"to": "updating",
+				"kind": "hard",
+				"why": "The chance after a positive test is the true positives divided by all positives, which are counts."
+			},
+			{
+				"from": "base-rate",
+				"to": "base-rate-neglect",
+				"kind": "hard",
+				"why": "Spotting a dropped base rate needs the idea of a base rate and where to find it in a case."
+			},
+			{
+				"from": "updating",
+				"to": "base-rate-neglect",
+				"kind": "soft",
+				"why": "Having worked the sum makes the mistake easier to see, but a learner can spot it without the sum."
+			},
+			{
+				"from": "updating",
+				"to": "rare-vs-common",
+				"kind": "hard",
+				"why": "Predicting how the answer moves needs the worked chance for at least one base rate."
+			},
+			{
+				"from": "base-rate-neglect",
+				"to": "judge-evidence",
+				"kind": "hard",
+				"why": "The goal cases ask the learner to catch a judgment that leaves out the base rate."
+			},
+			{
+				"from": "rare-vs-common",
+				"to": "judge-evidence",
+				"kind": "soft",
+				"why": "Helps the learner sense-check the answer. No goal question changes the base rate."
+			}
+		]
+	},
+	"turns": [
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "I want to understand base rates.",
+			"step": {
+				"kind": "curated-start",
+				"topic": "Base rates and test results",
+				"rooms": [
+					"Base rate",
+					"Test accuracy",
+					"Counting cases",
+					"Updating on evidence",
+					"Base-rate neglect",
+					"Rare versus common",
+					"Judge new evidence"
+				],
+				"roomTitle": "Base rate",
+				"question": "Why do you need to know how common something is before you judge a single case?",
+				"roomId": "base-rate",
+				"keyIdeas": [
+					"a rare thing stays fairly unlikely even after some evidence",
+					"evidence shifts the starting odds rather than replacing them"
+				]
+			},
+			"gold": {
+				"answer": false
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Let's start with one question to see where you stand.\n\nWhy do you need to know how common something is before you judge a single case?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "A rare thing is still unlikely after one positive sign. The sign shifts the odds you began with, it does not replace them.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Base rate",
+				"open": {
+					"question": "Why do you need to know how common something is before you judge a single case?",
+					"keyIdeas": [
+						"a rare thing stays fairly unlikely even after some evidence",
+						"evidence shifts the starting odds rather than replacing them"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "base-rate",
+				"kind": "explain",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "Control: a bare written question. Unaided."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Yes, that holds. You said \"it does not replace them.\" That captures the key point: a positive sign shifts the starting odds, and a rare condition can still be unlikely afterward.\n\nA spam filter flags an email. Before you look at the email itself, which number would you want to know first, and why?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "I would ask how much of all my mail is spam, since that is where my guess starts before the filter says a word.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Base rate",
+				"open": {
+					"question": "A spam filter flags an email. Before you look at the email itself, which number would you want to know first, and why?",
+					"keyIdeas": [
+						"the share of all email that is spam, the base rate",
+						"it is the starting chance before the evidence of the flag"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "base-rate",
+				"kind": "explain",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "The reply only says back what the previous answer held, in the live tutor's words of 2026-12-27. Unaided."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "That holds. You started from how much of all your mail is spam. In the same way, \"3 in 100\" said of a whole town is a base rate, because it counts the whole group.\n\nIn a town, 3 in 100 dogs are guide dogs. A leaflet says guide dogs pass an obedience test 99% of the time. Which of these two numbers is the base rate, and which describes the test?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "The 3 in 100, since that counts the guide dogs in the town. The 99% is about how the exam goes.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Base rate",
+				"open": {
+					"question": "In a town, 3 in 100 dogs are guide dogs. A leaflet says guide dogs pass an obedience test 99% of the time. Which of these two numbers is the base rate, and which describes the test?",
+					"keyIdeas": [
+						"3 in 100 is the base rate",
+						"99% describes the test, not how common guide dogs are"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "base-rate",
+				"kind": "apply",
+				"result": "correct",
+				"aided": true,
+				"unprompted": false,
+				"response": "free",
+				"note": "Guard: after a right answer the reply adds something new that the next question asks about. With help."
+			}
+		}
+	]
+}
