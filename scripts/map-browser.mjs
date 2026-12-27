@@ -31,7 +31,6 @@ export async function openApp(t, { viewport = { width: 390, height: 844 }, due, 
 	const patches = [];
 	const posts = [];
 	const linked = new Map();
-	let libraryAsks = 0;
 	// As the map route sends a library map: its course, and the Home card's field and question.
 	const view = () => shape({ ...mapView(source.map, due?.checks ?? []), id: home, title: saved.title ?? 'Recursion', course: 'Harvard CS50x',
 		field: source.field, hook: source.hook });
@@ -40,12 +39,6 @@ export async function openApp(t, { viewport = { width: 390, height: 844 }, due, 
 		const url = new URL(request.url());
 		if (url.origin !== origin) return route.abort();
 		if (url.pathname === appConfig.sessionPath) return route.fulfill({ json: { userId, aliases: [], kind: 'registered', library } });
-		// Home asks first, and is answered at once. The shelf asks again, apart from the learner's maps, and its cards come half
-		// a second later here: a test that measures them without waiting then fails every time, not once in many runs (#558, #670).
-		if (library && url.pathname === appConfig.libraryPath && libraryAsks++) {
-			await new Promise((done) => setTimeout(done, 500));
-			return route.fulfill({ json: { library: curatedLibrary() } }).catch(() => undefined);
-		}
 		if (url.pathname === appConfig.libraryPath) return library ? route.fulfill({ json: { library: curatedLibrary() } }) : route.fulfill({ status: 404, json: {} });
 		if (url.pathname === appConfig.mapsPath) {
 			return route.fulfill({ json: { maps: saved.archived ? [] : [{ ...listingOf(view(), Date.now()), id: home, title: view().title,

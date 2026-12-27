@@ -730,7 +730,7 @@ test('every sheet wears one header: a long map name wraps beside Done, and Done 
 // back, without scrolling, so on a long sheet the control it lands on sat off the screen and a keyboard learner saw no
 // focus at all. Failure case: after the loop, the focused control is out of view.
 test('Tab past a sheet\'s last control brings its first into view, and Shift+Tab brings back its last', async (t) => {
-	const { page } = await openApp(t, { viewport: { width: 390, height: 664 }, library: true });
+	const { page } = await openApp(t, { viewport: { width: 390, height: 480 }, library: true });
 	const focused = () => page.evaluate(() => {
 		const control = document.activeElement;
 		const box = control.getBoundingClientRect();
