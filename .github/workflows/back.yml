@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       max-parallel: 9
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { ref: claude/bug-tests, persist-credentials: false }
@@ -27,7 +27,7 @@ jobs:
       - run: git config --global --add safe.directory '*'
       - uses: ./.github/actions/setup
         with: { browsers: 'false' }
-      - run: node .cache/proof/back.mjs tests ${{ matrix.shard }}/10
+      - run: node .cache/proof/back.mjs tests ${{ matrix.shard }}/6
   chrome:
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -35,7 +35,7 @@ jobs:
       fail-fast: false
       max-parallel: 9
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+        shard: [1]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { ref: claude/bug-tests, persist-credentials: false }
@@ -43,4 +43,4 @@ jobs:
         with: { path: .cache/proof, persist-credentials: false }
       - uses: ./.github/actions/setup
         with: { browsers: 'false' }
-      - run: CHROME_PATH="$(command -v google-chrome)" node .cache/proof/back.mjs chrome ${{ matrix.shard }}/10
+      - run: CHROME_PATH="$(command -v google-chrome)" node .cache/proof/back.mjs chrome ${{ matrix.shard }}/1

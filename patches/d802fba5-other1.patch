@@ -1,31 +1,8 @@
 diff --git a/src/ui/chat-page.tsx b/src/ui/chat-page.tsx
-index f78c6f35..021d58cc 100644
+index a339605c..1dc930db 100644
 --- a/src/ui/chat-page.tsx
 +++ b/src/ui/chat-page.tsx
-@@ -98,7 +98,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
- 	/** Going Home deletes nothing that is known to be there, so its key is not red. */
- 	const [leavePlain, setLeavePlain] = useState(false);
- 	/** Counts the logo's taps on a blank Home: each one brings Home back to its question cards. */
--	const [homeVisit, setHomeVisit] = useState(0);
-+	const [homeVisit] = useState(0);
- 	const settingsTrigger = useRef<HTMLButtonElement>(null);
- 	const skipMenuFocus = useRef(false);
- 	const focusHistoryComposer = useRef(false);
-@@ -321,13 +321,6 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
- 		setStartOverDescription(description);
- 		openDialog('start-over');
- 	};
--	/** The logo goes Home (Jon 2026-12-13). While the tutor replies, as New topic does, it waits. On Home itself
--	 * (a card's map or placement included) it goes back to the question cards; a draft in the composer stays. */
--	const goHome = () => {
--		if (!session || startOverDisabled) return;
--		if (!session.hasConversation() && !session.showsRoom()) { setHomeVisit((visit) => visit + 1); return; }
--		leaveConversation('home');
--	};
- 	const peekGesture = useSheetGesture('open', openMenu, setPullDistance);
- 	const menuButton = {
- 		type: 'button',
-@@ -360,7 +353,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
+@@ -356,7 +356,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
  							id="home-trigger"
  							type="button"
  							disabled={!session}

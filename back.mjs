@@ -14,6 +14,7 @@ const bad = (out) => [...new Set([...out.matchAll(/^\s*not ok \d+ - (.*)$/gm)].m
 const errors = (out) => [...out.matchAll(/^\s*(?:error: .*|.*(?:AssertionError|Error:).*)$/gm)].map((m) => m[0].trim().slice(0, 260)).slice(0, 8);
 const tail = (out) => out.trim().split('\n').slice(-6).join(' / ').slice(-700);
 sh('mkdir -p /tmp/proof');
+console.log('PRE', sh(`git apply ${home}pre.patch && git -c user.name=x -c user.email=x@x commit -qam pre`).rc);
 const base = new Map();
 console.log('BUILD', sh('pnpm build').rc);
 for (const { cmds } of all) for (const command of cmds) if (!base.has(command)) { let r = run(command); if (r.rc) r = run(command); base.set(command, r); console.log('BASE ' + JSON.stringify({ command, rc: r.rc, bad: bad(r.out), errors: r.rc ? errors(r.out) : [], tail: r.rc ? tail(r.out) : '' })); }

@@ -1,13 +1,18 @@
 diff --git a/src/ui/transcript-scroll.ts b/src/ui/transcript-scroll.ts
-index b8943cef..f03bc303 100644
+index b8943cef..646ab646 100644
 --- a/src/ui/transcript-scroll.ts
 +++ b/src/ui/transcript-scroll.ts
-@@ -123,7 +123,7 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
- 			syncChrome();
- 			return;
- 		}
--		const start = Math.max(floor, restOf(anchor));
-+		const start = scroller.scrollHeight;
- 		if (offerRest && start < scroller.scrollHeight - scroller.clientHeight - liveEdgePx) following = false;
+@@ -134,12 +134,8 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
+ 	 * A step longer than the view stops with its start in view; Jump to latest offers the rest (#240). */
+ 	function followCurrentStep() {
+ 		following = true;
+-		const anchor = stepStart();
+-		const bottom = scroller.scrollHeight - scroller.clientHeight;
+-		const limit = anchor ? Math.max(0, startOf(anchor)) : bottom;
+-		if (limit < bottom - liveEdgePx) following = false;
  		withProgrammaticScroll(() => {
- 			scroller.scrollTop = start;
+-			scroller.scrollTop = Math.min(bottom, limit);
++			scroller.scrollTop = scroller.scrollHeight;
+ 		});
+ 	}
+ 
