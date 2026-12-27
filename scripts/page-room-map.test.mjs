@@ -94,8 +94,6 @@ describe('a one-room map from goal words', () => {
 		const state = deriveMap(map, [], []);
 		assert.deepEqual(state.rooms.map((room) => [room.id, room.open, room.cleared, room.goal]), [['page-1', true, false, false]]);
 		assert.equal(answered(map, [[0, {}]])[0].early, false);
-		const final = recordCheck({ ...judged, kind: 'final', covers: 'page-1' }, { map, checks: [], reveals: [], submissionId: 's', callId: 'c', turn: 1, at: later(0) });
-		assert.equal(final.ok, false);
 	});
 
 	it('the lone room clears by the ordinary rule', () => {

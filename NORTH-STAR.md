@@ -26,7 +26,7 @@ Keep three clocks separate:
 | Decision | Rule | Source |
 |---|---|---|
 | Report a later attempt | From first helped answer; threshold configurable | [Count](src/learning/taught-then-right.ts) |
-| Earn level 4 | At least two qualifying correct answers spanning **20 hours**, including unprompted free recall. Clearing also depends on the map; the goal uses a mixed final. | [Progress](src/learning/skill-map.ts) |
+| Earn level 4 | At least two qualifying correct answers spanning **20 hours**, including unprompted free recall. Clearing also depends on the map; the goal clears by the same rule, once every other room is cleared. | [Progress](src/learning/skill-map.ts) |
 | Schedule a check | From last answer; gaps by rung: **1, 1, 7, 30 days** | [Schedule](src/learning/check-schedule.ts) |
 
 ## What would change our confidence

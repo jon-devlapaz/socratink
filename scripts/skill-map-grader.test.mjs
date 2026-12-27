@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createHash } from 'node:crypto';
 import { asksOwnQuestion, draftMap, offQuestion, gradeAnswer, graderPrompt, graderVersion, isNonAnswer, parseGrade, saysDontKnow, showsSkillMap } from '../src/learning/skill-map-grader.ts';
-import { drawMap } from '../src/learning/skill-map.ts';
+import { deriveMap, drawMap } from '../src/learning/skill-map.ts';
 import { questionnaireAnswerPrefix } from '../src/questionnaire.ts';
 import { steeringPrefix } from '../src/config/chat-message.ts';
 
@@ -254,6 +254,16 @@ describe('skill map grader', () => {
 		assert.equal(drafted.attempts, 2);
 		assert.match(prompts[1], /cycle/);
 		assert.deepEqual(await draftMap(async () => '{"skip": true}', [{ learner: 'hi' }]), { ok: true, skipped: true, attempts: 1 });
+	});
+
+	// Failure case: a drafted door had no kind, so the app read the model's guess as "cannot be done without it" and a room
+	// with its right answers never cleared (map spike, 2026-12-27: 21 to 45 of 91 drafted doors were not true prerequisites).
+	it('the doors of a drafted map suggest an order and shut no room, whatever kind the model names', async () => {
+		const doors = map.doors.map((door, at) => at === 0 ? { ...door, kind: 'hard' } : door);
+		const drafted = await draftMap(async () => JSON.stringify({ goal: map.goal, rooms: map.rooms, doors }), [{ learner: 'I want to learn recursion.' }]);
+		assert.deepEqual(drafted.map.doors.map((door) => door.kind), map.doors.map(() => 'soft'));
+		const last = map.rooms.find((room) => room.goal).id;
+		assert.deepEqual(deriveMap(drafted.map, [], []).rooms.filter((room) => !room.open).map((room) => room.id), [last], 'only the goal waits on the rest');
 	});
 
 	it('keeps only placements on an answered turn and a room on the map', async () => {
