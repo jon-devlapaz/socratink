@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { dispatchArgs, gitIn, refProblem } from './remote.ts';
 
 // Failure cases: an unpushed branch is evaluated as its older GitHub copy, a
@@ -81,4 +82,16 @@ test('a branch only behind a GitHub commit it never fetched runs; unpublished lo
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
+});
+
+test('a workflow that is on main is started, not called missing', () => {
+	const bin = mkdtempSync(join(tmpdir(), 'tutor-eval-gh-'));
+	try {
+		// Stand-ins for git and gh. As the real gh does, this one refuses `workflow view --ref` without --yaml. It ends at the start, so nothing waits.
+		writeFileSync(join(bin, 'git'), '#!/bin/sh\n[ "$1" = ls-remote ] && echo "aaa refs/heads/fix"\n', { mode: 0o755 });
+		writeFileSync(join(bin, 'gh'), '#!/bin/sh\ncase "$*" in "workflow view"*--yaml*) exit 0;; "workflow view"*--ref*) exit 1;; "workflow run"*) echo STARTED >&2; exit 1;; esac\n', { mode: 0o755 });
+		const { stderr } = spawnSync(process.execPath, [fileURLToPath(new URL('./remote.ts', import.meta.url)), '--ref', 'fix', '--no-wait'],
+			{ encoding: 'utf8', env: { PATH: `${bin}:${process.env.PATH}` } });
+		assert.match(stderr, /STARTED/);
+	} finally { rmSync(bin, { recursive: true, force: true }); }
 });

@@ -433,12 +433,12 @@ test('Manage map is one quiet key in the head, and its row lines up with the col
 		range.selectNodeContents(rename);
 		const probe = row.appendChild(Object.assign(document.createElement('button'), { className: 'skill-map-all', textContent: 'Your words' }));
 		const edge = row.closest('.skill-map-page').getBoundingClientRect().left;
-		const sizes = [getComputedStyle(rename).fontSize, getComputedStyle(probe).fontSize];
+		const sizes = [rename, probe].map((link) => { const { fontSize, fontWeight, textUnderlineOffset } = getComputedStyle(link); return `${fontSize}, weight ${fontWeight}, underline ${textUnderlineOffset} down`; });
 		probe.remove();
 		return { text: range.getBoundingClientRect().left, edge, sizes };
 	});
 	assert.ok(Math.abs(placed.text - placed.edge) < 0.5, `Rename starts on the column's edge (${placed.text} and ${placed.edge})`);
-	assert.equal(placed.sizes[0], placed.sizes[1], 'at the links\' size');
+	assert.equal(placed.sizes[0], placed.sizes[1], 'at the links\' size, weight and underline');
 });
 
 test('a due room says Ready to check on its key over the drawing and on the band of its back, and its words link names the room\'s words', async (t) => {
@@ -730,7 +730,7 @@ test('every sheet wears one header: a long map name wraps beside Done, and Done 
 // back, without scrolling, so on a long sheet the control it lands on sat off the screen and a keyboard learner saw no
 // focus at all. Failure case: after the loop, the focused control is out of view.
 test('Tab past a sheet\'s last control brings its first into view, and Shift+Tab brings back its last', async (t) => {
-	const { page } = await openApp(t, { viewport: { width: 390, height: 664 }, library: true });
+	const { page } = await openApp(t, { viewport: { width: 390, height: 480 }, library: true });
 	const focused = () => page.evaluate(() => {
 		const control = document.activeElement;
 		const box = control.getBoundingClientRect();
@@ -748,6 +748,8 @@ test('Tab past a sheet\'s last control brings its first into view, and Shift+Tab
 		await controls.last().focus();
 		await page.keyboard.press('Tab');
 		await expect.poll(focused, { message: `${dialog}: Tab past the last control loops to the first, in view` }).toEqual({ control: first, inView: true });
+		// Back at the top, or the last control is in view before the key is pressed.
+		await page.locator(dialog).evaluate((sheet) => { for (const part of [sheet, ...sheet.querySelectorAll('*')]) part.scrollTop = 0; });
 		await page.keyboard.press('Shift+Tab');
 		await expect.poll(focused, { message: `${dialog}: Shift+Tab past the first control loops to the last, in view` }).toEqual({ control: last, inView: true });
 	}

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import test from 'node:test';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { browserProblem, partOf, plan, runPlan, runStage, shard, stopStagesWithRun } from './check-fast.mjs';
 
@@ -139,4 +141,17 @@ test('no headless Chromium stops the run before it starts; no WebKit alone lets 
 	const noWebkit = browserProblem({ webkit }, () => false);
 	assert.equal(noWebkit.fatal, false);
 	assert.match(noWebkit.message, /goes on without WebKit.*\/browsers\/webkit-2\/pw_run\.sh.*CI gate has WebKit/);
+});
+
+test('on a machine with no browser the fast check says so and starts no stage', () => {
+	const empty = mkdtempSync(join(tmpdir(), 'no-browser-'));
+	// A pnpm that does nothing stands first on the path, so a run that wrongly goes on ends at once.
+	writeFileSync(join(empty, 'pnpm'), '#!/bin/sh\nexit 1\n');
+	chmodSync(join(empty, 'pnpm'), 0o755);
+	const { NODE_TEST_CONTEXT, ...env } = process.env;
+	const run = spawnSync(process.execPath, ['scripts/check-fast.mjs'], { encoding: 'utf8', timeout: 60_000,
+		env: { ...env, PATH: `${empty}${delimiter}${env.PATH}`, PLAYWRIGHT_BROWSERS_PATH: empty } });
+	assert.equal(run.status, 1);
+	assert.match(run.stderr, /did not start: headless Chromium does not launch here/);
+	assert.doesNotMatch(run.stdout, /Shard|FAIL/);
 });
