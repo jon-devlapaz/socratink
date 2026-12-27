@@ -174,6 +174,17 @@ test('a reply that is only a failed question card says so live, in the words a r
 	assert.equal(state.detail, 'Socratink could not show its question. Send your message again.');
 });
 
+// Seen live in a library room, 2026-12-27: the reply's own words, the written question code adds, then the failed card's raw error.
+for (const outcome of ['completed', undefined]) test(`a room reply with a failed question card beside it, ${outcome ?? 'pending'}, shows its words and nothing of the card`, () => {
+	const text = 'Yes, more people are saved.\n\n**Your turn.** What makes the choice right?';
+	const [turn] = visibleTurnsFromHistory({ v: 1, conversationId: 'c', settlements: outcome ? [{ submissionId: 's', outcome }] : [], messages: [
+		{ id: 'a', role: 'assistant', display: 'visible', submissionId: 's', parts: [{ type: 'text', text, state: 'done' }, { type: 'dynamic-tool', toolName: 'present_question',
+			toolCallId: 'q', state: 'output-error', input: {}, errorText: '<harness>[error] Received arguments: {"choices":["Placeholder"]}</harness>' }] },
+	] });
+	assert.equal(turn.text, text);
+	assert.equal(turn.tools, undefined);
+});
+
 test('a tool with no output has nothing to show', () => {
 	assert.equal(visibleToolOutput({ id: 't', name: 'trace', state: 'running' }), undefined);
 });
