@@ -63,6 +63,13 @@ export function writtenDue(step: Step | undefined): WrittenDue | undefined {
 	return step?.kind === 'due-check' && step.question !== undefined && step.keyIdeas !== undefined ? step as WrittenDue : undefined;
 }
 
+/** Whether the step's note gives the tutor a written key to hold the learner's answer against, so that a paragraph of the reply opening on "The learner" is
+ * the tutor's note about them (learner-text.ts withoutTutorNote). There is no exception for a lesson about some learner: a paragraph lost now and
+ * then costs less than the answer shown before a second try. */
+export function holdsKey(step: Step | undefined): boolean {
+	return step?.kind === 'room-start' || step?.kind === 'room-next' || writtenDue(step) !== undefined;
+}
+
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
 type Sent = { id: string; text?: string; outcome?: string; step?: Step; goalLine?: string; cardHelp?: unknown; tryOnceMore?: boolean };
