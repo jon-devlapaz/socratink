@@ -167,7 +167,7 @@ test('a guest cookie is not renewed while a sign-in is under way, so another tab
 	await withAuthDb(async (authDb) => {
 		const app = createCallbackApp(authDb);
 		const guest = await mintGuest(app);
-		const visit = (cookies) => app.request('/api/session', { headers: { Cookie: cookies } });
+		const visit = (cookies) => app.request('/api/session?visit=1', { headers: { Cookie: cookies } });
 		assert.equal((await visit(guest.cookies)).headers.getSetCookie().length, 1, 'an ordinary visit renews it');
 		// The browser sends the sign-in's state cookie from every tab until the callback has answered.
 		const { cookies } = await startLogin(app, 'google', guest.cookies);

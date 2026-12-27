@@ -255,12 +255,18 @@ test('a guest cookie outlives the browser, and each visit starts its time again 
 
 		// The request carries no lifetime, so this is also the visit of a guest whose cookie was set before there was one.
 		const cookie = cookiePairFromResponse(minted);
-		const visit = await app.request(appConfig.sessionPath, { headers: { cookie } });
+		const visit = await app.request(`${appConfig.sessionPath}?visit=1`, { headers: { cookie } });
 		assert.deepEqual(attributes(visit), lasting);
 		assert.equal(cookiePairFromResponse(visit), cookie, 'same guest, same nonce');
 
+		// An open page that only asks who is signed in sets nothing: its answer can land after another tab signed in or out,
+		// and would put this guest back.
+		const asked = await app.request(appConfig.sessionPath, { headers: { cookie } });
+		assert.equal(asked.status, 200);
+		assert.deepEqual(asked.headers.getSetCookie(), []);
+
 		await authDb.createUser((await minted.json()).userId, 'guest@example.com');
-		const revoked = await app.request(appConfig.sessionPath, { headers: { cookie } });
+		const revoked = await app.request(`${appConfig.sessionPath}?visit=1`, { headers: { cookie } });
 		assert.equal(revoked.status, 401);
 		assert.deepEqual(revoked.headers.getSetCookie(), [], 'a revoked guest cookie is not renewed');
 	});

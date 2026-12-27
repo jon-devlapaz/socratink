@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadAuthProviders, loginErrorCopy, readOrCreateSession } from '../src/ui/session.ts';
+import { loadAuthProviders, loginErrorCopy, readOrCreateSession, readSession } from '../src/ui/session.ts';
 
 async function withFetch(handler, run) {
 	const original = globalThis.fetch;
@@ -71,4 +71,13 @@ test('loginErrorCopy explains known OAuth failures and ignores unknown codes', (
 	assert.equal(loginErrorCopy('<script>'), undefined);
 	assert.equal(loginErrorCopy(''), undefined);
 	assert.equal(loginErrorCopy(null), undefined);
+});
+
+test('only opening a page counts as a visit; asking again who is signed in does not', async () => {
+	const asked = [];
+	await withFetch(async (url) => { asked.push(String(url)); return Response.json({ userId: 'guest-a', aliases: [], kind: 'guest' }); }, async () => {
+		await readOrCreateSession();
+		await readSession();
+	});
+	assert.deepEqual(asked, ['/api/session?visit=1', '/api/session']);
 });
