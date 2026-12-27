@@ -5,10 +5,10 @@ import { appConfig } from '../src/config/app.config.ts';
 import { guestCardGrace, guestTurnLimit } from '../src/config/guest-turns.ts';
 import { cardMarks, expect, front, libraryHeading, openApp, userId } from './home-browser.mjs';
 
-// Begin, a new guest's Home (discovery.tsx, begin.css), in a real browser with the server's routes scripted. Failure cases:
+// Begin, a new learner's Home, signed in or not (discovery.tsx, begin.css), in a real browser with the server's routes scripted. Failure cases:
 // the composer is not real or not in view; the shelf opens nothing or
 // See all shows no card; Back strands the learner; the drawer opens over the cards; the page scrolls sideways on a phone;
-// words typed on Home are lost when a room is begun from it; a guest whose map list failed is taken for a new one.
+// words typed on Home are lost when a room is begun from it; a learner whose map list failed is taken for a new one.
 
 test('Begin gives a fresh guest a real composer, a shelf and a way back to their words', async (t) => {
 	const { page, posts } = await openApp(t, { fresh: true });
@@ -91,16 +91,18 @@ test('Begin never scrolls sideways on a phone: the shelf scrolls, the page does 
 	}
 });
 
-test('a returning guest whose map list fails gets the cards, not Begin: an unknown desk is not an empty one', async (t) => {
-	const { page } = await openApp(t, { guest: true, mapsFail: true });
-	await expect(libraryHeading(page)).toBeVisible();
-	assert.equal(await page.getByRole('heading', { name: 'What would you like to understand?' }).count(), 0);
-});
+for (const [who, guest] of [['guest', true], ['signed-in learner', false]]) {
+	test(`a returning ${who} whose map list fails gets the cards, not Begin: an unknown desk is not an empty one`, async (t) => {
+		const { page } = await openApp(t, { guest, mapsFail: true });
+		await expect(libraryHeading(page)).toBeVisible();
+		assert.equal(await page.getByRole('heading', { name: 'What would you like to understand?' }).count(), 0);
+	});
 
-test('a returning guest with no maps lands on Begin', async (t) => {
-	const { page } = await openApp(t, { guest: true, late: { maps: 1 } });
-	await expect(page.getByRole('heading', { name: 'What would you like to understand?' })).toBeVisible();
-});
+	test(`a returning ${who} with no maps lands on Begin`, async (t) => {
+		const { page } = await openApp(t, { guest, maps: [] });
+		await expect(page.getByRole('heading', { name: 'What would you like to understand?' })).toBeVisible();
+	});
+}
 
 // New topic with no turns left opened Home with a live composer, and the first message was refused (#393).
 for (const [name, options, heading] of [

@@ -323,6 +323,7 @@ for (const viewport of [desktop, phone]) {
 
 test('a new library card opens its map without starting chat or recording placement', async (t) => {
 	const { page, maps, home, userId } = await homePage(t, desktop, { saved: false });
+	await page.getByRole('button', { name: 'See all' }).click();
 	await page.locator('#discovery-topic-utilitarianism').click();
 	await expect(page.locator('.discovery-preview')).toBeVisible();
 	await page.getByRole('button', { name: 'Open the map' }).click();
@@ -338,6 +339,7 @@ test('a map still opening stays shut when the learner opens another page meanwhi
 		await new Promise((resolve) => { waiting.push(resolve); });
 		return route.fallback();
 	});
+	await page.getByRole('button', { name: 'See all' }).click();
 	await page.locator('#discovery-topic-utilitarianism').click();
 	const open = page.getByRole('button', { name: 'Open the map' });
 	await open.click();
