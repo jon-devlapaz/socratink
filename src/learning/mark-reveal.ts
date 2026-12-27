@@ -174,7 +174,8 @@ const namesAnswer = /\b(?:answers?|solutions?|spoil\w*|(?:tell|show|give)\s+me(?
 /** True when an answer to this message would wait behind the See it card, and the message is about the answer ("Please don't show me
  * the answer", "Show me the answer because my exam is today"). The reply then shows only once it has ended, because the tutor may
  * write the answer first and mark it after, and an answer read that way would pass for the learner's own. "Give me a hint" is left
- * out: what follows it already counts as help (`namesHint`), so its hint can show as soon as it is marked. */
+ * out, so its hint shows as soon as it is marked. If the tutor then writes the answer too and marks it last, that still shows first,
+ * as it did before this hold. */
 export const holdsBackAnswer = (learnerText: string): boolean => refusesAnswer(learnerText) && namesAnswer.test(ownWords(learnerText));
 
 function ownWords(learnerText: string): string {
