@@ -90,7 +90,9 @@ describe('skill map grader', () => {
 		assert.equal(createHash('sha256').update(prompt).digest('hex').slice(0, 12), 'e2f3de4cb620', 'free grading is unchanged');
 		const opening = graderPrompt(map, '{question}', '{answer}', false, { roomId: 'base-case', keyIdeas: ['{idea}'] });
 		const digest = createHash('sha256').update(prompt + opening).digest('hex').slice(0, 12);
-		assert.deepEqual({ graderVersion, digest }, { graderVersion: 'grade-2026-12-11', digest: '7c511c71aa55' });
+		assert.equal(digest, '7c511c71aa55', 'nor is an answer with no right answer before it');
+		const afterRight = createHash('sha256').update(graderPrompt(map, '{question}', '{answer}', false, { roomId: 'base-case', keyIdeas: ['{idea}'] }, '{before}')).digest('hex').slice(0, 12);
+		assert.deepEqual({ graderVersion, afterRight }, { graderVersion: 'grade-2026-12-27', afterRight: 'c3a477b7f4b4' });
 	});
 
 	it('reads a JSON object inside a fenced reply', () => {

@@ -62,6 +62,22 @@ test('a gold file with a bad label is refused, naming the turn', async () => {
 	assert.match(broken((copy) => { copy.id = 'gold-other-01'; }).join('\n'), /file name must be gold-other-01\.json/u);
 });
 
+test('the grader reads the answer before when that was graded right, so it can tell its words said back from new help', async () => {
+	// Failure case: friend check 2026-12-27, 9 of 13 rooms. The third right answer given alone was stored with help, because the
+	// reply before it said the second answer back and the grader never saw that answer.
+	const room = conversations.filter(({ id }) => id === 'gold-room-tokens-01');
+	const promptsAfter = async (result: string) => {
+		const prompts: string[] = [];
+		await gradeGold(async (prompt) => { prompts.push(prompt); return JSON.stringify({ roomId: 'tokens', kind: 'explain', unprompted: true, aided: false, result }); }, room, 1);
+		return prompts;
+	};
+	const [first, second] = await promptsAfter('correct');
+	assert.doesNotMatch(first!, /previous answer, already graded right/u, 'nothing comes before the first answer');
+	assert.match(second!, /Learner's previous answer, already graded right:\n"""\nIt splits it into pieces it knows/u);
+	assert.match(second!, /any word can be built from pieces|a limited set of pieces can spell any word/u, 'graded on the written key, as in the app');
+	for (const prompt of await promptsAfter('partial')) assert.doesNotMatch(prompt, /previous answer, already graded right/u, 'what a reply adds after a half-right answer stays help');
+});
+
 test('a judge that echoes the gold labels scores every item right', async () => {
 	const report = await gradeGold(echo, conversations);
 	assert.equal(report.summary.items, learnerGolds(conversations).length);
