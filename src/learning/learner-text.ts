@@ -8,7 +8,8 @@
  * (eval runs 45948005835, 45984402183), and a mark_reveal input written
  * after prose (eval run 48467513487), and an instruction after the question
  * (guard runs 2026-12-11 and 49041744584), and a line that reports a mark
- * (eval run 52032969239). check:structure keeps these rules here. */
+ * (eval run 52032969239), and a first paragraph about the learner instead
+ * of to them (prod, 2026-12-27). check:structure keeps these rules here. */
 
 import { presentQuestionJson } from '../questionnaire.ts';
 import { markRevealRetryBodies } from './mark-reveal.ts';
@@ -17,6 +18,10 @@ import { presentQuestionRetryBodies, withoutListedChoices } from './present-ques
 const noTextCorrections: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked, presentQuestionRetryBodies.asText];
 // A line that only says a mark was made, which the tutor writes after its own tool call (eval run 52032969239).
 const markStatusLine = /(?:^|\n+)[ \t]*[*_]*(?:[([](?:hint|reveal|worked example|partial(?: answer)?|full answer) (?:recorded|marked)\.?[)\]]?|reveal recorded\.)[*_]*[ \t]*(?=\n|$)/giu;
+// A first paragraph that judges the answer to itself, before the words meant for them (prod, 2026-12-27). It can hold the
+// missing idea. Only what a learner did or wrote, so a lesson about learners ("The learner in reinforcement learning") stays.
+const tutorNoteStart = /^\s*The learner(?:['’]s (?:(?:first|second|last|new|latest) )?(?:answer|reply|response|message|try|attempt)\b| (?:(?:has|have|just|only|now|correctly) )*(?:answer(?:s|ed)|sa(?:ys|id)|nam(?:es|ed)|g(?:ives|ave|iven)|show(?:s|ed|n)|wr(?:ites|ote|itten)|ask(?:s|ed)|le(?:aves|ft))\b)/u;
+const firstParagraph = /^\s*\S[^]*?\n[ \t]*\n\s*(?=\S)/u;
 const leadingMarkers = /^(?:«[A-Z][A-Z0-9_]*»\s*)+/u;
 const partialLeadingMarker = /^«(?:[A-Z][A-Z0-9_]*)?$/u;
 const internalToolName = /\b(?:mark_reveal|present_question)\b/u;
@@ -52,11 +57,16 @@ export function splitReasoning(raw: string): { text: string; reasoning: string }
 	return { text, reasoning: reasoning.replaceAll(thinkOpen, '').replaceAll(thinkClose, '').trim() };
 }
 
+/** While a reply arrives: it may be opening on the tutor's note to itself, so nothing shows until its first paragraph ends. */
+export const mayOpenOnTutorNote = (text: string): boolean => /^\s*The learner\b/u.test(text) && !firstParagraph.test(text)
+	&& (tutorNoteStart.test(text) || text.trimStart().length < 40);
+
 /** What the learner may see of reply text, complete or still arriving. A half
  * arrived leading marker shows nothing, and a reveal note never takes the
  * question with it. */
 export function learnerVisibleText(text: string): string {
-	const own = splitReasoning(text).text.replace(leadingMarkers, '');
+	const said = splitReasoning(text).text.replace(leadingMarkers, '');
+	const own = tutorNoteStart.test(said) ? said.replace(firstParagraph, '') : said;
 	const unmarked = own.replace(markStatusLine, '');
 	const visible = withoutToolCallJson(unmarked === own ? own : unmarked.trim());
 	if (partialLeadingMarker.test(visible)) return '';

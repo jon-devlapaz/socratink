@@ -24,6 +24,7 @@ const leaks = [
 	['a mark_reveal input written before the reveal', '{"kind":"full_answer","target":"Why ice floats"}  Ice is less dense than water.', 'full_answer', 'Ice is less dense than water.'],
 	// Paired eval run 48467513487 (2026-12-10): Sol wrote the mark_reveal input after its prose.
 	['a mark_reveal input written after prose', 'Right, both stages matter.\n\n{"kind":"partial","target":"Light reactions make ATP"} What does the Calvin cycle use them for?', '"kind"', 'Right, both stages matter.\n\nWhat does the Calvin cycle use them for?'],
+	['a first paragraph that judges the answer to itself (prod, 2026-12-27)', 'The learner\'s answer names the stopping check but the key idea that the calls never end is missing.\n\nWhat holds is the check. What happens without it?', 'names the stopping check', 'What holds is the check. What happens without it?'],
 	['a reveal note in the reply itself (first live eval wording)', 'What color would the sky look on the Moon?\n\nYour last reply only asked a question and supplied no target content, so no reveal was marked.', 'no reveal was marked', 'What color would the sky look on the Moon?'],
 ];
 
@@ -112,4 +113,21 @@ test('a line that only reports a recorded mark is never shown', () => {
 	}
 	assert.equal(learnerVisibleText(`${pointer}\n\n_(Hint recorded.)_\n\nWhat is 10% of 990?`), `${pointer}\n\nWhat is 10% of 990?`);
 	for (const text of ['The hint recorded in the log was wrong.', 'Hint recorded temperatures are noisy, so average them.', '- The nurse recorded the answer.', 'Steps:\n\nHint recorded\n\nAnswer checked']) assert.equal(learnerVisibleText(text), text);
+});
+
+// Prod, 2026-12-27, first miss after PR 703: the reply opened on the tutor's judgment of the answer, and that held the missing idea.
+test('a first paragraph that talks about the learner, not to them, is never shown', () => {
+	const reply = 'What holds is that the function must check for the smallest case first. Try that part once more.';
+	for (const note of [
+		'The learner\'s answer names the stopping check ("n is 0") but says nothing about what happens without it. The key idea that the calls never end is missing. So this is the repair case: a working idea with a missing part.',
+		'The learner has given half of the answer.', 'The learner’s second try holds.', 'The learner says the list is empty, which is right.',
+	]) assert.equal(learnerVisibleText(`${note}\n\n${reply}`), reply, note);
+	const kept = [
+		'The learner in reinforcement learning picks an action.\n\nThen the world answers.',
+		'The learner\'s permit lets you drive with an adult.\n\nWhat comes next?',
+		'Yes, that holds.\n\nThe learner\'s answer in this example is wrong. Why?',
+		// With nothing after it there is no reply to show in its place.
+		'The learner\'s answer holds.',
+	];
+	for (const text of kept) assert.equal(learnerVisibleText(text), text, text);
 });
