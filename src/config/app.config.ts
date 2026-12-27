@@ -15,8 +15,7 @@ export const appConfig = {
 	/** The conversation last seen with a map, so a phone keeps the map strip's room from first paint (index.html). */
 	mapStripStorageKey: 'socratink-map-strip',
 	gauntletVoiceStorageKey: 'socratink-gauntlet-voice',
-	homeCardStorageKey: 'socratink-home-card',
-	/** Set by a page that sends the learner to one library card; Home opens on that card's map once. */
+	/** Set by a page that sends the learner to one library map; Home opens on it once. */
 	homeCardOpenStorageKey: 'socratink-home-card-open',
 	defaultLocalBaseUrl: 'http://127.0.0.1:3001/v1',
 	defaultLocalModelId: 'auto',

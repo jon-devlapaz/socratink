@@ -99,7 +99,7 @@
 	}
 }
 
-/* The map's card (map cards build, 2026-12-14): the card the learner picked on Home (discovery-cards.css), held
+/* The map's card (map cards build, 2026-12-14): a card of paper, held
  * straight. The same face, edge and lift; its head gives the field and size over an ink rule; its question sits on
  * ruled lines. The card sets the map's face, so doors, the paper behind names and the stones all match it. */
 .skill-map-card {
@@ -176,7 +176,7 @@
 	}
 }
 
-/* One rule under each line of type, as on the Home card, a size down: the drawing is this card's subject. */
+/* One rule under each line of type, a size down: the drawing is this card's subject. */
 .skill-map-question {
 	--rule-step: 1.625rem;
 	margin: var(--space-2) 0 0;

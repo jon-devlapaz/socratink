@@ -158,8 +158,7 @@
 }
 
 /* Card: a second way on. */
-.discovery-deck-row > .discovery-quiet,
-	.questionnaire-choices > button:not(:last-child),
+.questionnaire-choices > button:not(:last-child),
 	.request-action,
 	#history-close,
 	#skill-map-close,
@@ -232,7 +231,6 @@
 		.composer-send button[type='submit'],
 		.dictation-toggle[data-state='listening'],
 		.dictation-toggle[data-state='stopping'],
-		.discovery-deck-row > .discovery-quiet,
 		.questionnaire-choices > button:not(:last-child),
 		.request-action,
 		#history-close,
@@ -292,7 +290,6 @@
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
 	.dictation-toggle[data-state='stopping'],
-	.discovery-deck-row > .discovery-quiet,
 	.questionnaire-choices > button:not(:last-child),
 	.request-action,
 	#history-close,
@@ -330,7 +327,6 @@
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
 	.dictation-toggle[data-state='stopping'],
-	.discovery-deck-row > .discovery-quiet,
 	.questionnaire-choices > button:not(:last-child),
 	.request-action,
 	#history-close,
@@ -378,7 +374,6 @@
 
 /* Selected: the card stays down, pressed into the sheet. */
 :is(
-	.discovery-deck-row > .discovery-quiet,
 	.questionnaire-choices > button:not(:last-child),
 	.request-action,
 	#history-close,
@@ -422,7 +417,6 @@
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
 	.dictation-toggle[data-state='stopping'],
-	.discovery-deck-row > .discovery-quiet,
 	.questionnaire-choices > button:not(:last-child),
 	.request-action,
 	#history-close,
@@ -538,7 +532,6 @@
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
 	.dictation-toggle[data-state='stopping'],
-	.discovery-deck-row > .discovery-quiet,
 	.questionnaire-choices > button:not(:last-child),
 	.request-action,
 	#history-close,

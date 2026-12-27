@@ -29,14 +29,9 @@ async function trackAboveCard(page) {
 	return async () => page.evaluate(() => { cancelAnimationFrame(window.__aboveCardFrame); return window.__aboveCard; });
 }
 
-/** Home -> the recursion card -> Find where I stand -> I don't know yet (3) -> Begin: the room's opening and question. */
+/** Home -> the Recursion book -> Find where I stand -> I don't know yet (3) -> Begin: the room's opening and question. */
 async function beginRoom(tab) {
-	const card = tab.locator('.discovery-card:visible', { hasText: /How can a function solve a problem/ });
-	// A new guest lands on Begin: its "See all" opens the library cards.
-	await tab.getByRole('button', { name: 'See all' }).click();
-	await tab.locator('.discovery-card:visible').first().waitFor();
-	while (await card.count() === 0) await tab.getByRole('button', { name: 'Next card' }).click();
-	await card.click();
+	await tab.getByRole('button', { name: 'Recursion', exact: true }).click();
 	await tab.getByRole('button', { name: 'Find where I stand' }).click();
 	for (let n = 0; n < 3; n += 1) {
 		await tab.locator('.discovery-question:not([data-checking])').waitFor();

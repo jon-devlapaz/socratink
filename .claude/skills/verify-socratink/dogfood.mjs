@@ -96,10 +96,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 		await page.locator('#map-trigger').click();
 		await look(page, `${size}-your-maps`, '#maps-dialog');
 		if (size === '390-light') report.pages[`${size}-your-maps`].reflow320 = await reflow(page, '#maps-dialog');
-		// A library card opens its map on Home, the one way into the library (map consolidation PR 6).
-		const card = page.locator('#maps-dialog .maps-question').first();
-		if (await card.count()) {
-			await Promise.all([page.waitForNavigation(), card.click()]);
+		// A library book opens its map on Home, the one way into the library (map consolidation PR 6).
+		const book = page.locator('#maps-library .begin-book').first();
+		if (await book.count()) {
+			await Promise.all([page.waitForNavigation(), book.click()]);
 			await look(page, `${size}-library-preview`, '.discovery-preview');
 		}
 	}

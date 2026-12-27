@@ -27,12 +27,7 @@ await journey('map-use', async ({ state, newLearner, record, shot }) => {
 		const learner = await newLearner({ viewport, colorScheme });
 		const tab = await learner.newTab();
 		await tab.locator('#message').waitFor();
-		const card = tab.locator('.discovery-card:visible', { hasText: /How can a function solve a problem/ });
-		// A new guest lands on Begin: its "See all" opens the library cards.
-		await tab.getByRole('button', { name: 'See all' }).click();
-		await tab.locator('.discovery-card:visible').first().waitFor();
-		while (await card.count() === 0) await tab.getByRole('button', { name: 'Next card' }).click();
-		await card.click();
+		await tab.getByRole('button', { name: 'Recursion', exact: true }).click();
 		const field = tab.getByRole('textbox', { name: 'Where will you use this?' });
 		await field.waitFor();
 		await tab.waitForTimeout(300);
