@@ -15,10 +15,13 @@ import { openGoalSoon, type OpenGoalSource } from './open-goal.ts';
 import { roomDay } from './room-lab-route.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { roomHelpUntil } from './skill-map-judge.ts';
-import { isCardHome } from './one-card-route.ts';
 import { openRoomConversation, roomOpening } from './room-start.ts';
 import type { RateLimiter } from './rate-limit.ts';
 import { mapOwners, readableOwners, wholeMapHere, type SkillMapStore } from './skill-map-store.ts';
+
+/** A map left by the one-card trial (/card.html, 26 to 27 December 2026). Its cards stay stored as practice, but Your maps never
+ * lists it and no ordinary visit starts on it, since that could earn a check. */
+const isCardHome = (mapConversationId: string): boolean => mapConversationId.endsWith(':one-card');
 
 /** `GET /api/maps`: every map the signed-in learner and their guest aliases own (saved maps,
  * slice A). The owner comes from the session only, as in History. 404 while skill maps are off.

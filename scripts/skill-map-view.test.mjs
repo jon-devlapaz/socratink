@@ -434,7 +434,7 @@ test('GET /api/maps lists only the session learner\'s maps and their guest alias
 	const list = (target, learner) => target.request(appConfig.mapsPath, { headers: learner ? { cookie: learner.cookie } : {} });
 	try {
 		const [learner, earlier, stranger] = [await guest(), await guest(), await guest()];
-		// The one-card trial's own map (one-card-route.ts), even one that is not archived: a visit from here could earn a check.
+		// A map left by the one-card trial (skill-map-route.ts), even one that is not archived: a visit from here could earn a check.
 		await store.saveMap(`${learner.userId}:one-card`, map, new Date(Date.UTC(2026, 11, 4)));
 		await store.saveMap(`${learner.userId}:mine`, map, new Date(Date.UTC(2026, 11, 1)));
 		await store.saveMap(`${earlier.userId}:before`, map, new Date(Date.UTC(2026, 11, 2)));
@@ -479,6 +479,26 @@ test('after sign-in, Practice this room works on a map drawn as a guest, and onl
 		const view = (await (await appFor([guest]).request(`/${encodeURIComponent(practice)}/map`)).json()).map;
 		assert.equal(view?.goal, 'Write recursive functions', 'the practice conversation shows the guest map');
 		assert.equal(room(view, 'base-case').visited, true, 'with the answer given as a guest');
+	} finally {
+		await store.close();
+	}
+});
+
+// /card.html is gone, but its learners' maps stay stored. An ordinary visit to one could earn a check from practice.
+test('no visit starts on a map left by the one-card trial', async () => {
+	const learner = 'learner-card';
+	const [trial, visit] = [`${learner}:one-card`, `${learner}:fresh`];
+	const store = createSqliteSkillMapStore(':memory:');
+	const app = new Hono();
+	mountSkillMapRoute(app, store);
+	const link = (from) => app.request(`/${encodeURIComponent(visit)}/map/link`, { method: 'POST', body: JSON.stringify({ from, roomId: 'base-case' }),
+		headers: { 'Content-Type': 'application/json' } });
+	try {
+		for (const home of [trial, `${learner}:mine`]) await store.saveMap(home, map);
+		await store.linkMap(`${trial}-1`, trial, 'base-case', new Date(), 'practice');
+		for (const from of [trial, `${trial}-1`]) assert.equal((await link(from)).status, 400, from);
+		assert.equal(await store.linkMode(visit, [learner]), undefined);
+		assert.equal((await link(`${learner}:mine`)).status, 200, 'the same visit to an ordinary map starts');
 	} finally {
 		await store.close();
 	}
