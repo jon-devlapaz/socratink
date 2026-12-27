@@ -223,14 +223,16 @@ test('words written after a dropped connection still reach the learner while the
 test('an answer that will wait behind the See it card never shows while the reply runs (Astra on PR 728)', () => {
 	for (const words of ['Please don’t show me the answer.', "Don't give it away yet", 'No spoilers please', "I'm not sure I want the answer.",
 		// Seen here, it could be copied after Try once more and stored as the learner's own.
-		'Show me the answer because my exam is today.', 'Why is the sky blue? Show me the answer.', 'Just tell me the first digit', 'Just  tell  me, my exam is today.', 'Just tell\u00a0 me. I’m not sure yet.',
-		'A hint, but not the answer please']) {
+		'Show me the answer because my exam is today.', 'Why is the sky blue? Show me the answer.', 'Just  tell  me, my exam is today.', 'Just tell\u00a0 me. I’m not sure yet.',
+		'A hint, but not the answer please', 'No clue, just tell me, my exam is today.']) {
 		const live = createLiveReply(words);
 		assert.equal(fold(live, [delta('It is 42.')]).markdown, '', words);
 		// A hint's mark may come first, then the answer, then the answer's own mark.
 		assert.equal(fold(live, [{ type: 'tool-input', messageId: 's1:assistant', toolCallId: 'r1', toolName: 'mark_reveal', input: { kind: 'hint' } }, delta(' Really.')]).markdown,
 			'', `${words}: a hint's mark opens nothing`);
 	}
+	// The words alone do not name the answer, so only the missing mark holds this one.
+	assert.equal(fold(createLiveReply('Just tell me the first digit'), [delta('It is 42.')]).markdown, '');
 	for (const words of ['It is not heavy, so it floats.', 'Never mind the wind, I think it is the tilt.']) {
 		assert.equal(fold(createLiveReply(words), [delta('What makes it float?')]).markdown, 'What makes it float?', words);
 	}
