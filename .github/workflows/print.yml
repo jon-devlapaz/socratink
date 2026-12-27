@@ -14,3 +14,4 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { run-id: 52075960172, github-token: '${{ github.token }}', path: got }
       - run: find got -name '*.json' | sort | while read -r f; do printf 'RESULT '; tr -d '\n' < "$f"; echo; done
+# again
