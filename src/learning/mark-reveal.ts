@@ -170,13 +170,12 @@ function saidAboutAnswer(learnerText: string): 'yes' | 'unsure' | 'unsaid' {
 export const allowsAnswer = (learnerText: string): boolean => saidAboutAnswer(learnerText) === 'yes';
 export const refusesAnswer = (learnerText: string): boolean => saidAboutAnswer(learnerText) === 'unsure';
 
-const namesAnswer = /\b(?:answers?|solutions?|spoil\w*|hints?|clues?|(?:tell|show|give)\s+me|(?:tell|show|give)\s+(?:it|that|this)\s+away|say\s+it)\b/i;
+const namesAnswer = /\b(?:answers?|solutions?|spoil\w*|(?:tell|show|give)\s+me(?!\s+(?:an?|another|one|the)\s+(?:\w+\s+)?(?:hint|clue))|(?:tell|show|give)\s+(?:it|that|this)\s+away|say\s+it)\b/i;
 /** True when an answer to this message would wait behind the See it card, and the message is about the answer ("Please don't show me
  * the answer", "Show me the answer because my exam is today"). The reply then shows only once it has ended, because the tutor may
- * write the answer first and mark it after, and an answer read that way would pass for the learner's own. A plain
- * "Give me a hint" is left out: its hint shows as soon as it is marked. "No clue, just tell me" is not one. */
-export const holdsBackAnswer = (learnerText: string): boolean => refusesAnswer(learnerText) && namesAnswer.test(ownWords(learnerText))
-	&& !(asksForHint(learnerText) && readRequest(learnerText) === 'unsure' && !/\banswer/iu.test(learnerText));
+ * write the answer first and mark it after, and an answer read that way would pass for the learner's own. "Give me a hint" is left
+ * out: what follows it already counts as help (`namesHint`), so its hint can show as soon as it is marked. */
+export const holdsBackAnswer = (learnerText: string): boolean => refusesAnswer(learnerText) && namesAnswer.test(ownWords(learnerText));
 
 function ownWords(learnerText: string): string {
 	if (learnerText.startsWith(questionnaireAnswerPrefix) || learnerText.startsWith(steeringPrefix)) return '';
