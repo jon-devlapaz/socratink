@@ -22,17 +22,7 @@
 	outline: none;
 }
 
-/* "understand?" is written in italic and underlined once by hand: the line draws in as the page lands. */
-/* Under the desk the box is the second thing on Home, so its heading is a step smaller and stands clear of it. */
-.conversation-empty.discovery-on .discovery-begin[data-desk] {
-	width: min(80rem, 100%);
-}
-
-.discovery-begin[data-desk] .begin-title {
-	margin-top: var(--space-16);
-	font-size: calc(var(--serif-lg) * var(--type-scale, 1));
-}
-
+/* "understand?" is written in italic and underlined once by hand: the line draws in the first time a device shows Home. */
 .begin-ink {
 	position: relative;
 	/* No say in the line's height: the italic lands after the roman, and the page moved 3px as it did. */
@@ -53,9 +43,9 @@
 	opacity: 0.6;
 }
 
-.begin-ink path {
+.begin-ink[data-draws] path {
 	stroke-dasharray: 1;
-	/* long-motion: one hand-drawn stroke, drawn once as the page lands; nothing waits on it */
+	/* long-motion: one hand-drawn stroke, drawn the first time a device shows Home; nothing waits on it */
 	animation: begin-ink 580ms 250ms var(--ease-out) both;
 }
 
@@ -106,10 +96,22 @@
 	margin-top: var(--space-10);
 }
 
-.begin-shelf h2 {
+.begin-shelf-head {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-4);
 	margin: 0 3px;
 	padding-block: var(--space-4) var(--space-2);
 	border-top: var(--line-hair) solid var(--rule);
+}
+
+.begin-shelf-head .begin-maps {
+	min-height: var(--tap);
+}
+
+.begin-shelf h2 {
+	margin: 0;
 	font: 400 var(--serif-md) / var(--leading-snug) var(--font-serif);
 	letter-spacing: var(--tracking-tight);
 }
@@ -265,8 +267,11 @@
 		margin: var(--space-8) calc(-1 * var(--space-4)) 0 0;
 	}
 
-	.begin-shelf h2 {
+	.begin-shelf-head {
 		margin-right: var(--space-4);
+	}
+
+	.begin-shelf h2 {
 		font-size: var(--serif-sm);
 	}
 
@@ -293,7 +298,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.begin-ink path {
+	.begin-ink[data-draws] path {
 		animation: none;
 	}
 

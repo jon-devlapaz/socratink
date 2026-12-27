@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { Hono } from 'hono';
 import { curatedFor } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
-import { checkQuestion, checkTimeWords, practiceLine, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, railAfterRead, railAfterSend, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, readySince, roomGroups, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
+import { checkQuestion, checkTimeWords, practiceLine, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, railAfterRead, railAfterSend, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, roomGroups, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
@@ -714,17 +714,13 @@ test('a check time is said in the learner\'s own calendar: today, tomorrow, a we
 	assert.equal(checkTimeWords(at(28, 9), now), 'Dec 28 at 9\u00a0AM', 'a week or more: the date');
 });
 
-test('Home desk words: the card asks what the room checks, says how long it has waited, and when the next check opens', () => {
+test('a check asks what its room checks, and the next one says when it opens', () => {
 	assert.equal(checkQuestion('Name the case where a recursion stops, and say why it must exist'),
 		'Can you name the case where a recursion stops, and say why it must exist?');
 	assert.equal(checkQuestion('Explain why a loop ends.'), 'Can you explain why a loop ends?', 'no stop before the question mark');
 	// Noon UTC stays on the same calendar day from UTC-11 to UTC+11, so the test holds in any CI time zone.
 	const noon = (day) => Date.UTC(2026, 11, day, 12);
 	const at = (day) => new Date(noon(day)).toISOString();
-	assert.equal(readySince(at(13), noon(13)), 'Ready today');
-	assert.equal(readySince(at(12), noon(13)), 'Ready since yesterday');
-	assert.equal(readySince(at(8), noon(13)), 'Ready since Tuesday', 'Dec 8, 2026 is a Tuesday');
-	assert.equal(readySince(at(3), noon(13)), 'Ready since Dec 3', 'a week or more: the date');
 	assert.equal(nextCheckWords(at(13), noon(13)), 'Your next check opens later today.');
 	assert.equal(nextCheckWords(at(14), noon(13)), 'Your next check opens tomorrow.');
 	assert.equal(nextCheckWords(at(16), noon(13)), 'Your next check opens on Wednesday.', 'Dec 16, 2026 is a Wednesday');

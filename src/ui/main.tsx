@@ -27,7 +27,7 @@ import './discovery-map.css';
 import './begin.css';
 import './tray.css';
 import './hand.css';
-import './home-desk.css';
+import './home-next.css';
 import './feedback.css';
 import './transcript.css';
 import './reveal-mark.css';

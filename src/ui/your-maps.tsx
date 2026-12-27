@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
-import { mapProgress, myMapsParts, readyToCheck, type MapListing, type MapShape } from '../learning/skill-map-view.ts';
+import { checkHint, mapProgress, myMapsParts, readyToCheck, type MapListing, type MapShape } from '../learning/skill-map-view.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
 import { fetchMapList, readLibrary, updateMap } from './client/skill-map.ts';
 import { LibraryShelf } from './library-shelf.tsx';
@@ -111,6 +111,8 @@ function Shelf({ parts, library, fields, heading, busy, onOpen, onEntry, onResto
 	const ready = readyToCheck(parts.active);
 	const first = ready[0];
 	const firstMap = first && parts.active.find((map) => map.id === first.mapId);
+	const now = Date.now();
+	const helped = Date.parse(first?.helpedUntil ?? '') > now;
 	const empty = parts.active.length === 0;
 	return (
 		<>
@@ -127,7 +129,8 @@ function Shelf({ parts, library, fields, heading, busy, onOpen, onEntry, onResto
 						<MapCover shape={firstMap.shape} className="maps-ready-cover" />
 						<div className="maps-ready-text">
 							<p className="maps-ready-room">{first.title}</p>
-							<p className="maps-quiet">{first.mapTitle} · without help</p>
+							<p className="maps-quiet">{first.mapTitle}{helped ? '' : ' · without help'}</p>
+							{helped && <p className="maps-quiet">{checkHint(first.helpedUntil, now)}</p>}
 							{ready[1] && <p className="maps-quiet">Next: {ready[1].title}</p>}
 						</div>
 						<Button type="button" className="maps-primary" aria-label={`Check ${first.title}`} onClick={() => onOpen(first.mapId, first.id)}>Check</Button>
@@ -198,7 +201,7 @@ function Shelf({ parts, library, fields, heading, busy, onOpen, onEntry, onResto
 /** A map's cover: its own rooms and doors in the map page's layout, so no two maps look alike. Cleared rooms
  * are moss, the goal is ringed in oxblood, a room ready to check wears the teal ring, an open door is a ring, and fog
  * is dashed. */
-export function MapCover({ shape, className }: { shape: MapShape; className?: string }) {
+function MapCover({ shape, className }: { shape: MapShape; className?: string }) {
 	const layout = layoutMap(shape);
 	const at = new Map(layout.rooms.map((room) => [room.id, room]));
 	const pad = 18;

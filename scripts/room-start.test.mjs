@@ -837,6 +837,9 @@ test('help a room reply gave is noted before a slow grade of the answer before i
 			.then((found) => found[count - 1]);
 		const talk = async () => (await roomLab.read(owner, curated.id, roomId)).record.talk?.map((entry) => entry.by.split('/').at(-1)) ?? [];
 		const roomId = curated.map.rooms[3].id;
+		// The grade call and the note both come while the turn before is still closing, so the chat can be busy a moment longer.
+		const submitNext = (id, text) => until(() => engine.submit(id, text)
+			.catch((error) => { if (error.name !== 'DurableBusyError') throw error; }), Boolean);
 		try {
 			const id = `${owner}:room-noted`;
 			await store.linkMap(id, home, roomId);
@@ -844,14 +847,13 @@ test('help a room reply gave is noted before a slow grade of the answer before i
 			finish(responses[await tutorAt(1)], 'Not quite.');
 			// The answer's grade call is held: its grade has not come back.
 			await until(async () => requests.filter(grading).length, (count) => count >= 1);
-			const hint = await engine.submit(id, 'Can I get a hint?');
+			const hint = await submitNext(id, 'Can I get a hint?');
 			finish(responses[await tutorAt(2)], 'Think about what gets smaller each time.');
 			// The hint is help: the tutor is asked once to mark it, and ends with no text.
 			finish(responses[await tutorAt(3)], '');
 			await until(talk, (by) => by.includes(String(hint)));
 			assert.ok(!(await store.checks(id, [owner])).some((check) => check.submissionId === String(answer)), 'noted while the grade before it was still out');
-			// The help is noted just before the conversation is free again, so under load the next message can come too early.
-			const stopped = await until(() => engine.submit(id, 'Another hint, please?').catch((error) => { if (error.name !== 'DurableBusyError') throw error; }), Boolean);
+			const stopped = await submitNext(id, 'Another hint, please?');
 			chunk(responses[await tutorAt(4)], { content: 'Look at the list you are given. ' });
 			await until(() => engine.snapshot(id), (value) => value.messages.at(-1)?.text.includes('Look at the list'));
 			await engine.abort(id, String(stopped));

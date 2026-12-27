@@ -226,16 +226,15 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	await tab.reload();
 	await tab.locator('#message').waitFor();
 	// A load with a check due opens on Home by itself (PR 679): the journey no longer has to leave the old chat.
-	const ready = tab.locator('.home-desk-card').first();
+	const ready = tab.locator('.home-next-line[data-due]');
 	await ready.waitFor();
 	const readyText = await text(ready);
 	await shot(tab, `r${round}-6-home-due`);
 	record('home', readyText);
 	assert.ok(readyText.includes(room.title), 'Home leads with the due room');
-	assert.ok(readyText.includes(squash(written[3])), `Home asks the written question held back for this day: ${readyText}`);
-	await ready.locator('.ink-key').first().click();
+	await ready.click();
 	await tab.locator('.room-opening-question, #room-opening-question').first().waitFor();
-	assert.ok((await text(tab.locator('#active-turn'))).includes(squash(written[3])), 'the check opens on the same held-back question');
+	assert.ok((await text(tab.locator('#active-turn'))).includes(squash(written[3])), 'the check opens on the written question held back for this day');
 	const { due } = plan;
 	await answer(due);
 	const day2 = await mapUntil((seen) => /on your own/.test(seen.answers ?? ''), 'the due check reaches the map');
