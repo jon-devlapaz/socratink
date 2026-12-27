@@ -253,10 +253,11 @@ test('in the app, a note before the mark goes, and the words after the mark stay
 	assert.doesNotMatch(asked(3), /calls never end/);
 }));
 
-test('a reply is read for notes only where the tutor holds an answer against a key, and the question is not about a learner', () => {
+test('a reply is read for notes wherever the tutor holds an answer against a key, whatever the key says, and nowhere else', () => {
 	const open = { question: 'What stops the calls?', keyIdeas: ['The base case.'] };
 	assert.equal(holdsKey({ kind: 'room-next', roomTitle: 'R', open }), true);
 	assert.equal(holdsKey({ kind: 'due-check', roomId: 'r', title: 'R', ...open }), true);
-	assert.equal(holdsKey({ kind: 'room-next', roomTitle: 'R', open: { ...open, question: 'What does the learner pick?' } }), false);
+	// Astra's second read of PR 709: a key that names a learner turned the check off, and the note showed.
+	assert.equal(holdsKey({ kind: 'room-next', roomTitle: 'R', open: { question: 'Explain reinforcement.', keyIdeas: ['It increases the learner\'s behavior.'] } }), true);
 	for (const step of [undefined, { kind: 'room-over', roomTitle: 'R' }, { kind: 'room-help', roomTitle: 'R', open }, { kind: 'due-check', roomId: 'r', title: 'R' }]) assert.equal(holdsKey(step), false);
 });

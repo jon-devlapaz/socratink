@@ -64,10 +64,10 @@ export function writtenDue(step: Step | undefined): WrittenDue | undefined {
 }
 
 /** Whether the step's note gives the tutor a written key to hold the learner's answer against, so that a reply opening on "The learner" is
- * the tutor's note about them (learner-text.ts withoutTutorNote). Not where the question itself is about a learner. */
+ * the tutor's note about them (learner-text.ts withoutTutorNote). There is no exception for a lesson about some learner: a paragraph lost now and
+ * then costs less than the answer shown before a second try. */
 export function holdsKey(step: Step | undefined): boolean {
-	const asked = step?.kind === 'room-start' || step?.kind === 'room-next' ? answered(step) : writtenDue(step);
-	return asked !== undefined && !/\blearner/iu.test([asked.question, ...asked.keyIdeas].join(' '));
+	return step?.kind === 'room-start' || step?.kind === 'room-next' || writtenDue(step) !== undefined;
 }
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
