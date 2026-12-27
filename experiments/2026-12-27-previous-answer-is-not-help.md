@@ -39,6 +39,11 @@ Not measured on these conversations. In the friend check of 2026-12-27, 9 of 13 
 - If the base calls fewer than 10 aided, the test did not reproduce the fault, and nothing is kept on it.
 - Drop if any other line fails. Ties go to the base.
 
+## Change after the run started, before any result was read (2026-12-27)
+Astra's audit found that the candidate also shows an earlier answer that was itself given with help, or whose right grade was later corrected. Neither case is in this test. The code now shows the earlier answer only when it stands as right and as the learner's own work, with a test for each case. The prompt's words did not change, so the run still measures them. The keep rule stays, read more strictly to match the code that would merge:
+- A target judgment counts as aided when the second answer of the same repeat was not graded right and unaided, because the new code would then not show it.
+- A new-help judgment counts only when the second and third answers of the same repeat were both graded right and unaided. A half-right judgment counts only when the second answer was. If fewer than 14 new-help judgments count, the guard tested too little and nothing is kept on this run.
+
 ## Spend cap
 - Provider and model: Anthropic, claude-sonnet-5-5 (the production grader).
 - Expected cost: about $2 for about 380 short grading calls. About 85 minutes, because calls are paced.
