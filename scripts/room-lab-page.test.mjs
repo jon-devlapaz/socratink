@@ -80,7 +80,7 @@ async function lab(t, { width, height, colorScheme }, session) {
 			if (url.pathname === appConfig.sessionPath && session.slow) await new Promise((resolve) => { setTimeout(resolve, session.slow); });
 			else if (url.pathname === appConfig.sessionPath && session.unread) return session.unread === 'fails' ? route.fulfill({ status: 500, json: {} }) : undefined;
 			if (url.pathname === appConfig.sessionPath && session.signedOut) return route.fulfill({ status: 401, json: {} });
-			if (url.pathname === appConfig.sessionPath) return route.fulfill({ json: { userId, aliases: [], kind, library: true } });
+			if (url.pathname === appConfig.sessionPath) return route.fulfill({ json: { userId, aliases: session.aliases ?? [], kind, library: true } });
 			if (url.pathname === appConfig.libraryPath) return route.fulfill({ json: { library: curatedLibrary() } });
 			if (url.pathname === appConfig.mapsPath) return route.fulfill({ json: { maps: await maps.listMaps([userId]) } });
 			if (url.pathname.startsWith(`${appConfig.chatAgentPath}/`) && !url.pathname.endsWith('/room-lab')) {
@@ -833,9 +833,10 @@ test('trying a message again never adds to what another tab stored while the tut
 	await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
 	assert.deepEqual(await said(), ['Old', 'New']);
 	// The next day's miss began a new session, and its first message is waiting.
-	await stored(({ tries, teach }) => ({ tries: [...tries, tries.at(-1)], teach: { worked: [], turns: [teach.turns[0], { who: 'learner', text: 'Today' }] } }));
+	await stored(({ tries, teach }) => ({ tries: [...tries, tries.at(-1)], teach: { worked: [], turns: [teach.turns[0], { who: 'learner', text: 'Today' }, { who: 'tutor', text: 'Go on.' }] } }));
+	net.tutorDown = false;
 	await page.getByRole('button', { name: 'Try again' }).click();
-	await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+	await expect(page.locator('.turn.error')).toContainText('This session has ended');
 	assert.deepEqual(await said(), ['Today']);
 });
 
@@ -875,3 +876,35 @@ test('a message to a session that has ended is never offered for the next day’
 	await expect(page.locator('#door-answer')).toHaveValue('');
 	assert.deepEqual(await said(), []);
 });
+
+test('a learner who opened the page as a guest sees it again after signing in to their account', async (t) => {
+	const { page, session, back } = await alices(t, 412);
+	await page.locator('#door-answer').fill('Alice half a thought');
+	Object.assign(session, { userId: 'account-412', aliases: ['alice-412'] });
+	await back();
+	await expect(page.locator('#door-answer')).toBeEditable();
+	await expect(page.locator('#door-answer')).toHaveValue('Alice half a thought');
+	Object.assign(session, { userId: 'stranger-412', aliases: ['someone-412'] });
+	await back();
+	await expect(page.getByText('opened from another account')).toBeVisible();
+});
+
+for (const order of ['before', 'after'])
+	test(`a too-long message, refused ${order} the next day’s session began, never reaches it`, async (t) => {
+		const { page, box, said } = await atTheDesk(t, order === 'before' ? 413 : 414);
+		const at = [`alice-${order === 'before' ? 413 : 414}`, room.mapId, room.roomId];
+		const nextDay = async () => {
+			const { record, version } = await store.read(...at);
+			await store.write(...at, { ...record, tries: [...record.tries, record.tries.at(-1)], teach: { worked: [], turns: record.teach.turns.slice(0, 1) } }, version);
+		};
+		if (order === 'after') await nextDay();
+		await answer(page, 'x'.repeat(16_001));
+		if (order === 'before') {
+			await expect(box).toHaveValue('x'.repeat(16_001));
+			await nextDay();
+			await answer(page, 'Yesterday’s words');
+		}
+		await expect(page.locator('.turn.error')).toContainText('This session has ended');
+		await expect(box).toBeHidden();
+		assert.deepEqual(await said(), []);
+	});

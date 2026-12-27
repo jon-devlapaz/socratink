@@ -101,7 +101,8 @@ async function start() {
 		const held = await readSession();
 		if (ask !== asked) return;
 		if (held === undefined) return hide('look-again');
-		if (held?.userId !== user.userId) return hide(held ? 'open-mine' : 'sign-back-in');
+		// A guest who signs in to their account is the same person: the account lists the guest's id.
+		if (held?.userId !== user.userId && !held?.aliases.includes(user.userId)) return hide(held ? 'open-mine' : 'sign-back-in');
 		clearTimeout(hideLate);
 		hideLate = undefined;
 		unhide();
@@ -371,15 +372,17 @@ async function start() {
 			const label = el('p', 'thinking-label', 'Thinking');
 			label.prepend(el('span', 'thinking-dots', '•••'));
 			waiting.append(label);
+			log.querySelector('.turn.error')?.remove();
 			log.append(waiting);
 			waiting.scrollIntoView({ block: 'end' });
-			const reply = await call({ action: 'teach', ...(sending === undefined ? {} : { text: sending }) });
+			const reply = await call({ action: 'teach', attempt, ...(sending === undefined ? {} : { text: sending }) });
 			const answered = take(reply);
 			lock(false);
 			// The server did not keep the message: refused, or another tab wrote first. The words go back in the box to send again.
 			const refused = sending === undefined ? undefined : reply?.error?.message
 				?? (answered && !held().turns.some(({ who, text }) => who === 'learner' && text === sending) ? 'Another tab wrote here first. Your words are still in the box.' : undefined);
-			if (answered && refused && (!state.teach || state.door !== undefined || state.tries.length !== attempt)) {
+			if (answered && (!state.teach || state.door !== undefined || state.tries.length !== attempt)) {
+				if (sending === undefined) return home();
 				// A later try has begun, so there is no session to send this to. It stays on the page, never in a box that sends.
 				waiting.className = 'turn error';
 				waiting.replaceChildren(el('p', '', 'This session has ended, so your last message can’t be answered here.'));
