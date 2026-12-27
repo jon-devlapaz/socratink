@@ -5,7 +5,7 @@ import type { InputData, ProductMessage, ProductTool, Snapshot } from './contrac
 import { inputKind } from './contract.ts';
 import { messageText } from './extension.ts';
 import { messageRoute } from './provider.ts';
-import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, splitReasoning, withoutQuestionBesideCard } from '../../learning/learner-text.ts';
+import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, splitReasoning, withoutQuestionBesideCard, withoutTutorNote } from '../../learning/learner-text.ts';
 import { cardHelpReveal } from '../../learning/mark-reveal.ts';
 import { questionnaireFromReplyData } from '../../questionnaire.ts';
 import { presentQuestionToolName } from '../../learning/present-question.ts';
@@ -45,6 +45,11 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	for (const slot of live?.tools ?? []) {
 		const tool = tools.get(slot.callId);
 		if (tool && slot.output) tool.output = slot.output;
+	}
+	// Before anything reads a reply, so chat, stream, journal and practice cards all get the same words. The stored record keeps the note.
+	const arriving = new Set(snapshot.submissions.filter((entry) => !entry.outcome).map((entry) => entry.id));
+	for (const message of snapshot.messages) {
+		if (message.role === 'assistant') message.text = withoutTutorNote(message.text, arriving.has(message.submissionId));
 	}
 	const hintCards = projectCardHints(snapshot, showEmptyHintNotice);
 	labelCardHelp(snapshot);

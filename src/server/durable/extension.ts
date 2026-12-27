@@ -9,7 +9,7 @@ import { steeringMessages } from '../../config/chat-message.ts';
 import { systemPrompt } from '../../learning/chat-policy.ts';
 import { presentQuestionRetryBodies, presentQuestionRetryReason } from '../../learning/present-question.ts';
 import { asksForAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
-import { learnerVisibleText } from '../../learning/learner-text.ts';
+import { learnerVisibleText, tutorNoteRetryBody, withoutTutorNote } from '../../learning/learner-text.ts';
 import { owesSeeItWords, seeItRetryBody, wordCount, writtenEnding } from '../../learning/step.ts';
 import { logSeeItFloor } from '../logging.ts';
 import { revealToolName } from '../../reveal.ts';
@@ -20,7 +20,7 @@ import { hintCardSource, inputKind, type InputData, type ProductMessage, type Sn
 import { splitPage } from './learner-page.ts';
 import { tryOnceMoreRule } from './reveal-consent.ts';
 
-const retryBodies: readonly string[] = [...Object.values({ ...presentQuestionRetryBodies, ...markRevealRetryBodies }), seeItRetryBody];
+const retryBodies: readonly string[] = [...Object.values({ ...presentQuestionRetryBodies, ...markRevealRetryBodies }), seeItRetryBody, tutorNoteRetryBody];
 // After a mark-only correction the call ends the turn; after asText the marked content still follows.
 const revealBodies: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked];
 
@@ -103,10 +103,11 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 				},
 			}),
 			hook(GenerationTask, {
-				beforeRequest: async ({ messages }, api, context) => {
+				beforeRequest: async ({ messages: stored }, api, context) => {
+					const messages = stored.map(withoutOwnNote);
 					const entries = await currentInputEntries(api, context, true);
 					const input = entries.findLastIndex((entry) => entry.kind === inputKind);
-					if (!isTryOnceMore(entries.slice(input))) return cardHelpContext(messages, entries[input], api, context);
+					if (!isTryOnceMore(entries.slice(input))) return await cardHelpContext(messages, entries[input], api, context) ?? { messages };
 					const prior = input > 0 && entries[0]?.kind === inputKind
 						? entries[0].model?.find((message) => message.role === 'user') : undefined;
 					const boundary = prior ? messages.findLastIndex((message) => message.role === 'user'
@@ -131,6 +132,8 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 						return valid || triedCorrection(entries, rule.correction) ? undefined : { continue: rule.correction };
 					}
 					const messages = entries.flatMap((entry) => entry.model ?? []);
+					// First: the mark-only corrections below ask for no text, which would leave the learner nothing to read.
+					if (!triedCorrection(entries, tutorNoteRetryBody) && onlyOwnNote([...messages, answer])) return { continue: tutorNoteRetryBody };
 					const alreadyRetried = corrections(entries).length > 0;
 					// After See it the reply must explain. This check comes first: a short reply that says "The answer is"
 					// would otherwise draw the mark-only correction and end on it (Astra's audit of PR 602).
@@ -171,6 +174,24 @@ function inputData(entry?: EntryRecord): InputData | undefined {
 function replySoFar(entries: readonly EntryRecord[], answer?: Message, after = -1): string {
 	const texts = entries.slice(after + 1).flatMap((entry) => (entry.model ?? []).flatMap((message) => message.role === 'assistant' ? [messageText(message)] : []));
 	return [...new Set([...texts, ...(answer ? [messageText(answer)] : [])])].join(' ');
+}
+
+/** Whether all the tutor wrote this turn is its note to itself. */
+function onlyOwnNote(messages: readonly Message[]): boolean {
+	const said = messages.flatMap((message) => message.role === 'assistant' ? [messageText(message).trim()] : []).filter(Boolean).join('\n\n');
+	return said !== '' && withoutTutorNote(said) === '';
+}
+
+/** A reply in the tutor's history as the learner read it. Left in, the note tells the tutor it already said what the learner never
+ * saw. A reply that is only the note stays, because a provider refuses an empty message. */
+function withoutOwnNote(message: Message): Message {
+	if (message.role !== 'assistant') return message;
+	const at = message.content.findIndex((block) => block.type === 'text');
+	const block = message.content[at];
+	if (block?.type !== 'text') return message;
+	const text = withoutTutorNote(block.text);
+	if (text === block.text || (!text && !message.content.some((each) => each.type === 'toolCall'))) return message;
+	return { ...message, content: text ? message.content.with(at, { ...block, text }) : message.content.toSpliced(at, 1) };
 }
 
 /** Where the See it note was sent back, as a message or as a card's error result. */

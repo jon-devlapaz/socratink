@@ -2,7 +2,7 @@ import type { WireEventBody } from '../config/chat-wire.ts';
 import type { QuestionnaireHelp } from '../questionnaire.ts';
 import { markRevealRetryReason } from '../learning/mark-reveal.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
-import { learnerVisibleText, mayOpenOnTutorNote, withoutQuestionBesideCard } from '../learning/learner-text.ts';
+import { learnerVisibleText, withoutQuestionBesideCard } from '../learning/learner-text.ts';
 import { presentQuestionToolName } from '../learning/present-question.ts';
 
 /** What the pending turn shows of a reply that is still arriving. Empty
@@ -50,8 +50,7 @@ export function createLiveReply(learnerText: string, cardHelp?: QuestionnaireHel
 			return false;
 		},
 		view(): LiveReplyView {
-			const raw = [...texts.values()].at(-1) ?? '';
-			const latest = mayOpenOnTutorNote(raw) ? '' : learnerVisibleText(raw);
+			const latest = learnerVisibleText([...texts.values()].at(-1) ?? '');
 			const text = card ? withoutQuestionBesideCard(latest) : latest;
 			const unmarked = markRevealRetryReason({
 				revealed: Boolean(reveal), learnerText, cardHelp, assistantText: text, alreadyRetried: false,

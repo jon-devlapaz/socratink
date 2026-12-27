@@ -9,7 +9,7 @@ import { openEngine } from '../src/server/durable/engine.ts';
 import { roomNextStep, roomOpeningStep } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
-import { finish, finishTool, fixture, until } from './durable-engine-fixture.mjs';
+import { chunk, finish, finishTool, fixture, until } from './durable-engine-fixture.mjs';
 
 // Failure case: in a library room one miss was enough for the tutor to tell. The note asked it to name what was missing, and
 // Socratink then showed the next written question, so the learner never repaired their own idea (100 simulated learners on
@@ -186,3 +186,62 @@ test('in the app, the explanation after a second miss shows at once, not behind 
 		} finally { await engine.close(); await store.close(); }
 	});
 });
+
+// Prod, 2026-12-27: the reply to a miss opened on the tutor's note to itself, which held the missing idea. Hiding it in the chat
+// alone left it in the journal, on practice cards and in the tutor's own history (Astra's audit of PR 704).
+const note = 'The learner\'s answer names the stopping check. The key idea that the calls never end is missing. So this is the repair case.';
+const pointer = 'You saw the check. Try the part about what happens without it once more.';
+const inApp = (play) => fixture(async ({ requests, responses, options }) => {
+	const store = createSqliteSkillMapStore(':memory:');
+	await store.saveMap(home, curated.map);
+	const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store, keepAlive: () => {} });
+	const id = `${owner}:note`;
+	const tutorTurns = () => requests.flatMap((messages, index) => messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content)) ? [] : [index]);
+	const tutorAt = async (count) => responses[(await until(async () => tutorTurns(), (found) => found.length >= count))[count - 1]];
+	const settled = (index) => until(() => engine.snapshot(id), (value) => value.submissions[index]?.outcome);
+	try {
+		await store.linkMap(id, home, roomId);
+		await play({ engine, id, tutorAt, settled, asked: (count) => JSON.stringify(requests[tutorTurns()[count - 1]]) });
+	} finally { await engine.close(); await store.close(); }
+});
+const lastReply = (snapshot) => snapshot.messages.filter((message) => message.role === 'assistant').at(-1)?.text;
+
+test('in the app, the tutor\'s note to itself reaches no reader: stream, chat, journal card or its next request', () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {
+	await engine.submit(id, 'It checks if n is 0.');
+	finishTool(await tutorAt(1), 'mark_reveal', { kind: 'hint' });
+	const stream = await tutorAt(2);
+	chunk(stream, { content: `«ANSWER» ${note}` });
+	await new Promise((resolve) => { setTimeout(resolve, 300); });
+	assert.doesNotMatch(JSON.stringify((await engine.snapshot(id)).messages.map(({ text }) => text)), /never end/);
+	finish(stream, `\n\n${pointer}`);
+	const state = await settled(0);
+	assert.equal(lastReply(state), `${pointer}\n\n${first.question}`);
+	assert.equal(answerCards(state, new Map([[state.submissions[0].id, roomId]]), false).get(state.submissions[0].id).feedback, pointer);
+	await engine.submit(id, 'Without it, it runs for ever.');
+	finish(await tutorAt(3), 'Yes, that holds now.');
+	await settled(1);
+	assert.doesNotMatch(asked(3), /calls never end/);
+	assert.match(asked(3), /Try the part about what happens without it/);
+}));
+
+test('in the app, a reply that is only that note is asked for once more, and the learner sees the reply', () => inApp(async ({ engine, id, tutorAt, settled }) => {
+	await engine.submit(id, 'It checks if n is 0.');
+	finish(await tutorAt(1), note);
+	finishTool(await tutorAt(2), 'mark_reveal', { kind: 'hint' });
+	finish(await tutorAt(3), pointer);
+	assert.equal(lastReply(await settled(0)), `${pointer}\n\n${first.question}`);
+}));
+
+// Astra's read of PR 703: read as giving up, the second try lost its place, its explanation went behind See it, and Try once more offered a third.
+test('in the app, a second try that starts with "I don\'t know" is still the last one, and its explanation shows', () => inApp(async ({ engine, id, tutorAt, settled }) => {
+	await engine.submit(id, 'It never stops.');
+	finishTool(await tutorAt(1), 'mark_reveal', { kind: 'hint' });
+	finish(await tutorAt(2), pointer);
+	await settled(0);
+	await engine.submit(id, 'I don\'t know, maybe it checks if n is negative?');
+	finishTool(await tutorAt(3), 'mark_reveal', { kind: 'full_answer' });
+	finish(await tutorAt(4), 'It checks for the smallest case first and stops there.');
+	const state = await settled(1);
+	assert.equal(lastReply(state), `It checks for the smallest case first and stops there.\n\n${second.question}`);
+	assert.equal(state.submissions[1].step.repair, 'used');
+}));
