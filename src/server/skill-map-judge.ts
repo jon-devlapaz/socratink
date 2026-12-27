@@ -184,12 +184,10 @@ async function roomTalk(options: TalkOptions) {
 		reply: { ...helpIn(reply, submission.seen), known: codeWords(submission.step, goal) } };
 }
 
-const hasWords = (text: string) => /[\p{L}\p{N}]/u.test(text);
-
 /** What a reply's help is read from, and whether the learner could read any of it. */
 function helpIn(reply: ProductMessage | undefined, seen?: string) {
 	const text = seen ?? reply?.text ?? '';
-	return { text, revealed: revealed(reply), visible: hasWords(text) || revealed(reply) };
+	return { text, revealed: revealed(reply), visible: Boolean(text.trim()) || revealed(reply) };
 }
 
 /** The words a reply in a room from the learner's page can hold without telling them anything: what code writes under it,
@@ -312,11 +310,11 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		// A help turn that was stopped or failed after it had shown words was still help, and the question stayed open.
 		if (earlier.step?.kind === 'room-help') {
 			if (done) helpTurns += 1;
-			else { lost += 1; partial ||= hasWords(seenIn(earlier)); }
+			else { lost += 1; partial ||= Boolean(seenIn(earlier).trim()); }
 		}
 		else if (!done && (earlier.step?.kind === 'room-start' || earlier.step?.kind === 'room-next' || earlier.step?.kind === 'due-check')) {
 			lost += 1;
-			partial ||= hasWords(seenIn(earlier));
+			partial ||= Boolean(seenIn(earlier).trim());
 		} else break;
 	}
 	// When nothing but such turns came before it, this is still the answer to the room's opening question.
@@ -362,7 +360,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const openingLost = start?.step?.kind === 'curated-start' && start.outcome !== 'completed' && !submission.step;
 	const wantsHint = (earlier: Snapshot['submissions'][number]) => earlier.cardHelp?.kind === 'hint' || namesHint(earlier.text);
 	const lastSaid = snapshot.submissions.slice(0, index).findLast((earlier) => wantsHint(earlier) || !isNonAnswer(earlier.text));
-	const hinted = openingLost && lastSaid !== undefined && !lastSaid.step && wantsHint(lastSaid) && hasWords(seenIn(lastSaid));
+	const hinted = openingLost && lastSaid !== undefined && !lastSaid.step && wantsHint(lastSaid) && Boolean(seenIn(lastSaid).trim());
 	const fromReply = !due && !(afterHelpOnly && openingAsked) && !stayedOpen && replied !== undefined;
 	let question = due ? { text: due.question, seenHelp: dueHelped }
 		: afterHelpOnly && openingAsked ? openingAsked

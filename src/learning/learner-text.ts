@@ -73,15 +73,20 @@ export function withoutTutorNote(raw: string, arriving = false): string {
 	return raw.replace(/\r\n?/gu, '\n').split(paragraphStart).filter((paragraph) => !namesLearner.test(paragraph)).join('').trimEnd();
 }
 
-/** What the learner may have read of a reply that held such a note, for credit alone and never shown: the words in front of the note
- * were on the screen while the reply ran, and help in them was help. "…" stands for the note as a paragraph of its own, so teaching
- * beside a note that opened the reply is not taken for the opening feedback (seen-help.ts). Undefined for a reply with no note. */
+/** What the learner may have read of a reply that held such a note, for credit alone and never shown: the words in front of the first
+ * note, on the screen while the reply ran, and the paragraphs with no note. "…" stands for that note as a paragraph of its own, so
+ * teaching beside a note that opened the reply is not taken for the opening feedback (seen-help.ts). Undefined for a reply with no note. */
 export function seenBesideNote(raw: string): string | undefined {
 	if (!namesLearner.test(raw)) return undefined;
-	return raw.replace(/\r\n?/gu, '\n').split(paragraphStart).map((paragraph) => {
-		const note = namesLearner.exec(paragraph);
-		return note ? `…\n\n${paragraph.slice(0, note.index).trimEnd()}\n\n` : paragraph;
-	}).join('').trimEnd();
+	const paragraphs = raw.replace(/\r\n?/gu, '\n').split(paragraphStart);
+	const first = paragraphs.findIndex((paragraph) => namesLearner.test(paragraph));
+	// The live reply stopped at the first note, so nothing in front of a later one was ever on the screen.
+	const read = paragraphs.map((paragraph, index) => {
+		if (index !== first) return namesLearner.test(paragraph) ? '' : paragraph;
+		return `${learnerVisibleText(paragraph.slice(0, namesLearner.exec(paragraph)!.index)).trim()}\n\n`;
+	});
+	if (!read.join('').trim()) return '';
+	return [...read.slice(0, first), '…\n\n', ...read.slice(first)].join('').trimEnd();
 }
 
 /** Whether all that a finished reply says is the tutor's note to itself, whatever else in it the learner never sees. */

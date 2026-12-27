@@ -257,11 +257,16 @@ test('in the app, help the learner read beside the tutor\'s note counts, whereve
 	assert.equal(await seenHelpAfter(`Assessment: The learner got both parts.\n\n${lesson}`), true, 'teaching after a note');
 	assert.equal(await seenHelpAfter(`${lesson} The learner should find the rest.`, { rewrite: 'Yes, that holds.' }), true, 'teaching in front of a note, on the screen while the reply ran');
 	assert.equal(await seenHelpAfter('Think about what happens if the calls go past zero.\nThe learner should work out the rest.', { stop: true }), true, 'a clue read before Stop');
+	assert.equal(await seenHelpAfter('`[]`', { stop: true }), true, 'a clue made of symbols, with no note');
 });
 
 test('in the app, the note itself is no help, also when the reply was stopped', async () => {
 	assert.equal(await seenHelpAfter(`The learner got both parts. ${lesson}\n\nYes, that holds.`), false, 'a long note that never showed');
 	assert.equal(await seenHelpAfter('The learner should work out the rest.', { stop: true }), false, 'a stopped reply that showed nothing');
+	// Astra's second read of PR 725: the live reply stops at the first note, so nothing in front of a later one was read.
+	assert.equal(await seenHelpAfter(`The learner got both parts.\n\n${lesson} The learner could use this clue.\n\nCorrect.`), false, 'teaching in front of a second note');
+	assert.equal(await seenHelpAfter('The learner gave a partial answer.\n\nAssessment: The learner missed the consequence.', { stop: true }), false, 'a label in front of a second note');
+	assert.equal(await seenHelpAfter('«ANSWER» The learner missed the consequence.', { stop: true }), false, 'a marker the learner never sees');
 });
 
 for (const [what, only] of [['', note], [' and a status line the learner never sees', `${note}\n\n_(Hint recorded.)_`]]) {
