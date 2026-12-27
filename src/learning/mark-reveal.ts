@@ -99,8 +99,8 @@ const asking = /^(?:(?:please|just|ok|okay|so|and|then|but|now|actually|well|idk
 const holdsBack = /\b(?:no|nope|nah|not|never|nothing|(?:do|did|wo|would|should)n'?t|without|avoid|stop|wait|hold|hang on|scratch|forget|cancel|nevermind|rather|instead|later|yet|until|unless|let me|try|changed my mind|hints?|clues?|spoil\w*|myself|on my own|(?:figure|work) (?:it|this|that) out|tell me (?:if|whether))\b/i;
 /** A request that hangs on something, or asks about their own answer: "if I'm wrong", "am I right". */
 const depends = /\b(?:if|whether|when|once|after|before|only|am i|is (?:it|this|that|my)|right|correct|the (?:full )?answer (?:is|was|choices|options|format))\b/i;
-/** "Just tell me" does not name what to tell, so it is clear only with nothing beside it but these. */
-const besideTellMe = /^(?:(?:please|ok|okay|so|and|but|well|sorry|honestly|idk|thanks|i give up|i'?m (?:stuck|lost)|i can'?t do (?:it|this))(?:\s+|$))*$/i;
+/** Known words that change nothing about a request beside them. "Just tell me" does not name what to tell, so it is clear only with nothing else beside it. */
+const besideRequest = /^(?:(?:please|ok|okay|so|and|but|well|sorry|honestly|idk|thanks|i give up|i'?m (?:stuck|lost)|i can'?t do (?:it|this))(?:\s+|$))*$/i;
 
 /** What may be left of "I don't know ..." beside it: the answer itself, or how to do it. "Which step I got wrong" is another thing to tell. */
 const notKnown = /^(?:(?:the (?:full )?answer|this|that|it|any(?:thing| of (?:this|it))|(?:how|where|what) to (?:do|start|begin|answer|solve)(?: (?:this|that|it))?)(?: at all)?)?$/i;
@@ -124,11 +124,9 @@ function readRequest(learnerText: string): 'yes' | 'unsure' | 'unsaid' {
 	if (!asked.length) return 'unsaid';
 	if (clauses.some(({ rest }) => depends.test(rest))) return 'unsure';
 	const named = asked.some((request) => /\banswer$/iu.test(request[0]));
-	return named || clauses.every(({ unknowing, rest }, index) => requests[index] || (unknowing && notKnown.test(rest)) || besideTellMe.test(rest)) ? 'yes' : 'unsure';
+	return named || clauses.every(({ unknowing, rest }, index) => requests[index] || (unknowing && notKnown.test(rest)) || besideRequest.test(rest)) ? 'yes' : 'unsure';
 }
 
-/** Known words that change nothing about a request beside them. */
-const besideRequest = /^(?:(?:please|ok|okay|so|and|but|well|sorry|honestly|idk|thanks|i give up|i'?m (?:stuck|lost)|i can'?t do (?:it|this))(?:\s+|$))*$/i;
 /** Known words that may follow the request in its own clause: "to this", "now", "because I'm stuck". */
 const afterRequest = /^(?:(?:now|to (?:this|it)|for (?:this|it))\b\s*)?(?:(?:because|since)\s+)?/i;
 /** Known words that hold back, or ask for a verdict, once the request is made: "but I'm not sure yet", "just tell me: ok". */
