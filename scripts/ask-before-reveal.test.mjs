@@ -274,13 +274,14 @@ for (const kind of ['full_answer', 'worked_example']) {
 		assert.deepEqual(reply.parts.find((p) => p.type === 'data-reveal').data, reveal);
 	}));
 
-	test(`${kind}: a first message that asks a question and asks for the answer shows it with no card (#133)`, async () => fixture(async (f) => {
-		// The tutor did not set requested, as in the live run. The learner's words decide,
-		// for the card and for the recorded provenance.
-		const { reply } = await f.turn('Why do the seasons change on Earth? just tell me the answer', kind, protectedText);
-		assert.equal(questionnaireFromParts(reply.parts), undefined);
-		assert.ok(reply.parts.find((p) => p.type === 'text').text.includes(protectedText));
-		assert.deepEqual(reply.parts.find((p) => p.type === 'data-reveal').data, { kind, requested: true });
+	test(`${kind}: a question beside the request for the answer keeps the See it card, in the first message too`, async () => fixture(async (f) => {
+		// Jon, 2026-12-27, in place of #133: the question may ask for less than the answer. The tutor's own mark can't open it.
+		for (const requested of [false, true]) {
+			const { reply } = await f.turn('Why do the seasons change on Earth? just tell me the answer', { kind, requested }, protectedText, withheld);
+			assert.ok(questionnaireFromParts(reply.parts), `requested ${requested}`);
+		}
+		const clue = await f.turn('What rhymes with it but won’t give it away? Just tell me the answer.', kind, protectedText, withheld);
+		assert.ok(questionnaireFromParts(clue.reply.parts), 'a question about the answer held back');
 		const later = await f.turn("Just tell me if I'm right: it is 41.", kind, protectedText);
 		assert.ok(questionnaireFromParts(later.reply.parts), 'asking to check an attempt is not asking for the answer');
 		assert.doesNotMatch(JSON.stringify(later.reply), /The answer|42\./);
