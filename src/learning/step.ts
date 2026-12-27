@@ -304,9 +304,10 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
 }
 
 /** A room reply that still runs, failed or was stopped: it shows nothing that code drops from a finished one
- * (withWrittenEnding), so the learner reads no words that the grade of their next answer never sees. A reply that confirmed a right answer, wrote the next
- * question itself and then gave its answer showed all of that, and the answer was stored as the learner's own work
- * (review of PR 716, 2026-12-27). The copy itself still shows, so the text on the screen only ever grows. */
+ * (withWrittenEnding), so the learner reads no words that the grade of their next answer never sees. A reply that
+ * confirmed a right answer, wrote the next question itself and then gave its answer showed all of that, and the answer
+ * was stored as the learner's own work (review of PR 716, 2026-12-27). The copy itself still shows, so the text on the
+ * screen only ever grows. */
 export function withoutWordsAfterQuestion(text: string, step: Step | undefined): string {
 	if (step?.kind === 'room-over' || step?.kind === 'curated-start') return text;
 	// A first answer's reply may yet mark a hint, and then code shows its own question again (withRepairAsked).
