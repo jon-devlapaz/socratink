@@ -7,7 +7,7 @@ import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, saysDontKnow, shows
 import { laterHelpLine, learnerVisibleText } from '../learning/learner-text.ts';
 import { sentencesOf, wordsOf } from '../learning/page-goals.ts';
 import { goalMessage } from '../learning/page-room.ts';
-import { cleanPageLine, helpInForce, pageRoomId, pageRoomOf, recordCheck, standingChecks, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
+import { cleanPageLine, pageRoomId, pageRoomOf, recordCheck, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
 import { asksForAnswer, namesHint } from '../learning/mark-reveal.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
@@ -337,7 +337,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const own = await store.checks(conversationId, [owner]);
 	// A plain confirmation of the answer before is not help; whether it was right is that answer's stored grade.
 	const marked = replied !== undefined && revealed(replied);
-	let afterRight = previous !== undefined && gradedRight(own, previous.id);
+	let afterRight = previous !== undefined && own.some((check) => check.submissionId === previous.id && check.kind !== 'placement' && check.result === 'correct');
 	// An answer that follows a help turn is never the learner's own work, whatever that help was (unsure counts as helped).
 	const openingAsked = opening && { text: aboveQuestion ? `${aboveQuestion}\n\n${opening.question}` : opening.question,
 		seenHelp: helpTurns > 0 || partial || opening.move !== 'ask' || opening.reading !== undefined };
@@ -345,7 +345,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// reply. With no help turn between, the help is what the reply that showed the question held.
 	const asker = snapshot.submissions[asked];
 	const askerReply = asker && replyTo(asker.id);
-	const askerHelped = () => !askerReply || revealed(askerReply) || helpedBy(asker, askerReply.text, gradedRight(own, asker.id));
+	const askerHelped = () => !askerReply || revealed(askerReply) || helpedBy(asker, askerReply.text,
+		own.some((check) => check.submissionId === asker.id && check.kind !== 'placement' && check.result === 'correct'));
 	// A typed topic's chat that sent its topic again (step.ts unopenedStart): every message before the opening that asked this
 	// question carried the start too, and its reply failed or was stopped. The learner read what such a reply showed while it
 	// ran. A hint marked there, or an explanation at length, is help for the answer to the question (Astra's audit of PR 707:
@@ -388,14 +389,12 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A message code knows is no answer (a hint press, "can you explain?") is never graded, so nothing is waited for. Nor is
 	// a first try in a page goal's chat.
 	let waitedMs: number | undefined;
-	let grades = own;
 	if (fromReply && !sitting && !firstAnswer && !marked && !hinted && !afterRight && previous?.outcome === 'completed' && previous.step?.kind !== 'room-help'
 		&& previous.step?.kind !== 'room-over' && !isNonAnswer(previous.text, { askedHint: previous.cardHelp?.kind === 'hint' })
 		&& helpedBy(previous, replied!.text, false) && !helpedBy(previous, replied!.text, true)) {
 		const started = Date.now();
 		const waited = await previousGrade(store, conversationId, owner, previous.id, options.gradeWaitMs ?? gradeWaitMs);
 		waitedMs = Date.now() - started;
-		grades = waited.checks;
 		if (waited.checks.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
 		if (waited.right) { afterRight = true; question = { text: question.text, seenHelp: false }; }
 	}
@@ -432,9 +431,6 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
 		target, seenHelp: question.seenHelp,
-		// Only an answer the learner gave alone shows which ideas are theirs: after help it may hold the tutor's idea, and a
-		// card answer is the tutor's own wording.
-		...(fromReply && previous && !previous.text.startsWith(questionnaireAnswerPrefix) && rightAlone(grades, previous.id) ? { priorRight: previous.text } : {}),
 		// Help on a written question that code showed and kept open is help on that question's room.
 		...((helpTurns > 0 || sitting || firstAnswer || repaired) && helpRoom ? { helpRoom } : {}),
 		...later });
@@ -507,26 +503,14 @@ async function shownOpeningOf(store: SkillMapStore, conversationId: string, home
 	return authored ? { ...shown, keyIdeas: authored.keyIdeas, roomId } : null;
 }
 
-/** The grades of an answer that stand: a corrected grade replaces the one before it. */
-const gradesOf = (checks: readonly Check[], submissionId: string) =>
-	standingChecks(checks).filter((check) => check.submissionId === submissionId && check.kind !== 'placement');
-
-const gradedRight = (checks: readonly Check[], submissionId: string) => gradesOf(checks, submissionId).some((check) => check.result === 'correct');
-
-/** Whether the answer stands as right and as the learner's own work, by the same verdict that room credit uses. */
-function rightAlone(checks: readonly Check[], submissionId: string): boolean {
-	const helped = helpInForce(checks);
-	const grades = gradesOf(checks, submissionId);
-	return grades.length > 0 && grades.every((check) => check.result === 'correct' && !helped(check));
-}
-
 /** Waits up to `waitMs` for the grade of the answer before, and says whether it was right. One that never comes
  * (the grader skipped it, or the call failed) counts as not right, as before. Returns the checks it last read. */
 async function previousGrade(store: SkillMapStore, conversationId: string, owner: string, previousId: string, waitMs: number) {
 	const until = Date.now() + waitMs;
 	for (;;) {
 		const checks = await store.checks(conversationId, [owner]);
-		if (checks.some((each) => each.submissionId === previousId) || Date.now() >= until) return { checks, right: gradedRight(checks, previousId) };
+		const check = checks.find((each) => each.submissionId === previousId);
+		if (check || Date.now() >= until) return { checks, right: check?.kind !== 'placement' && check?.result === 'correct' };
 		await new Promise((done) => setTimeout(done, 250));
 	}
 }
