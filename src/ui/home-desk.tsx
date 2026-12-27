@@ -15,7 +15,7 @@ export type DeskRoom = DueRoom & { mapId: string; mapTitle: string };
  * sit beside it and start their checks the same way. Nothing due: a goal from the learner's page left before its map was
  * made takes the top card (Jon, 2026-12-25), else the map last worked on that has a room open, with one key into that room.
  * Under a check that is due, the goal is one row. Other maps follow as covers; the lead map is not shown twice.
- * The library stays below as "Start something new" (discovery.tsx). The heading names the next step, not the
+ * The writing box and the shelf stand below (discovery.tsx). The heading names the next step, not the
  * backlog: the count shows once, on "See all" (UX review, 2026-12-13). */
 export function HomeDesk({ maps, open, onOpenGoal, registered, now, onCheck, onContinue, onOpen, onAllMaps, away }: {
 	/** The learner's maps in use, archived maps already left out. Empty only with `open`. */

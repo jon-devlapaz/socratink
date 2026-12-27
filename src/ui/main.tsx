@@ -23,7 +23,7 @@ import './paper-sheet.css';
 import './journal.css';
 import './map-rail.css';
 import './discovery.css';
-import './discovery-cards.css';
+import './discovery-map.css';
 import './begin.css';
 import './tray.css';
 import './hand.css';

@@ -119,9 +119,10 @@ Home is a desk, and the tray sits at its foot. It is where a learner's own mater
 pasted words (Jon, 2026-12-21). Nothing else goes in it, and nowhere else takes a document.
 
 Its name on screen is Your pages. Shut, it is a little bevel along the foot of Home, with a grab bar and two words, Add pages
-(Jon, 2026-12-22). A tap, a pull up, a dropped file or the + in the writing field opens it over the desk. Where the
-library's cards show, the foot already holds the writing field's drawer, so the + alone opens it and Home never has two
-drawers at its foot.
+(Jon, 2026-12-22). A tap, a pull up, a dropped file or the + in the writing field opens it over the desk.
+
+Home has one shape, the First Encounter: the writing field under "What would you like to understand?", then the library
+as a shelf of books. A learner with maps has the room to do next above it. The library's question cards are gone (Jon, 2026-12-27).
 
 The tutor reads what is in it with the learner's first message (Jon, 2026-12-22), and the chat shows its name over their
 words. A page's text goes to the tutor's model when it is laid in, for goals, and the tray says so before a file is picked. Socratink

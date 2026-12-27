@@ -1,4 +1,4 @@
-/* Home with the library on: questions to pick, a map preview, placement and its result (discovery.tsx).
+/* Home with the library on: the writing box and the shelf (begin.css), a map preview, placement and its result (discovery.tsx).
  * One 580px column on Home's paper. Text keeps the 1.25rem inset; rows and rules run to the column edge.
  * Type: Inter 13, 15 and 16px, Newsreader 18, 21, 23 and 30px. Motion: opacity, blur and scale only;
  * the one authored moment is the trail inking in behind the learner as fog lifts. The path ahead is
@@ -7,8 +7,7 @@
  * paper in the middle, the action at the floor. The result's key sits under its heading, over the rooms.
  * Button looks live in buttons.css; this file keeps layout. */
 
-.discovery,
-.home-drawer {
+.discovery {
 	display: none;
 }
 
@@ -32,11 +31,7 @@ html[data-library] .conversation-empty:not(.discovery-on) .conversation-layout {
 	width: min(var(--column), 100%);
 }
 
-.conversation-empty.discovery-on .discovery-library {
-	width: min(80rem, 100%);
-}
-
-/* Past the library the page is the map: no composer, and the screen starts at the top so the trail
+/* Past Home the page is the map: no composer, and the screen starts at the top so the trail
  * holds still while answers land under its rooms. */
 .conversation-empty.discovery-deep .dock {
 	display: none;
@@ -831,7 +826,7 @@ p.room-opening-said {
 
 /* Placement on an index card: the card the learner picked on Home, now the page's one object. The question is
  * set large on the card's ruled lines and the answer is written on the lines under it; the head marks each
- * question as its grade lands. Ink, paper and rule only, as on Home (discovery-cards.css). */
+ * question as its grade lands. Ink, paper and rule only. */
 .discovery-sheet {
 	--sheet-rule: var(--rule);
 	position: relative;
@@ -950,13 +945,8 @@ html[data-flow] .discovery [style*='--flow-name'] {
 	view-transition-class: discovery-flow;
 }
 
-html[data-flow] .discovery h1,
-html[data-flow] .discovery-hook-words {
+html[data-flow] .discovery h1 {
 	width: fit-content;
-}
-
-.discovery-hook-words {
-	display: block;
 }
 
 /* The glide moves words that are already on screen from one place to another, so it eases in and out

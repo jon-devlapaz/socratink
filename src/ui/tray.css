@@ -184,11 +184,6 @@
 	transition: height 240ms var(--ease-out);
 }
 
-/* The cards' drawer opens a place for the folder. */
-.conversation-empty.discovery-on:not(.discovery-deep) .tray-chip[data-up] {
-	height: 35px;
-}
-
 /* Begin keeps the place free: the line under the heading gives it up, so the field never moves. */
 .conversation-empty.discovery-begin .tray-chip,
 .conversation-empty.discovery-begin .tray-chip[data-up] {
@@ -308,20 +303,11 @@
 	box-shadow: 0 0 0 1px var(--folder-focus);
 }
 
-/* Room for a whole goal where the field is short, as the cards' drawer has it: Safari does not grow a field for its placeholder. */
-.conversation-empty.discovery-on:not(.discovery-begin) .tray-chip[data-up] + #chat #message {
-	min-height: 7.5rem;
-}
-
 /* off-scale: the width where a goal starts to take three lines. */
 @media (max-width: 22.49rem) {
 	/* A goal takes three lines here: the room is there from the start, so the shelf stays put. */
 	.conversation-empty.discovery-begin #message {
 		min-height: calc(3 * 1.7rem + 1.1rem + 4.5rem);
-	}
-
-	.conversation-empty.discovery-on:not(.discovery-begin) .tray-chip[data-up] + #chat #message {
-		min-height: 9rem;
 	}
 }
 
@@ -377,11 +363,6 @@
 .tray-more:focus-visible span {
 	border-color: var(--accent);
 	box-shadow: 0 0 0 1px var(--accent);
-}
-
-/* The drawer has little room under the field, so the folder brings a finger's worth with it. */
-.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .composer-shell:has(> .tray-chip[data-up]) {
-	padding-bottom: 28px; /* off-scale: the room a 44px press needs under the field. */
 }
 
 /* Only the page being written on, once the learner writes. */

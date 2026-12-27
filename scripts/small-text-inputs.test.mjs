@@ -93,19 +93,20 @@ test('at Small text, the answer box under a question stays 16px or more', { time
 test('at Small text, the Home composer and the topic field stay 16px or more', { timeout: 60_000 }, async (t) => {
 	const page = await openApp(t);
 	await page.locator('#message').waitFor({ state: 'attached' });
-	await page.getByRole('button', { name: 'Or name your own' }).click();
 	await page.locator('#message').waitFor();
 	assertNoZoom(await typedFields(page), 'Home');
 	await page.reload();
-	await page.getByRole('list', { name: 'Questions' }).getByRole('button').first().click();
+	await page.locator('.begin-book').first().click();
 	await page.locator('#discovery-use').waitFor();
 	assertNoZoom(await typedFields(page), 'topic preview');
 });
 
-/** Every element on screen that holds words of its own and computes under 12px. A screen reader's words are not on screen. */
+/** Every element on screen that holds words of its own and computes under 12px. A screen reader's words are not on screen,
+ * and a book cover's series and subject are its printed art, hidden from a screen reader and said again on the map. */
 function tinyText(page) {
 	return page.evaluate(() => [...document.querySelectorAll('body *')]
 		.filter((element) => [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()))
+		.filter((element) => !element.matches('.begin-series, .begin-subject'))
 		.filter((element) => element.checkVisibility({ visibilityProperty: true }) && element.getBoundingClientRect().width > 1)
 		.map((element) => ({ text: element.textContent.trim().slice(0, 30), px: Number.parseFloat(getComputedStyle(element).fontSize) }))
 		.filter(({ px }) => px < 11.99));
@@ -115,10 +116,9 @@ function tinyText(page) {
 // among them the one that says the tutor gave a hint or the answer.
 test('labels stay 12px or more at every text size, and Medium and Big keep theirs', { timeout: 60_000 }, async (t) => {
 	const page = await openApp(t);
-	const label = page.locator('.discovery-field:visible').first();
+	await page.locator('.begin-book').first().waitFor();
 	for (const [size, px] of [['small', 12], ['medium', 12], ['big', 14.64]]) {
 		await page.evaluate((next) => { document.documentElement.dataset.typeSize = next; }, size);
-		assert.equal(await label.evaluate((element) => Number.parseFloat(getComputedStyle(element).fontSize).toFixed(2)), px.toFixed(2), `${size}: a card's label`);
 		// The help label (reveal-mark.css) in a reply's place, without a scripted conversation.
 		const help = await page.evaluate(() => {
 			const copy = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'reveal-copy', innerHTML: '<span class="reveal-mark">Hint</span>' }));

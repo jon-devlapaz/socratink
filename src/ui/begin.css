@@ -1,4 +1,4 @@
-/* Begin (discovery.tsx): a new learner's Home. The heading and its line, then the real composer brought up
+/* Begin (discovery.tsx): Home with the library. The heading and its line, then the real composer brought up
  * from the dock under them, then the library as a shelf of covers. From Experience Astra's prototype
  * (Socratink-Begin.html, 2026-12-20). Ink, paper and rule, as the rest of Home. */
 
@@ -14,7 +14,7 @@
 	text-align: center;
 }
 
-.discovery-begin h1 {
+.discovery-begin .begin-title {
 	margin: 0;
 	font: 400 calc(var(--serif-2xl) * var(--type-scale, 1)) / var(--leading-tight) var(--font-serif);
 	letter-spacing: var(--tracking-tight);
@@ -23,9 +23,20 @@
 }
 
 /* "understand?" is written in italic and underlined once by hand: the line draws in as the page lands. */
+/* Under the desk the box is the second thing on Home, so its heading is a step smaller and stands clear of it. */
+.conversation-empty.discovery-on .discovery-begin[data-desk] {
+	width: min(80rem, 100%);
+}
+
+.discovery-begin[data-desk] .begin-title {
+	margin-top: var(--space-16);
+	font-size: calc(var(--serif-lg) * var(--type-scale, 1));
+}
+
 .begin-ink {
 	position: relative;
-	display: inline-block;
+	/* No say in the line's height: the italic lands after the roman, and the page moved 3px as it did. */
+	line-height: 0;
 	font-style: italic;
 }
 
@@ -89,40 +100,18 @@
 	display: none;
 }
 
-/* The shelf: a rule, its name and "See all", then the covers in one row that scrolls sideways. */
+/* The shelf: a rule, its name, then the covers in one row that scrolls sideways. */
 .conversation-empty.discovery-begin #home-shelf {
 	display: block;
 	margin-top: var(--space-10);
 }
 
-.begin-shelf-head {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-2);
+.begin-shelf h2 {
 	margin: 0 3px;
-	padding-top: var(--space-2);
+	padding-block: var(--space-4) var(--space-2);
 	border-top: var(--line-hair) solid var(--rule);
-}
-
-.begin-shelf-head h2 {
-	margin: 0;
 	font: 400 var(--serif-md) / var(--leading-snug) var(--font-serif);
 	letter-spacing: var(--tracking-tight);
-}
-
-.begin-all {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-1);
-	min-height: var(--tap);
-	color: var(--muted);
-	font-size: var(--text-sm);
-}
-
-.begin-all svg {
-	width: 15px;
-	height: 15px;
 }
 
 .begin-books {
@@ -133,7 +122,7 @@
 	overflow-x: auto;
 	overscroll-behavior-inline: contain;
 	scroll-snap-type: x proximity;
-	scroll-padding-inline-start: 6px;
+	scroll-padding-inline: var(--space-2);
 	list-style: none;
 }
 
@@ -206,12 +195,6 @@
 	}
 }
 
-@media (hover: hover) and (pointer: fine) {
-	.begin-all:hover {
-		color: var(--ink);
-	}
-}
-
 .begin-binding {
 	position: absolute;
 	inset: 6% 7% 6% 11%;
@@ -232,7 +215,7 @@
 
 .begin-binding b {
 	max-width: 100%;
-	font: 400 11.3cqw / 0.98 var(--font-serif); /* off-scale: lettering drawn to the cover's width. */
+	font: 400 max(var(--text-label), 11.3cqw) / 0.98 var(--font-serif); /* off-scale: lettering drawn to the cover's width, never under 12px. */
 	letter-spacing: var(--tracking-tight);
 	text-wrap: balance;
 	overflow-wrap: anywhere;
@@ -253,6 +236,24 @@
 	font: italic 400 5cqw / 1.1 var(--font-serif); /* off-scale: lettering drawn to the cover's width. */
 }
 
+/* Past a phone the shelf is wider than the writing column, so all five books stand on it with nothing to scroll. */
+@media (min-width: 40rem) {
+	.conversation-empty.discovery-begin #home-shelf {
+		position: relative;
+		left: 50%;
+		width: min(47.5rem, 100vw - 2 * var(--space-8));
+		translate: -50% 0;
+	}
+
+	.begin-books {
+		gap: var(--space-8);
+	}
+
+	.begin-books > li {
+		width: calc((100% - 4 * var(--space-8)) / 5);
+	}
+}
+
 /* A phone: the covers run off the right edge, so the row reads as one that scrolls. */
 @media (max-width: 39.99rem) {
 	.begin-line {
@@ -264,11 +265,8 @@
 		margin: var(--space-8) calc(-1 * var(--space-4)) 0 0;
 	}
 
-	.begin-shelf-head {
+	.begin-shelf h2 {
 		margin-right: var(--space-4);
-	}
-
-	.begin-shelf-head h2 {
 		font-size: var(--serif-sm);
 	}
 

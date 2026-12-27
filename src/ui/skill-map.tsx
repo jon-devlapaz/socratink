@@ -25,7 +25,7 @@ type SkillMapProps = { open: boolean; conversationId: string; offeredRoomId?: st
 	onMaps?: () => void;
 	/** Opens another of the learner's maps on this page, from the title's switcher. */
 	onSwitch?: (id: string) => void;
-	/** Takes the learner to Home's question cards, the one way into the library; set only while the library is on. */
+	/** Takes the learner to Home's shelf, the one way into the library; set only while the library is on. */
 	onLibrary?: () => void;
 	/** Starts a new conversation at this room. Resolves false when it could not. */
 	onPractice?: (map: MapView, room: Room, wanted: () => boolean) => Promise<boolean>;
@@ -505,10 +505,10 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 	// due check the learner tries from memory, so their old words wait until after it.
 	const words = Boolean(onWords) && marks.length > 0 && said?.kind !== 'due'
 		&& (said?.kind !== 'shown' || said.more || room.state === 'cleared');
-	// The goal's final check starts once every other room is cleared: until then "Comes after" says so.
+	// Until the goal room opens or the learner answers there, "Comes after" says what comes first.
 	const toClear = room.goal && room.state !== 'open' ? undefined : room.toClear;
 	// "Answers with help do not count" is the rule under every list; the help line says it where it matters.
-	const clearLine = toClear && toClearLine(toClear);
+	const clearLine = toClear && !after && toClearLine(toClear); // "Comes after" already says which rooms come first
 	// A page room's first answer never counts, whoever helped, so until one does the card says that rule. On day one its
 	// line says what comes next, as the rail does, and the rule moves to the list.
 	const firstStands = marks.includes('first') && !marks.includes('own') && !room.helped;
@@ -521,17 +521,15 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 			{!(loneRoom(map) && room.canDo === room.title) && <p className="skill-map-can">{room.canDo}</p>}
 			{toClear && (
 				<div id="skill-map-to-clear" className="skill-map-clear">
-					{'steps' in toClear && <p className="skill-map-clear-label" id="skill-map-clear-label">To clear this room</p>}
-					{'steps' in toClear && (
-						<ul className="skill-map-steps" aria-labelledby="skill-map-clear-label">
-							{toClear.steps.map(({ step, done }) => (
-								<li key={step} data-done={done || undefined}>
-									<span className="skill-map-step-mark" aria-hidden="true" />
-									{stepWords(step, room.fromPage)}<span className="sr-only">{done ? ', done' : ', not yet'}</span>
-								</li>
-							))}
-						</ul>
-					)}
+					<p className="skill-map-clear-label" id="skill-map-clear-label">To clear this room</p>
+					<ul className="skill-map-steps" aria-labelledby="skill-map-clear-label">
+						{toClear.steps.map(({ step, done }) => (
+							<li key={step} data-done={done || undefined}>
+								<span className="skill-map-step-mark" aria-hidden="true" />
+								{stepWords(step, room.fromPage)}<span className="sr-only">{done ? ', done' : ', not yet'}</span>
+							</li>
+						))}
+					</ul>
 					{dayOne ? <p className="skill-map-quiet">{firstRule}</p>
 						: clearLine && clearLine !== 'Answers with help do not count.' && <p className="skill-map-quiet">{clearLine}</p>}
 				</div>
