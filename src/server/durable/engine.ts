@@ -272,7 +272,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading, sentPage !== undefined)
 					// No written question is open and the map could not be read. The chat goes on, and a room that ended is still ended:
 					// stored with no step, a message after it was graded, where the page had said that replies there are not.
-					// A typed topic that no reply has opened still opens its room.
+					// A typed topic that no reply has opened still opens its room when the message names it again.
 					: (inRoom?.ok ? inRoom.value : options.curatedMaps === true ? stepWithoutMap(state, { text, tryOnceMore, seeIt: choseSeeIt(state, text) }) : undefined)
 						?? await recheckStep(options.pageRooms === true ? skillMap : undefined, id, state, { text, cardHelp, tryOnceMore });
 				const line = options.pageRooms === true && !step ? keptGoalLine({ pageText: page?.text, goalLine, text, last,

@@ -175,7 +175,7 @@ for (const [name, lost, lookupDown] of [['failed', { fails: true }], ['was stopp
 // Failure case (review of PR 707): any next message took the start again, also one with other words. The tutor's reply to
 // those words was then replaced by the room's opening and never counted as help, so the answer after it was stored as the
 // learner's own work, and a goal from the learner's page was answered in this room. Send again sends the topic again.
-test('after a lost opening, only a message that names the topic again opens the room', () => engineFixture({ script: [{ fails: true }, 'I am here.', { fails: true }, 'Let us start.'], judge: () => correct }, async ({ options, settle }) => {
+test('after a lost opening, only a message that names the topic again opens the room', () => engineFixture({ script: [{ fails: true }, 'I am here.', { fails: true }, 'Sure.', { fails: true }, 'Let us start.'], judge: () => correct }, async ({ options, settle }) => {
 	const store = createSqliteSkillMapStore(':memory:');
 	const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true, learnerIds: async (user) => [user] });
 	const walk = async (chat, next) => {
@@ -184,6 +184,7 @@ test('after a lost opening, only a message that names the topic again opens the 
 	};
 	try {
 		assert.deepEqual(await walk(id, 'Hello? Are you there?'), [['curated-start', false], [undefined, true]], 'other words: no step, as before');
+		assert.deepEqual(await walk(id.replace('one', 'other'), 'Teach me utilitarianism, the Bentham kind'), [['curated-start', false], [undefined, true]], 'another topic: no step either');
 		assert.deepEqual(await walk(id.replace('one', 'two'), 'Recursion, please.'), [['curated-start', false], ['curated-start', true]]);
 	} finally { await engine.close(); await store.close(); }
 }));

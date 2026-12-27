@@ -1,5 +1,5 @@
 import { userIdFromConversationId } from '../config/session.ts';
-import { curatedAtHome, laterQuestion, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
+import { curatedAtHome, curatedFor, laterQuestion, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
 import { explainQuestion } from '../learning/learner-text.ts';
 import { asksExplain, goalMessage, guessStep } from '../learning/page-room.ts';
 import { practiceQueue } from '../learning/practice-queue.ts';
@@ -224,12 +224,17 @@ async function pageAskStep(store: SkillMapStore, conversationId: string, state: 
 
 /** The step the chat alone decides while no written question is open. No map is read for it, so it holds when the map cannot
  * be read (engine.ts submit). The room ended and the learner wrote again: the tutor is still told where it is, and the message
- * is not graded. Or no reply has opened a typed topic's room yet (step.ts unopenedStart): this message opens it. */
+ * is not graded. Or no reply has opened a typed topic's room yet (step.ts unopenedStart) and this message names the topic
+ * again, as Send again does: it opens the room. */
 export function stepWithoutMap(state: StepState, input: StepInput): Step | undefined {
 	const over = roomOver(state);
 	// A press on the See it card under a later check's reply chooses how that reply shows: it starts no room talk.
 	const press = (input.seeIt || input.tryOnceMore) && state.submissions.some(({ step }) => writtenDue(step));
-	return over && !press ? { kind: 'room-over', roomTitle: over } : unopenedStart(state);
+	if (over && !press) return { kind: 'room-over', roomTitle: over };
+	// A message with other words stays as it was. The reply to it would be replaced by the room's opening and never counted
+	// as help, and a goal from the learner's page would be answered in this room (review of PR 707).
+	const topic = curatedFor(input.text);
+	return topic && topic === curatedFor(state.submissions[0]?.text ?? '') ? unopenedStart(state) : undefined;
 }
 
 /** After the first answer in a begun room: the learner answers the written question the last reply ended on.
