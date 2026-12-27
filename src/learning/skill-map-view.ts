@@ -68,8 +68,8 @@ export type MapView = {
 type LastAnswer = { roomId: string; submissionId: string };
 
 /** The standing answers in the order they were given. `standingChecks` keeps a map's chats in the order they were opened,
- * so a late answer in a chat opened earlier sits before older ones there. Whatever shows "the latest answer" reads this;
- * credit and the schedule keep the standing order. */
+ * so a late answer in a chat opened earlier sits before older ones there. Whatever shows "the latest answer" reads this,
+ * and room credit follows the same clock (deriveMap); the schedule keeps the standing order. */
 function answersByTime(checks: readonly Check[]): Check[] {
 	return standingChecks(checks).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
 }
@@ -236,19 +236,18 @@ export const stepWords = (step: ClearStep, fromPage?: true): string => fromPage 
 function earnedLine(room: RoomView): string | undefined {
 	if (!room.fromPage || room.helped || room.marks?.at(-1) !== 'own') return undefined;
 	if (room.state === 'cleared') return 'Right on your own. This room is cleared.';
-	const left = room.toClear && 'steps' in room.toClear ? room.toClear.answersLeft : undefined;
+	const left = room.toClear?.answersLeft;
 	if (!left) return undefined;
 	return `Right on your own. ${left === 1 ? '1 more check like this clears' : `${left} more checks like this clear`} this room.`;
 }
 
-/** The line under a room's steps to clear: what is left once every step is met, or the goal's final check.
+/** The line under a room's steps to clear: what is left once every step is met, and the rooms that must clear first.
  * A restore after a miss can take fewer answers, so more than one reads "up to". */
 export function toClearLine(toClear: ToClear): string {
-	if ('finals' in toClear) {
-		return toClear.finals.right === 0 ? `Clears on a final check: one right answer for each of the ${toClear.finals.of} rooms.`
-			: `Final check: ${toClear.finals.right} of ${toClear.finals.of} rooms right.`;
+	if (toClear.waitsOnDoors) {
+		if (toClear.answersLeft) return `Needs ${toClear.answersLeft === 1 ? '1 more right answer' : `up to ${toClear.answersLeft} more right answers`} on your own, and the rooms before it cleared.`;
+		return toClear.steps.every((each) => each.done) ? 'Clears once the rooms before it are cleared.' : 'Needs the rooms before it cleared too.';
 	}
-	if (toClear.waitsOnDoors) return 'Clears once the rooms before it are cleared.';
 	if (toClear.answersLeft === 1) return '1 more right answer on your own clears it.';
 	if (toClear.answersLeft) return `Up to ${toClear.answersLeft} more right answers on your own clear it.`;
 	return 'Answers with help do not count.';
@@ -353,7 +352,7 @@ export function practiceOpener(view: MapView, room: { title?: string; canDo?: st
 	return practiceOpenerFor(mapTitle(view), room);
 }
 
-/** practiceOpener from the map's name alone, for Home's desk, which has the map list and not the map. */
+/** practiceOpener from the map's name alone, for Home, which has the map list and not the map. */
 export function practiceOpenerFor(name: string, room: { title?: string; canDo?: string }): string {
 	return `I want to practice "${room.title}" from my map for ${name}. By the end I want to ${lowerFirst(room.canDo ?? '')}.`;
 }
@@ -460,16 +459,6 @@ export function checkQuestion(canDo: string): string {
 	return `Can you ${canDo.replace(/^\p{Lu}(?!\p{Lu})/u, (first) => first.toLowerCase()).replace(/[.\s]+$/u, '')}?`;
 }
 
-/** How long a room has waited for its check, in the learner's own calendar days: "Ready since Tuesday". */
-export function readySince(at: string, now: number): string {
-	const then = new Date(at);
-	const days = calendarDay(new Date(now)) - calendarDay(then);
-	if (days <= 0) return 'Ready today';
-	if (days === 1) return 'Ready since yesterday';
-	if (days < 7) return `Ready since ${then.toLocaleDateString('en-US', { weekday: 'long' })}`;
-	return `Ready since ${then.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
-}
-
 /** When a map with nothing to do opens its next check, in the learner's own calendar days. */
 export function nextCheckWords(at: string, now: number): string {
 	const then = new Date(at);
@@ -532,7 +521,7 @@ export function myMapsParts<Entry extends { id: string }>(maps: readonly MapList
  * help still makes a check within one sitting (`spacedClearMs`) count as with help, so a close check says so (practice rules, 2026-12-18). */
 export const practiceSoon = (at: string, now: number) => Date.parse(at) - now < spacedClearMs;
 export const practiceWarning = 'Practicing now can make that check count as with help.';
-/** What a check says before it is answered, on Home's card and on the check itself. The help was given `spacedClearMs` before
+/** What a check says before it is answered, on Home, on Your maps and on the check itself. The help was given `spacedClearMs` before
  * `helpedUntil`. A part of a minute counts as the next one, so the time is never too early. */
 export function checkHint(helpedUntil: string | undefined, now: number): string {
 	const until = Math.ceil(Date.parse(helpedUntil ?? '') / 60_000) * 60_000;

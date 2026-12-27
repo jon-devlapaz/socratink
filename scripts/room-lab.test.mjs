@@ -208,7 +208,7 @@ test('the server keeps the try: a miss shuts the door for the day, the next day 
 	assert.equal(missed.door, undefined);
 	assert.equal(missed.questions, undefined, 'the next set stays on the server');
 	assert.deepEqual(missed.tries.map((entry) => [entry.day, entry.passed]), [['2026-12-16', false]]);
-	assert.deepEqual(missed.tries[0].gaps, doorSet(room, 0)[1].keyIdeas.map(() => ({ prompt: doorSet(room, 0)[1].prompt })));
+	assert.deepEqual(missed.tries[0].gaps, doorSet(room, 0)[1].keyIdeas.map(() => ({ prompt: doorSet(room, 0)[1].prompt, answer: '' })), 'the learner\'s own words, and nothing of the mark');
 	noIdeas(missed);
 	// The same day: the door stays shut whatever the page sends.
 	assert.equal((await post.json({ action: 'step' })).door, undefined);

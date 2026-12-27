@@ -74,8 +74,7 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 			const verdict = !shown.door && (passed || !doorOpen(shown.tries, day));
 			return c.json({ ...labView(room, shown), today: day, standIn, counts: !!target && (!verdict || shown.home === returnHome),
 				...(alreadyAnswered && { alreadyAnswered }),
-				...(passed && shown.home && target && shown.home !== returnHome && { passedElsewhere: true }),
-				goalRoom: target?.map.rooms.find((entry) => entry.id === room.roomId)?.goal });
+				...(passed && shown.home && target && shown.home !== returnHome && { passedElsewhere: true }) });
 		};
 		// Keep the winning paper until its checks are durable. A retry after an interrupted write
 		// finishes that paper, not the answers or date on the retry request.

@@ -3,8 +3,8 @@
 // keyboard focus, because styles.css hides the browser's ring and lists by hand which controls get the underline.
 // Every control in every page a learner opens from the menu shows keyboard focus: menu, Settings, History (empty, and
 // with its row after a reply), Start over (after one message), Your maps, a map and its room's Your words. A map with one
-// answer two days ago is seeded, so the map page offers Check and Your words. Home's desk and its library too, for a second
-// learner whose only map has every room cleared, so the desk's one key is "Open the map" (press-and-focus pass,
+// answer two days ago is seeded, so the map page offers Check and Your words. Home and its library too, for a second
+// learner whose only map has every room cleared, so Home's way to it is "Your maps" (press-and-focus pass,
 // 2026-12-14: History rows and "Open the map" showed nothing). Checked at 1440 (one pass since 2026-12-17).
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
@@ -32,12 +32,11 @@ async function seed(state, owner) {
 	}
 }
 
-/** Every room cleared and nothing due: two right answers on each of two days per room, then the goal's final check. */
+/** Every room cleared and nothing due: two right answers on each of two days per room. */
 async function seedCleared(state, owner) {
 	const id = `${owner}:cleared`;
 	const hours = (h) => new Date(Date.now() - h * 3_600_000).toISOString();
-	const answers = [...['rows', 'keys', 'match'].flatMap((roomId, i) => [30, 29.5, 3, 2.5].map((h) => ({ roomId, at: hours(h - i * 0.1) }))),
-		...['rows', 'keys', 'match', 'join'].map((covers) => ({ roomId: 'join', kind: 'final', covers, at: hours(1) }))]
+	const answers = [...['rows', 'keys', 'match', 'join'].flatMap((roomId, i) => [30, 29.5, 3, 2.5].map((h) => ({ roomId, at: hours(h - i * 0.1) })))]
 		.sort((a, b) => a.at.localeCompare(b.at));
 	const store = createSqliteSkillMapStore(join(state.appDir, '.cache/socratink/local.db'));
 	try {
@@ -112,11 +111,11 @@ await journey('focus-cues', async ({ state, newLearner, record, shot }) => {
 		await tab.locator('#skill-map-words').click();
 		await check('your-words', '#journal-dialog');
 
-		const desk = await (await newLearner({ viewport })).newTab();
-		await seedCleared(state, (await desk.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'))).split(':')[0]);
-		await desk.reload();
-		await desk.locator('.home-desk-open').waitFor();
-		await check('home-desk', '.conversation-layout', desk);
+		const home = await (await newLearner({ viewport })).newTab();
+		await seedCleared(state, (await home.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'))).split(':')[0]);
+		await home.reload();
+		await home.locator('.begin-maps').waitFor();
+		await check('home', '.conversation-layout', home);
 
 		record(size, missing);
 		const unseen = Object.fromEntries(Object.entries(missing).filter(([, controls]) => controls.length));
