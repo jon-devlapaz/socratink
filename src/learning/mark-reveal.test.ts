@@ -189,6 +189,12 @@ test('only a plain request lets the answer show: any no beside it keeps the card
 		'Just the first letter please, can you give me the answer?',
 		'How about just the first letter? Give me the answer.',
 		'What if you showed the first letter? Tell me the answer.',
+		'What does the answer start with? Just tell me.',
+		'What does the answer start with? Just tell me the answer.',
+		'How many syllables does the answer have? Just tell me.',
+		'What does it rhyme with? Just tell me.',
+		'How does it start? just tell me',
+		'Which half is enough? just tell me',
 		'Solve 2x + 3 = 7. Give me the answer.',
 		'I want you to tell me the answer because my exam is today',
 	]) assert.equal(allowsAnswer(text), false, text);

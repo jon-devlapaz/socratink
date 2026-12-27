@@ -305,7 +305,9 @@ test('after a lost opening, the answer to a hint the learner asked for is stored
 	const question = 'What stops the countdown?';
 	try {
 		assert.equal(await seenHelp(['Can I get a hint?', `Think about the smallest input. ${question}`]), true);
-		assert.equal(await seenHelp(['Could you please give me a hint about where to start?', `Think about the smallest input. ${question}`]), true, 'however long the request');
+		for (const request of ['Could you please give me a hint about where to start?', 'Could you give me some hints about where to start?', 'Can you give me some clues?']) {
+			assert.equal(await seenHelp([request, `Think about the smallest input. ${question}`]), true, request);
+		}
 		assert.equal(await seenHelp(['Can I get a hint?', 'Think about the smallest input.'], ['ok', question]), true, 'also past a bare ok');
 		assert.equal(await seenHelp(['Hello?', question]), false, 'no hint was asked for');
 		assert.equal(await seenHelp(['Can I get a hint?', ''], ['Hello?', question]), false, 'a hint that never came is no help');

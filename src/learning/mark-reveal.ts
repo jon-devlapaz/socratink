@@ -58,7 +58,7 @@ export function markRevealRetryReason(input: {
 const answerRequest = /\b(?:(?:just )?(?:tell|give|show) me the (?:full )?answer\b|just tell me(?: it)?(?=[\s.!]*$))/im;
 
 const noIdea = /\b(?:i (?:don['’]?t|do not) know|idk|no idea|not a clue|(?:i['’]?ve|i have) never (?:studied|learned|learnt|heard of|seen))\b/i;
-const hintRequest = /\b(?:hint|clue)\b/i;
+const hintRequest = /\b(?:hints?|clues?)\b/i;
 
 /** True when a short message of the learner's own says they have nothing to attempt
  * ("I don't know, I have never studied this"). Teaching then is what they need, so it
@@ -108,16 +108,17 @@ const givesReason = /^(?:because|since)\s+/i;
 const notKnown = /^(?:(?:the (?:full )?answer|this|that|it|any(?:thing| of (?:this|it))|(?:how|where|what) to (?:do|start|begin|answer|solve)(?: (?:this|that|it))?)(?: at all)?)?$/i;
 
 /** One plain question about the subject, opening the message: "Why is the sky blue? Just tell me the answer" asks for that answer
- * (#133). A question that speaks of the learner, the tutor, or less than the answer is not one. */
-const openingTask = /^\s*(?:why|what|how|when|where|who|which)\b(?! (?:about|if|not)\b)(?:(?!\b(?:i|me|my|you|your|u|we|us|just|only|hints?|clues?|first|part|letters?|then|instead|without|not)\b)[^.,:;!?()\n—])*\?/i;
+ * (#133). A question that speaks of the learner, the tutor, or the answer itself ("What does the answer start with?") is not one. */
+const openingTask = /^\s*(?:why|what|how|when|where|who|which)\b(?! (?:about|if|not)\b)(?:(?!\b(?:i|me|my|you|your|u|we|us|answers?|just|only|hints?|clues?|first|part|letters?|then|instead|without|not)\b)[^.,:;!?()\n—])*\?/i;
 
 /** What the learner's words say about being shown the answer. `yes`: the whole message is a clear request, made only of words
  * listed above. Any other word, before or after the request, may narrow it ("just the first letter"), delay it or take it back, and
- * no list holds every way to say that (Astra's reads of PRs 705 and 718). Only a plain question may open the message.
+ * no list holds every way to say that (Astra's reads of PRs 705 and 718). Only a plain question may open the message, and only when the
+ * request then names the answer: "What does it rhyme with? Just tell me" asks for the rhyme (Astra's second read of PR 718).
  * `unsure`: a request with anything else beside it, any no, or a wish for only a hint. `unsaid`: neither. */
 function saidAboutAnswer(learnerText: string): 'yes' | 'unsure' | 'unsaid' {
 	const said = ownWords(learnerText).replace(/[’‘]/gu, "'");
-	const clauses = (answerRequest.test(said) ? said.replace(openingTask, '') : said).split(/[.,:;!?()\n]|\s[-–—]\s|—/u)
+	const clauses = (/\banswer$/i.test(answerRequest.exec(said)?.[0] ?? '') ? said.replace(openingTask, '') : said).split(/[.,:;!?()\n]|\s[-–—]\s|—/u)
 		.map((clause) => clause.trim().replace(/\s+/gu, ' ').replace(/ please$/iu, '')).filter(Boolean)
 		.map((clause) => {
 			const rest = clause.replace(notKnowing, '');
