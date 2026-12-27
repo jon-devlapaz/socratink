@@ -1,0 +1,14 @@
+diff --git a/src/ui/dictation.css b/src/ui/dictation.css
+index 9ff1f46f..b743b9df 100644
+--- a/src/ui/dictation.css
++++ b/src/ui/dictation.css
+@@ -134,6 +134,9 @@
+ /* On a phone it takes two or three lines beside the keys. Three fit in the foot the field keeps clear (styles.css). */
+ .dictation-error {
+ 	display: block;
++	overflow: hidden;
++	text-overflow: ellipsis;
++	white-space: nowrap;
+ 	color: var(--error);
+ 	font-size: var(--text-xs);
+ 	line-height: var(--leading-snug);

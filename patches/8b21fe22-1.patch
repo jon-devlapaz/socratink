@@ -1,0 +1,13 @@
+diff --git a/src/ui/chat-surface.tsx b/src/ui/chat-surface.tsx
+index 33b3a5fa..fbc0fbd5 100644
+--- a/src/ui/chat-surface.tsx
++++ b/src/ui/chat-surface.tsx
+@@ -218,7 +218,7 @@ export function mountChatSurface(options: Readonly<{
+ 
+ 	function renderTranscript() {
+ 		const pending = requestState.kind === 'waiting' || requestState.kind === 'canceling';
+-		const view = requestState.kind === 'waiting' ? liveReply.view() : { markdown: '' };
++		const view = { markdown: '' };
+ 		if (view.markdown) liveTextShown = true;
+ 		const active = <>
+ 			{visibleTurns}

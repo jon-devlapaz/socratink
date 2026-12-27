@@ -1,0 +1,13 @@
+diff --git a/src/ui/login-page.tsx b/src/ui/login-page.tsx
+index a6832ad0..59e70589 100644
+--- a/src/ui/login-page.tsx
++++ b/src/ui/login-page.tsx
+@@ -45,7 +45,7 @@ export function LoginPage() {
+ 			// Private modes can refuse storage; sign-in still works without the Last used label.
+ 		}
+ 		setOpening(provider);
+-		location.assign(`/api/auth/${provider}/login`);
++		location.assign('/');
+ 	};
+ 	const providerKey = (provider: Provider) => ({
+ 		'aria-describedby': lastUsed === provider ? 'login-last-used' : undefined,

@@ -1,0 +1,19 @@
+diff --git a/src/ui/chat-page.tsx b/src/ui/chat-page.tsx
+index f78c6f35..3c56b941 100644
+--- a/src/ui/chat-page.tsx
++++ b/src/ui/chat-page.tsx
+@@ -344,11 +344,12 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
+ 					Skip to main content
+ 				</a>
+ 			</Button>
+-			<div
++			<button
++				{...menuButton}
+ 				{...(session ? peekGesture : {})}
+ 				className="peek-handle"
+ 				id="peek-handle"
+-				aria-hidden="true"
++				aria-label="Open menu"
+ 			/>
+ 			<div className="app-canvas">
+ 				<header className="app-header">

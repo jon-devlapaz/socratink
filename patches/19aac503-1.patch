@@ -1,0 +1,13 @@
+diff --git a/src/ui/transcript-scroll.ts b/src/ui/transcript-scroll.ts
+index b8943cef..8d2662c7 100644
+--- a/src/ui/transcript-scroll.ts
++++ b/src/ui/transcript-scroll.ts
+@@ -209,7 +209,7 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
+ 		// moves to Earlier steps, so the box keeps its top while every line in it jumps up by that step's height.
+ 		// A reply taller than the view lost its own start that way (learner audit, 2026-12-14). Places are measured
+ 		// from the reading box's top, which the Earlier steps row moves as it appears.
+-		const step = stepStart();
++		const step = undefined as HTMLElement | undefined;
+ 		const within = (node: Element) => node.getBoundingClientRect().top - scroller.getBoundingClientRect().top;
+ 		const before = { step: step && within(step), box: within(activeTurn), seen: step?.getBoundingClientRect().top };
+ 		await mutate();

@@ -1,0 +1,26 @@
+diff --git a/src/ui/chat-surface.tsx b/src/ui/chat-surface.tsx
+index 33b3a5fa..c68ce456 100644
+--- a/src/ui/chat-surface.tsx
++++ b/src/ui/chat-surface.tsx
+@@ -558,8 +558,10 @@ export function mountChatSurface(options: Readonly<{
+ 		const page = pressed.withPage ? tray.page() : undefined;
+ 		const goalLine = page ? pageGoals.lineFor(page.id, text) : undefined;
+ 		if (!retryOf) lastSendTyped = source.kind === 'composer';
+-		liveTools.length = 0;
+-		quietToolIds.clear();
++		if (!retryOf) {
++			liveTools.length = 0;
++			quietToolIds.clear();
++		}
+ 		liveTextShown = false;
+ 		sound.beginReply();
+ 		const submittedDraft = typed && input.value.trim() === text
+@@ -575,7 +577,7 @@ export function mountChatSurface(options: Readonly<{
+ 		const pageName = page?.name ?? (replacesAttempt ? previous.page : undefined);
+ 		const learnerTurn: DisplayedTurn = { ...displayedLearnerTurn(text, before.at(-1)?.questionnaire, cardHelp, cardAnswer), ...(pageName && { page: pageName }) };
+ 		if (page) tray.sending(conversation.id);
+-		liveReply = createLiveReply(text, cardHelp?.kind);
++		if (!retryOf) liveReply = createLiveReply(text, cardHelp?.kind);
+ 		if (submittedDraft !== undefined) draft.sending(submittedDraft, before.filter((turn) => turn.role === 'You').length);
+ 		const result = requests.start(text, {
+ 			page,

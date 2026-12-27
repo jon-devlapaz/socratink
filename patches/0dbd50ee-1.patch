@@ -1,0 +1,12 @@
+diff --git a/src/ui/client/chat-draft.ts b/src/ui/client/chat-draft.ts
+index 1d32c268..3566439c 100644
+--- a/src/ui/client/chat-draft.ts
++++ b/src/ui/client/chat-draft.ts
+@@ -243,7 +243,6 @@ export function mountChatDraft(input: HTMLTextAreaElement, conversationId: strin
+ 	}
+ 	// A page that restores nothing has no use for an old mark; a restore keeps it until the conversation is read.
+ 	if (draft.restored === undefined) sending(undefined);
+-	if (draft.restored !== undefined) input.value = draft.restored;
+ 	input.addEventListener('input', () => draft.save(input.value));
+ 	return {
+ 		clear: () => { draft.save(''); sending(undefined); },

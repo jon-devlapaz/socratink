@@ -1,0 +1,13 @@
+diff --git a/src/ui/menu.css b/src/ui/menu.css
+index 46262e71..9a426718 100644
+--- a/src/ui/menu.css
++++ b/src/ui/menu.css
+@@ -404,8 +404,6 @@ html:has(.menu-panel[data-state='open']) .app-canvas {
+ #start-over-dialog {
+ 	width: min(30rem, calc(100% - 1rem));
+ 	max-width: calc(100% - 1rem);
+-	max-height: calc(100dvh - 2rem);
+-	overflow-y: auto;
+ 	padding: clamp(var(--space-2), 4vw, var(--space-6));
+ 	border: var(--line-hair) solid var(--edge);
+ 	border-radius: var(--radius-card);

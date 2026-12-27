@@ -1,0 +1,20 @@
+diff --git a/.claude/skills/verify-socratink/learner.mjs b/.claude/skills/verify-socratink/learner.mjs
+index 76f89949..0c97c93c 100644
+--- a/.claude/skills/verify-socratink/learner.mjs
++++ b/.claude/skills/verify-socratink/learner.mjs
+@@ -137,12 +137,9 @@ export async function holdStream(page, model, sendMessage) {
+ 
+ /** Wait for a settled tutor reply. Pass the submitted learner text to match its reply. */
+ export async function waitForReply(page, { after, timeout = 60_000 } = {}) {
+-	const settled = await page.waitForFunction((submitted) => {
+-		const turns = [...document.querySelectorAll('#active-turn .turn')];
+-		const reply = turns.at(-1);
+-		const learner = turns.at(-2);
+-		if (!reply?.matches('.assistant') || turns.some(turn => turn.matches('.pending'))) return;
+-		if (submitted && !(learner?.matches('.you') && learner.innerText.includes(submitted))) return;
++	const settled = await page.waitForFunction(() => {
++		const reply = [...document.querySelectorAll('#active-turn .assistant')].at(-1);
++		if (!reply || document.querySelector('#active-turn .turn.pending')) return;
+ 		return reply.innerText;
+ 	}, after, { timeout });
+ 	try {

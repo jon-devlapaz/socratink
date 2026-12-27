@@ -1,0 +1,18 @@
+diff --git a/src/ui/conversation-layout.tsx b/src/ui/conversation-layout.tsx
+index 55c54a61..d16bc7f3 100644
+--- a/src/ui/conversation-layout.tsx
++++ b/src/ui/conversation-layout.tsx
+@@ -92,13 +92,6 @@ export function ConversationLayout({ history, active, questionActive, room, disc
+ 					<form
+ 						id="chat"
+ 						inert={questionActive}
+-						onPointerDown={(event) => {
+-							const input = message.current;
+-							if (!input || input.disabled || questionActive || event.button !== 0) return;
+-							if (!(event.target instanceof Element) || event.target.closest('button, textarea, label')) return;
+-							event.preventDefault();
+-							input.focus();
+-						}}
+ 					>
+ 						<Label className="sr-only" htmlFor="message">
+ 							Message Socratink

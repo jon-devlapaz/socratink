@@ -1,0 +1,12 @@
+diff --git a/src/ui/client/page-goals.ts b/src/ui/client/page-goals.ts
+index e98f1067..bdfd6c93 100644
+--- a/src/ui/client/page-goals.ts
++++ b/src/ui/client/page-goals.ts
+@@ -65,7 +65,6 @@ export const pageGoals = {
+ 	watch(userId: string) {
+ 		const back = tray.read().thing;
+ 		const restored = back?.id;
+-		if (back?.kind === 'words' && back.goals) change({ pageId: back.id, state: 'read', goals: back.goals, at: 0 });
+ 		const look = () => {
+ 			const { thing, covered, asking } = tray.read();
+ 			if (!thing) { if (state) { reading?.abort(); change(undefined); } }

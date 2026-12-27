@@ -1,0 +1,13 @@
+diff --git a/src/ui/turn-view.tsx b/src/ui/turn-view.tsx
+index df980887..fba7cd5a 100644
+--- a/src/ui/turn-view.tsx
++++ b/src/ui/turn-view.tsx
+@@ -218,7 +218,7 @@ export function PendingTurn({ cancelDisabled, onCancel, tools, view }: PendingTu
+ 	</Button>;
+ 	const sendSlot = typeof document === 'undefined' ? null : document.querySelector('#chat .composer-send');
+ 	return <div className="turn pending" role="status" aria-live="polite" aria-label="Waiting for Socratink" data-page-room={pageRoom ? true : undefined}>
+-		{!view.markdown && <p className="thinking-label"><span className="thinking-dots" aria-hidden="true">•••</span>Thinking</p>}
++		<p className="thinking-label"><span className="thinking-dots" aria-hidden="true">•••</span>Thinking</p>
+ 		{sendSlot ? createPortal(stop, sendSlot) : stop}
+ 		<p className="pending-latency" hidden={!delayed || !waitingForText}>Taking longer than usual.</p>
+ 		<Markdown text={view.markdown} reveal={view.reveal} streaming />

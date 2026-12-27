@@ -1,0 +1,14 @@
+diff --git a/src/ui/menu.css b/src/ui/menu.css
+index 46262e71..c51b753e 100644
+--- a/src/ui/menu.css
++++ b/src/ui/menu.css
+@@ -72,9 +72,7 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
+ .app-header-row {
+ 	display: flex;
+ 	align-items: center;
+-	max-width: var(--page);
+ 	height: var(--header-row-height);
+-	margin-inline: auto;
+ 	/* Landscape on a notched phone: keep the brand and Settings out from under the notch. */
+ 	padding-inline: max(var(--gutter), env(safe-area-inset-left)) max(var(--gutter), env(safe-area-inset-right));
+ }

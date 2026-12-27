@@ -1,0 +1,13 @@
+diff --git a/src/ui/conversation-layout.tsx b/src/ui/conversation-layout.tsx
+index 55c54a61..f82f77a2 100644
+--- a/src/ui/conversation-layout.tsx
++++ b/src/ui/conversation-layout.tsx
+@@ -18,7 +18,7 @@ export function ConversationLayout({ history, active, questionActive, room, disc
+ 
+ 	function startDraft(starter: string) {
+ 		const input = message.current;
+-		if (!input || input.disabled) return;
++		if (!input || input.disabled || input.value !== '') return;
+ 		input.setRangeText(withStarter(input.value, starter), 0, input.value.length, 'end');
+ 		input.dispatchEvent(new Event('input', { bubbles: true }));
+ 		input.focus();

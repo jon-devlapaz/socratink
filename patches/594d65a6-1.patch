@@ -1,0 +1,17 @@
+diff --git a/src/ui/intro.css b/src/ui/intro.css
+index 30b3ea13..0f5c00a4 100644
+--- a/src/ui/intro.css
++++ b/src/ui/intro.css
+@@ -64,12 +64,6 @@
+ 	}
+ }
+ 
+-/* Text starts on the composer's text edge; boxes keep the column edge. */
+-.intro h1,
+-.intro p {
+-	padding-inline-start: var(--conversation-text-inset);
+-}
+-
+ .intro p {
+ 	max-width: 46ch;
+ 	box-sizing: content-box;

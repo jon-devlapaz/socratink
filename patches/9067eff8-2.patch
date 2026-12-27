@@ -1,0 +1,14 @@
+diff --git a/src/ui/menu.css b/src/ui/menu.css
+index 46262e71..bc9d9604 100644
+--- a/src/ui/menu.css
++++ b/src/ui/menu.css
+@@ -232,8 +232,7 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
+ 	justify-content: center;
+ 	align-items: flex-start;
+ 	gap: var(--space-5) var(--space-5);
+-	width: fit-content;
+-	max-width: calc(100% - 2rem);
++	width: min(28rem, calc(100% - 2rem));
+ 	margin: var(--space-6) auto var(--space-2);
+ 	padding: var(--space-2) 0 0.2rem;
+ }

@@ -1,0 +1,14 @@
+diff --git a/src/ui/transcript.css b/src/ui/transcript.css
+index 7862521d..4b828b41 100644
+--- a/src/ui/transcript.css
++++ b/src/ui/transcript.css
+@@ -110,8 +110,7 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
+  * (#158). The scroller is as tall as what it holds and scrolls once that fills the column, so a long conversation
+  * scrolls as before. Earlier steps once stayed at the top, alone over up to 300px of blank paper (final dogfood,
+  * 2026-12-15, item 11). */
+-.active-node > .trail-toggle:not([hidden]),
+-.active-node > .trail-toggle[hidden] + .active-scroll {
++.active-node > .trail-toggle + .active-scroll {
+ 	margin-top: auto;
+ }
+ 

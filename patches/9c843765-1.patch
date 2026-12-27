@@ -1,0 +1,12 @@
+diff --git a/src/ui/chat-page.tsx b/src/ui/chat-page.tsx
+index f78c6f35..0f1ac7a8 100644
+--- a/src/ui/chat-page.tsx
++++ b/src/ui/chat-page.tsx
+@@ -304,6 +304,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
+ 	 * lost (Jon 2026-12-13). On a blank Home there is nothing to leave. */
+ 	const leaveConversation = (from: 'home' | 'new-topic') => {
+ 		if (!session) return;
++		if (from === 'new-topic') { session.startOver(); return; }
+ 		setLeaveFrom(from);
+ 		const description = session.startOverDescription(from === 'home');
+ 		setLeavePlain(from === 'home' && !session.leaveDeletesWork());

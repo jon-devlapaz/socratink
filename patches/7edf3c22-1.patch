@@ -1,0 +1,43 @@
+diff --git a/src/ui/chat-surface.tsx b/src/ui/chat-surface.tsx
+index 33b3a5fa..61e34e55 100644
+--- a/src/ui/chat-surface.tsx
++++ b/src/ui/chat-surface.tsx
+@@ -11,7 +11,6 @@ import {
+ 	chatRequestControls,
+ 	guestTurnsNotice,
+ 	guestRetryRefused,
+-	guestTurnsSpent,
+ 	isGuestCardOnlyError,
+ 	isGuestTurnLimitError,
+ 	type ChatRequestState,
+@@ -209,7 +208,7 @@ export function mountChatSurface(options: Readonly<{
+ 	}
+ 
+ 	function composerClosed(): boolean {
+-		return chatRequestControls(requests.state).composerLocked || guestTurnsSpent(requests.guestTurnsUsed, requests.state);
++		return chatRequestControls(requests.state).composerLocked;
+ 	}
+ 
+ 	function cardLocked(state: ChatRequestState): boolean {
+@@ -332,7 +331,7 @@ export function mountChatSurface(options: Readonly<{
+ 				await new Promise<void>((resolve) => window.setTimeout(resolve, 150));
+ 				activeTurn.classList.remove('is-exiting');
+ 			}
+-			const spent = guestTurnsSpent(requests.guestTurnsUsed, requestState) && !current.at(-1)?.questionnaire;
++			const spent = false;
+ 			const state = requestState;
+ 			const gate = spent && (state.kind !== 'terminal' || guestRetryRefused(requests.guestTurnsUsed, state))
+ 				? await guestGate(state.kind === 'terminal' && state.outcome === 'failed' ? 'reply-failed' : 'typed') : null;
+@@ -435,11 +434,9 @@ export function mountChatSurface(options: Readonly<{
+ 
+ 	function applyRequestControls(state: ChatRequestState) {
+ 		applyRequestControlState(state, elements);
+-		const spent = guestTurnsSpent(requests.guestTurnsUsed, state);
+-		if (spent) elements.input.disabled = elements.button.disabled = true;
+ 		syncSendButton();
+ 		options.onStartOverDisabledChange(chatRequestControls(state).startOverDisabled);
+-		dictation.setEnabled(!chatRequestControls(state).composerLocked && !spent);
++		dictation.setEnabled(!chatRequestControls(state).composerLocked);
+ 	}
+ 
+ 	const sound = mountSoundCues();

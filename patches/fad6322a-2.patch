@@ -1,0 +1,27 @@
+diff --git a/src/ui/intro.css b/src/ui/intro.css
+index 30b3ea13..c0339afe 100644
+--- a/src/ui/intro.css
++++ b/src/ui/intro.css
+@@ -18,21 +18,12 @@
+ 
+ /* Home sits in the upper part of a tall screen, not on its floor (#240):
+  * one share of the free space above the heading, two below the starters. */
+-.conversation-empty .conversation-layout::before,
+-.conversation-empty .conversation-layout::after {
+-	content: '';
+-	flex: 1 1 0;
+-}
+-
+-.conversation-empty .conversation-layout::after {
+-	flex-grow: 2;
+-}
+-
+ /* Two groups, the words and the writing field with its starters: 0.75rem
+  * inside a group, 1.75rem between them. */
+ .conversation-empty .stage {
+ 	flex: none;
+ 	height: auto;
++	margin-top: auto;
+ 	padding-block: 0 var(--space-6);
+ 	/* Home's bottom space is set per screen, never by a growing composer, so it snaps: eased, it slid the library
+ 	 * 18px up after it showed (slow-4G audit, 2026-12-14). */

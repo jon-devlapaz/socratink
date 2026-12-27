@@ -1,0 +1,13 @@
+diff --git a/src/ui/tray.tsx b/src/ui/tray.tsx
+index 6464605f..93c110ed 100644
+--- a/src/ui/tray.tsx
++++ b/src/ui/tray.tsx
+@@ -226,7 +226,7 @@ export function Tray() {
+ 					<div className="tray-head" {...usePullDown(dialog, close, short)}>
+ 						{(!holds || short) && <span className="tray-head-lip" aria-hidden="true">Add pages</span>}
+ 						<h2 id="tray-title" ref={title} tabIndex={-1}>Your pages</h2>
+-						<button type="button" className="tray-key" onClick={() => { if (pasting && !covered && draft.trim() && !takenOut.current) addWords(); else close(); }}>Done</button>
++						<button type="button" className="tray-key" onClick={close}>Done</button>
+ 					</div>
+ 					{covered ? (
+ 						<>

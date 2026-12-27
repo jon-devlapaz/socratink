@@ -1,0 +1,13 @@
+diff --git a/src/ui/transcript.css b/src/ui/transcript.css
+index 7862521d..d258fb15 100644
+--- a/src/ui/transcript.css
++++ b/src/ui/transcript.css
+@@ -496,7 +496,7 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
+ }
+ 
+ /* Beats `.turn > p`, so the status line stays smaller than the conversation. */
+-.turn.pending > .thinking-label {
++.thinking-label {
+ 	margin: 0;
+ 	color: var(--quiet);
+ 	font-size: calc(var(--text-sm) * var(--type-scale));

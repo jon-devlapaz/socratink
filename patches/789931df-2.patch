@@ -1,0 +1,22 @@
+diff --git a/src/ui/questionnaire.tsx b/src/ui/questionnaire.tsx
+index 79083a11..314ac5fe 100644
+--- a/src/ui/questionnaire.tsx
++++ b/src/ui/questionnaire.tsx
+@@ -18,7 +18,7 @@ type QuestionnaireProps = {
+ 	onSubmit: (answers: QuestionnaireAnswer[]) => void;
+ };
+ 
+-export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: QuestionnaireProps) {
++export function Questionnaire({ definition, draft, onSubmit }: QuestionnaireProps) {
+ 	const id = useId();
+ 	const section = useRef<HTMLFieldSetElement>(null);
+ 	const error = useRef<HTMLParagraphElement>(null);
+@@ -139,8 +139,6 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: Qu
+ 					setSkipped(true);
+ 					section.current?.focus({ preventScroll: true });
+ 				}}>Skip</Button>}
+-				<Button className="questionnaire-button questionnaire-button-ghost" variant="ghost" type="button" data-help="" disabled={!canAskForHelp} onClick={() => onSubmit([{ name: item.name, values: [], help: 'hint' }])}>Hint</Button>
+-				<Button className="questionnaire-button questionnaire-button-ghost" variant="ghost" type="button" disabled={!canAskForHelp} onClick={() => onSubmit([{ name: item.name, values: [], help: 'unknown' }])}>I don't know</Button>
+ 				<Button className="questionnaire-button questionnaire-button-primary" type="submit">{definition.submitLabel}</Button>
+ 			</div>}
+ 		</form>

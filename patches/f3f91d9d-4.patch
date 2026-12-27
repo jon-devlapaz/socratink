@@ -1,0 +1,13 @@
+diff --git a/src/ui/conversation-layout.tsx b/src/ui/conversation-layout.tsx
+index 55c54a61..c96dcb44 100644
+--- a/src/ui/conversation-layout.tsx
++++ b/src/ui/conversation-layout.tsx
+@@ -33,7 +33,7 @@ export function ConversationLayout({ history, active, questionActive, room, disc
+ 					className="active-node gap-0 rounded-none border-0 bg-transparent py-0 shadow-none"
+ 					aria-label="Current step"
+ 				>
+-					<h1 id="conversation-title" className="sr-only" tabIndex={-1}>{room ? `Room: ${room}` : 'Your conversation'}</h1>
++					<p id="conversation-title" className="sr-only" tabIndex={-1}>{room ? `Room: ${room}` : 'Your conversation'}</p>
+ 					<Button
+ 						size="sm"
+ 						variant="ghost"

@@ -1,0 +1,18 @@
+diff --git a/src/ui/login.css b/src/ui/login.css
+index 5340ec54..aaea1711 100644
+--- a/src/ui/login.css
++++ b/src/ui/login.css
+@@ -159,11 +159,12 @@ body.login-page {
+ /* One provider per row at every width: side by side, each label wrapped onto two lines (Impeccable critique fix 9). */
+ .login-oauth {
+ 	display: flex;
+-	flex-direction: column;
++	flex-wrap: wrap;
+ 	gap: var(--space-3);
+ }
+ 
+ .login-oauth-slot {
++	flex: 1 1 10rem;
+ 	position: relative;
+ }
+ 

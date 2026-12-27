@@ -1,0 +1,26 @@
+diff --git a/src/ui/home-desk.tsx b/src/ui/home-desk.tsx
+index a0260ef4..d15d5aad 100644
+--- a/src/ui/home-desk.tsx
++++ b/src/ui/home-desk.tsx
+@@ -67,7 +67,7 @@ export function HomeDesk({ maps, open, onOpenGoal, registered, now, onCheck, onC
+ 		setRowsPressed((before) => before + 1);
+ 		setFailed(false);
+ 		const wanted = stillWanted();
+-		if (!await onCheck(room, wanted).catch(() => false) && wanted()) { setOpening(undefined); setFailed(true); }
++		if (!await onCheck(room, wanted).catch(() => false)) { setOpening(undefined); setFailed(true); }
+ 	};
+ 	const openGoalRow = (id: string) => {
+ 		// A check still opening is called off, so it cannot take the learner out of the chat they chose.
+diff --git a/src/ui/journal.tsx b/src/ui/journal.tsx
+index e2a267ea..4978c472 100644
+--- a/src/ui/journal.tsx
++++ b/src/ui/journal.tsx
+@@ -85,7 +85,7 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
+ 				onTry={onPractice && (() => {
+ 					const wanted = stillWanted();
+ 					setPractice({ room: room.id });
+-					void onPractice(room.id, wanted).then((started) => { if (!started && wanted()) setPractice({ room: room.id, failed: true }); });
++					void onPractice(room.id, wanted).then((started) => { if (!started) setPractice({ room: room.id, failed: true }); });
+ 				})} />)}
+ 			{loose && (
+ 				<section className="journal-room" aria-label="What you wrote">

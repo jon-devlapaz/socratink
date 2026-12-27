@@ -1,0 +1,13 @@
+diff --git a/src/ui/questionnaire.tsx b/src/ui/questionnaire.tsx
+index 79083a11..0968ef85 100644
+--- a/src/ui/questionnaire.tsx
++++ b/src/ui/questionnaire.tsx
+@@ -22,7 +22,7 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: Qu
+ 	const id = useId();
+ 	const section = useRef<HTMLFieldSetElement>(null);
+ 	const error = useRef<HTMLParagraphElement>(null);
+-	const [answer, setAnswer] = useState<AnswerFields>(() => draft?.initial ?? { values: [], freeform: '' });
++	const [answer, setAnswer] = useState<AnswerFields>({ values: [], freeform: '' });
+ 	const [invalid, setInvalid] = useState(false);
+ 	const [skipped, setSkipped] = useState(false);
+ 	const item = definition.items[0]!;

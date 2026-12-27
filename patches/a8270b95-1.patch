@@ -1,0 +1,16 @@
+diff --git a/src/ui/chat-surface.tsx b/src/ui/chat-surface.tsx
+index 33b3a5fa..70731bdf 100644
+--- a/src/ui/chat-surface.tsx
++++ b/src/ui/chat-surface.tsx
+@@ -755,9 +755,10 @@ export function mountChatSurface(options: Readonly<{
+ 			await paint('restore');
+ 		} finally {
+ 			applyRequestControls(requestState);
++			focusAfterRequestStatePaint(requestState, elements);
+ 			if (settledElsewhere) void restoreConversation();
+ 		}
+-		if (unsettled) await applyRequestState(await requests.recheck(), false);
++		if (unsettled) await applyRequestState(await requests.recheck());
+ 	}
+ 
+ 	void restoreConversation();

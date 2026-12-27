@@ -1,0 +1,12 @@
+diff --git a/src/ui/skill-map.tsx b/src/ui/skill-map.tsx
+index e42d4e06..84cd039b 100644
+--- a/src/ui/skill-map.tsx
++++ b/src/ui/skill-map.tsx
+@@ -517,6 +517,7 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
+ 		<section className="skill-map-details" aria-live="polite" data-room={room.state} data-here={room.here || undefined}
+ 			data-goal={room.goal || undefined}>
+ 			<h3 tabIndex={-1}>{room.title}</h3>
++			<RoomState room={room} due={due} />
+ 			{/* A page room is named by its goal, so a one-room map says it once unless the name is cut. */}
+ 			{!(loneRoom(map) && room.canDo === room.title) && <p className="skill-map-can">{room.canDo}</p>}
+ 			{toClear && (

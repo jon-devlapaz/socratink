@@ -1,0 +1,13 @@
+diff --git a/src/ui/tray.tsx b/src/ui/tray.tsx
+index 6464605f..f351ad14 100644
+--- a/src/ui/tray.tsx
++++ b/src/ui/tray.tsx
+@@ -272,7 +272,7 @@ export function Tray() {
+ 					)}
+ 					<p className="tray-error" role="alert">{error}</p>
+ 					<p className="tray-note" id="tray-note">
+-						When you add a page, its words go to Socratink’s AI tutor to suggest goals. They join your chat only when you send.
++						A page’s text goes to the tutor’s model to suggest goals. It joins the chat when you send.
+ 						{thing?.kind === 'file' && ' Opening a library topic takes the file out.'}
+ 						{unkept && ' This browser couldn’t keep these words. Opening a library topic takes them out.'}
+ 					</p>

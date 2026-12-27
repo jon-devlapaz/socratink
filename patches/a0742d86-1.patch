@@ -1,0 +1,13 @@
+diff --git a/src/ui/gauntlet-page.ts b/src/ui/gauntlet-page.ts
+index e93850dc..e89c45b1 100644
+--- a/src/ui/gauntlet-page.ts
++++ b/src/ui/gauntlet-page.ts
+@@ -256,7 +256,7 @@ async function start() {
+ 		paintStones();
+ 		const box = $('end');
+ 		// The intro's heading is hidden by now, so the end carries the page's one h1 (axe page-has-heading-one).
+-		const heading = document.createElement('h1');
++		const heading = document.createElement('p');
+ 		heading.className = 'gauntlet-q';
+ 		heading.textContent = isGold(carry) ? 'Gold. All five follow you, on more than one day.'
+ 			: next < 0 ? 'All five follow you. One returns on a later day for gold.' : `Tomorrow’s climb starts with the ${lower(next)}.`;

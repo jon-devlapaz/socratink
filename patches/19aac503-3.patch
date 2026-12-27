@@ -1,0 +1,21 @@
+diff --git a/src/ui/chat-surface.tsx b/src/ui/chat-surface.tsx
+index 33b3a5fa..94517eab 100644
+--- a/src/ui/chat-surface.tsx
++++ b/src/ui/chat-surface.tsx
+@@ -279,7 +279,7 @@ export function mountChatSurface(options: Readonly<{
+ 		}
+ 		return <RequestStateTurn state={state} onAction={guestRetryRefused(requests.guestTurnsUsed, state) ? undefined : async () => {
+ 			if (state.kind === 'recovery') {
+-				await reconnect();
++				await runRequestCommand(requests.recheck());
+ 			} else {
+ 				// Words in the composer replace a refused message the learner typed, never a refused press.
+ 				const text = state.outcome === 'not-admitted' && lastSendTyped ? input.value.trim() || state.text : state.text;
+@@ -637,6 +637,7 @@ export function mountChatSurface(options: Readonly<{
+ 	 * tell" for ever, online or not, and only a reload helped (learner audit, 2026-12-14). It now does what the reload did:
+ 	 * when the conversation answers, the transcript shows if the message arrived. Words that did not arrive go back to the
+ 	 * composer. Nothing is sent again without the learner. */
++	void reconnect;
+ 	async function reconnect() {
+ 		const lost = requests.state.kind === 'recovery' && !requests.state.admission ? requests.state.text : undefined;
+ 		const online = lost !== undefined && await conversation.history().then(() => true, (error) => error instanceof ChatApiError);

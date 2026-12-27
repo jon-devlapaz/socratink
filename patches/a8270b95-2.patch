@@ -1,0 +1,32 @@
+diff --git a/src/ui/chat-page.tsx b/src/ui/chat-page.tsx
+index f78c6f35..4a4c2ca2 100644
+--- a/src/ui/chat-page.tsx
++++ b/src/ui/chat-page.tsx
+@@ -339,11 +339,6 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
+ 
+ 	return (
+ 		<>
+-			<Button asChild variant="link">
+-				<a className="skip-link" href="#main-content">
+-					Skip to main content
+-				</a>
+-			</Button>
+ 			<div
+ 				{...(session ? peekGesture : {})}
+ 				className="peek-handle"
+diff --git a/src/ui/login-page.tsx b/src/ui/login-page.tsx
+index a6832ad0..092064ec 100644
+--- a/src/ui/login-page.tsx
++++ b/src/ui/login-page.tsx
+@@ -55,11 +55,6 @@ export function LoginPage() {
+ 	);
+ 	return (
+ 		<>
+-			<Button asChild variant="link">
+-				<a className="skip-link" href="#main-content">
+-					Skip to main content
+-				</a>
+-			</Button>
+ 
+ 			<main id="main-content" className="login-shell" tabIndex={-1}>
+ 				<Card className="login-card" aria-labelledby="login-title">

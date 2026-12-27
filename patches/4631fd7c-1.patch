@@ -1,0 +1,23 @@
+diff --git a/src/ui/client/chat-draft.ts b/src/ui/client/chat-draft.ts
+index 1d32c268..62b19c23 100644
+--- a/src/ui/client/chat-draft.ts
++++ b/src/ui/client/chat-draft.ts
+@@ -49,16 +49,14 @@ let returnSheet: SignInSheet | undefined;
+ function returnsToDrafts() {
+ 	if (returnedToDrafts !== undefined) return returnedToDrafts;
+ 	const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+-	let signInReturn = false;
+ 	try {
+ 		const left = sessionStorage.getItem(signInReturnKey);
+-		signInReturn = left !== null;
+ 		if (left && signInSheets.includes(left)) returnSheet = left as SignInSheet;
+ 		sessionStorage.removeItem(signInReturnKey);
+ 	} catch {
+ 	}
+-	const sameTab = takeLeftMark();
+-	returnedToDrafts = navigation?.type === 'reload' || signInReturn || sameTab;
++	takeLeftMark();
++	returnedToDrafts = navigation?.type === 'reload';
+ 	globalThis.addEventListener?.('pagehide', () => {
+ 		try { sessionStorage.setItem(leftKey, '1'); } catch {}
+ 	});

@@ -1,0 +1,23 @@
+diff --git a/src/ui/discovery.tsx b/src/ui/discovery.tsx
+index 2eb88a3f..f6d381cb 100644
+--- a/src/ui/discovery.tsx
++++ b/src/ui/discovery.tsx
+@@ -273,14 +273,12 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
+ 		clearTimeout(hold.current);
+ 		callOff();
+ 		moved.current = true;
+-		if (next !== 'library' && next !== 'begin' && topic.id !== owner.current) {
++		if (topic.id !== entry.id) {
+ 			owner.current = topic.id;
+ 			run.current += 1;
+-			// Writing this tab kept for the map comes back (the logo or a reload left it); any other map opens clean.
+-			const kept = readPlacementDraft(userId, topic.id, topic.questions);
+-			setAnswers((kept?.answers ?? []) as Answer[]);
+-			setDraft(kept?.draft ?? '');
+-			setUse(kept?.use ?? '');
++			setAnswers([]);
++			setDraft('');
++			setUse('');
+ 		}
+ 		returning.current = target.current === 'preview' && next === 'library';
+ 		const from = target.current;

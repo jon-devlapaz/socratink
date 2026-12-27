@@ -1,0 +1,25 @@
+diff --git a/src/ui/room-lab-page.ts b/src/ui/room-lab-page.ts
+index a25b39cf..4c9ecf28 100644
+--- a/src/ui/room-lab-page.ts
++++ b/src/ui/room-lab-page.ts
+@@ -133,20 +133,7 @@ async function start() {
+ 			// The server marks the answer and keeps it; the last answer of a try comes back with the verdict.
+ 			const reply = await call({ action: 'door', attempt: state.tries.length, question: at, ...(text === undefined ? { dontKnow: true } : { answer: text }) });
+ 			if (!take(reply)) { status.textContent = reply?.error?.message ?? 'This answer could not be recorded. Send it again.'; return; }
+-			const draft = paper.input.value;
+ 			home();
+-			if (reply.alreadyAnswered) {
+-				// Keep the draft out of the new question's form, even if the other tab finished the paper.
+-				const notice = el('p', 'gauntlet-small', `Question ${at + 1} was already answered in another tab.`);
+-				if (draft) {
+-					const label = el('label', 'gauntlet-answer gauntlet-small', 'Unsent answer');
+-					const unsent = el('textarea', '');
+-					unsent.value = draft;
+-					label.append(unsent);
+-					stage.prepend(label);
+-				}
+-				stage.prepend(notice);
+-			}
+ 		};
+ 	}
+ 

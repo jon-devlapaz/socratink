@@ -1,0 +1,13 @@
+diff --git a/src/ui/discovery.css b/src/ui/discovery.css
+index 381fb0dc..3d9960c9 100644
+--- a/src/ui/discovery.css
++++ b/src/ui/discovery.css
+@@ -350,7 +350,7 @@ li:first-child > .discovery-divider {
+ 	flex-direction: column;
+ 	align-items: stretch;
+ 	gap: var(--space-1);
+-	margin-top: var(--space-6);
++	margin-top: calc(12 * var(--space-6));
+ }
+ 
+ .discovery-actions .discovery-primary {

@@ -1,0 +1,16 @@
+diff --git a/src/ui/discovery-cards.css b/src/ui/discovery-cards.css
+index 25b4a120..809c3e73 100644
+--- a/src/ui/discovery-cards.css
++++ b/src/ui/discovery-cards.css
+@@ -460,11 +460,6 @@ body.conversation-empty.discovery-on:not(.discovery-deep, .discovery-begin) .sta
+ 
+ /* The card once opened (discovery.css draws it; these two sit here to keep that file in its size limit).
+  * The room to start in shows more of what the learner wrote there: it is the reason for the pick. */
+-.discovery-pick:has(:checked) .discovery-said {
+-	-webkit-line-clamp: 4;
+-	line-clamp: 4;
+-}
+-
+ /* On the preview "Start here" is pressed, so it is underlined as the page's other text keys are. */
+ button .discovery-here {
+ 	text-decoration: underline 1px;

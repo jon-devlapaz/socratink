@@ -1,0 +1,31 @@
+diff --git a/src/ui/questionnaire.tsx b/src/ui/questionnaire.tsx
+index 79083a11..f28b7303 100644
+--- a/src/ui/questionnaire.tsx
++++ b/src/ui/questionnaire.tsx
+@@ -5,7 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox';
+ import { Kbd } from '@/components/ui/kbd';
+ import { Label } from '@/components/ui/label';
+ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+-import { Textarea } from '@/components/ui/textarea';
++import { Input } from '@/components/ui/input';
+ import type { QuestionnaireAnswer, QuestionnaireDefinition } from '../questionnaire.ts';
+ import type { AnswerFields, QuestionDraft } from './client/chat-draft.ts';
+ 
+@@ -56,7 +56,7 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: Qu
+ 		if (consent || event.altKey || event.ctrlKey || event.metaKey) return;
+ 		if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+ 		if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
+-		if (event.target instanceof HTMLTextAreaElement) {
++		if (event.target instanceof HTMLInputElement) {
+ 			if (event.key === 'Enter' && !event.shiftKey) {
+ 				event.preventDefault();
+ 				event.currentTarget.requestSubmit();
+@@ -128,7 +128,7 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: Qu
+ 				{item.input && (
+ 					<div className="questionnaire-freeform-label">
+ 						<Label htmlFor={`${id}-freeform`}>{item.input.label}</Label>
+-						<Textarea id={`${id}-freeform`} rows={2} name={`${item.name}__freeform`} data-freeform-for={item.name} aria-describedby={errorId}
++						<Input id={`${id}-freeform`} type="text" name={`${item.name}__freeform`} data-freeform-for={item.name} aria-describedby={errorId}
+ 							placeholder={item.input.placeholder} value={answer.freeform}
+ 							onChange={event => edit({ ...answer, freeform: event.target.value })} />
+ 					</div>

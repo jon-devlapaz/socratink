@@ -1,0 +1,12 @@
+diff --git a/src/ui/chat-surface.tsx b/src/ui/chat-surface.tsx
+index 33b3a5fa..9010ef89 100644
+--- a/src/ui/chat-surface.tsx
++++ b/src/ui/chat-surface.tsx
+@@ -595,6 +595,7 @@ export function mountChatSurface(options: Readonly<{
+ 				draft.clear();
+ 			},
+ 		});
++		if (submittedDraft !== undefined) { input.value = ''; draft.clear(); }
+ 		requestState = requests.state;
+ 		applyRequestControls(requestState);
+ 		if (requestState.kind === 'terminal') {

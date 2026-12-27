@@ -1,0 +1,13 @@
+diff --git a/src/ui/chat-surface.tsx b/src/ui/chat-surface.tsx
+index 33b3a5fa..a34ef66d 100644
+--- a/src/ui/chat-surface.tsx
++++ b/src/ui/chat-surface.tsx
+@@ -672,7 +672,7 @@ export function mountChatSurface(options: Readonly<{
+ 			return;
+ 		}
+ 		if (state.kind === 'terminal' && isGuestTurnLimitError(state)) {
+-			if (lastSendTyped && !input.value) input.value = state.text;
++			if (!input.value) input.value = state.text;
+ 			const last = turns.at(-1);
+ 			if (last?.role === 'You' && last.text === state.text) turns = turns.slice(0, -1);
+ 		}

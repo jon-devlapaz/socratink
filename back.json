@@ -1,0 +1,669 @@
+[
+{
+"id": "44ea1e3f-6",
+"kind": "chrome",
+"cmds": [
+"JOURNEY composer-rest.mjs"
+],
+"test": ".claude/skills/verify-socratink/journeys/composer-rest.mjs (words and lead-in stay put in the frame the card is dealt)"
+},
+{
+"id": "a0742d86-1",
+"kind": "chrome",
+"cmds": [
+"JOURNEY gauntlet-gold.mjs"
+],
+"test": ".claude/skills/verify-socratink/journeys/gauntlet-gold.mjs (axe page-has-heading-one on 'gold end')"
+},
+{
+"id": "fad6322a-3",
+"kind": "chrome",
+"cmds": [
+"JOURNEY long-reply.mjs"
+],
+"test": ".claude/skills/verify-socratink/journeys/long-reply.mjs (long-reply)"
+},
+{
+"id": "19aac503-1",
+"kind": "chrome",
+"cmds": [
+"JOURNEY long-reply.mjs"
+],
+"test": ".claude/skills/verify-socratink/journeys/long-reply.mjs (long-reply)"
+},
+{
+"id": "6fab1fcf-4",
+"kind": "chrome",
+"cmds": [
+"JOURNEY long-reply.mjs"
+],
+"test": "long-reply journey"
+},
+{
+"id": "19aac503-3",
+"kind": "chrome",
+"cmds": [
+"JOURNEY stream-recovery.mjs",
+"JOURNEY learning-loop.mjs"
+],
+"test": "stream-recovery (lost send), learning-loop (lost send)"
+},
+{
+"id": "7edf3c22-1",
+"kind": "chrome",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/begin.test.mjs",
+"node scripts/smoke.mjs"
+],
+"test": "a guest with no turns left meets the sign-in card on Begin, before writing anything; guest-turns-spent-gate"
+},
+{
+"id": "5e61e1d8-1",
+"kind": "chrome",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/tall-screen-layout.test.mjs",
+"JOURNEY composer-rest.mjs"
+],
+"test": "composer-rest: nothing jumps when the reply settles; \"a short current step rests on the writing field, Earlier steps on it\""
+},
+{
+"id": "8b21fe22-1",
+"kind": "chrome",
+"cmds": [
+"node scripts/durable-smoke.mjs"
+],
+"test": "durable-browser-smoke.mjs: verifyLiveText (reply text shows while the provider is held)"
+},
+{
+"id": "a8270b95-3",
+"kind": "chrome",
+"cmds": [
+"node scripts/durable-smoke.mjs"
+],
+"test": "sign-in-browser-smoke.mjs: Send feedback heading is focused"
+},
+{
+"id": "b5fcf048-1",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "guest-wall-question-390, guest-wall-question-1280"
+},
+{
+"id": "a80b04fd-9",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "ui-browser-smoke.mjs: retry-clears-streamed-attempt"
+},
+{
+"id": "a80b04fd-10",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "ui-browser-smoke.mjs: retry-admission-rejection; questionnaire-browser-smoke.mjs: verifyHelpOrigin (unknown, not-admitted)"
+},
+{
+"id": "789931df-2",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "questionnaire-browser-smoke.mjs: every card kind expects Hint and I don't know"
+},
+{
+"id": "bbfd07bd-1",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "ui-browser-smoke.mjs: guest-wall-composer-390, guest-wall-composer-1280"
+},
+{
+"id": "a8270b95-1",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "ui-browser-smoke.mjs: skip-link-during-restore-390, skip-link-during-restore-1280"
+},
+{
+"id": "a8270b95-2",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "ui-browser-smoke.mjs: skip-links-390, skip-links-1280"
+},
+{
+"id": "0dbd50ee-1",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "ui-browser-smoke.mjs: composer-draft-scope, intro-drafts-375"
+},
+{
+"id": "0dbd50ee-3",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "ui-browser-smoke.mjs: guest-wall-question-390, guest-wall-question-1280"
+},
+{
+"id": "e4b91837-2",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "questionnaire-browser-smoke.mjs: hint-375, hint-390, hint-1280; verifyPendingHintDraft"
+},
+{
+"id": "e4b91837-10",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "questionnaire-browser-smoke.mjs: required-375 (writePhoneReasoning)"
+},
+{
+"id": "f3f91d9d-4",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "ui-browser-smoke.mjs: guest-turns-left-390 (axe page-has-heading-one); room-focus.test.mjs"
+},
+{
+"id": "ffd39581-2",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "ui-browser-smoke.mjs: intro-starters-375; composer-draft-selection.test.mjs: a late dictation result preserves the selected starter"
+},
+{
+"id": "ba0c22f9-3",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "scripts/ui-browser-smoke.mjs: exact text of .chat-gate-message"
+},
+{
+"id": "9efc3425-1",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "scripts/ui-browser-smoke.mjs: \"Thinking ... is smaller than the writing\""
+},
+{
+"id": "9efc3425-2",
+"kind": "chrome",
+"cmds": [
+"node scripts/smoke.mjs"
+],
+"test": "scripts/ui-browser-smoke.mjs: \"Focus on Stop is not writing\""
+},
+{
+"id": "ce7e3113-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 .claude/skills/verify-socratink/production-reply.test.mjs"
+],
+"test": "the production check waits for the reply to the submitted card answer"
+},
+{
+"id": "3e517574-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/begin.test.mjs"
+],
+"test": "scripts/begin.test.mjs: the logo and a reload keep a placement under way for its own map; another map opens clean"
+},
+{
+"id": "3e517574-2",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/begin.test.mjs"
+],
+"test": "scripts/begin.test.mjs: browsing the cards never moves an unfinished answer: another map opens clean, and a flip loses nothing"
+},
+{
+"id": "3e517574-3",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/begin.test.mjs"
+],
+"test": "scripts/begin.test.mjs: words typed on Home wait there: a room begun from Home leaves them, and the logo brings them back"
+},
+{
+"id": "95800363-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/composer-long-draft.test.mjs"
+],
+"test": "chromium and webkit 390x664 and 375x667: the line being typed stays above the fade"
+},
+{
+"id": "ff8d4d1a-2",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/composer-reload-sent.test.mjs"
+],
+"test": "scripts/composer-reload-sent.test.mjs: a tab that left while its answer was on its way does not offer the sent answer again"
+},
+{
+"id": "25542288-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/composer-tap-focus.test.mjs"
+],
+"test": "chromium and webkit 390x664 and 375x667: composer touch actions"
+},
+{
+"id": "96a49d45-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/composer-voice-cue.test.mjs"
+],
+"test": "390, Big text: on a new learner's Home, beside its + key, a refused microphone says so in full"
+},
+{
+"id": "26d36ad3-12",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/discovery-fit.test.mjs"
+],
+"test": "on a phone the answer given as the reason for the pick shows whole"
+},
+{
+"id": "77292a72-6",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/discovery-fit.test.mjs"
+],
+"test": "1280x800: a topic's way on is on the screen when the topic opens"
+},
+{
+"id": "b6aa5199-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/discovery.test.mjs"
+],
+"test": "while an answer is checked, its question and the answer stay on screen with one quiet line"
+},
+{
+"id": "e20ccad5-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/discovery.test.mjs"
+],
+"test": "after placement the key to start is on the screen at every size, right after the reason for that room"
+},
+{
+"id": "2733f020-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/feedback-route.test.mjs"
+],
+"test": "POST /api/feedback > 202: a signed-in learner submits a named report"
+},
+{
+"id": "2005e85d-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/hand-goal.test.mjs"
+],
+"test": "scripts/hand-goal.test.mjs: the journal\u2019s handwritten mark rests too, and takes the ink of the page"
+},
+{
+"id": "26d36ad3-11",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/home-first-due.test.mjs"
+],
+"test": "on a phone with a check due, the key to the next card is on the first screen"
+},
+{
+"id": "d802fba5-other1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/home-logo.test.mjs"
+],
+"test": "scripts/home-logo.test.mjs: the logo is Home and the menu keeps its own opener; after past turns with nothing unsent the logo goes Home at once"
+},
+{
+"id": "3bf0b9af-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/landing-match.test.mjs"
+],
+"test": "scripts/landing-match.test.mjs: 1440px: the wordmark sits on the landing page's header edge"
+},
+{
+"id": "2b6ade4c-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/large-text-dialogs.test.mjs"
+],
+"test": "32 px browser font: local draft warning and actions"
+},
+{
+"id": "241a0eea-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/login-provider-focus.test.mjs"
+],
+"test": "with one provider, a press says that provider is opening, in the guest link's place"
+},
+{
+"id": "10b7a710-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/login-provider-focus.test.mjs"
+],
+"test": "chromium light forced-colors=none: keyboard mark transfers and pointer clears it"
+},
+{
+"id": "668c0d5d-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/login-provider-focus.test.mjs"
+],
+"test": "the providers stack one per row with one-line labels, and no privacy text shows"
+},
+{
+"id": "0dbd50ee-2",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/lookup-failure.test.mjs"
+],
+"test": "says it was not sent, keeps the words through a reload, and sends them again"
+},
+{
+"id": "ab9695b3-2",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/lookup-failure.test.mjs"
+],
+"test": "scripts/lookup-failure.test.mjs: Hint on the written question, refused: Send again is that press, and the half-written answer stays (and the See it, Try once more, card Hint, Submit rows)"
+},
+{
+"id": "815eb281-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/map-page.test.mjs"
+],
+"test": "Tab past a sheet's last control brings its first into view, and Shift+Tab brings back its last"
+},
+{
+"id": "6ce72269-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/map-page.test.mjs"
+],
+"test": "in dark, the map's card and the shelf's cards lift off the page"
+},
+{
+"id": "d9106c1d-3",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/map-page.test.mjs"
+],
+"test": "scripts/map-page.test.mjs: a picked room says its state once on each face: on its key over the drawing, on the band of its back"
+},
+{
+"id": "d9106c1d-7",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/map-page.test.mjs"
+],
+"test": "scripts/map-page.test.mjs: Your words with no room yet shows what the learner wrote, open, and says when rooms come"
+},
+{
+"id": "d9106c1d-10",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/map-page.test.mjs"
+],
+"test": "scripts/map-page.test.mjs: Tab past a sheet's last control brings its first into view, and Shift+Tab brings back its last"
+},
+{
+"id": "d9106c1d-11",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/map-page.test.mjs"
+],
+"test": "scripts/map-page.test.mjs: every sheet wears one header: a long map name wraps beside Done, and Done keeps one place and one height"
+},
+{
+"id": "d9106c1d-12",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/map-page.test.mjs"
+],
+"test": "scripts/map-page.test.mjs: a due room says Ready to check on its key over the drawing and on the band of its back, and its words link names the room's words"
+},
+{
+"id": "a2ec1f6e-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/map-page.test.mjs"
+],
+"test": "scripts/map-page.test.mjs: a room that comes after uncleared rooms opens from a pencil, and the list says when the learner's own room is due"
+},
+{
+"id": "26d36ad3-10",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/map-page.test.mjs"
+],
+"test": "Manage map is one quiet key in the head, and its row lines up with the column at the links' size"
+},
+{
+"id": "26d36ad3-9",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/map-turn.test.mjs"
+],
+"test": "scripts/map-turn.test.mjs: Escape closes the map's tools or the list of maps first, and the page only when neither is open"
+},
+{
+"id": "3967fcfd-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/menu-control-accessibility.test.mjs"
+],
+"test": "menu opener and sound in Settings expose their state at 390px and 1280px"
+},
+{
+"id": "3967fcfd-2",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/menu-control-accessibility.test.mjs scripts/menu-focus-return.test.mjs"
+],
+"test": "menu opener and sound in Settings expose their state at 390px; ui-browser-smoke.mjs: single-menu-opener-390"
+},
+{
+"id": "4a73bc03-3",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/menu-focus-return.test.mjs"
+],
+"test": "menu returns focus to the accessible opener at 390px and 1280px"
+},
+{
+"id": "9067eff8-2",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/menu-orbs.test.mjs"
+],
+"test": "six orbs, with Feedback built in, sit three over three on a phone and in one row on a wide screen"
+},
+{
+"id": "266181c8-2",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/room-lab-page.test.mjs"
+],
+"test": "scripts/room-lab-page.test.mjs: copied answers and a second tab's unsent drafts at 1440px / 390px (viewport in name)"
+},
+{
+"id": "eaf5367b-6",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/room-lab-page.test.mjs"
+],
+"test": "a miss at the door sends the learner to the tutor and shuts the door for the day; the next day asks new questions and a pass opens the room"
+},
+{
+"id": "26d36ad3-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/room-opening-reload.test.mjs"
+],
+"test": "a room's name, can-do line and lesson start on the same edge as every later tutor line"
+},
+{
+"id": "c95cd60b-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/sign-in-return.test.mjs"
+],
+"test": "a completed sign-in from Settings (and History) lands back on Settings (History) with the unsent message"
+},
+{
+"id": "c95cd60b-2",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/sign-in-return.test.mjs"
+],
+"test": "a completed sign-in from History lands back on History with the unsent message"
+},
+{
+"id": "18d1445c-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/sign-in-return.test.mjs"
+],
+"test": "sign-in-return.test.mjs: known OAuth errors keep actionable feedback and unknown codes stay quiet; sign-in-browser-smoke.mjs (Decline)"
+},
+{
+"id": "10ffaad4-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/sign-in-return.test.mjs"
+],
+"test": "provider availability and OAuth start destinations stay unchanged"
+},
+{
+"id": "4631fd7c-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/sign-in-return.test.mjs scripts/composer-reload-sent.test.mjs"
+],
+"test": "a completed sign-in returns the unsent message, and a later visit in the same tab keeps it"
+},
+{
+"id": "3abd20d4-2",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/slow-room.test.mjs"
+],
+"test": "scripts/slow-room.test.mjs: the lead check, then a row on Home's desk; a row, then the lead check on Home's desk; two rooms in Your words: the later press opens, and the earlier one failing late says nothing"
+},
+{
+"id": "9c843765-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/start-over-work-at-risk.test.mjs scripts/start-over-loss-description.test.mjs"
+],
+"test": "past turns with no unsent work still need confirmation and cancel retains them; composer protection uses all work"
+},
+{
+"id": "fad6322a-2",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/tall-screen-layout.test.mjs"
+],
+"test": "1920x1000: Home sits in the upper part of the screen"
+},
+{
+"id": "594d65a6-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/tall-screen-layout.test.mjs"
+],
+"test": "1920x1000: Home sits in the upper part of the screen"
+},
+{
+"id": "1907dc59-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/tall-screen-layout.test.mjs"
+],
+"test": "1920x1000: a short current step rests on the writing field, Earlier steps on it"
+},
+{
+"id": "d9106c1d-5",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/tall-screen-layout.test.mjs"
+],
+"test": "scripts/tall-screen-layout.test.mjs: 390x844: the reply's first words take Thinking's place, and Thinking leaves"
+},
+{
+"id": "d9106c1d-6",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/tall-screen-layout.test.mjs"
+],
+"test": "390x844: a short current step rests on the writing field, Earlier steps on it"
+},
+{
+"id": "eaf5367b-2",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/tall-screen-layout.test.mjs"
+],
+"test": "320x568: a long answer being written leaves most of the screen to the question above it"
+},
+{
+"id": "b25d11e7-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/tray.test.mjs"
+],
+"test": "scripts/tray.test.mjs: Done adds the words just pasted, but not words just taken out"
+},
+{
+"id": "b25d11e7-2",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/tray.test.mjs"
+],
+"test": "scripts/tray.test.mjs: pasted words keep their goals through a reload, and only while they are in"
+},
+{
+"id": "38f7ebd6-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/tray.test.mjs"
+],
+"test": "scripts/tray.test.mjs: a file goes in the tray, shows in the writing field, stays through another screen and comes out, and no message is sent"
+},
+{
+"id": "2343a979-1",
+"kind": "tests",
+"cmds": [
+"node --import tsx --test --test-timeout=240000 scripts/tutor-choice.test.mjs"
+],
+"test": "scripts/tutor-choice.test.mjs: the pick names prod's tutors by name, Opus included, never by raw model id"
+}
+]

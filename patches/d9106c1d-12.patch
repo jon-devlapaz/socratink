@@ -1,0 +1,13 @@
+diff --git a/src/ui/skill-map.tsx b/src/ui/skill-map.tsx
+index e42d4e06..52f1039a 100644
+--- a/src/ui/skill-map.tsx
++++ b/src/ui/skill-map.tsx
+@@ -555,7 +555,7 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
+ 					{room.door === 'missed' ? <span className="skill-map-door-line">Door: opens again tomorrow.</span>
+ 						: room.door && <span className="skill-map-stamp" data-door={room.door}>Door · {doorWords[room.door]}</span>}
+ 					{words && <button type="button" className="skill-map-all" id="skill-map-words" onClick={() => onWords?.(room.id)}>
+-						{room.state === 'cleared' ? 'Your words and share' : 'Your words here'}</button>}
++						{room.state === 'cleared' ? 'Your words and share' : 'Your words'}</button>}
+ 				</div>
+ 			)}
+ 		</section>

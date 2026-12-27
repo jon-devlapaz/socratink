@@ -1,0 +1,22 @@
+diff --git a/src/ui/chat-surface.tsx b/src/ui/chat-surface.tsx
+index 33b3a5fa..b5ca59d3 100644
+--- a/src/ui/chat-surface.tsx
++++ b/src/ui/chat-surface.tsx
+@@ -282,7 +282,7 @@ export function mountChatSurface(options: Readonly<{
+ 				await reconnect();
+ 			} else {
+ 				// Words in the composer replace a refused message the learner typed, never a refused press.
+-				const text = state.outcome === 'not-admitted' && lastSendTyped ? input.value.trim() || state.text : state.text;
++				const text = state.outcome === 'not-admitted' ? input.value : state.text;
+ 				await sendMessage(text, { kind: 'retry', attempt: state });
+ 			}
+ 		}} />;
+@@ -566,7 +566,7 @@ export function mountChatSurface(options: Readonly<{
+ 			? input.value : undefined;
+ 		const previous = turns.at(-1);
+ 		const replacesAttempt = retryOf && previous?.role === 'You' && previous.text === retryOf.text;
+-		const before = replacesAttempt ? turns.slice(0, -1) : turns;
++		const before = turns;
+ 		const cardHelp = source.kind === 'card' ? source.cardHelp
+ 			: replacesAttempt && previous.text === text ? previous.cardHelp : undefined;
+ 		const cardAnswer = source.kind === 'card' ? source.cardAnswer

@@ -1,0 +1,24 @@
+diff --git a/src/ui/discovery.tsx b/src/ui/discovery.tsx
+index 2eb88a3f..ee7578ee 100644
+--- a/src/ui/discovery.tsx
++++ b/src/ui/discovery.tsx
+@@ -336,9 +336,8 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
+ 		const room = entry.rooms[index]!;
+ 		setAnswers((all) => [...all, { said: said ?? '', mark: 'pending' }]);
+ 		// A typed answer stays in the field through the hold, read-only, so the learner sees what is being read.
+-		if (!said) setDraft('');
++		setDraft('');
+ 		setLifting(true);
+-		setNews('Checking your answer.');
+ 		void sendPlacement(curatedHomeId(userId, entry.id), room.id, said).then((mark) => {
+ 			if (run.current !== token) return;
+ 			setAnswers((all) => all.map((answer, each) => each === index ? { ...answer, mark } : answer));
+@@ -582,7 +581,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
+ 							{lifting
+ 								? <p className="discovery-checking" aria-hidden="true" data-landed={landed ? landed.mark : undefined}>
+ 									{/* Once the grade lands, the card says it in words, and names the room now that it is answered. */}
+-									{landed ? `${entry.rooms[answers.length - 1]!.title}: ${placementMarkWords[landed.mark]}.` : 'Checking your answer'}
++									{landed ? `${entry.rooms[answers.length - 1]!.title}: ${placementMarkWords[landed.mark]}.` : ''}
+ 								</p>
+ 								: (
+ 									<Button variant="ghost" className="discovery-quiet" type="button"

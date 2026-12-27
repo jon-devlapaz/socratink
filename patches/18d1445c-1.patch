@@ -1,0 +1,22 @@
+diff --git a/src/ui/login-page.tsx b/src/ui/login-page.tsx
+index a6832ad0..77e39aa2 100644
+--- a/src/ui/login-page.tsx
++++ b/src/ui/login-page.tsx
+@@ -1,7 +1,7 @@
+ import { useEffect, useState } from 'react';
+ import { Button } from '@/components/ui/button';
+ import { Card } from '@/components/ui/card';
+-import { loadAuthProviders, loginErrorCopy, type AuthProviders } from './session.ts';
++import { loadAuthProviders, type AuthProviders } from './session.ts';
+ import wordmark from './brand-wordmark.png';
+ 
+ type Provider = 'google' | 'github';
+@@ -32,7 +32,7 @@ export function LoginPage() {
+ 		void loadAuthProviders().then(setProviders);
+ 		const url = new URL(location.href);
+ 		if (url.searchParams.has('error')) {
+-			setError(loginErrorCopy(url.searchParams.get('error')));
++			setError(undefined);
+ 			url.searchParams.delete('error');
+ 			history.replaceState(history.state, '', url);
+ 		}

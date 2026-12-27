@@ -1,0 +1,21 @@
+diff --git a/src/ui/transcript-scroll.ts b/src/ui/transcript-scroll.ts
+index b8943cef..d740ed23 100644
+--- a/src/ui/transcript-scroll.ts
++++ b/src/ui/transcript-scroll.ts
+@@ -181,6 +181,7 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
+ 	 * learner's words and the tutor's lead-in jumped up to 190px in one frame on a phone (expensive audit,
+ 	 * 2026-12-14). As the card is set down, they glide from where they stood to their new place instead (FLIP).
+ 	 * Nothing from the card's top down moves, so the step still rests on the composer. */
++	void glideAboveCard;
+ 	function glideAboveCard({ tops, streamed }: Places) {
+ 		const reply = activeTurn.querySelector(':scope > .turn.dealt');
+ 		const markdown = reply?.querySelector(':scope > .turn-markdown');
+@@ -300,7 +301,7 @@ export function attachTranscriptScroll(card: HTMLElement): TranscriptScroll {
+ 				await mutate();
+ 				if (landing === 'live-edge' && !pageEnding()) followCurrentStep();
+ 				else pinCurrentStart(true);
+-				if (before) glideAboveCard(before);
++				void before;
+ 				return;
+ 			}
+ 			await preserveAround(mutate);

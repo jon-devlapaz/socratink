@@ -1,0 +1,13 @@
+diff --git a/src/ui/feedback.tsx b/src/ui/feedback.tsx
+index 3af66c88..644642ef 100644
+--- a/src/ui/feedback.tsx
++++ b/src/ui/feedback.tsx
+@@ -102,7 +102,7 @@ export function FeedbackDialog({
+ 				id="feedback-dialog"
+ 				onOpenAutoFocus={(event) => {
+ 					event.preventDefault();
+-					title.current?.focus();
++					messageField.current?.focus();
+ 				}}
+ 				onCloseAutoFocus={(event) => {
+ 					event.preventDefault();

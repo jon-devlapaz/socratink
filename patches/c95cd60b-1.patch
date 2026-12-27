@@ -1,0 +1,26 @@
+diff --git a/src/ui/history.tsx b/src/ui/history.tsx
+index 8402c202..20b27653 100644
+--- a/src/ui/history.tsx
++++ b/src/ui/history.tsx
+@@ -144,7 +144,7 @@ function HistoryList({
+ 						</Button>
+ 						{!registered && (
+ 							<p id="history-guest" className="history-note">
+-								<Button asChild variant="link"><a href="/login.html" onClick={() => keepDraftsForSignIn('history')}>Sign in</a></Button> to keep your History across devices.
++								<Button asChild variant="link"><a href="/login.html" onClick={() => keepDraftsForSignIn()}>Sign in</a></Button> to keep your History across devices.
+ 							</p>
+ 						)}
+ 					</>
+diff --git a/src/ui/settings.tsx b/src/ui/settings.tsx
+index 5d7b69cc..4c9b5b04 100644
+--- a/src/ui/settings.tsx
++++ b/src/ui/settings.tsx
+@@ -151,7 +151,7 @@ function SettingsRows({ registered, tutorModels, sound, onForget }: Pick<Setting
+ 				<span className="settings-label">{registered ? 'Signed in' : 'Guest'}</span>
+ 				<Button asChild variant="secondary">
+ 					<a id="auth-link" className="settings-account" href={registered ? '/api/session/logout' : '/login.html'}
+-						onClick={registered ? undefined : () => keepDraftsForSignIn('settings')}>
++						onClick={registered ? undefined : () => keepDraftsForSignIn()}>
+ 						<span id="auth-link-label">{registered ? 'Sign out' : 'Sign in'}</span>
+ 					</a>
+ 				</Button>

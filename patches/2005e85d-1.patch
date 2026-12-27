@@ -1,0 +1,12 @@
+diff --git a/src/ui/hand-note.tsx b/src/ui/hand-note.tsx
+index 31ed2b69..d898948e 100644
+--- a/src/ui/hand-note.tsx
++++ b/src/ui/hand-note.tsx
+@@ -19,7 +19,6 @@ export function HandNote({ text }: { text: string }) {
+ 			engine = new TegakiEngine(pen.current, {
+ 				text, font, pressure: 0.6, seed: 7, reducedMotion: 'user',
+ 				time: { mode: 'uncontrolled', speed: 1.6, playing: true },
+-				onComplete: () => engine?.update({ time: allWritten }),
+ 			});
+ 			setInked(true);
+ 		}).catch(() => undefined);

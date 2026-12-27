@@ -1,0 +1,12 @@
+diff --git a/src/ui/chat-page.tsx b/src/ui/chat-page.tsx
+index f78c6f35..6830721a 100644
+--- a/src/ui/chat-page.tsx
++++ b/src/ui/chat-page.tsx
+@@ -287,7 +287,6 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
+ 		} catch { return false; }
+ 		if (!wanted()) return false;
+ 		markRoomStart(next, { roomTitle: room.title, canDo: room.canDo, ...(said ? { said } : said === '' ? { skipped: true } : {}) });
+-		keepHomeDraft(session.user.userId, document.querySelector<HTMLTextAreaElement>('#message')?.value ?? '');
+ 		return session.switchConversation(next);
+ 	};
+ 	/** The library has one way in, Home's question cards, so placement is always offered (map consolidation PR 6,

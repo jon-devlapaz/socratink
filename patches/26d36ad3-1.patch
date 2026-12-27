@@ -1,0 +1,15 @@
+diff --git a/src/ui/transcript.css b/src/ui/transcript.css
+index 7862521d..a638dac7 100644
+--- a/src/ui/transcript.css
++++ b/src/ui/transcript.css
+@@ -449,10 +449,6 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
+ 
+ /* One text column (DESIGN.md): the current step already has the text inset, so the opening's own inset
+  * (discovery.css) comes off here. Its name, lesson and question start where every later tutor line starts. */
+-#active-turn > .room-opening > :not(.room-opening-question) {
+-	padding-inline: 0;
+-}
+-
+ @media (min-width: 40rem) {
+ 	#active-turn > .turn.assistant > .turn-markdown > .turn-question,
+ 	#active-turn > .room-opening > .room-opening-question {

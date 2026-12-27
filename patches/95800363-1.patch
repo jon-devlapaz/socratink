@@ -1,0 +1,17 @@
+diff --git a/src/ui/chat-surface.tsx b/src/ui/chat-surface.tsx
+index 33b3a5fa..93f64d98 100644
+--- a/src/ui/chat-surface.tsx
++++ b/src/ui/chat-surface.tsx
+@@ -470,12 +470,6 @@ export function mountChatSurface(options: Readonly<{
+ 
+ 	// The field's last lines fade under the send controls. While the caret is at
+ 	// the end, keep the line being typed above the fade (#194).
+-	function keepEndInView() {
+-		const end = input.value.length;
+-		if (input.selectionStart === end && input.selectionEnd === end) input.scrollTop = input.scrollHeight;
+-	}
+-	input.addEventListener('input', keepEndInView);
+-	input.addEventListener('keyup', keepEndInView);
+ 
+ 	// Send waits for words, so an empty press never reaches the browser's own
+ 	// "fill out this field" bubble. The composer's lock still wins.

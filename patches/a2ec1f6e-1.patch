@@ -1,0 +1,12 @@
+diff --git a/src/ui/skill-map-rooms.tsx b/src/ui/skill-map-rooms.tsx
+index dde96f07..db395634 100644
+--- a/src/ui/skill-map-rooms.tsx
++++ b/src/ui/skill-map-rooms.tsx
+@@ -39,7 +39,6 @@ export function RoomsFace({ map, selected, onSelect, label }: { map: MapView; se
+ 											{room.goal && room.state !== 'cleared' && <span className="skill-map-row-goal"> · Goal</span>}
+ 										</span>
+ 										{/* The learner's own room is listed under "You are here", so its row says when it is due. */}
+-										{key !== 'due' && due.has(room.id) && <span className="skill-map-row-due">Ready to check</span>}
+ 										{room.door && <span className="skill-map-row-can">Door: {doorWords[room.door]}</span>}
+ 										<span className="skill-map-row-can" id={`skill-map-can-${room.id}`}>{room.canDo}</span>
+ 									</span>

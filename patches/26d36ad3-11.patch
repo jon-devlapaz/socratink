@@ -1,0 +1,22 @@
+diff --git a/src/ui/discovery.tsx b/src/ui/discovery.tsx
+index 2eb88a3f..14ccdc0b 100644
+--- a/src/ui/discovery.tsx
++++ b/src/ui/discovery.tsx
+@@ -456,7 +456,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
+ 					<Button variant="ghost" className="discovery-quiet discovery-back" type="button" onClick={() => go('begin')}>{backIcon}Back to study</Button>
+ 				)}
+ 				{/* Under the desk the deck's key rides on the heading's line: under the cards it fell below a phone's fold (phone dogfood, 2026-12-17). */}
+-				{desk ? <div className="discovery-new-row"><h2 id="discovery-title" ref={heading} tabIndex={-1} className="discovery-new">Start something new</h2>{deckRow}</div>
++				{desk ? <h2 id="discovery-title" ref={heading} tabIndex={-1} className="discovery-new">Start something new</h2>
+ 					: <h1 id="discovery-title" ref={heading} tabIndex={-1}>Pick one. Socratink asks, you&nbsp;answer.</h1>}
+ 				{pile && (
+ 					<p className="discovery-pile-head">
+@@ -492,7 +492,7 @@ export function Discovery({ library, userId, onBegin, onOpenMap, desk, begin: be
+ 						);
+ 					})}
+ 				</ul>
+-				{!desk && deckRow}
++				{deckRow}
+ 				<p className="discovery-footnote">You answer first, and Socratink teaches what you miss. Come back later to see what you can still explain without help.</p>
+ 			</section>
+ 		);

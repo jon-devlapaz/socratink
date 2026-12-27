@@ -1,0 +1,17 @@
+diff --git a/src/ui/styles.css b/src/ui/styles.css
+index a48ebe0b..297d2664 100644
+--- a/src/ui/styles.css
++++ b/src/ui/styles.css
+@@ -499,12 +499,6 @@ body.questionnaire-active .stage {
+ 
+ /* A short phone (568px high, or less with the keyboard up): the writing card starts and stops lower, so the question
+  * above it keeps more than a line (break-ui, 2026-12-17: 320x568 at Big text showed one line of the question). */
+-@media (max-height: 600px) {
+-	#message {
+-		min-height: 4rem;
+-		max-height: min(28dvh, 18rem);
+-	}
+-}
+ 
+ @media (max-height: 720px) {
+ 	.stage {

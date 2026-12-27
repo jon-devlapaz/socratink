@@ -1,0 +1,13 @@
+diff --git a/src/ui/skill-map.tsx b/src/ui/skill-map.tsx
+index e42d4e06..93aaf3ef 100644
+--- a/src/ui/skill-map.tsx
++++ b/src/ui/skill-map.tsx
+@@ -40,7 +40,7 @@ export function SkillMapDialog({ open, conversationId, offeredRoomId, returnRoom
+ 				// the map's tools open closes that (each handles it), instead of closing the page.
+ 				onEscapeKeyDown={(event) => {
+ 					// An open room's sheet settles back onto its stone first (RoomSheet).
+-					if (document.activeElement?.id === 'skill-map-name' || document.getElementById('skill-map-switcher') || document.getElementById('skill-map-tool-row')
++					if (document.activeElement?.id === 'skill-map-name' || document.getElementById('skill-map-switcher')
+ 						|| document.querySelector('.skill-map-sheet:not([data-leaving])')) event.preventDefault();
+ 				}}>
+ 				{/* Keyed by the map, so a map opened from the switcher starts fresh: its own room, no news from the last. */}

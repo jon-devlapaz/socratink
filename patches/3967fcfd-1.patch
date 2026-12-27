@@ -1,0 +1,13 @@
+diff --git a/src/ui/settings.tsx b/src/ui/settings.tsx
+index 5d7b69cc..cb5b36fb 100644
+--- a/src/ui/settings.tsx
++++ b/src/ui/settings.tsx
+@@ -134,7 +134,7 @@ function SettingsRows({ registered, tutorModels, sound, onForget }: Pick<Setting
+ 						if (sound) setSoundOn(sound.toggle(event.nativeEvent));
+ 					}}
+ 				>
+-					<span id="sound-label" className="sr-only">{soundOn ? 'Sound: on' : 'Sound: off'}</span>
++					<span id="sound-label" className="sr-only">{soundOn ? 'Sound on' : 'Sound off'}</span>
+ 				</button>
+ 			</li>
+ 		</ul>

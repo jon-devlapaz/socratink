@@ -1,0 +1,12 @@
+diff --git a/src/ui/login-page.tsx b/src/ui/login-page.tsx
+index a6832ad0..8ea1cf06 100644
+--- a/src/ui/login-page.tsx
++++ b/src/ui/login-page.tsx
+@@ -44,7 +44,6 @@ export function LoginPage() {
+ 		} catch {
+ 			// Private modes can refuse storage; sign-in still works without the Last used label.
+ 		}
+-		setOpening(provider);
+ 		location.assign(`/api/auth/${provider}/login`);
+ 	};
+ 	const providerKey = (provider: Provider) => ({

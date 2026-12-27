@@ -1,0 +1,13 @@
+diff --git a/src/ui/client/chat-draft.ts b/src/ui/client/chat-draft.ts
+index 1d32c268..c27db586 100644
+--- a/src/ui/client/chat-draft.ts
++++ b/src/ui/client/chat-draft.ts
+@@ -260,7 +260,7 @@ export function mountChatDraft(input: HTMLTextAreaElement, conversationId: strin
+ 			draft.restored = undefined;
+ 			inFlight = undefined;
+ 			sending(undefined);
+-			if (!restored || !mark || input.value !== restored) return;
++			if (!restored || !mark || input.value !== restored || sent.length !== mark.sentBefore + 1) return;
+ 			if (mark.text.trim() !== restored.trim() || restored.trim() !== sent[mark.sentBefore]?.trim()) return;
+ 			input.value = '';
+ 			draft.save('');
