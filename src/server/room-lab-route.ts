@@ -146,10 +146,8 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 				if (typeof body.text !== 'string' || body.text.trim() === '') return invalid(c, 'Write a reply.');
 				const tooLong = learnerMessageLengthError(body.text);
 				if (tooLong) return invalid(c, tooLong);
-				// The learner's message is kept before the tutor is called. Sent again after a failed reply, it is not added twice;
-				// other words, from another tab, are a message of their own.
-				const waiting = teach.turns.at(-1);
-				if (waiting?.who !== 'learner' || waiting.text !== body.text) {
+				// The learner's message is kept before the tutor is called. Sent again after a failed reply, it is not added twice.
+				if (teach.turns.at(-1)?.who !== 'learner') {
 					if (teach.turns.length + 2 > maxTurns) return invalid(c, 'This session is full for today.');
 					teach = { ...teach, turns: [...teach.turns, { who: 'learner', text: body.text }] };
 					if (!await store.write(...at, { ...record, teach }, from)) return view((await store.read(...at)).record);

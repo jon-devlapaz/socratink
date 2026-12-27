@@ -79,6 +79,7 @@ async function lab(t, { width, height, colorScheme }, session) {
 			const { userId, kind, maps } = session;
 			if (url.pathname === appConfig.sessionPath && session.slow) await new Promise((resolve) => { setTimeout(resolve, session.slow); });
 			else if (url.pathname === appConfig.sessionPath && session.unread) return session.unread === 'fails' ? route.fulfill({ status: 500, json: {} }) : undefined;
+			if (url.pathname === appConfig.sessionPath && session.signedOut) return route.fulfill({ status: 401, json: {} });
 			if (url.pathname === appConfig.sessionPath) return route.fulfill({ json: { userId, aliases: [], kind, library: true } });
 			if (url.pathname === appConfig.libraryPath) return route.fulfill({ json: { library: curatedLibrary() } });
 			if (url.pathname === appConfig.mapsPath) return route.fulfill({ json: { maps: await maps.listMaps([userId]) } });
@@ -586,9 +587,17 @@ test('a learner’s missed answers leave the screen once someone else is signed 
 	await missBoth(page);
 	session.userId = 'bob-393';
 	await back();
-	await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
-	await expect(page.locator('body')).not.toContainText('Alice private');
-	assert.doesNotMatch(await page.locator('#back-map').getAttribute('href'), /alice/u, 'nor does the way back lead to her map');
+	await expect(page.getByText('Someone else is signed in now')).toBeVisible();
+	await expect(page.getByText('Alice private one')).toBeHidden();
+	await expect(page.getByRole('button', { name: 'Look again' })).toBeHidden();
+	// The note about a slow answer must not take this one's place later.
+	await page.waitForTimeout(1200);
+	await expect(page.getByText('Someone else is signed in now')).toBeVisible();
+	// It opens beside this tab, which keeps what its writer had not sent.
+	const [bobs] = await Promise.all([page.context().waitForEvent('page'), page.getByRole('link', { name: 'Open the room as yourself' }).click()]);
+	await expect(bobs.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
+	await expect(bobs.locator('body')).not.toContainText('Alice private');
+	assert.doesNotMatch(await bobs.locator('#back-map').getAttribute('href'), /alice/u, 'nor does the way back lead to her map');
 });
 
 test('while the page cannot tell who is signed in it shows nothing, and then it all comes back', async (t) => {
@@ -637,24 +646,6 @@ test('an answer accepted while a slow check is open does not come back on the ne
 	await expect(page.locator('#door-answer')).toHaveValue('');
 });
 
-test('a message from another tab, sent while the tutor owes a reply, is kept', async (t) => {
-	t.after(() => { net.tutorDown = false; });
-	const { page } = await alices(t, 397);
-	await missBoth(page);
-	await page.getByRole('button', { name: 'Go to the tutor' }).click();
-	await expect(page.locator('#message')).toBeVisible();
-	const other = await page.context().newPage();
-	await other.goto(page.url());
-	await other.getByRole('button', { name: 'Back to the tutor' }).click();
-	await expect(other.locator('#message')).toBeVisible();
-	net.tutorDown = true;
-	await answer(page, 'From the first tab');
-	await expect(page.locator('#stage')).toContainText('The tutor could not reply.');
-	net.tutorDown = false;
-	await answer(other, 'From the other tab');
-	await expect(other.locator('.turn.you')).toHaveText(['From the first tab', 'From the other tab']);
-});
-
 /** Alice at the tutor's desk, after missing both questions, with the tutor's first turn on the page. */
 async function atTheDesk(t, width) {
 	t.after(() => { Object.assign(net, { tutorDown: false, race: undefined, out: false }); });
@@ -663,7 +654,15 @@ async function atTheDesk(t, width) {
 	await held.page.getByRole('button', { name: 'Go to the tutor' }).click();
 	await expect(held.page.locator('#message')).toBeVisible();
 	const said = async () => (await store.read(`alice-${width}`, room.mapId, room.roomId)).record.teach.turns.filter(({ who }) => who === 'learner').map(({ text }) => text);
-	return { ...held, box: held.page.locator('#message'), said };
+	/** The same room in a second tab, at the tutor's desk too. */
+	const another = async () => {
+		const other = await held.page.context().newPage();
+		await other.goto(held.page.url());
+		await other.getByRole('button', { name: 'Back to the tutor' }).click();
+		await expect(other.locator('#message')).toBeVisible();
+		return other;
+	};
+	return { ...held, box: held.page.locator('#message'), said, another };
 }
 
 test('a message the server refuses says why and goes back in the box, and a shorter one can be sent', async (t) => {
@@ -686,6 +685,11 @@ test('a message that loses to another tab goes back in the box', async (t) => {
 	};
 	await answer(page, 'From this tab');
 	await expect(page.locator('.turn.error')).toContainText('Another tab wrote here first');
+	await expect(box).toHaveValue('From this tab');
+	await page.locator('#send').click();
+	await expect(page.locator('.pending')).toHaveCount(0);
+	// The tutor owed the other tab a reply, so that comes first and these words wait for another Send.
+	await expect(page.locator('#stage')).toContainText('Right, the second.');
 	await expect(box).toHaveValue('From this tab');
 	await page.locator('#send').click();
 	await expect(page.locator('.pending')).toHaveCount(0);
@@ -738,11 +742,8 @@ test('a learner who leaves during a slow check keeps every word written before i
 });
 
 test('the same words sent on purpose from two tabs are two messages', async (t) => {
-	const { page, said } = await atTheDesk(t, 402);
-	const other = await page.context().newPage();
-	await other.goto(page.url());
-	await other.getByRole('button', { name: 'Back to the tutor' }).click();
-	await expect(other.locator('#message')).toBeVisible();
+	const { page, said, another } = await atTheDesk(t, 402);
+	const other = await another();
 	await answer(page, 'The consequences');
 	await expect(page.locator('#stage')).toContainText('Right, the second.');
 	await answer(other, 'The consequences');
@@ -760,4 +761,80 @@ test('a message refused because the session ended stays on the page to send agai
 	await page.getByRole('button', { name: 'Try again' }).click();
 	await expect(page.locator('#stage')).toContainText('Right, the second.');
 	assert.deepEqual(await said(), ['Not yet sent']);
+});
+
+test('unsent words to the tutor wait for their owner while she is signed out or someone else is signed in', async (t) => {
+	const { page, session, box, back, said } = await atTheDesk(t, 406);
+	await box.fill('Not sent yet');
+	session.signedOut = true;
+	await back();
+	await expect(page.getByText('You’re signed out')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Sign in' })).toHaveAttribute('target', '_blank');
+	await expect(box).toBeHidden();
+	session.signedOut = false;
+	session.userId = 'bob-406';
+	await back();
+	await expect(page.getByText('Someone else is signed in now')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Sign in' })).toBeHidden();
+	session.userId = 'alice-406';
+	await back();
+	await expect(box).toHaveValue('Not sent yet');
+	await page.locator('#send').click();
+	await expect(page.locator('#stage')).toContainText('Right, the second.');
+	assert.deepEqual(await said(), ['Not sent yet']);
+});
+
+test('a message refused while someone else was signed in is still there to send when its writer is back', async (t) => {
+	const { page, session, back, said } = await atTheDesk(t, 407);
+	net.out = true;
+	await answer(page, 'Legitimate message');
+	await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+	session.userId = 'bob-407';
+	await back();
+	await expect(page.getByText('Legitimate message')).toBeHidden();
+	net.out = false;
+	session.userId = 'alice-407';
+	session.slow = 500;
+	await back();
+	// It waits for the check like every other send.
+	await expect(page.getByRole('button', { name: 'Try again', includeHidden: true })).toBeDisabled();
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(page.locator('#stage')).toContainText('Right, the second.');
+	assert.deepEqual(await said(), ['Legitimate message']);
+});
+
+test('two failed messages, both tried again, are stored once each', async (t) => {
+	const { page, said, another } = await atTheDesk(t, 408);
+	const other = await another();
+	net.tutorDown = true;
+	for (const [tab, words] of [[page, 'First'], [other, 'Second']]) {
+		await answer(tab, words);
+		await expect(tab.getByRole('button', { name: 'Try again' })).toBeVisible();
+	}
+	net.tutorDown = false;
+	for (const tab of [page, other]) {
+		await tab.getByRole('button', { name: 'Try again' }).click();
+		await expect(tab.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+		await expect(tab.locator('.pending')).toHaveCount(0);
+	}
+	assert.deepEqual(await said(), ['First', 'Second']);
+});
+
+test('trying a message again never adds to what another tab stored while the tutor owes a reply', async (t) => {
+	const { page, said } = await atTheDesk(t, 409);
+	const at = ['alice-409', room.mapId, room.roomId];
+	const stored = async (change) => { const { record, version } = await store.read(...at); await store.write(...at, { ...record, ...change(record) }, version); };
+	net.tutorDown = true;
+	await answer(page, 'Old');
+	await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+	// The reply to it was stored but lost on the way, and another tab's next message is waiting.
+	await stored(({ teach }) => ({ teach: { ...teach, turns: [...teach.turns, { who: 'tutor', text: 'Lost on the way' }, { who: 'learner', text: 'New' }] } }));
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+	assert.deepEqual(await said(), ['Old', 'New']);
+	// The next day's miss began a new session, and its first message is waiting.
+	await stored(({ tries, teach }) => ({ tries: [...tries, tries.at(-1)], teach: { worked: [], turns: [teach.turns[0], { who: 'learner', text: 'Today' }] } }));
+	await page.getByRole('button', { name: 'Try again' }).click();
+	await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+	assert.deepEqual(await said(), ['Today']);
 });

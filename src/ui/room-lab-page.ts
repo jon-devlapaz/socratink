@@ -64,44 +64,59 @@ async function start() {
 		return response.ok || response.status === 400 ? response.json() : undefined;
 	}).catch(() => undefined);
 
-	/** Someone else can sign in from another tab while this page is open. Coming back to it, the page asks who is signed in: for
-	 * another learner it starts again, and while it cannot tell, it shows nothing. Until the answer comes nothing can be
-	 * written or sent, so no words are ever in doubt. A quick answer hides nothing, so the screen does not flash. */
+	/** Someone else can sign in from another tab while this page is open. Coming back to it, the page asks who is signed in, and
+	 * shows itself only to the learner it was opened for. Hidden, it keeps their unsent words until they are back. Until the
+	 * answer comes nothing can be written or sent, so no words are ever in doubt. A quick answer hides nothing, so the screen
+	 * does not flash. */
 	const main = requireElement<HTMLElement>('main');
 	let asked = 0;
 	let hideLate: number | undefined;
 	const checking = () => hideLate !== undefined;
+	/** Why the page is hidden, and the one key that helps. The two links open their own tab, since leaving this one would lose the words. */
+	const reasons = {
+		'look-again': 'Socratink can’t tell who is signed in, so this page is hidden. Check your connection.',
+		'open-mine': 'Someone else is signed in now, so this page is hidden. Anything unsent here waits for its writer.',
+		'sign-back-in': 'You’re signed out, so this page is hidden. Sign in, then come back here to go on.',
+	};
 	let writingAt: Element | null = null;
-	const hide = (hidden: boolean) => {
-		if (main.hidden === hidden) return;
-		if (hidden) writingAt = document.activeElement;
-		main.hidden = hidden;
-		$('unsure').hidden = !hidden;
-		if (!hidden && writingAt instanceof HTMLElement) writingAt.focus();
+	const hide = (key: keyof typeof reasons) => {
+		if (!main.hidden) writingAt = document.activeElement;
+		main.hidden = true;
+		$('unsure').hidden = false;
+		$('unsure-why').textContent = reasons[key];
+		for (const id of Object.keys(reasons)) $(id).hidden = id !== key;
+	};
+	const unhide = () => {
+		if (!main.hidden) return;
+		main.hidden = false;
+		$('unsure').hidden = true;
+		if (writingAt instanceof HTMLElement) writingAt.focus();
 	};
 	const checkLearner = async () => {
 		if (document.visibilityState !== 'visible') return;
 		const ask = ++asked;
 		// One second from the first check without an answer. Coming back again does not start it over.
-		hideLate ??= window.setTimeout(() => hide(true), 1000);
+		hideLate ??= window.setTimeout(() => { if (!main.hidden) hide('look-again'); }, 1000);
 		lock(busy);
 		const held = await readSession();
 		if (ask !== asked) return;
-		if (held === undefined) return hide(true);
+		if (held === undefined) return hide('look-again');
 		if (held?.userId !== user.userId) {
-			main.hidden = true;
-			// The address after # names the last learner's map.
-			return location.replace(location.pathname + location.search);
+			// A guest who signed in gets the room as themselves. The address after # names the guest's map.
+			if (user.kind === 'guest') return location.replace(location.pathname + location.search);
+			return hide(held ? 'open-mine' : 'sign-back-in');
 		}
 		clearTimeout(hideLate);
 		hideLate = undefined;
+		unhide();
 		lock(busy);
-		hide(false);
 	};
 	for (const back of ['focus', 'pageshow']) addEventListener(back, () => void checkLearner());
 	document.addEventListener('visibilitychange', () => void checkLearner());
 	// Only to bring a hidden page back: a check in the middle of a sentence would lock the box for nothing.
 	addEventListener('online', () => { if (main.hidden) void checkLearner(); });
+	// This room, without the address after #, which names the last learner's map.
+	$<HTMLAnchorElement>('open-mine').href = location.pathname + location.search;
 	const lookAgain = $<HTMLButtonElement>('look-again');
 	lookAgain.addEventListener('click', () => void checkLearner());
 	lookAgain.disabled = false;
@@ -162,11 +177,13 @@ async function start() {
 		return node;
 	};
 	/** The boxes are locked while a send is on its way, and while the page asks who is signed in. */
+	let again: HTMLButtonElement | undefined;
 	const lock = (sending: boolean) => {
 		busy = sending;
 		const locked = busy || checking();
 		for (const { input, send } of [paper, desk]) { input.readOnly = locked; send.disabled = locked; }
 		dontKnow.disabled = locked;
+		if (again) again.disabled = locked;
 		written();
 	};
 	/** An answer kept in this tab until it is handed in, so a reload or a phone that drops the page loses no words. */
@@ -379,7 +396,9 @@ async function start() {
 				waiting.replaceChildren(el('p', '', 'The tutor could not reply.'));
 				// The box is put away until the tutor answers, so a new message is never taken for the one it already has.
 				compose(false);
-				return next(button('Try again', true, () => { next(); void ask(); }));
+				again = button('Try again', true, () => { again = undefined; next(); void ask(); });
+				next(again);
+				return lock(false);
 			}
 			sending = undefined;
 			paint();
