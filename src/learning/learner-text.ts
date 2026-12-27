@@ -18,10 +18,10 @@ import { presentQuestionRetryBodies, withoutListedChoices } from './present-ques
 const noTextCorrections: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked, presentQuestionRetryBodies.asText];
 // A line that only says a mark was made, which the tutor writes after its own tool call (eval run 52032969239).
 const markStatusLine = /(?:^|\n+)[ \t]*[*_]*(?:[([](?:hint|reveal|worked example|partial(?: answer)?|full answer) (?:recorded|marked)\.?[)\]]?|reveal recorded\.)[*_]*[ \t]*(?=\n|$)/giu;
-const paragraphBreak = /(\n[ \t]*\n\s*)/u;
-const aboutLearner = 'The learner';
-// No word boundary: an underscore of italics counts as part of a word.
-const namesLearner = /The learner(?!\p{L})/u;
+const paragraphBreak = /\n[ \t]*\n\s*/u;
+// Spaces and formatting may stand between the words. "The learners" is a lesson.
+const namesLearner = /The[\s*_]+learner(?!\p{L})/u;
+const partialNamesLearner = /T(?:h(?:e(?:[\s*_]+(?:l(?:e(?:a(?:r(?:n(?:e(?:r)?)?)?)?)?)?)?)?)?)?$/u;
 /** Sent once when a finished reply is only that note, so the learner is not left with an empty one. */
 export const tutorNoteRetryBody = 'Your reply was a note to yourself about the learner\'s answer, so the learner saw none of it. Write your reply to them now, speaking to them. If it gives help that you have not marked, call mark_reveal first.';
 const leadingMarkers = /^(?:«[A-Z][A-Z0-9_]*»\s*)+/u;
@@ -60,37 +60,16 @@ export function splitReasoning(raw: string): { text: string; reasoning: string }
 }
 
 /** A reply to an answer that the tutor held against a written key (step.ts holdsKey), without the tutor's notes to itself
- * (prod, 2026-12-27: one held the missing idea). There the tutor speaks to the learner as "you", so a paragraph that the learner
- * would see open on "The learner" is about them, not to them. The caller's step decides that this is such a reply, and no judging
- * word does: a list of those let some notes through and took lesson text away. "Open on" means that nothing before those words
- * shows: a status line, a marker or a sentence on a tool can stand before them. The words themselves are looked for as written,
- * since the cleaning below can take their sentence and leave the rest of the note (Astra's audits of PRs 704 and 709).
- * While the reply arrives (`arriving`), a last paragraph that may still be a note is held back whole, because the live stream
+ * (prod, 2026-12-27: one held the missing idea). There the tutor speaks to the learner as "you", so a paragraph as written that
+ * says "The learner" anywhere is about them, and goes whole. The caller's step decides that this is such a reply. No judging word
+ * does, and neither does what the learner would see before those words: each of those rules let some notes through (Astra's
+ * audits of PRs 704, 709 and 710). The cost is a real paragraph lost when it says those words.
+ * While the reply arrives (`arriving`), it stops at those words and the rest waits for the settled reply, because the live stream
  * can never take shown text back. A reply that is only a note is empty, and the tutor is asked for the reply (extension.ts). */
 export function withoutTutorNote(raw: string, arriving = false): string {
-	const parts = raw.replace(/\r\n?/gu, '\n').trimStart().split(paragraphBreak);
-	let kept = '';
-	let dropped = false;
-	for (let at = 0; at < parts.length; at += 2) {
-		const held = arriving && at === parts.length - 1 && mayTurnNote(parts[at]!);
-		if (held || opensOnLearner(parts[at]!)) dropped = true;
-		else kept += parts[at]! + (parts[at + 1] ?? '');
-	}
-	return dropped && !arriving ? kept.trimEnd() : dropped || arriving ? kept : raw;
-}
-
-/** No words to read: formatting, a quote mark or a list number is not something said to the learner. */
-const showsNothing = (text: string) => !/\p{L}/u.test(learnerVisibleText(text));
-
-function opensOnLearner(paragraph: string): boolean {
-	const at = namesLearner.exec(paragraph)?.index;
-	return at !== undefined && showsNothing(paragraph.slice(0, at));
-}
-
-/** Whether a paragraph still arriving shows nothing yet, or nothing but the start of "The learner". */
-function mayTurnNote(paragraph: string): boolean {
-	return Array.from({ length: aboutLearner.length }, (_, length) => aboutLearner.slice(0, length))
-		.some((start) => paragraph.endsWith(start) && showsNothing(paragraph.slice(0, paragraph.length - start.length)));
+	if (arriving) return raw.slice(0, (namesLearner.exec(raw) ?? partialNamesLearner.exec(raw))?.index);
+	if (!namesLearner.test(raw)) return raw;
+	return raw.replace(/\r\n?/gu, '\n').split(paragraphBreak).filter((paragraph) => !namesLearner.test(paragraph)).join('\n\n').trim();
 }
 
 /** Whether all that a finished reply says is the tutor's note to itself, whatever else in it the learner never sees. */

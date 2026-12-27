@@ -141,9 +141,9 @@ test('anywhere else, a lesson that opens on some learner\'s answer stays', () =>
 	assert.equal(learnerVisibleText(lesson), lesson);
 });
 
-test('while a reply arrives, a paragraph that may be that note is held back, and nothing sent is taken back', () => {
-	for (const [raw, shown] of [[`«ANSWER» ${note}\n\n${reply}`, reply], [`${note}\r\n\r\n${reply}`, reply], ['Then it stops.', undefined], ['«ANSWER» The cell splits.', undefined],
-		[`_(Hint recorded.)_\n\n«ANSWER» ${note}\n\n${reply}`, `_(Hint recorded.)_\n\n${reply}`], [`You saw it.\n\n${note}\n\n${reply}`, `You saw it.\n\n${reply}`]]) {
+test('while a reply arrives, it stops where that note may start, and nothing sent is taken back', () => {
+	for (const [raw, shown] of [[`«ANSWER» ${note}\n\n${reply}`, '«ANSWER» '], [`${note}\r\n\r\n${reply}`, ''], ['Then it stops.', undefined], ['«ANSWER» The cell splits.', undefined],
+		[`_(Hint recorded.)_\n\n«ANSWER» ${note}\n\n${reply}`, `_(Hint recorded.)_\n\n«ANSWER» `], [`You saw it.\n\n${note}\n\n${reply}`, 'You saw it.\n\n'], ['Then The learners stop.', undefined]]) {
 		let last = '';
 		for (let end = 1; end <= raw.length; end += 1) {
 			const now = withoutTutorNote(raw.slice(0, end), true);
@@ -156,11 +156,11 @@ test('while a reply arrives, a paragraph that may be that note is held back, and
 	}
 });
 
-// Astra's reads of PR 709: text the learner never sees hid the note from the check, before it and then inside it. So every kind of it, in every place.
-test('nothing that the learner never sees lets a note through, wherever it stands, live or settled', () => {
+// Astra's reads of PRs 709 and 710: text the learner never sees hid the note from the check, before it, inside it and in pairs. So every kind of it, in every place.
+test('nothing written around a note lets it through, live or settled', () => {
 	const idea = 'The missing idea is that the calls never end.';
-	const unseen = ['_(Hint recorded.)_\n', '«ANSWER» ', '«ANSWER» «PLAN» ', '(mark_reveal: hint) ', 'I call mark_reveal first. ', 'No answer given. ', '**', '*', '_', '__', '> ', '- ', '1. ', '### ', '"', '“', '(', '`'];
-	const firsts = ['The learner has a partial answer.', 'The learner needs a hint without giving the answer.', 'The learner has a partial answer, so I should call mark_reveal for a hint.', 'The learner is close (no reveal yet).', 'The learner_ is close.'];
+	const unseen = ['_(Hint recorded.)_\n', '«ANSWER» ', '«ANSWER» «PLAN» ', '(mark_reveal: hint) ', 'I call mark_reveal first. ', 'No answer given. ', '**', '*', '_', '__', '> ', '- ', '1. ', '### ', '"', '“', '(', '`', '_(Hint recorded.)_\n«ANSWER» ', 'Internal: ', 'Internal: The learner needs a hint without giving the answer. ', 'You saw it. '];
+	const firsts = ['The learner has a partial answer.', 'The learner needs a hint without giving the answer.', 'The learner has a partial answer, so I should call mark_reveal for a hint.', 'The learner is close (no reveal yet).', 'The learner_ is close.', '**The** learner is close.', 'The\nlearner is close.'];
 	const notes = firsts.flatMap((first) => [`${first} ${idea}`, ...unseen.flatMap((each) => [`${each}${first} ${idea}`, `${each}\n\n${first} ${idea}`, `${first} ${each}${idea}`, `${first} ${idea}\n${each}`])]);
 	for (const each of notes) for (const around of [[each, reply], ['You saw the check.', each, reply]]) {
 		const raw = around.join('\n\n');
