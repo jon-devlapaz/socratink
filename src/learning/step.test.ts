@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { formatQuestionnaireAnswers, questionnaireFromPresentQuestion } from '../questionnaire.ts';
-import { keepsRevealBack, nextStep, stepNote, withoutWordsAfterQuestion, withWrittenEnding, type Step, type StepState } from './step.ts';
-import { laterHelpLine } from './learner-text.ts';
+import { keepsRevealBack, nextStep, stepNote, withoutWordsAfterQuestion, withWrittenEnding, writtenEnding, type Step, type StepState } from './step.ts';
+import { instructionBeforeQuestion, laterHelpLine } from './learner-text.ts';
 
 // Failure cases: a re-check never comes due, comes due too early, interrupts the
 // learner's own move, repeats on back-to-back turns, counts a hidden reveal or a
@@ -209,6 +209,53 @@ describe('withWrittenEnding', () => {
 		}
 		assert.equal(withWrittenEnding(`Good. ${how} ${told} ${say} And more.`, step), `Good.\n\n${told}\n\n${counting.question}`, 'words between the sentences stay, above the question');
 		assert.equal(withWrittenEnding(`Good. ${counting.question} ${told}`, step), `Good.\n\n${counting.question}`, 'words after the copy go, as before');
+	});
+
+	// Four wrong versions of the cut passed every test above (review of PR 722, 2026-12-27): one cut only after a copy in one
+	// piece, so the fault was back for a copy in pieces; two knew only some kinds of step; one stopped after a copy of the
+	// answered question on every try.
+	it('cuts a running reply after its copy of the written words in every step that code ends, and after a copy in pieces', () => {
+		const counting = { question: 'How would you count the items in a list recursively? Say what the smaller problem is and how you use its answer.', keyIdeas: ['count the rest'] };
+		const [how, say] = ['How would you count the items in a list recursively?', 'Say what the smaller problem is and how you use its answer.'];
+		const later = { kind: 'room-next' as const, roomTitle: 'Recursive step', open, next: counting };
+		const steps: [when: string, step: Step][] = [
+			['the first answer in a room', { kind: 'room-start', roomTitle: 'Recursive step', canDo: 'Count a list.', move: 'ask', question: open.question, keyIdeas: open.keyIdeas, placed: [], next: counting }],
+			['a later answer', later],
+			['an answer still owed after help', { kind: 'room-help', roomTitle: 'Recursive step', open: counting }],
+			['a room from the learner\'s own page', { kind: 'room-ask', roomId: 'page-1', roomTitle: 'Recursive step', ask: counting }],
+			['a later check', { kind: 'due-check', roomId: 'recursive-step', title: 'Recursive step', question: counting.question, keyIdeas: counting.keyIdeas }],
+			['the last written question of a sitting', last],
+		];
+		for (const [when, step] of steps) {
+			const ending = writtenEnding(step);
+			assert.ok(ending, when);
+			assert.equal(withoutWordsAfterQuestion(`Good. ${ending} alpha bravo`, step), `Good. ${ending}`, when);
+		}
+		assert.equal(withoutWordsAfterQuestion(`Good.\n\nNext question:\n\n${say} ${how} alpha bravo`, later), `Good.\n\nNext question:\n\n${say} ${how}`, 'its sentences the other way round');
+		assert.equal(withoutWordsAfterQuestion(`Good. ${how} alpha ${say} bravo`, later), `Good. ${how} alpha ${say}`, 'words between its sentences show, words after them do not');
+		// Only a first answer's reply may yet show the answered question again (withRepairAsked), so only that reply stops after a copy of it.
+		const quoted = `Close. ${open.question} alpha bravo`;
+		assert.equal(withoutWordsAfterQuestion(quoted, { ...later, repair: 'offer' }), `Close. ${open.question}`);
+		assert.equal(withoutWordsAfterQuestion(`Good. ${counting.question} alpha bravo`, { ...later, repair: 'offer' }), `Good. ${counting.question}`, 'and after a copy of the next question, as any reply does');
+		assert.equal(withoutWordsAfterQuestion(quoted, later), quoted, 'a try with no repair on offer');
+		assert.equal(withoutWordsAfterQuestion(quoted, { ...later, repair: 'used' }), quoted, 'the try after a repair');
+	});
+
+	// Review of PR 722, 2026-12-27. A finished reply's short instruction is moved above its last question before code looks for
+	// the copy (learner-text.ts instructionBeforeQuestion, projection.ts), so a copy of such a question stood in another order
+	// and was read sentence by sentence. "Explain." was then found inside "explained": the feedback after that word went.
+	it('keeps the feedback whole when the written question ends on a short instruction and the tutor wrote the question too', () => {
+		const protect = { question: 'A function counts down from n to 0. Someone calls it with −3 and each call subtracts 1. Does the base case protect it? Explain.', keyIdeas: ['it never reaches 0'] };
+		const step: Step = { kind: 'room-help', roomTitle: 'Base case', open: protect };
+		const feedback = 'You explained why the folder with no folders inside ends the search, and that is the base case. Now use it here.';
+		const finished = instructionBeforeQuestion(`${feedback}\n\n${protect.question}`);
+		assert.notEqual(finished, `${feedback}\n\n${protect.question}`, 'the finished reply holds the copy with "Explain." moved');
+		assert.equal(withWrittenEnding(finished, step), `${feedback}\n\n${protect.question}`);
+		assert.equal(withoutWordsAfterQuestion(`${feedback}\n\n${protect.question} alpha bravo`, step), `${feedback}\n\n${protect.question}`, 'while it runs, the copy stands as written');
+		// The same with words of the feedback that are a whole sentence of the question (library, base rates: "Show your reasoning.").
+		const dismiss = { question: 'An employee tests positive. Should they be dismissed on this result alone? Show your reasoning.', keyIdeas: ['most positives are false'] };
+		const praise = 'Yes, 1 in 5 is right, and you show your reasoning step by step, which is what makes it easy to check.';
+		assert.equal(withWrittenEnding(instructionBeforeQuestion(`${praise}\n\n${dismiss.question}`), { kind: 'room-next', roomTitle: 'Judge the evidence', open, next: dismiss }), `${praise}\n\n${dismiss.question}`);
 	});
 
 	it('ends the room in fixed words after the last written question', () => {

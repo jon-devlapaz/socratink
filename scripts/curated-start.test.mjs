@@ -274,16 +274,19 @@ for (const [where, pieces, shows, help] of [
 			await engine.submit(chat, 'It makes the tokens The, cat and sat, and the full stop is a token too.');
 			let showed = false;
 			let whole = false;
+			let after = false;
 			for (;;) {
 				const snapshot = await engine.snapshot(chat);
 				if (snapshot.submissions[1]?.outcome) break;
 				showed ||= replyTo(snapshot, 1).includes('spelled out');
 				whole ||= replyTo(snapshot, 1).includes('work for any word');
+				after ||= replyTo(snapshot, 1).includes('noted your answer');
 				await delay(20);
 			}
 			await settle();
 			assert.equal(whole, true, 'the test read the reply after its copy of the question was whole');
 			assert.equal(showed, shows, 'while the reply ran');
+			assert.equal(after, false, 'while the reply ran, no word after its copy showed, also after a copy in pieces');
 			const finished = replyTo(await engine.snapshot(chat), 1);
 			assert.equal(finished.includes('spelled out'), shows, 'once it ended');
 			assert.ok(finished.endsWith(`${scene} ${asks}`) && !finished.slice(0, -asks.length).includes(asks) && !finished.includes('noted your answer'), 'the question shows once and last');

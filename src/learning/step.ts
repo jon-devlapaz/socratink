@@ -1,7 +1,7 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
-import { laterHelpLine, practiceLabel, roomDoneLine, typedStartLead } from './learner-text.ts';
+import { instructionBeforeQuestion, laterHelpLine, practiceLabel, roomDoneLine, typedStartLead } from './learner-text.ts';
 import { asksForAnswer, asksForHint, saysNoIdea } from './mark-reveal.ts';
 import type { Reading } from './curated-maps.ts';
 
@@ -251,13 +251,15 @@ type Stretch = [start: number, end: number];
 
 /** Where the tutor's own copy of the written question stands in its reply: each stretch of it, first to last, or none.
  * The copy may hold the question's sentences in another order (prod practice walk, 2026-12-18: "Next question:" and the
- * two sentences swapped, so the learner read the question twice). One sentence alone is not a copy: feedback may quote it. */
+ * two sentences swapped, so the learner read the question twice). One sentence alone is not a copy: feedback may quote it.
+ * A finished reply has its short closing instruction moved above its last question (projection.ts), and that moves the
+ * last sentence of a copy of a question such as "... Does the base case protect it? Explain." The copy is still one piece. */
 function ownCopy(text: string, ending: string): Stretch[] | undefined {
 	const find = (words: string): Stretch | undefined => {
 		const found = loosely(words).exec(text);
 		return found ? [found.index, found.index + found[0].length] : undefined;
 	};
-	const whole = find(ending);
+	const whole = find(ending) ?? find(instructionBeforeQuestion(ending));
 	if (whole) return [whole];
 	const sentences = ending.match(/[^.?!]+[.?!]+/gu)?.map((sentence) => sentence.trim()).filter(Boolean) ?? [];
 	if (sentences.length < 2) return undefined;
