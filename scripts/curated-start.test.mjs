@@ -186,11 +186,14 @@ for (const [name, lost, lookupDown] of [['failed', { fails: true }], ['was stopp
 // Failure case (review of PR 707): any next message took the start again, also one with other words. The tutor's reply to
 // those words was then replaced by the room's opening and never counted as help, so the answer after it was stored as the
 // learner's own work, and a goal from the learner's page was answered in this room. Send again sends the topic again.
-test('after a lost opening, only a message that names the topic again opens the room', () => engineFixture({ script: [{ fails: true }, 'I am here.', { fails: true }, 'Sure.', { fails: true }, 'About your page.', { fails: true }, 'Let us start.'], judge: () => correct }, async ({ options, settle }) => {
+test('after a lost opening, only a message that names the topic again opens the room', () => engineFixture({ script: [{ fails: true }, 'I am here.', { fails: true }, 'Sure.', { fails: true }, 'About your page.', { fails: true }, 'About your page.', { fails: true }, 'Let us start.'], judge: () => correct }, async ({ options, settle }) => {
 	const store = createSqliteSkillMapStore(':memory:');
-	const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true, learnerIds: async (user) => [user] });
-	const walk = async (chat, next, page) => {
+	let down = false;
+	const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true,
+		learnerIds: async (user) => { if (down) { down = false; throw new Error('map offline'); } return [user]; } });
+	const walk = async (chat, next, page, lookupDown = false) => {
 		await engine.submit(chat, 'I want to learn recursion.'); await settle();
+		down = lookupDown;
 		await engine.submit(chat, next, undefined, undefined, undefined, undefined, undefined, page); await settle();
 		return (await engine.snapshot(chat)).submissions.map(({ step, outcome }) => [step?.kind, outcome === 'completed']);
 	};
@@ -200,6 +203,7 @@ test('after a lost opening, only a message that names the topic again opens the 
 		// A first message with a page of the learner's own starts no typed topic (engine.ts openingStep), so neither does this one.
 		const page = { id: '11111111-2222-3333-4444-555555555555', name: 'recursion-notes.txt', text: 'Recursion\n\nA function that calls itself needs a base case, or the calls never end.' };
 		assert.deepEqual(await walk(id.replace('one', 'page'), 'Recursion, from my notes please.', page), [['curated-start', false], [undefined, true]], 'the topic with the learner\'s own page: no step');
+		assert.deepEqual(await walk(id.replace('one', 'page-down'), 'Recursion, from my notes please.', page, true), [['curated-start', false], [undefined, true]], 'the same with the learner lookup down');
 		assert.deepEqual(await walk(id.replace('one', 'two'), 'Recursion, please.'), [['curated-start', false], ['curated-start', true]]);
 	} finally { await engine.close(); await store.close(); }
 }));

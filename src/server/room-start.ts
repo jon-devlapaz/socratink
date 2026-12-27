@@ -231,9 +231,10 @@ export function stepWithoutMap(state: StepState, input: StepInput): Step | undef
 	// A press on the See it card under a later check's reply chooses how that reply shows: it starts no room talk.
 	const press = (input.seeIt || input.tryOnceMore) && state.submissions.some(({ step }) => writtenDue(step));
 	if (over && !press) return { kind: 'room-over', roomTitle: over };
-	// A message with other words stays as it was. The reply to it would be replaced by the room's opening and never counted
-	// as help, and a goal from the learner's page would be answered in this room (review of PR 707).
-	const topic = curatedFor(input.text);
+	// A message with other words stays as it was: the reply to it would be replaced by the room's opening and never counted
+	// as help (review of PR 707). So does one with a page of the learner's own, which starts no typed topic as a first
+	// message either: the page and its goal would be answered in this room.
+	const topic = input.ownPage ? undefined : curatedFor(input.text);
 	return topic && topic === curatedFor(state.submissions[0]?.text ?? '') ? unopenedStart(state) : undefined;
 }
 

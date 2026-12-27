@@ -71,7 +71,9 @@ export type StepState = { messages: readonly Reply[]; submissions: readonly Sent
 /** What the learner did with the message being submitted now. */
 export type StepInput = { text: string; cardHelp?: unknown; tryOnceMore?: boolean;
 	/** The learner pressed See it on the card that keeps the last reply back (reveal-consent.ts). */
-	seeIt?: boolean };
+	seeIt?: boolean;
+	/** The message carries a page of the learner's own, which starts no typed topic (engine.ts openingStep). */
+	ownPage?: boolean };
 
 const dueAfter = 3;
 const sameIdeaWithin = 2;
