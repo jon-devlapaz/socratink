@@ -47,10 +47,11 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 		if (tool && slot.output) tool.output = slot.output;
 	}
 	// Before anything reads a reply, so chat, stream, journal and practice cards all get the same words. The stored record keeps the note.
+	// A reply that was stopped or failed keeps what was on the screen, so the help in it still counts.
 	const keyed = new Map(snapshot.submissions.filter(({ step }) => holdsKey(step)).map((entry) => [entry.id, entry]));
 	for (const message of snapshot.messages) {
 		const submission = keyed.get(message.submissionId);
-		if (submission && message.role === 'assistant') message.text = withoutTutorNote(message.text, !submission.outcome);
+		if (submission && message.role === 'assistant') message.text = withoutTutorNote(message.text, submission.outcome !== 'completed');
 	}
 	withoutTutorOpening(snapshot);
 	const hintCards = projectCardHints(snapshot, showEmptyHintNotice);

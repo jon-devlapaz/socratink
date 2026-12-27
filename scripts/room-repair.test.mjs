@@ -225,6 +225,25 @@ test('in the app, the tutor\'s note to itself reaches no reader: stream, chat, j
 	assert.match(asked(3), /Try the part about what happens without it/);
 }));
 
+// Astra's read of PR 718: the learner read a clue and pressed Stop, then the whole paragraph went because it named the learner, so
+// the answer after it was stored as their own work.
+for (const the of ['The', 'the']) test(`in the app, a stopped reply keeps the words shown before the note ("${the} learner"), and they count as help`, () => inApp(async ({ engine, store, id, tutorAt, settled }) => {
+	const clue = 'Think about what happens if the calls go past zero.';
+	const sent = await engine.submit(id, 'It checks if n is 0.');
+	const stream = await tutorAt(1);
+	chunk(stream, { content: clue });
+	await until(() => engine.snapshot(id), (state) => lastReply(state)?.includes(clue));
+	chunk(stream, { content: `\n${the} learner should work out the consequence.\n\nThe calls never end.` });
+	await new Promise((resolve) => { setTimeout(resolve, 300); });
+	assert.equal(await engine.abort(id, sent), true);
+	assert.equal(lastReply(await settled(0)).trim(), clue, 'what was on the screen, and no word of the note');
+	await engine.submit(id, 'Without it, it runs for ever.');
+	finish(await tutorAt(2), 'Yes, that holds now.');
+	const snapshot = await settled(1);
+	assert.deepEqual(await judgeSubmission({ store, complete: async () => JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct' }), conversationId: id, snapshot, submissionId: snapshot.submissions[1].id }), { grade: 'recorded' });
+	assert.equal((await store.mapChecks(id, [owner])).at(-1).seenHelp, true);
+}));
+
 for (const [what, only] of [['', note], [' and a status line the learner never sees', `${note}\n\n_(Hint recorded.)_`]]) {
 	test(`in the app, a reply that is only that note${what} is asked for once more, and the tutor never reads the note again`, () => inApp(async ({ engine, id, tutorAt, settled, asked }) => {
 		await engine.submit(id, 'It checks if n is 0.');
