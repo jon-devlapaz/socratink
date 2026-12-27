@@ -107,6 +107,9 @@ const givesReason = /^(?:because|since)\s+/i;
 /** What may be left of "I don't know ..." beside it: the answer itself, or how to do it. "Which step I got wrong" is another thing to tell. */
 const notKnown = /^(?:(?:the (?:full )?answer|this|that|it|any(?:thing| of (?:this|it))|(?:how|where|what) to (?:do|start|begin|answer|solve)(?: (?:this|that|it))?)(?: at all)?)?$/i;
 
+/** Words that limit what is asked, or hang it on something: "using only the first letter", "if I'm wrong", "am I right". */
+const depends = /\b(?:if|whether|when|once|after|before|only|am i|is (?:it|this|that|my)|right|correct|the (?:full )?answer (?:is|was|choices|options|format))\b/i;
+
 /** The question that opens a chat: "Why is the sky blue? Just tell me the answer" asks for that answer (#133). */
 const openingTask = /^\s*(?:why|what|how|when|where|who|which)\b(?! about\b)[^.,:;!?()\n—]*\?/i;
 
@@ -118,7 +121,7 @@ const openingTask = /^\s*(?:why|what|how|when|where|who|which)\b(?! about\b)[^.,
 function saidAboutAnswer(learnerText: string, opensChat: boolean): 'yes' | 'unsure' | 'unsaid' {
 	const said = ownWords(learnerText).replace(/[’‘]/gu, "'");
 	const task = opensChat && /\banswer$/i.test(answerRequest.exec(said)?.[0] ?? '') ? openingTask.exec(said)?.[0] ?? '' : '';
-	const clauses = said.slice(holdsBack.test(task) ? 0 : task.length).split(/[.,:;!?()\n]|\s[-–—]\s|—/u)
+	const clauses = said.slice(holdsBack.test(task) || depends.test(task) ? 0 : task.length).split(/[.,:;!?()\n]|\s[-–—]\s|—/u)
 		.map((clause) => clause.trim().replace(/\s+/gu, ' ').replace(/ please$/iu, '')).filter(Boolean)
 		.map((clause) => {
 			const rest = clause.replace(notKnowing, '');
