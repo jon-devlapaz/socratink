@@ -850,7 +850,8 @@ test('help a room reply gave is noted before a slow grade of the answer before i
 			finish(responses[await tutorAt(3)], '');
 			await until(talk, (by) => by.includes(String(hint)));
 			assert.ok(!(await store.checks(id, [owner])).some((check) => check.submissionId === String(answer)), 'noted while the grade before it was still out');
-			const stopped = await engine.submit(id, 'Another hint, please?');
+			// The help is noted just before the conversation is free again, so under load the next message can come too early.
+			const stopped = await until(() => engine.submit(id, 'Another hint, please?').catch((error) => { if (error.name !== 'DurableBusyError') throw error; }), Boolean);
 			chunk(responses[await tutorAt(4)], { content: 'Look at the list you are given. ' });
 			await until(() => engine.snapshot(id), (value) => value.messages.at(-1)?.text.includes('Look at the list'));
 			await engine.abort(id, String(stopped));

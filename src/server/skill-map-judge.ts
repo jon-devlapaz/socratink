@@ -184,9 +184,12 @@ async function roomTalk(options: TalkOptions) {
 		reply: { ...helpIn(reply, submission.seen), known: codeWords(submission.step, goal) } };
 }
 
-/** What a reply's help is read from, and whether the learner could read any of it. */
+/** What a reply's help is read from, and whether the learner could read any of it. What was beside a note only adds to the finished
+ * reply, and only the paragraphs not in it, so no word is counted twice. */
 function helpIn(reply: ProductMessage | undefined, seen?: string) {
-	const text = seen ?? reply?.text ?? '';
+	const shown = reply?.text ?? '';
+	const beside = seen?.split(/\n[ \t]*\n/).filter((paragraph) => /[^…\s]/u.test(paragraph) && !shown.includes(paragraph.trim())) ?? [];
+	const text = [shown, ...beside].filter(Boolean).join('\n\n');
 	return { text, revealed: revealed(reply), visible: Boolean(text.trim()) || revealed(reply) };
 }
 
@@ -232,7 +235,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	if (dueAsked && !dueAsked.question) return { grade: 'skipped' };
 	const replyTo = (id: string) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === id);
 	// Help is read from what the learner may have read, not from what is left once the tutor's note is hidden (Astra's read of PR 725).
-	const seenIn = (entry: Snapshot['submissions'][number]) => entry.seen ?? replyTo(entry.id)?.text ?? '';
+	// Both are read, and either can say help: what was beside a note only adds to what the finished reply shows.
+	const readIn = (entry: Snapshot['submissions'][number]) => [replyTo(entry.id)?.text ?? '', entry.seen ?? ''].filter((text) => text.trim());
 	// A conversation started from a room of an earlier map works on that map: it draws none of its own.
 	const home = await store.mapHome(conversationId, [owner]);
 	const linked = home !== conversationId;
@@ -310,11 +314,11 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		// A help turn that was stopped or failed after it had shown words was still help, and the question stayed open.
 		if (earlier.step?.kind === 'room-help') {
 			if (done) helpTurns += 1;
-			else { lost += 1; partial ||= Boolean(seenIn(earlier).trim()); }
+			else { lost += 1; partial ||= readIn(earlier).length > 0; }
 		}
 		else if (!done && (earlier.step?.kind === 'room-start' || earlier.step?.kind === 'room-next' || earlier.step?.kind === 'due-check')) {
 			lost += 1;
-			partial ||= Boolean(seenIn(earlier).trim());
+			partial ||= readIn(earlier).length > 0;
 		} else break;
 	}
 	// When nothing but such turns came before it, this is still the answer to the room's opening question.
@@ -341,8 +345,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// reply. With no help turn between, the help is what the reply that showed the question held.
 	const asker = snapshot.submissions[asked];
 	const askerReply = asker && replyTo(asker.id);
-	const askerHelped = () => !askerReply || sawHelp({ text: seenIn(asker), revealed: revealed(askerReply),
-		afterRight: own.some((check) => check.submissionId === asker.id && check.kind !== 'placement' && check.result === 'correct') });
+	const askerHelped = () => !askerReply || revealed(askerReply) || readIn(asker).some((text) => sawHelp({ text, revealed: false,
+		afterRight: own.some((check) => check.submissionId === asker.id && check.kind !== 'placement' && check.result === 'correct') }));
 	// A typed topic's chat that sent its topic again (step.ts unopenedStart): every message before the opening that asked this
 	// question carried the start too, and its reply failed or was stopped. The learner read what such a reply showed while it
 	// ran. A hint marked there, or an explanation at length, is help for the answer to the question (Astra's audit of PR 707:
@@ -360,11 +364,11 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const openingLost = start?.step?.kind === 'curated-start' && start.outcome !== 'completed' && !submission.step;
 	const wantsHint = (earlier: Snapshot['submissions'][number]) => earlier.cardHelp?.kind === 'hint' || namesHint(earlier.text);
 	const lastSaid = snapshot.submissions.slice(0, index).findLast((earlier) => wantsHint(earlier) || !isNonAnswer(earlier.text));
-	const hinted = openingLost && lastSaid !== undefined && !lastSaid.step && wantsHint(lastSaid) && Boolean(seenIn(lastSaid).trim());
+	const hinted = openingLost && lastSaid !== undefined && !lastSaid.step && wantsHint(lastSaid) && readIn(lastSaid).length > 0;
 	const fromReply = !due && !(afterHelpOnly && openingAsked) && !stayedOpen && replied !== undefined;
 	let question = due ? { text: due.question, seenHelp: dueHelped }
 		: afterHelpOnly && openingAsked ? openingAsked
-		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sitting || lostOpeningHelped || hinted || sawHelp({ text: seenIn(previous), revealed: marked, afterRight }) }
+		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sitting || lostOpeningHelped || hinted || marked || readIn(previous).some((text) => sawHelp({ text, revealed: false, afterRight })) }
 		: openingAsked);
 	if (!question) return {};
 	// The first answer to a page room is always stored with help (PEDAGOGY.md rule 5), whatever turns came before it.
@@ -387,7 +391,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	let waitedMs: number | undefined;
 	if (fromReply && !sitting && !firstAnswer && !marked && !hinted && !afterRight && previous?.outcome === 'completed' && previous.step?.kind !== 'room-help'
 		&& previous.step?.kind !== 'room-over' && !isNonAnswer(previous.text, { askedHint: previous.cardHelp?.kind === 'hint' })
-		&& confirmationDecides(seenIn(previous))) {
+		&& readIn(previous).some(confirmationDecides)) {
 		const started = Date.now();
 		const waited = await previousGrade(store, conversationId, owner, previous.id, options.gradeWaitMs ?? gradeWaitMs);
 		waitedMs = Date.now() - started;
@@ -396,7 +400,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	}
 	// A check stores seenHelp itself; these are its inputs: a marked reveal, or 60 statement words (seen-help.ts).
 	options.why?.({ 'socratink.help.marked': marked,
-		'socratink.help.statement_words': replied ? teachingWordsIn({ text: seenIn(previous), afterRight }) : 0, 'socratink.help.after_right': afterRight,
+		'socratink.help.statement_words': replied ? Math.max(0, ...readIn(previous).map((text) => teachingWordsIn({ text, afterRight }))) : 0, 'socratink.help.after_right': afterRight,
 		...(sitting ? { 'socratink.help.page_sitting': true } : {}),
 		...(lostOpeningHelped ? { 'socratink.help.lost_opening': true } : {}),
 		...(hinted ? { 'socratink.help.hint_asked': true } : {}),

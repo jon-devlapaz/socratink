@@ -53,6 +53,14 @@ export function markRevealRetryReason(input: {
 	return undefined;
 }
 
+/** How much of an unmarked reply the live view showed: it holds back the words from the first cue of help on, or the whole
+ * reply when the learner asked for help (live-reply.ts). */
+export function shownUnmarked(input: Omit<Parameters<typeof markRevealRetryReason>[0], 'alreadyRetried'>): string {
+	const held = (assistantText: string) => markRevealRetryReason({ ...input, assistantText, alreadyRetried: false }) !== undefined;
+	if (!held(input.assistantText)) return input.assistantText;
+	return held('') ? '' : input.assistantText.slice(0, revealCue.exec(input.assistantText)?.index ?? 0);
+}
+
 // Only plain requests for the answer itself. "just tell me" counts when it ends a
 // line, so "just tell me if I'm right" does not.
 const answerRequest = /\b(?:(?:just )?(?:tell|give|show) me the (?:full )?answer\b|just tell me(?: it)?(?=[\s.!]*$))/im;

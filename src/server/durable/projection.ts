@@ -6,7 +6,7 @@ import { inputKind } from './contract.ts';
 import { messageText } from './extension.ts';
 import { messageRoute } from './provider.ts';
 import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, learnerVisibleText, onlyTutorNote, seenBesideNote, splitReasoning, tutorNoteRetryBody, withoutQuestionBesideCard, withoutTutorNote } from '../../learning/learner-text.ts';
-import { cardHelpReveal, invitesAnotherTry } from '../../learning/mark-reveal.ts';
+import { cardHelpReveal, invitesAnotherTry, shownUnmarked } from '../../learning/mark-reveal.ts';
 import { questionnaireFromReplyData } from '../../questionnaire.ts';
 import { presentQuestionToolName } from '../../learning/present-question.ts';
 import { revealToolName } from '../../reveal.ts';
@@ -52,7 +52,8 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	for (const message of snapshot.messages) {
 		const submission = keyed.get(message.submissionId);
 		if (!submission || message.role !== 'assistant') continue;
-		const beside = seenBesideNote(message.text);
+		const beside = seenBesideNote(message.text, (assistantText) => shownUnmarked({ assistantText, learnerText: submission.text,
+			revealed: Boolean(message.data?.reveal?.length), ...(submission.cardHelp ? { cardHelp: submission.cardHelp.kind } : {}) }));
 		if (beside !== undefined) seen.set(message, beside);
 		message.text = withoutTutorNote(message.text, !submission.outcome);
 	}

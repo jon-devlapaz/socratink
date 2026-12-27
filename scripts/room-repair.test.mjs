@@ -229,26 +229,34 @@ test('in the app, the tutor\'s note to itself reaches no reader: stream, chat, j
 // Astra's reads of PRs 718 and 725: help was read from what is left once the note is hidden, so teaching the learner had read did not
 // count, and the right answer after it was stored as their own work.
 const lesson = 'Think about what happens as you remove the first number from a list each time you call the function. Start with three numbers and take one away. You have two numbers left. Repeat that and keep track of how many remain. When there is nothing left to remove, think about what value you could add to a running total without changing it. That value is the one to give back.';
-const seenHelpAfter = (reply, { stop = false, rewrite } = {}) => {
+const folders = 'Think about a folder that contains files but no other folders. Once you have checked its files there is nowhere deeper to go. Also consider what should happen the moment you find the file you are searching for. In either situation you can finish without another recursive call.';
+const rightAnswers = ['Check n == 0 or the calls never end.', 'The empty list, and it returns zero.', 'It stops when it finds the file or when there are no more folders inside to search.'];
+/** Whether the right answer after `reply` was stored as given with help. `turn` is the answer that `reply` answers. */
+const seenHelpAfter = (reply, { stop = false, rewrite, turn = 0 } = {}) => {
 	let found;
 	return inApp(async ({ engine, store, id, tutorAt, settled }) => {
 		const grade = async (snapshot, index) => assert.deepEqual(await judgeSubmission({ store, conversationId: id, snapshot, submissionId: snapshot.submissions[index].id,
 			complete: async () => JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct' }) }), { grade: 'recorded' });
-		const sent = await engine.submit(id, 'Check n == 0 or the calls never end.');
-		const stream = await tutorAt(1);
+		for (let index = 0; index < turn; index += 1) {
+			await engine.submit(id, rightAnswers[index]);
+			finish(await tutorAt(index + 1), 'Yes, that holds.');
+			await grade(await settled(index), index);
+		}
+		const sent = await engine.submit(id, rightAnswers[turn]);
+		const stream = await tutorAt(turn + 1);
 		if (stop) {
 			chunk(stream, { content: reply });
 			await until(() => engine.snapshot(id), (state) => state.messages.at(-1).role === 'assistant');
 			await new Promise((resolve) => { setTimeout(resolve, 300); });
 			assert.equal(await engine.abort(id, sent), true);
 		} else finish(stream, reply);
-		if (rewrite) finish(await tutorAt(2), rewrite);
-		const first_ = await settled(0);
+		if (rewrite) finish(await tutorAt(turn + 2), rewrite);
+		const first_ = await settled(turn);
 		assert.doesNotMatch(JSON.stringify(project(id, first_)), /The learner/);
-		if (!stop) await grade(first_, 0);
-		await engine.submit(id, 'The empty list, and it returns zero.');
-		finish(await tutorAt(rewrite ? 3 : 2), 'Yes, that holds now.');
-		await grade(await settled(1), 1);
+		if (!stop) await grade(first_, turn);
+		await engine.submit(id, rightAnswers[turn + 1]);
+		finish(await tutorAt(turn + (rewrite ? 3 : 2)), 'Yes, that holds now.');
+		await grade(await settled(turn + 1), turn + 1);
 		found = (await store.checks(id, [owner])).at(-1).seenHelp ?? false;
 	}).then(() => found);
 };
@@ -258,6 +266,9 @@ test('in the app, help the learner read beside the tutor\'s note counts, whereve
 	assert.equal(await seenHelpAfter(`${lesson} The learner should find the rest.`, { rewrite: 'Yes, that holds.' }), true, 'teaching in front of a note, on the screen while the reply ran');
 	assert.equal(await seenHelpAfter('Think about what happens if the calls go past zero.\nThe learner should work out the rest.', { stop: true }), true, 'a clue read before Stop');
 	assert.equal(await seenHelpAfter('`[]`', { stop: true }), true, 'a clue made of symbols, with no note');
+	// Astra's third read: what stands beside a note only adds to what the finished reply shows, so a note can't undo help main counted.
+	assert.equal(await seenHelpAfter(`Correct.\n\nThe learner got both parts.\n\n${folders}`, { turn: 1 }), true, 'teaching that counts only with the words code put under it');
+	assert.equal(await seenHelpAfter(`Correct.\n\n\`\`\`text\nThe learner got both parts.\n\`\`\`\n\n${lesson}`), true, 'a lesson after a note in a code block');
 });
 
 test('in the app, the note itself is no help, also when the reply was stopped', async () => {
@@ -267,6 +278,9 @@ test('in the app, the note itself is no help, also when the reply was stopped', 
 	assert.equal(await seenHelpAfter(`The learner got both parts.\n\n${lesson} The learner could use this clue.\n\nCorrect.`), false, 'teaching in front of a second note');
 	assert.equal(await seenHelpAfter('The learner gave a partial answer.\n\nAssessment: The learner missed the consequence.', { stop: true }), false, 'a label in front of a second note');
 	assert.equal(await seenHelpAfter('«ANSWER» The learner missed the consequence.', { stop: true }), false, 'a marker the learner never sees');
+	// Astra's third read: the live reply holds back an unmarked answer or hint, so it never showed.
+	assert.equal(await seenHelpAfter('The answer is to check n == 0 or the calls never end.\nThe learner should discover this independently.', { stop: true }), false, 'an answer held back, then Stop');
+	assert.equal(await seenHelpAfter(`Hint: ${lesson} The learner should find the rest.`, { rewrite: 'Correct.' }), false, 'a hint held back, then rewritten');
 });
 
 for (const [what, only] of [['', note], [' and a status line the learner never sees', `${note}\n\n_(Hint recorded.)_`]]) {

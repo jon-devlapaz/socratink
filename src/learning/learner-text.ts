@@ -74,16 +74,19 @@ export function withoutTutorNote(raw: string, arriving = false): string {
 }
 
 /** What the learner may have read of a reply that held such a note, for credit alone and never shown: the words in front of the first
- * note, on the screen while the reply ran, and the paragraphs with no note. "…" stands for that note as a paragraph of its own, so
+ * note, as far as the live reply showed them (`shownLive`), and the paragraphs with no note. "…" stands for that note as a paragraph of its own, so
  * teaching beside a note that opened the reply is not taken for the opening feedback (seen-help.ts). Undefined for a reply with no note. */
-export function seenBesideNote(raw: string): string | undefined {
+export function seenBesideNote(raw: string, shownLive: (text: string) => string): string | undefined {
 	if (!namesLearner.test(raw)) return undefined;
 	const paragraphs = raw.replace(/\r\n?/gu, '\n').split(paragraphStart);
 	const first = paragraphs.findIndex((paragraph) => namesLearner.test(paragraph));
+	const front = learnerVisibleText(paragraphs[first]!.slice(0, namesLearner.exec(paragraphs[first]!)!.index)).trim();
+	const live = learnerVisibleText(paragraphs.slice(0, first).join('')) + front;
+	const heldBack = live.length - shownLive(live).length;
 	// The live reply stopped at the first note, so nothing in front of a later one was ever on the screen.
 	const read = paragraphs.map((paragraph, index) => {
 		if (index !== first) return namesLearner.test(paragraph) ? '' : paragraph;
-		return `${learnerVisibleText(paragraph.slice(0, namesLearner.exec(paragraph)!.index)).trim()}\n\n`;
+		return `${front.slice(0, Math.max(0, front.length - heldBack))}\n\n`;
 	});
 	if (!read.join('').trim()) return '';
 	return [...read.slice(0, first), '…\n\n', ...read.slice(first)].join('').trimEnd();
