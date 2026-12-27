@@ -32,12 +32,11 @@ async function seed(state, owner) {
 	}
 }
 
-/** Every room cleared and nothing due: two right answers on each of two days per room, then the goal's final check. */
+/** Every room cleared and nothing due: two right answers on each of two days per room. */
 async function seedCleared(state, owner) {
 	const id = `${owner}:cleared`;
 	const hours = (h) => new Date(Date.now() - h * 3_600_000).toISOString();
-	const answers = [...['rows', 'keys', 'match'].flatMap((roomId, i) => [30, 29.5, 3, 2.5].map((h) => ({ roomId, at: hours(h - i * 0.1) }))),
-		...['rows', 'keys', 'match', 'join'].map((covers) => ({ roomId: 'join', kind: 'final', covers, at: hours(1) }))]
+	const answers = [...['rows', 'keys', 'match', 'join'].flatMap((roomId, i) => [30, 29.5, 3, 2.5].map((h) => ({ roomId, at: hours(h - i * 0.1) })))]
 		.sort((a, b) => a.at.localeCompare(b.at));
 	const store = createSqliteSkillMapStore(join(state.appDir, '.cache/socratink/local.db'));
 	try {

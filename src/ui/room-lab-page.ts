@@ -22,7 +22,7 @@ const roomId = query.get('room') ?? 'consequences';
 const requestedDay = () => labDay(location.search);
 
 /** What the server holds for this learner and room, as it lets the page see it. The page keeps nothing itself. */
-type State = LabView & { today: string; standIn?: boolean; counts?: boolean; passedElsewhere?: boolean; alreadyAnswered?: boolean; goalRoom?: boolean };
+type State = LabView & { today: string; standIn?: boolean; counts?: boolean; passedElsewhere?: boolean; alreadyAnswered?: boolean };
 type Try = State['tries'][number];
 type Turn = StoredTurn;
 
@@ -103,7 +103,6 @@ async function start() {
 		$('door-credit').textContent = state.standIn ? 'Preview only. Passing does not count as a map check or clear the room.'
 			: state.passedElsewhere ? 'You passed on another map. This try added no answers here.'
 			: !state.counts ? 'This try does not count on a saved map.'
-			: state.goalRoom ? 'Door answers count on your map. A final check clears the goal room.'
 			: 'Door answers count on your map. To clear this room, you need right answers at least 20 hours apart.';
 		const last = state.tries.at(-1);
 		if (last?.passed) return passed();
