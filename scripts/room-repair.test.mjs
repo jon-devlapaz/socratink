@@ -1,0 +1,188 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { answerCards } from '../src/learning/answer-card.ts';
+import { curatedAtHome } from '../src/learning/curated-maps.ts';
+import { roomDoneLine } from '../src/learning/learner-text.ts';
+import { curatedHomeId } from '../src/learning/placement-view.ts';
+import { openFixedQuestion, roomOver, stepNote, withRepairAsked, withWrittenEnding, writtenEnding } from '../src/learning/step.ts';
+import { openEngine } from '../src/server/durable/engine.ts';
+import { roomNextStep, roomOpeningStep } from '../src/server/room-start.ts';
+import { judgeSubmission } from '../src/server/skill-map-judge.ts';
+import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { finish, finishTool, fixture, until } from './durable-engine-fixture.mjs';
+
+// Failure case: in a library room one miss was enough for the tutor to tell. The note asked it to name what was missing, and
+// Socratink then showed the next written question, so the learner never repaired their own idea (100 simulated learners on
+// prod, 2026-12-26: 14 scenarios). The first miss now gets a pointer and the same question again; the second is explained.
+const owner = 'learner-repair';
+const home = curatedHomeId(owner, 'recursion');
+const curated = curatedAtHome(home);
+const roomId = curated.map.rooms[3].id;
+const [first, second, third] = curated.checks.get(roomId).map((check) => ({ question: check.prompt, keyIdeas: check.keyIdeas }));
+
+/** A room visit played turn by turn. `kind` is what the reply marked, if anything; the step is read off the reply as the snapshot does. */
+async function visit(play, mode) {
+	const store = createSqliteSkillMapStore(':memory:');
+	const id = `${owner}:room`;
+	try {
+		await store.saveMap(home, curated.map);
+		await store.linkMap(id, home, roomId, new Date(), mode);
+		const state = { revision: 1, submissions: [], messages: [] };
+		const say = async (text, { kind, outcome = 'completed', reply = 'A reply.', ...input } = {}) => {
+			const step = await (state.submissions.length ? roomNextStep(store, id, state, { text, ...input }) : roomOpeningStep(store, id, { text, ...input }));
+			const said = { role: 'assistant', submissionId: `${state.submissions.length + 1}`, text: reply, ...(kind ? { data: { reveal: [{ kind }] } } : {}) };
+			const left = outcome === 'completed' ? withRepairAsked(step, said) : step;
+			state.submissions.push({ id: said.submissionId, text, outcome, step: left });
+			state.messages.push({ role: 'user', submissionId: said.submissionId, text }, { ...said, text: outcome === 'completed' ? withWrittenEnding(reply, left) : reply });
+			return { sent: step, left, shown: writtenEnding(left) };
+		};
+		await play({ say, state, store, id });
+	} finally { await store.close(); }
+}
+
+test('a first miss keeps the question open for one repair; the second try is explained and the room goes on', () => visit(async ({ say, state }) => {
+	const miss = await say('It never stops.', { kind: 'hint' });
+	assert.equal(miss.sent.repair, 'offer');
+	assert.equal(miss.shown, first.question, 'the same question shows again, not the next one');
+	assert.deepEqual(openFixedQuestion(state), first);
+
+	const again = await say('It checks if n is 0.', { kind: 'hint' });
+	assert.deepEqual([again.sent.open, again.sent.next, again.sent.repair], [first, second, 'used']);
+	assert.equal(again.shown, second.question, 'there is no third try, whatever the reply marked');
+
+	const next = await say('An answer.');
+	assert.deepEqual([next.sent.open, next.sent.repair], [second, 'offer'], 'the next question has its own first try');
+	assert.equal(next.shown, third.question, 'an answer that holds moves on');
+}));
+
+test('a reply that explained, or marked nothing, moves on as before', async () => {
+	for (const kind of [undefined, 'partial', 'full_answer']) await visit(async ({ say }) => {
+		assert.equal((await say('An answer.', { kind })).shown, second.question, String(kind));
+	});
+});
+
+test('a miss on the last question is repaired before the room ends', () => visit(async ({ say, state }) => {
+	await say('An answer.');
+	await say('An answer.');
+	const miss = await say('An answer.', { kind: 'hint' });
+	assert.equal(miss.shown, third.question);
+	assert.equal(roomOver(state), undefined, 'the room is not over while a repair is open');
+	assert.equal((await say('Another try.')).shown, roomDoneLine);
+	assert.ok(roomOver(state));
+}));
+
+test('a learner with no answer is taught, not asked for a repair', () => visit(async ({ say }) => {
+	await say('An answer.');
+	const gaveUp = await say("I don't know");
+	assert.equal(gaveUp.sent.repair, undefined);
+	assert.match(stepNote(gaveUp.sent), /Do not make them guess/);
+	assert.equal(gaveUp.shown, third.question);
+}));
+
+test('a hint asked for, or a reply that was lost, does not use the repair up', () => visit(async ({ say }) => {
+	await say('Can I get a hint?');
+	await say('A lost try.', { outcome: 'failed' });
+	const miss = await say('A miss.', { kind: 'hint' });
+	assert.equal(miss.sent.repair, 'offer');
+	assert.equal(miss.shown, first.question);
+	await say('Can I get a hint?', { kind: 'hint' });
+	await say('A lost second try.', { outcome: 'aborted' });
+	const again = await say('A second try.');
+	assert.equal(again.sent.repair, 'used', 'help and lost replies in between do not give a third try');
+	assert.equal(again.shown, second.question);
+}));
+
+test('practice is a fixed short run: it offers no repair', () => visit(async ({ say }) => {
+	const miss = await say('A miss.', { kind: 'hint' });
+	assert.equal(miss.sent.repair, undefined);
+	assert.notEqual(miss.shown, miss.sent.question);
+}, 'practice'));
+
+test('the note offers one repair without giving the answer away, and explains after the second try', () => visit(async ({ say }) => {
+	const offer = stepNote((await say('A miss.', { kind: 'hint' })).sent);
+	assert.match(offer, /mark_reveal with kind hint/);
+	assert.match(offer, /Do not state the missing idea or the right result/);
+	assert.match(offer, /no footing[^.]*explain the idea/);
+	assert.doesNotMatch(offer, /name what it left out/);
+	const used = stepNote((await say('A second try.')).sent);
+	assert.match(used, /second try/);
+	assert.match(used, /ask for no third try/);
+}));
+
+// REVIEW.md: credit marked "on your own" after tutor help is always a fault.
+test('the repaired answer is stored with help, and its card says so; the first try is the learner\'s own', () => visit(async ({ say, state, store, id }) => {
+	await say('A miss.', { kind: 'hint', reply: 'The stop is there. Look at what happens without it.' });
+	await say('It stops at 0, and without that the calls never end.');
+	const prompts = [];
+	const grade = (submissionId, result) => judgeSubmission({ store, conversationId: id, snapshot: state, submissionId,
+		complete: async (prompt) => { prompts.push(prompt); return JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result }); } });
+	assert.deepEqual(await grade('1', 'partial'), { grade: 'recorded' });
+	assert.deepEqual(await grade('2', 'correct'), { grade: 'recorded' });
+	const [miss, repaired] = (await store.checks(id, [owner])).filter((check) => check.kind !== 'placement');
+	assert.deepEqual([miss.result, miss.aided, miss.item], ['partial', false, 0]);
+	assert.deepEqual([repaired.result, repaired.aided, repaired.item, repaired.helpRoomId], ['correct', true, 0, roomId]);
+	assert.equal(prompts.length, 2, 'code names the room of the help, so no grade is asked for twice');
+	const cards = answerCards(state, new Map([['1', roomId], ['2', roomId]]), false);
+	assert.deepEqual([cards.get('1').helpShown, cards.get('2').helpShown], [undefined, true]);
+	assert.equal(cards.get('1').feedback, 'The stop is there. Look at what happens without it.');
+}));
+
+// Review of PR 703: the stored `aided` looks one turn back, so a turn between the pointer and the answer lost the help.
+test('a repaired answer is stored with help when other turns came between the pointer and the answer', async () => {
+	for (const between of [['ok'], ['A lost try.', { outcome: 'failed', reply: '' }]]) await visit(async ({ say, state, store, id }) => {
+		await say('A miss.', { kind: 'hint' });
+		await say(...between);
+		assert.equal((await say('It stops at 0, and without that the calls never end.')).sent.repair, 'used');
+		await judgeSubmission({ store, conversationId: id, snapshot: state, submissionId: '3',
+			complete: async () => JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct' }) });
+		const [repaired] = (await store.checks(id, [owner])).filter((check) => check.submissionId === '3');
+		assert.deepEqual([repaired.aided, repaired.seenHelp, repaired.unprompted], [true, true, false], between[0]);
+	});
+});
+
+test('in the app, a hint mark on a miss shows the same question again, and the next answer is the second try', async () => {
+	await fixture(async ({ requests, responses, options }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		await store.saveMap(home, curated.map);
+		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store, keepAlive: () => {} });
+		const tutorAt = async (count) => responses[(await until(async () => requests.flatMap((messages, index) =>
+			messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content)) ? [] : [index]), (found) => found.length >= count))[count - 1]];
+		const id = `${owner}:app`;
+		const replyTo = async (index) => (await until(() => engine.snapshot(id), (value) => value.submissions[index]?.outcome)).messages.filter((message) => message.role === 'assistant')[index].text;
+		try {
+			await store.linkMap(id, home, roomId);
+			await engine.submit(id, 'It never stops.');
+			finishTool(await tutorAt(1), 'mark_reveal', { kind: 'hint' });
+			finish(await tutorAt(2), 'You saw that it can run on. Try the part about the check once more.');
+			assert.equal(await replyTo(0), `You saw that it can run on. Try the part about the check once more.\n\n${first.question}`);
+			await engine.submit(id, 'It checks for 0 first.');
+			finish(await tutorAt(3), 'Yes, that holds now.');
+			assert.equal(await replyTo(1), `Yes, that holds now.\n\n${second.question}`);
+			assert.ok(requests.some((messages) => JSON.stringify(messages).includes('This is their second try')), 'the tutor is told it is the second try');
+		} finally { await engine.close(); await store.close(); }
+	});
+});
+
+// Run 52030888914: after 5 of 5 wrong second tries the learner got only "I can show a full answer. See it / Try once more".
+test('in the app, the explanation after a second miss shows at once, not behind a See it card', async () => {
+	await fixture(async ({ requests, responses, options }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		await store.saveMap(home, curated.map);
+		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store, keepAlive: () => {} });
+		const tutorAt = async (count) => responses[(await until(async () => requests.flatMap((messages, index) =>
+			messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content)) ? [] : [index]), (found) => found.length >= count))[count - 1]];
+		const id = `${owner}:second-miss`;
+		const replyTo = async (index) => (await until(() => engine.snapshot(id), (value) => value.submissions[index]?.outcome)).messages.filter((message) => message.role === 'assistant')[index].text;
+		try {
+			await store.linkMap(id, home, roomId);
+			await engine.submit(id, 'It never stops.');
+			finishTool(await tutorAt(1), 'mark_reveal', { kind: 'hint' });
+			finish(await tutorAt(2), 'You saw that it can run on. Try the part about the check once more.');
+			await replyTo(0);
+			await engine.submit(id, 'It checks that n is big.');
+			finishTool(await tutorAt(3), 'mark_reveal', { kind: 'full_answer' });
+			finish(await tutorAt(4), 'Not yet. It checks for the smallest case first and stops there.');
+			assert.equal(await replyTo(1), `Not yet. It checks for the smallest case first and stops there.\n\n${second.question}`);
+		} finally { await engine.close(); await store.close(); }
+	});
+});

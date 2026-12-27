@@ -68,10 +68,10 @@ export function answerCards(state: State, rooms: ReadonlyMap<string, string>, pr
 				...(practice ? { practice: true as const } : {}), ...(helped.has(question.question) || (pageGoal && step?.kind === 'room-next') ? { helpShown: true as const } : {}) });
 		}
 		// What this turn showed on the open question, finished or not: a hint, See it's explanation, the answer after "just
-		// tell me", or words of an answer's reply that stopped or failed, after which the same question is answered again.
+		// tell me", what a reply that asked for one repair pointed to, or words of an answer's reply that stopped or failed, after which the same question is answered again.
 		const shown = reply && !showsConsentCard(reply) ? helpWords(reply.text, step) : '';
 		const open = step?.kind === 'room-help' || (step?.kind === 'room-next' && (step.seeIt || step.noAttempt)) ? step.open.question
-			: submission.outcome !== 'completed' ? question?.question : undefined;
+			: submission.outcome !== 'completed' || ((step?.kind === 'room-start' || step?.kind === 'room-next') && step.repair === 'asked') ? question?.question : undefined;
 		if (shown && open) helped.add(open);
 	}
 	return cards;

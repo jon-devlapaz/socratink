@@ -10,7 +10,7 @@ import { cardHelpReveal } from '../../learning/mark-reveal.ts';
 import { questionnaireFromReplyData } from '../../questionnaire.ts';
 import { presentQuestionToolName } from '../../learning/present-question.ts';
 import { revealToolName } from '../../reveal.ts';
-import { seeItRetryBody, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
+import { seeItRetryBody, withRepairAsked, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
 import { withRevealConsent } from './reveal-consent.ts';
 import { projectCardHints, withoutRestoredQuestion } from './card-hint.ts';
 import { splitPage } from './learner-page.ts';
@@ -48,6 +48,10 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	}
 	const hintCards = projectCardHints(snapshot, showEmptyHintNotice);
 	labelCardHelp(snapshot);
+	for (const submission of snapshot.submissions) {
+		if (submission.outcome === 'completed' && submission.step) submission.step = withRepairAsked(submission.step,
+			snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id));
+	}
 	withoutCardBesideWrittenQuestion(snapshot, hintCards);
 	const settled = new Set(snapshot.submissions.filter((entry) => entry.outcome).map((entry) => entry.id));
 	for (const message of snapshot.messages) {

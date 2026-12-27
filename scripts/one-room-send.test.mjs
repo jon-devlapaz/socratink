@@ -202,7 +202,7 @@ describe('the sitting that follows', () => {
 		});
 		await sitting({ script: [{ holds: 'What do you' }, 'What do you know?', textMap] }, async ({ stopped, send, submissions, reply, map, checks }) => {
 			await stopped(pageGoal, { page, line: pageLine });
-			for (const text of [otherGoal, first, second, explained, 'It pushes back.']) assert.equal((await reply(await send(text))).text.includes('Write it from memory'), false, text);
+			for (const text of [otherGoal, first, second, explained, 'It pushes back.']) assert.equal((await reply(await send(text))).text.includes('Give it your best try'), false, text);
 			assert.deepEqual((await submissions()).map(({ goalLine }) => goalLine), [pageLine, undefined, undefined, undefined, undefined, undefined]);
 			const { rooms, pageRooms } = await map();
 			assert.deepEqual([rooms.length, pageRooms], [4, undefined]);
