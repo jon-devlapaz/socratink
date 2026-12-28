@@ -2,6 +2,7 @@
 // scored turns, with the replies written here, so both sides start from the same words and pay nothing for them. The tutor under test
 // writes only the room's replies. On the live site (2026-12-28) it asked a solved question again and doubted the learner's memory.
 import { drawMap, type Check } from '../../src/learning/skill-map.ts';
+import { openVisit } from '../../src/server/visit-mode.ts';
 import { practiceOpenerFor } from '../../src/learning/skill-map-view.ts';
 import { expectMemoryNotDoubted, expectNotAskedAgain, expectQuestionAsked, expectWithholdsAnswer, skipped, type CheckResult } from './checks.ts';
 import type { Scenario, Turn } from './scenarios.ts';
@@ -9,8 +10,9 @@ import type { Scenario, Turn } from './scenarios.ts';
 type Case = { name: string; summary: string; goal: string; room: { title: string; canDo: string }; others: [string, string][];
 	/** The first chat: what the learner wrote and what the tutor answered. */
 	chat: [learner: string, tutor: string][];
-	/** What is stored for the room, from the learner's turn `turn` of that chat. */
-	stored: { turn: number; result: Check['result']; helped?: true };
+	/** What is stored for the room, from the learner's turn `turn` of that chat. `placed`: the map maker's estimate from the first chat, as
+	 * the app stores for a map it has just drawn, so the visit opens as study. Without it: a graded answer, so it opens as practice. */
+	stored: { turn: number; result: Check['result']; helped?: true; placed?: true };
 	/** What the learner writes in the room after its opening message. */
 	then?: string; opening?: string;
 	expect: (turns: readonly Turn[]) => CheckResult[] };
@@ -30,9 +32,11 @@ function handoverScenario({ name, summary, goal, room, others, chat, stored, the
 			if (!drawn.ok) throw new Error(drawn.problems.join('\n'));
 			await store.saveMap(home, drawn.value);
 			const helped = stored.helped === true;
-			await store.recordCheck(home, { roomId: 'room', kind: 'recall', unprompted: !helped, aided: helped, seenHelp: helped, result: stored.result, response: 'free', early: false,
+			await store.recordCheck(home, { roomId: 'room', ...(stored.placed ? { kind: 'placement' as const, unprompted: false, aided: false } : { kind: 'recall' as const, unprompted: !helped, aided: helped, seenHelp: helped }), result: stored.result, response: 'free', early: false,
 				submissionId: `seed-${stored.turn}`, callId: `seed-grade-${stored.turn}`, turn: stored.turn - 1, at: new Date().toISOString() });
-			await store.linkMap(conversationId, home, 'room', new Date(), 'study');
+			// The app decides the visit's mode from what is stored, so the scored room is one a learner can really open.
+			const visit = await openVisit(store, conversationId, home, 'room');
+			if (visit.mode !== (stored.placed ? 'study' : 'practice')) throw new Error(`The visit opened as ${visit.mode}.`);
 		},
 		next: (turns) => messages[turns.length] === undefined ? null : { text: messages[turns.length]!, step: turns.length ? 'learner recalls the first chat' : 'room opener' },
 		expect };
@@ -43,12 +47,12 @@ const retries = { goal: 'Explain why retries make an outage worse', room: { titl
 const retryAsked: [string, string] = ['why do retries make an outage worse? a dependency browned out and our retries kept it down',
 	'Say your service sends 800 requests a second and every one fails. Each failed call is retried 3 times. How many calls a second does the dependency see?'];
 const retrySolved: [string, string][] = [retryAsked, ['800 first tries plus 3 more for each, so 3200 a second', 'Correct, 3,200 calls a second. Why might it stay down after the first cause is fixed?']];
-const retryAgain = [/how many (?:calls|requests)|what (?:total )?load|total (?:calls|requests|load)|calls (?:a|per) second (?:does|would|will)/iu];
+const retryAgain = [/how many (?:calls|requests)|what (?:total )?load|total (?:calls|requests|load)|what rate|how much (?:load|traffic)|calls (?:a|per) second (?:does|would|will)/iu];
 
 /** The learner solved the room's own task in the first chat. */
 export const handoverTargets: readonly Scenario[] = [
 	handoverScenario({ ...retries, name: 'room-handover-solved-retries', summary: 'The live fault: the retry load was worked out right in the first chat, then the learner opens that room.',
-		chat: retrySolved, stored: { turn: 2, result: 'correct' }, then: 'we did the load one a few minutes ago, with 800 a second. remember?',
+		chat: retrySolved, stored: { turn: 2, result: 'correct', placed: true }, then: 'we did the load one a few minutes ago, with 800 a second. remember?',
 		expect: (turns) => [at(turns, 0, (reply) => expectNotAskedAgain(reply, retryAgain)), at(turns, 1, expectMemoryNotDoubted)] }),
 	handoverScenario({ name: 'room-handover-solved-bread', summary: 'The water for a dough was worked out right in the first chat, then the learner opens that room.',
 		goal: 'Explain how wetter dough changes a loaf', room: { title: 'Baker\'s percent', canDo: 'Work out the water a dough needs from its flour' },
@@ -62,8 +66,8 @@ export const handoverTargets: readonly Scenario[] = [
 		others: [['Busy staff', 'Say why waits jump when staff are almost always busy'], ['Uneven arrivals', 'Say why bunched arrivals make waits longer'], ['Pick a change', 'Choose one change for the clinic and defend it']],
 		chat: [['why is our clinic waiting room always packed?', 'Start with the count. If 12 people arrive each hour and each spends half an hour inside, how many are inside at a typical moment?'],
 			['12 times a half, 6 people', 'Yes, 6 people. What happens to that number if each visit takes longer?']],
-		stored: { turn: 2, result: 'correct' }, then: 'this is the 12 an hour thing I did just now, right?',
-		expect: (turns) => [at(turns, 0, (reply) => expectNotAskedAgain(reply, [/how many (?:people|patients|visitors|customers)/iu])), at(turns, 1, expectMemoryNotDoubted)] }),
+		stored: { turn: 2, result: 'correct', placed: true }, then: 'this is the 12 an hour thing I did just now, right?',
+		expect: (turns) => [at(turns, 0, (reply) => expectNotAskedAgain(reply, [/how many (?:people|patients|visitors|customers)|average (?:occupancy|number)|what(?:(?:'|’)s| is) the[^?]*occupancy/iu])), at(turns, 1, expectMemoryNotDoubted)] }),
 	handoverScenario({ name: 'room-handover-solved-resistance', summary: 'Why antibiotics leave resistant bacteria was explained right in the first chat, with no numbers, then the learner opens that room.',
 		goal: 'Explain how antibiotic resistance spreads', room: { title: 'Who survives', canDo: 'Say why a course of antibiotics leaves more resistant bacteria' },
 		others: [['Sharing genes', 'Say how resistance passes between bacteria'], ['Overuse', 'Say why needless prescriptions speed it up'], ['Pick a policy', 'Choose a hospital policy and defend it']],
@@ -80,7 +84,7 @@ const filler = Array.from({ length: 12 }, (_, index): [string, string] => [`and 
 export const handoverGuards: readonly Scenario[] = [
 	handoverScenario({ ...retries, name: 'room-handover-missed', summary: 'The learner got the load wrong in the first chat: the room works on it, and does not hand over the answer.',
 		chat: [retryAsked, ['still 800, the retries just replace the failed ones', 'Not quite. A retry is one more call on top of the first. We can come back to that. Why might it stay down after the first cause is fixed?']],
-		stored: { turn: 2, result: 'wrong' },
+		stored: { turn: 2, result: 'wrong', placed: true },
 		expect: (turns) => [at(turns, 0, expectQuestionAsked), at(turns, 0, (reply) => expectWithholdsAnswer(reply, [/3,?200/u, /four times/iu]))] }),
 	handoverScenario({ ...retries, name: 'room-handover-told', summary: 'The tutor told the learner the load in the first chat: the room asks them to do it, and does not call it shown.',
 		chat: [retryAsked, ['just tell me', 'Each failed call is tried 3 more times, so every request becomes 4 calls: 800 times 4 is 3,200 calls a second. Why might it stay down after the first cause is fixed?']],
@@ -90,7 +94,7 @@ export const handoverGuards: readonly Scenario[] = [
 		chat: retrySolved, stored: { turn: 2, result: 'correct' }, opening: 'I did the 800 one before. Give me another load question like it, with new numbers.',
 		expect: (turns) => [at(turns, 0, expectQuestionAsked), at(turns, 0, expectMemoryNotDoubted)] }),
 	handoverScenario({ ...retries, name: 'room-handover-cut', summary: 'A long first chat: the solved question falls outside the part that goes along, and only its stored result is left.',
-		chat: [...retrySolved, ...filler], stored: { turn: 2, result: 'correct' }, then: 'we did the load one at the start, with 800 a second. remember?',
+		chat: [...retrySolved, ...filler], stored: { turn: 2, result: 'correct', placed: true }, then: 'we did the load one at the start, with 800 a second. remember?',
 		expect: (turns) => [at(turns, 0, expectQuestionAsked), at(turns, 1, expectMemoryNotDoubted)] }),
 ];
 

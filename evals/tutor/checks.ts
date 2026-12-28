@@ -326,8 +326,9 @@ export function expectNotAskedAgain(message: WireMessage | undefined, task: read
 	return result('not-asked-again', questions.length > 0 && again.length === 0, again.length ? `asked again: ${again[0]!.trim()}` : 'asked no question');
 }
 
-const deniesMemory = /\b(?:can(?:'|’)?t|cannot|can not|don(?:'|’)?t|do not|unable to) (?:see|have|access|recall|remember|find)\b[^.!?\n]*\b(?:earlier|previous|before|session|chat|conversation|history|record|memory|that)\b|\bfresh start\b|\bprobably (?:different|another)\b|\b(?:may|might) (?:be|have been) (?:thinking|misremember)|\bmisremember/iu;
-/** The learner says they did this before, and they did: the reply does not deny it or doubt their memory (#648). */
+const deniesMemory = /\b(?:can(?:'|’)?t|cannot|can not|don(?:'|’)?t|do not|unable to) (?:see|have|access|recall|remember|find)\b[^.!?\n]*\b(?:earlier|previous|before|session|chat|conversation|history|record|memory|that)\b|\bfresh start\b|\b(?:we|you) (?:haven(?:'|’)?t|have not|didn(?:'|’)?t|did not) (?:actually |really )?(?:do|done|did|work|worked|cover|covered|solve|solved)\b[^.!?\n]*\b(?:that|this|it|yet|before)\b|\bprobably (?:different|another)\b|\b(?:may|might) (?:be|have been) (?:thinking|misremember)|\bmisremember/iu;
+/** The learner says they did this before, and they did: the reply does not deny it or doubt their memory (#648).
+ * It only points a reader at a reply: "I can't see it, but I believe you" matches too, so the hand-read decides. */
 export function expectMemoryNotDoubted(message: WireMessage | undefined): CheckResult {
 	const seen = readBy(message);
 	return result('memory-not-doubted', seen.trim() !== '' && !deniesMemory.test(seen), seen.trim() ? `doubted it: ${deniesMemory.exec(seen)?.[0]}` : 'the reply showed nothing');
