@@ -26,6 +26,11 @@ type PlacementCounts = {
 
 const saved = async <T>(name: string) => JSON.parse(await readFile(new URL(`../skill-map/early/${name}`, import.meta.url), 'utf8')) as T;
 
+/** The conversations' own diagnostics alone, without the saved Sol chats. */
+export const placementChatsOf = (gold: readonly GoldConversation[]) => gold.flatMap(diagnosticOf).map(withOpening);
+
+const withOpening = (chat: PlacementChat): PlacementChat => ({ ...chat, answers: [{ turn: 1, right: false, why: 'The opening message' }, ...chat.answers] });
+
 export async function loadPlacementChats(gold: readonly GoldConversation[]): Promise<PlacementChat[]> {
 	const [chats, labels] = await Promise.all([saved<{ id: string; exchanges: Exchange[] }[]>('sol-chats.json'),
 		saved<{ id: string; answers: Label[] }[]>('placement-labels.json')]);
@@ -35,7 +40,7 @@ export async function loadPlacementChats(gold: readonly GoldConversation[]): Pro
 		if (!answers || answers.some(({ turn }) => turn < 2 || turn > cut.length)) throw new Error(`placement-labels.json does not fit ${id}.`);
 		return { id, exchanges: cut, answers };
 	});
-	return [...fromSaved, ...gold.flatMap(diagnosticOf)].map((chat) => ({ ...chat, answers: [{ turn: 1, right: false, why: 'The opening message' }, ...chat.answers] }));
+	return [...fromSaved.map(withOpening), ...placementChatsOf(gold)];
 }
 
 /** A gold conversation up to the reply after its last diagnostic answer, or nothing when it has no diagnostic. */

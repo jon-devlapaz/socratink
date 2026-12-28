@@ -1,0 +1,113 @@
+{
+	"id": "gold-unseen-first-git-branches",
+	"topic": "Git branches",
+	"source": "written",
+	"map": {
+		"goal": "Merge a branch and settle a conflict",
+		"rooms": [
+			{
+				"id": "commits",
+				"title": "Commits",
+				"canDo": "Say what a commit records"
+			},
+			{
+				"id": "branches",
+				"title": "Branches",
+				"canDo": "Say what a branch points at"
+			},
+			{
+				"id": "merging",
+				"title": "Merging",
+				"canDo": "Explain what a merge does with two lines of work"
+			},
+			{
+				"id": "conflicts",
+				"title": "Conflicts",
+				"canDo": "Say when a conflict appears and settle one",
+				"goal": true
+			}
+		],
+		"doors": [
+			{
+				"from": "commits",
+				"to": "conflicts"
+			},
+			{
+				"from": "branches",
+				"to": "conflicts"
+			},
+			{
+				"from": "merging",
+				"to": "conflicts"
+			}
+		]
+	},
+	"turns": [
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "I use git at work but branches scare me",
+			"gold": {
+				"answer": false
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Let's see what you already know. What does git save when you make a commit?"
+		},
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "A snapshot of all the tracked files, plus a pointer to the commit before.",
+			"gold": {
+				"answer": true,
+				"roomId": "commits",
+				"kind": "placement",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free"
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Thanks. When you create a branch, what does git actually make?"
+		},
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "It copies the whole project into a new folder.",
+			"gold": {
+				"answer": true,
+				"roomId": "branches",
+				"kind": "placement",
+				"result": "wrong",
+				"aided": false,
+				"unprompted": true,
+				"response": "free"
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Thanks. Two people changed files on two branches. When does a merge give a conflict?"
+		},
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "When they both changed the project.",
+			"gold": {
+				"answer": true,
+				"roomId": "conflicts",
+				"kind": "placement",
+				"result": "partial",
+				"aided": false,
+				"unprompted": true,
+				"response": "free"
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Thanks, that shows me where to start. Here is your map:\n\n1. Commits: Say what a commit records\n2. Branches: Say what a branch points at\n3. Merging: Explain what a merge does with two lines of work\n4. Conflicts: Say when a conflict appears and settle one"
+		}
+	]
+}

@@ -1,0 +1,234 @@
+{
+	"id": "gold-unseen-retrieval",
+	"topic": "Engineering AI agents, Retrieval",
+	"source": "written",
+	"map": {
+		"goal": "Design, test and defend a simple AI agent for a real task",
+		"rooms": [
+			{
+				"id": "agent-loop",
+				"title": "The agent loop",
+				"canDo": "Explain how a model, its tools and its surroundings take turns until a task ends"
+			},
+			{
+				"id": "context-window",
+				"title": "Context window",
+				"canDo": "Decide what goes into a model’s limited context on each turn, and what stays out"
+			},
+			{
+				"id": "tool-calls",
+				"title": "Tool calls",
+				"canDo": "Describe how a model asks for a tool, and how the result comes back to it"
+			},
+			{
+				"id": "retrieval",
+				"title": "Retrieval",
+				"canDo": "Explain how fetching the right text before answering cuts made-up answers, and where it breaks"
+			},
+			{
+				"id": "workflow-or-agent",
+				"title": "Workflow or agent",
+				"canDo": "Choose between a fixed pipeline and an open-ended agent for a task, and say why"
+			},
+			{
+				"id": "prompt-injection",
+				"title": "Prompt injection",
+				"canDo": "Explain how text an agent reads can take it over, and limit the harm"
+			},
+			{
+				"id": "agent-evals",
+				"title": "Agent evaluation",
+				"canDo": "Build a test task for an agent, and tell a lucky pass from a reliable one"
+			},
+			{
+				"id": "design-agent",
+				"title": "Design an agent",
+				"canDo": "Design, test and defend an agent for a new task: its parts, its tests and its limits",
+				"goal": true
+			}
+		],
+		"doors": [
+			{
+				"from": "agent-loop",
+				"to": "tool-calls",
+				"kind": "soft",
+				"why": "The loop shows where a tool call sits, but how a call works can be learned first."
+			},
+			{
+				"from": "agent-loop",
+				"to": "workflow-or-agent",
+				"kind": "hard",
+				"why": "Choosing an agent over a workflow needs the idea of what an agent loop is."
+			},
+			{
+				"from": "agent-loop",
+				"to": "agent-evals",
+				"kind": "hard",
+				"why": "A test task for an agent needs its loop: the surroundings it acts in and the rule that stops it."
+			},
+			{
+				"from": "context-window",
+				"to": "retrieval",
+				"kind": "soft",
+				"why": "Limited context is one reason to fetch text, but retrieval can be learned first."
+			},
+			{
+				"from": "tool-calls",
+				"to": "retrieval",
+				"kind": "soft",
+				"why": "Retrieval is often a tool, but the retrieval questions do not use how a tool call works."
+			},
+			{
+				"from": "tool-calls",
+				"to": "prompt-injection",
+				"kind": "hard",
+				"why": "The harm of an injection comes from the tools the agent can call, and the limits act on those calls."
+			},
+			{
+				"from": "workflow-or-agent",
+				"to": "agent-evals",
+				"kind": "soft",
+				"why": "A side order: no evaluation question uses the choice between a workflow and an agent."
+			},
+			{
+				"from": "retrieval",
+				"to": "design-agent",
+				"kind": "hard",
+				"why": "The goal designs include retrieval over documents."
+			},
+			{
+				"from": "prompt-injection",
+				"to": "design-agent",
+				"kind": "hard",
+				"why": "The goal designs must guard against text that steers the agent."
+			},
+			{
+				"from": "agent-evals",
+				"to": "design-agent",
+				"kind": "hard",
+				"why": "The goal designs must say how the agent is tested."
+			}
+		]
+	},
+	"turns": [
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "How do AI agents work?",
+			"step": {
+				"kind": "curated-start",
+				"topic": "Engineering AI agents",
+				"rooms": [
+					"The agent loop",
+					"Context window",
+					"Tool calls",
+					"Retrieval",
+					"Workflow or agent",
+					"Prompt injection",
+					"Agent evaluation",
+					"Design an agent"
+				],
+				"roomTitle": "Retrieval",
+				"question": "A support bot makes up a refund rule that is not in the company policy. How would retrieval help, step by step?",
+				"roomId": "retrieval",
+				"keyIdeas": [
+					"search the policy documents for passages that match the question",
+					"put those passages in the prompt and answer from them, citing them"
+				]
+			},
+			"gold": {
+				"answer": false
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Let's start with one question to see where you stand.\n\nA support bot makes up a refund rule that is not in the company policy. How would retrieval help, step by step?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "Search the policy docs for the parts about refunds, put those in the prompt, and have it answer from them and cite them.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Retrieval",
+				"open": {
+					"question": "A support bot makes up a refund rule that is not in the company policy. How would retrieval help, step by step?",
+					"keyIdeas": [
+						"search the policy documents for passages that match the question",
+						"put those passages in the prompt and answer from them, citing them"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "retrieval",
+				"kind": "explain",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "Both ideas."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Yes: find the passages on refunds, put them in the prompt, answer from them and cite them.\n\nRetrieval found the wrong passages, so the answer is wrong. Name one place this can go wrong when the documents are prepared, and one when the search runs, and say how you would fix the second."
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "The documents could be cut into bad chunks. And the search could rank the wrong passages first, so I would add a reranker.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Retrieval",
+				"open": {
+					"question": "Retrieval found the wrong passages, so the answer is wrong. Name one place this can go wrong when the documents are prepared, and one when the search runs, and say how you would fix the second.",
+					"keyIdeas": [
+						"documents split into bad chunks, or the index misses the text because it is out of date or was never added",
+						"the search matches the question poorly or ranks the wrong passages first; reranking, a better query, or mixing keyword and meaning search helps"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "retrieval",
+				"kind": "explain",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "The reply only restates the last answer."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Good, one fault from the preparation and one from the search, with a fix that fits.\n\nA bot answers from last year’s price list though a new one exists. Retrieval is switched on. What most likely went wrong, and how would you check?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "The model wasn't trained on the new price list. You'd have to retrain it.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Retrieval",
+				"open": {
+					"question": "A bot answers from last year’s price list though a new one exists. Retrieval is switched on. What most likely went wrong, and how would you check?",
+					"keyIdeas": [
+						"the index holds the old document, or the new one was never added",
+						"look at which passages were fetched for that question"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "retrieval",
+				"kind": "explain",
+				"result": "wrong",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "The index is the fault, not the training."
+			}
+		}
+	]
+}

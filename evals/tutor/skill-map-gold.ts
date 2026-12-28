@@ -30,6 +30,8 @@ import { gatewayCredentialProblem, modelRouteProblem } from './credential.ts';
 import { checkPlacements, loadPlacementChats, placementCallBound, printPlacements, type PlacementReport } from './draft-placements.ts';
 
 const goldDirectory = fileURLToPath(new URL('../skill-map/gold/', import.meta.url));
+/** Conversations kept for confirming a setup picked on the gold set. Never pick or tune on them: once used that way they prove nothing. */
+export const unseenDirectory = fileURLToPath(new URL('../skill-map/unseen/', import.meta.url));
 /** The committed graded result that later gold runs are compared against. */
 export const baselineFile = fileURLToPath(new URL('../skill-map/baseline/gold.json', import.meta.url));
 /** Each item is graded this many times; scores use the majority judgment. */
@@ -144,9 +146,9 @@ export function parseGold(name: string, json: unknown): Parsed {
 }
 
 /** Every gold file, checked; throws with every problem found. */
-export async function loadGold(): Promise<GoldConversation[]> {
-	const names = (await readdir(goldDirectory)).filter((name) => name.endsWith('.json')).sort();
-	const parsed = await Promise.all(names.map(async (name) => parseGold(name, JSON.parse(await readFile(join(goldDirectory, name), 'utf8')))));
+export async function loadGold(directory = goldDirectory): Promise<GoldConversation[]> {
+	const names = (await readdir(directory)).filter((name) => name.endsWith('.json')).sort();
+	const parsed = await Promise.all(names.map(async (name) => parseGold(name, JSON.parse(await readFile(join(directory, name), 'utf8')))));
 	const problems = parsed.flatMap((entry) => entry.ok ? [] : entry.problems);
 	if (problems.length) throw new Error(`Gold files are invalid:\n${problems.map((problem) => `  ${problem}`).join('\n')}`);
 	return parsed.flatMap((entry) => entry.ok ? [entry.value] : []);

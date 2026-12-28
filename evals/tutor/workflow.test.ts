@@ -38,11 +38,13 @@ test('the model key reaches only the doctor and the eval steps, never an install
 		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the early map test on the ref under test']);
 });
 
-test('the OpenAI key reaches only the two tutor eval steps when the tutor is Sol, the two gold steps when the grader is Sol, and the gauntlet question test', () => {
+test('the OpenAI key reaches only the two tutor eval steps when the tutor is Sol, the two gold steps when the grader is Sol, the gauntlet question test and the model sweep', () => {
 	const holders = steps.filter((step) => step.body.includes('secrets.OPENAI_API_KEY'));
 	assert.deepEqual(holders.map((step) => step.name), ['Run the eval on the ref under test', 'Run the eval on the comparison ref',
-		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the gauntlet question test on the ref under test']);
-	const [candidate, base, goldCandidate, goldBase, gauntlet] = holders;
+		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the gauntlet question test on the ref under test',
+		'Run the model sweep on the ref under test']);
+	const [candidate, base, goldCandidate, goldBase, gauntlet, sweep] = holders;
+	assert.match(sweep?.body ?? '', /if: inputs\.suite == 'role-sweep'/u, 'only its own suite gets both keys');
 	for (const gold of [goldCandidate, goldBase]) {
 		assert.match(gold?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ inputs\.grader == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u, 'the gold set gets the key only when Sol grades');
 		assert.match(gold?.body ?? '', /SOCRATINK_TUTOR_MODEL: \$\{\{ inputs\.grader == 'sol' && 'gpt-6\.2-sol' \|\| inputs\.grader == 'claude' && 'claude-sonnet-5-5' \|\| inputs\.grader == 'claude-5-6' && 'claude-sonnet-5-6' \|\| '' \}\}/u, 'a Sol or Claude grader runs that model');
@@ -54,10 +56,11 @@ test('the OpenAI key reaches only the two tutor eval steps when the tutor is Sol
 	assert.match(base?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ \(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
 });
 
-test('the Anthropic key reaches only the two tutor eval steps, when that side\'s tutor is claude or Haiku plays the learner, the two gold steps when the grader is claude, and the open-set grader test', () => {
+test('the Anthropic key reaches only the two tutor eval steps, when that side\'s tutor is claude or Haiku plays the learner, the two gold steps when the grader is claude, the open-set grader test and the model sweep', () => {
 	const holders = steps.filter((step) => step.body.includes('secrets.ANTHROPIC_API_KEY'));
 	assert.deepEqual(holders.map((step) => step.name), ['Run the eval on the ref under test', 'Run the eval on the comparison ref',
-		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the open-set grader test on the ref under test']);
+		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the open-set grader test on the ref under test',
+		'Run the model sweep on the ref under test']);
 	assert.match(holders[4]?.body ?? '', /if: inputs\.suite == 'open-set-grader'/u, 'only its own suite gets the key');
 	const [candidate, base] = holders;
 	assert.match(candidate?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(startsWith\(inputs\.tutor, 'claude'\) \|\| inputs\.learner == 'haiku'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
@@ -130,5 +133,12 @@ test('each side runs Sonnet 5.6 when asked for claude-5-6, and the command line 
 });
 
 test('a gold run names the grader beside Approve, not the tutor choice it never calls', () => {
-	assert.match(workflow, /^ {4}name: Tutor eval on .*inputs\.suite == 'skill-map-gold' && format\('grader \{0\}', inputs\.grader\) \|\| inputs\.tutor/mu);
+	assert.match(workflow, /^ {4}name: Tutor eval on .*inputs\.suite == 'skill-map-gold' && format\('grader \{0\}', inputs\.grader\) \|\| .*\|\| inputs\.tutor \}\}/mu);
+});
+
+test('the sweep names its jobs, setups, runs and spending limit beside Approve, and passes the limit on', () => {
+	assert.match(workflow, /^ {4}name: Tutor eval on .*inputs\.suite == 'role-sweep' && format\('sweep of \{0\} on \{1\}, \{2\} run\(s\) on the \{4\} set, at most \$\{3\}', inputs\.roles, inputs\.setups, inputs\.runs, inputs\.max_dollars, inputs\.conversations\)/mu);
+	const sweep = steps.find((step) => step.name.startsWith('Run the model sweep'));
+	assert.match(sweep?.body ?? '', /SWEEP_MAX_DOLLARS: \$\{\{ inputs\.max_dollars \}\}/u);
+	assert.match(sweep?.body ?? '', /--max-dollars "\$SWEEP_MAX_DOLLARS"/u);
 });
