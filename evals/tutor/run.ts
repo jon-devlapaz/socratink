@@ -123,6 +123,8 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	const rounds = new Map<string, NonNullable<Turn['rounds']>>();
 	// The engine writes each model call here as it ends (trace-calls.ts). Only the tutor's own replies are kept.
 	const tutorCalls = new Set<string>();
+	// Why the tutor's latest call failed, for a turn that fails with it: a stream that breaks after HTTP 200 shows no status. Turns run one at a time.
+	let brokeOff: string | undefined;
 	// Only the start of a call names its model.
 	const callModels = new Map<string, string>();
 	const trace: EngineOptions['trace'] = { recordInvite: async () => {}, close: async () => {}, record: async ({ name, spanId, conversationId, submissionId, attributes }) => {
@@ -133,6 +135,8 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 		options.onCall?.(callModels.get(spanId) ?? 'an unnamed model', { input: count('gen_ai.usage.input_tokens'), output: count('gen_ai.usage.output_tokens'), cacheRead: count('socratink.usage.cache_read_tokens'),
 			cacheWrite: count('socratink.usage.cache_write_tokens') }, endOf(attributes['error.type'] !== undefined, String(attributes['socratink.error'] ?? '')));
 		if (!tutorCalls.has(spanId)) return;
+		// A retry that got its answer clears it. An abort is the app's own stop or the turn's time limit.
+		brokeOff = attributes['error.type'] === 'error' ? `the reply broke off: ${String(attributes['socratink.error'] ?? 'no reason given').slice(0, 300)}` : undefined;
 		const content = (attributes['gen_ai.output.messages'] as { content: AssistantMessage['content'] }[]).flatMap((message) => message.content);
 		const key = `${conversationId}:${submissionId}`;
 		rounds.set(key, [...rounds.get(key) ?? [], { text: content.flatMap((block) => block.type === 'text' ? [block.text] : []).join(''),
@@ -168,12 +172,20 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 		await drain();
 		return statuses.get(`${conversationId}:${submissionId}`);
 	};
+	const takeErrors = () => {
+		const taken = [...watch.take(), ...(brokeOff ? [brokeOff] : [])];
+		brokeOff = undefined;
+		return taken;
+	};
 	const ask: AskLearner = options.learner ?? (async (prompt) => {
 		const config = options.learnerModel ?? await options.resolveModel('learner:tutor-eval-model-learner');
 		if (config.apiKey) keys.add(config.apiKey);
 		const reply = await operatorComplete(config, normalizeContext({ messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] }),
 			{ signal: AbortSignal.timeout(60_000) });
-		options.onCall?.(config.modelId, reply.usage, endOf(reply.stopReason === 'error' || reply.stopReason === 'aborted', reply.errorMessage ?? ''));
+		const failed = reply.stopReason === 'error' || reply.stopReason === 'aborted';
+		options.onCall?.(config.modelId, reply.usage, endOf(failed, reply.errorMessage ?? ''));
+		// Half an answer is not the learner's answer.
+		if (failed) throw new Error(`The model learner's reply broke off (${reply.stopReason}).`);
 		const text = reply.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('').trim();
 		if (!text) throw new Error(`The model learner wrote nothing (${reply.stopReason}).`);
 		return text;
@@ -188,7 +200,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 					// A seeded scenario gets its own learner, so each run starts on a fresh copy of the course map.
 					const conversationId = scenario.setup ? `eval-${scenario.name}-${run}:room` : `learner:tutor-eval-${scenario.name}-${run}`;
 					if (scenario.setup && mapStore) await scenario.setup(mapStore, conversationId);
-					outcome = await runScenario((scenario.setup && (scenario.pageRooms ? pageEngine : mapEngine)) || engine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask, drain,
+					outcome = await runScenario((scenario.setup && (scenario.pageRooms ? pageEngine : mapEngine)) || engine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, takeErrors, ask, drain,
 						(conversation, submission) => judgedTurns.get(`${conversation}:${submission}`), (conversation, submission) => picks.get(`${conversation}:${submission}`),
 						(conversation, submission) => rounds.get(`${conversation}:${submission}`));
 				} catch (error) {

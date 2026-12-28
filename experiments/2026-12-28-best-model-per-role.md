@@ -34,7 +34,7 @@ The unseen set has 20 rooms with 55 answers, and 6 first chats with 18. No room 
 - Tutor: conversations with no failed check, and any new leak, failed turn or double question. I read 3 passes and 3 fails of each 3b setup. The checks find faults. They do not measure how much a learner learns.
 - Comparison: by conversation (by scenario for the tutor), because repeats of one answer are not new examples. The log prints the change in mistakes, how many conversations got better and worse, and a 95% interval from redrawing whole conversations.
 - Cost and median time a call, by job.
-- A setup is marked INCOMPLETE and is not ranked when a call never came back, a conversation is missing or broke, a provider failed a turn, or a grade in it failed. It may be run once more. If the base is INCOMPLETE in a job, nothing in that job is ranked.
+- A setup is marked INCOMPLETE and is not ranked when a call never came back, a conversation is missing or broke, a provider failed or cut off a turn, a turn ran past its time limit, or a grade in it failed. It may be run once more. If the base is INCOMPLETE in a job, nothing in that job is ranked.
 - If counts and reading disagree, the setup is not picked.
 
 ## Pick rule, set before any result. Stage 4 alone decides

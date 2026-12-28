@@ -83,6 +83,10 @@ if (learner.problem) {
 	process.exit(2);
 }
 if (learner.config) console.log(`Learner: ${learner.config.modelId} at ${learner.config.baseUrl}`);
+// With a limit, no request leaves unless the most it can cost still fits (spend.ts). No new conversation starts once three quarters
+// is spent, so the last one is seldom cut off. The two probes below are counted at their most, before they are sent.
+const ledger = limit === Infinity ? undefined : callLedger(limit);
+for (const probed of [config, learner.config]) if (ledger && probed) ledger.hold(probed.modelId, probeBound(probed.modelId));
 const routeProblem = await modelRouteProblem(config) ?? (learner.config ? await modelRouteProblem(learner.config) : undefined);
 if (routeProblem) {
 	console.error(`${routeProblem}\nNo conversation ran.`);
@@ -91,11 +95,7 @@ if (routeProblem) {
 console.log(`Scenarios: ${scenarios.length} x ${runs} run(s)\n`);
 
 const started = new Date();
-// With a limit, no request leaves unless the most it can cost still fits (spend.ts). No new conversation starts once three quarters
-// is spent, so the last one is seldom cut off. Both probes above are counted at their most.
-const ledger = limit === Infinity ? undefined : callLedger(limit);
 if (ledger) {
-	for (const probed of [config, learner.config]) if (probed) ledger.hold(probed.modelId, probeBound(probed.modelId));
 	for (const probed of [config, learner.config]) if (probed) ledger.ended(probed.modelId, { input: 0, output: 0 }, 'broken');
 	globalThis.fetch = ledger.gate(globalThis.fetch);
 }

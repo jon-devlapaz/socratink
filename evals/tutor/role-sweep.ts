@@ -165,7 +165,7 @@ export function tutorLine(name: string, { results }: TutorRun, scenarios: readon
 	const wanted = scenarios.flatMap((scenario) => Array.from({ length: runs }, (_, index) => `${scenario} ${index + 1}`));
 	const got = results.map(({ scenario, run }) => `${scenario} ${run}`);
 	const broken = results.filter(({ checks, turns }) => checks.some(({ check, status }) => check === 'scenario-ran' && status === 'fail')
-		|| turns.some(({ error, judged }) => /provider status|request errors/u.test(error ?? '') || ungraded(judged)));
+		|| turns.some(({ error, judged, outcome }) => outcome === 'timeout' || /provider status|request errors/u.test(error ?? '') || ungraded(judged)));
 	const whole = got.length === wanted.length && wanted.every((each) => got.includes(each)) && !broken.length;
 	const entries = scenarios.map((scenario) => [scenario, counted[scenario] ?? { clean: 0, runs: 0, skipped: 0 }] as const);
 	const sum = (key: 'clean' | 'runs' | 'skipped') => entries.reduce((total, [, entry]) => total + entry[key], 0);
@@ -314,7 +314,8 @@ async function main() {
 		for (const each of ranked) {
 			say(`${creditLine(each.name, each)} | $${each.cost.toFixed(2)}`);
 			say(againstLine(each.name, 'the base', base.groups, each.groups));
-			if (each.single && pairs.length <= 36) say(againstLine(each.name, 'its grader alone', singles[each.single]!.groups, each.groups));
+			// Few pairs are a confirmation, where a pair must also beat the grader picked to work alone.
+			if (each.single && pairs.length <= 36) for (const [name, single] of Object.entries(singles)) if (name !== baseName && !single.unanswered) say(againstLine(each.name, `${name} alone`, single.groups, each.groups));
 		}
 	}
 	const baseDrafts = drafted[baseName];

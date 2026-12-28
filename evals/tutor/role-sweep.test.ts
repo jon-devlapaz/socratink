@@ -90,6 +90,8 @@ test('a tutor process sends no request that could pass its limit, and a call tha
 	await both('https://provider.test', body('claude-haiku-5-5'));
 	mixed.ended('claude-sonnet-5-5', usage, 'refused');
 	assert.ok(mixed.spent() > callBound('claude-sonnet-5-5', 'x'.repeat(9000), 16_000), 'the smaller hold goes first, and the other model keeps its own');
+	await assert.rejects(both(new Request('https://provider.test', body('claude-sonnet-5-5'))), /can't be read/u);
+	await assert.rejects(both('https://provider.test', { method: 'POST', body: new Uint8Array(3) }), /can't be read/u);
 	await assert.rejects(both('https://provider.test', { method: 'POST', body: '{"model":"claude-sonnet-5-5","messages":[]}' }), /no reply limit/u);
 });
 
@@ -227,7 +229,7 @@ test('a tutor setup that missed a conversation is not ranked, and no key reaches
 	assert.match(tutorLine('a', { spent: 1, results: [result('one', 'pass')] }, ['one', 'two'], 1), /INCOMPLETE, do not rank: 1 conversation/u);
 	assert.match(tutorLine('a', { spent: 1, results: [result('one', 'pass'), result('one', 'pass')] }, ['one', 'two'], 1), /INCOMPLETE/u, 'a repeat does not stand in for a missing one');
 	const turn = (over: object) => ({ ...result('one', 'pass'), turns: [over] }) as unknown as ReturnType<typeof result>;
-	for (const over of [{ error: 'turn failed provider status 529 after 9 ms' }, { judged: '{"error":true}' }, { judged: '{"grade":"failed"}' }]) assert.match(tutorLine('a', { spent: 1, results: [turn(over)] }, ['one'], 1), /INCOMPLETE.*1 broken/u);
+	for (const over of [{ error: 'turn failed provider status 529 after 9 ms' }, { judged: '{"error":true}' }, { judged: '{"grade":"failed"}' }, { outcome: 'timeout' }]) assert.match(tutorLine('a', { spent: 1, results: [turn(over)] }, ['one'], 1), /INCOMPLETE.*1 broken/u);
 	assert.match(tutorLine('a', { spent: 1, results: [{ ...result('one', 'pass'), checks: [{ check: 'scenario-ran', status: 'fail' }] }] }, ['one'], 1), /INCOMPLETE/u);
 	const text = scrub('HTTP 401: sk-ant-synthetic and sk-openai-synthetic', { ANTHROPIC_API_KEY: 'sk-ant-synthetic', JON_LOCAL_API_KEY: ' sk-openai-synthetic ' });
 	assert.equal(text, 'HTTP 401: [redacted] and [redacted]');

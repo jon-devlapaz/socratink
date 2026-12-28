@@ -71,6 +71,29 @@ test('a turn reports each reply the tutor sent, in order, and the log says where
 	assert.ok(transcriptLines(result!).includes('  1 tutor wrote: 7 words + mark_reveal, then 3 words'), transcriptLines(result!).join('\n'));
 });
 
+// Failure case: the provider accepts the call, starts the reply and drops the connection. No HTTP status says so, and the sweep
+// ranked the failed conversation as the tutor's own (Astra's read of PR 744).
+test('a turn that failed because its reply broke off says so, and a model learner whose reply broke off ends the scenario', async () => {
+	const server = createServer((request, response) => { request.resume(); request.on('end', () => {
+		response.writeHead(200, { 'content-type': 'text/event-stream' });
+		response.write('data: {"id":"x","model":"fake","choices":[{"index":0,"delta":{"role":"assistant","content":"Half a sen"},"finish_reason":null}]}\n\n', () => setTimeout(() => response.destroy(), 20));
+	}); });
+	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+	try {
+		const model = { provider: 'jon-local' as const, modelId: 'fake', apiKey: 'fake', baseUrl: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`, contextWindow: 128000, maxTokens: 4096 };
+		const run = (next: (turns: unknown, ask: (prompt: string) => Promise<string>) => { text: string } | Promise<{ text: string }>) => runEval({ turnTimeoutMs: 20_000, resolveModel: async () => model,
+			scenarios: [{ name: 'any', summary: '', maxTurns: 1, next, expect: () => [] }] });
+		const [tutor] = await run(() => ({ text: 'Hello' }));
+		const [learner] = await run(async (_turns, ask) => ({ text: await ask('Answer as a learner.') }));
+		assert.match(tutor!.turns[0]!.error ?? '', /request errors: .*the reply broke off/u);
+		assert.deepEqual(learner!.checks.map(({ check, status }) => `${check} ${status}`), ['scenario-ran fail']);
+		assert.match(learner!.checks[0]!.detail ?? '', /learner's reply broke off/u);
+	} finally {
+		server.closeAllConnections();
+		await new Promise((done) => server.close(done));
+	}
+});
+
 // Failure cases: a paid run went on through every chat on a dead key, each failed turn said only "turn ended failed", and the
 // scenario's own checks were left out of the count.
 test('a refused key stops the run at its first chat, which says why and keeps its own checks', async () => {

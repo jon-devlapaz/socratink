@@ -18,8 +18,8 @@ export function dollars(model: string, { input, output, cacheRead = 0, cacheWrit
 	return (cacheRead * price.cached + (input + cacheWrite * 1.25) * price.input + output * price.output) / 1_000_000;
 }
 
-/** The most one call can cost: two characters a token for its prompt, more tokens than any prompt here has, and the longest reply
- * the request allows. */
+/** The most one call can cost: two characters a token for its prompt, about twice the tokens
+ * English prose has (an assumption, not a proof), and the longest reply the request allows. */
 export const callBound = (model: string, prompt: string, maxTokens: number) => dollars(model, { input: 0, cacheWrite: prompt.length / 2, output: maxTokens });
 
 /** The most one probe can cost (modelRouteProblem in credential.ts): a short prompt, and at most 1,024 tokens of reply. */
@@ -73,6 +73,7 @@ export function callLedger(limit: number) {
 		refused: spend.refused,
 		spent: () => spend.spent() + open.reduce((sum, { most }) => sum + most, 0),
 		gate: (request: typeof fetch): typeof fetch => async (input, init) => {
+			if ((input instanceof Request && input.body) || (init?.body && typeof init.body !== 'string')) throw new Error("A request whose body can't be read was stopped.");
 			if (typeof init?.body === 'string' && /"(?:messages|input)"/u.test(init.body)) {
 				const body = JSON.parse(init.body) as { model?: unknown; max_tokens?: unknown; max_output_tokens?: unknown };
 				const most = body.max_tokens ?? body.max_output_tokens;
