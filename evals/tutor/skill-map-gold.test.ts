@@ -141,7 +141,8 @@ test('credit mistakes are counted from every judgment, not the majority', async 
 	// One of each item's three grades goes wrong, so every majority is still right and the buckets show nothing.
 	const slips = [['Because it makes the problem smaller', { aided: true, unprompted: false }],
 		['It would get to the answer faster', { result: 'correct', misconception: undefined }],
-		['Middle is 9, 10 is bigger', { aided: false }]] as const;
+		['Middle is 9, 10 is bigger', { aided: false }],
+		['Okay, so let it rise longer', { roomId: 'gluten-net' }]] as const;
 	const slipped = new Set<string>();
 	const report = await gradeGold(async (prompt) => {
 		const reply = await echo(prompt);
@@ -152,7 +153,7 @@ test('credit mistakes are counted from every judgment, not the majority', async 
 	}, conversations);
 	assert.equal(report.summary.right, report.summary.items);
 	const counts = creditCounts(report.items);
-	assert.deepEqual([counts.falseHelp, counts.wrongCredit], [1, 2], 'one false "with help"; one wrong answer called right and one helped answer called their own');
+	assert.deepEqual([counts.falseHelp, counts.wrongCredit], [1, 3], 'one false "with help"; a wrong answer called right, a helped answer called their own, a right answer credited to another room');
 	const lost = report.items.map((item) => item.id === 'gold-recursion-01#4' ? { ...item, judgments: item.judgments.map(() => ({ outcome: 'error' as const })) } : item);
 	const down = creditCounts(lost);
 	assert.deepEqual([down.errors, down.expected - down.judged], [3, 3], 'an answer with no grade is not counted as graded');

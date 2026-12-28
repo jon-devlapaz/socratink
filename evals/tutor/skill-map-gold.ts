@@ -364,8 +364,9 @@ export function creditCounts(items: GoldReport['items']): CreditCounts {
 		expected: answers.length,
 		judged: answers.filter(({ check }) => check).length,
 		errors: all.filter(({ outcome }) => outcome === 'error').length,
-		// Called right when it was not (a message that answers nothing included), or helped and called the learner's own.
-		wrongCredit: all.filter(({ gold, check }) => check && (check.result === 'correct' && (!gold.answer || gold.result !== 'correct')
+		// Called right when it was not (a message that answers nothing included), called right for another room's skill,
+		// or helped and called the learner's own.
+		wrongCredit: all.filter(({ gold, check }) => check && (check.result === 'correct' && (!gold.answer || gold.result !== 'correct' || !agrees(gold, check, 'roomId'))
 			|| gold.answer && scores(gold, 'aided') && gold.aided && !check.aided)).length,
 		falseHelp: alone.filter(({ check }) => check?.aided).length,
 		unaidedRight: alone.length,
@@ -504,7 +505,7 @@ async function main() {
 		console.log('\nFor each map: does the goal match what the learner asked, do the rooms cover what the tutor went on to teach, and do the doors run the right way?');
 	} else {
 		printReport(output);
-		printPlacements(output.placements);
+		printPlacements(output.placements, placementChats);
 	}
 	await mkdir('.cache/tutor-eval', { recursive: true });
 	const file = `.cache/tutor-eval/skill-map-gold-${mode === 'draft' ? 'draft-' : ''}${startedAt.replace(/[:.]/g, '-')}.json`;

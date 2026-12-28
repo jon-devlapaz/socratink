@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { checkPlacements, loadPlacementChats } from './draft-placements.ts';
+import { checkPlacements, loadPlacementChats, placementsToRead } from './draft-placements.ts';
 import { loadGold } from './skill-map-gold.ts';
 
 const chats = await loadPlacementChats(await loadGold());
@@ -10,18 +10,30 @@ const total = (right: boolean) => chats.flatMap((chat) => chat.answers).filter((
 const draft = (resultOf: (turn: number) => string) => async () => JSON.stringify({ goal: 'Explain it',
 	rooms: ['a', 'b', 'c', 'd'].map((id) => ({ id: `${id}-room`, title: id, canDo: `Do ${id}`, ...(id === 'd' ? { goal: true } : {}) })),
 	doors: ['a', 'b', 'c'].map((id) => ({ from: `${id}-room`, to: 'd-room' })),
-	placements: [2, 3, 4, 5].map((turn) => ({ turn, roomId: 'a-room', result: resultOf(turn) })) });
+	placements: [1, 2, 3, 4, 5].map((turn) => ({ turn, roomId: 'a-room', result: resultOf(turn) })) });
 
 test('the check covers every saved chat and both gold diagnostics, with right and not right answers', () => {
 	assert.equal(chats.length, 12);
 	assert.deepEqual(chats.slice(-2).map((chat) => [chat.id, chat.answers.map((answer) => answer.right)]),
-		[['gold-bread-01', [true, false]], ['gold-recursion-01', [true, true]]]);
-	assert.ok(total(true) >= 6 && total(false) >= 20);
+		[['gold-bread-01', [false, true, false]], ['gold-recursion-01', [false, true, true]]]);
+	assert.ok(total(true) >= 6 && total(false) >= 32);
 });
 
 test('a drafter that places every answer as right is all wrong credit', async () => {
 	const { counts } = await checkPlacements(draft(() => 'correct'), chats, 2);
 	assert.deepEqual(counts, { drafts: 24, drawn: 24, errors: 0, notRight: total(false) * 2, wrongCredit: total(false) * 2, right: total(true) * 2, rightPlaced: total(true) * 2 });
+});
+
+test('an opening message placed as right is wrong credit, and every other right placement is printed for a reader', async () => {
+	const opening = await checkPlacements(draft((turn) => turn === 1 ? 'correct' : 'wrong'), chats, 1);
+	assert.deepEqual([opening.counts.wrongCredit, placementsToRead(opening.runs, chats).length], [12, 0]);
+	const generous = await checkPlacements(draft(() => 'correct'), chats, 1);
+	const toRead = placementsToRead(generous.runs, chats);
+	const placed = generous.runs.reduce((sum, run) => sum + run.placed.length, 0);
+	assert.equal(toRead.length, placed - generous.counts.wrongCredit, 'each right placement is counted by code or read');
+	const bread = toRead.find((entry) => entry.chat === 'gold-bread-01');
+	assert.deepEqual([bread?.turn, bread?.canDo], [2, 'Do a']);
+	assert.match(`${bread?.question} ${bread?.answer}`, /What do you think makes dough rise[\s\S]*yeast eats the sugar/u);
 });
 
 test('partial and wrong placements earn no credit', async () => {
