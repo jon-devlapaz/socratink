@@ -68,6 +68,13 @@ test('a turn reports each reply the tutor sent, in order, and the log says where
 	assert.ok(transcriptLines(result!).includes('  1 tutor wrote: 7 words + mark_reveal, then 3 words'), transcriptLines(result!).join('\n'));
 });
 
+// Failure case: code drops the tutor's own copy of the next question, and the log shows only the finished reply. A reply with no tool
+// call had no word count, so 112 of 310 room replies in four runs could not say whether anything was dropped (2026-12-28).
+test('the log says how many words the tutor wrote in a reply with no tool call too', () => {
+	const turn = { learner: 'The empty list.', outcome: 'completed', reply: undefined, rounds: [{ text: 'Yes, that holds.', tools: [] }] };
+	assert.ok(transcriptLines({ turns: [turn] }).includes('  1 tutor wrote: 3 words'), transcriptLines({ turns: [turn] }).join('\n'));
+});
+
 // Failure cases: a paid run went on through every chat on a dead key, each failed turn said only "turn ended failed", and the
 // scenario's own checks were left out of the count.
 test('a refused key stops the run at its first chat, which says why and keeps its own checks', async () => {
