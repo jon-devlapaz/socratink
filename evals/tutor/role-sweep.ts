@@ -22,7 +22,7 @@ import { converseWith } from '../../src/server/skill-map-judge.ts';
 import { scenarioRuns } from './ci.ts';
 import { modelRouteProblem } from './credential.ts';
 import { checkPlacements, loadPlacementChats, placementChatsOf } from './draft-placements.ts';
-import { askBound, chanceFrom, gradeByKey, helpCases, helpChance, parseJev, type JevSetup } from './jev.ts';
+import { chanceFrom, counted, gradeByKey, helpCases, parseJev, ranked, repeats, type JevSetup, type Scores } from './jev.ts';
 import type { Ask } from './key-idea-jev.ts';
 import { againstLine, creditLine, drafterGroups, helpItems, losesRightGrade, pairItems, practised, score, type Groups, type HelpAnswers, type Items } from './role-score.ts';
 import type { ScenarioResult } from './run.ts';
@@ -235,42 +235,39 @@ async function main() {
 	const drafted: Record<string, Groups> = {};
 	const costs: Record<string, number> = {};
 	const tutors: Record<string, TutorRun['results']> = {};
+	const jevScores: { version: string; design: string; scores: Scores }[] = [];
 	// Saved after every setup, so a run that is cut off keeps what it paid for.
 	let saving = Promise.resolve();
 	const save = () => saving = saving.then(async () => {
 		await mkdir('.cache/tutor-eval', { recursive: true });
-		await writeFile('.cache/tutor-eval/role-sweep.tmp', scrub(JSON.stringify({ setups, runs, set: values.set, graded, helped, drafted, costs, tutors, spent: spend.spent() })));
+		await writeFile('.cache/tutor-eval/role-sweep.tmp', scrub(JSON.stringify({ setups, runs, set: values.set, graded, helped, drafted, costs, tutors, jevScores, spent: spend.spent() })));
 		await rename('.cache/tutor-eval/role-sweep.tmp', '.cache/tutor-eval/role-sweep.json');
 	});
 	const askJev = async () => {
 		const key = process.env.TYPESAFE_API_KEY?.trim();
 		if (!key) return say('Jev: left out. No key for it.');
-		const cases = Object.entries(helpCases(practice, questions));
-		const versions = new Map(setups.flatMap(({ jev }) => jev ? [[jev.version, chanceFrom(key, jev.version)] as const] : []));
-		for (const [version, once] of versions) {
-			let before = spend.spent();
-			const pool = pooled(async (text) => {
-				const ask = JSON.parse(text) as Ask;
-				spend.reserve(askBound(ask))();
-				return String(await once(ask));
-			}, 10);
+		const cases = helpCases(practice, questions);
+		const labels = new Map(practice.flatMap(({ id, turns }) => turns.flatMap((turn, at) => turn.role === 'learner' ? [[`${id}#${at / 2 + 1}`, turn.gold.answer && turn.gold.aided] as const] : [])));
+		for (const version of new Set(setups.flatMap(({ jev }) => jev ? [jev.version] : []))) {
+			const once = counted(spend, version, chanceFrom(key, version));
+			const pool = pooled(async (text) => String(await once(JSON.parse(text) as Ask)), 10);
 			const chance = async (ask: Ask) => Number(await pool(JSON.stringify(ask)));
-			// Designs are asked once each. Setups that differ only in their cut read the same chances.
-			const read = new Map<string, Promise<number[]>[]>();
-			for (const { name, jev } of setups) {
-				if (jev?.version !== version) continue;
-				if (!read.has(jev.design)) read.set(jev.design, cases.map(([, item]) => Promise.all(Array.from({ length: runs }, () => helpChance(jev.design, item, chance)))));
-				const said = await Promise.allSettled(read.get(jev.design)!);
-				const lost = said.find((each) => each.status === 'rejected');
-				if (lost) {
-					say(`help ${name}: INCOMPLETE, left out of the pairs: ${(lost.reason as Error).message}`);
-					continue;
-				}
-				const chances = said.map((each) => each.status === 'fulfilled' ? each.value : []);
-				helped[name] = Object.fromEntries(cases.map(([id], at) => [id, chances[at]!.map((each) => each >= jev.cut)]));
-				print(`  chances ${name} ${JSON.stringify(Object.fromEntries(cases.map(([id], at) => [id, chances[at]!.map((each) => Number(each.toFixed(3)))])))}`);
-				costs[`help ${name}`] = spend.spent() - before;
-				before = spend.spent();
+			const scoresOf = repeats(chance, runs);
+			const own = setups.flatMap(({ name, jev }) => jev?.version === version ? [{ name, ...jev }] : []);
+			for (const design of new Set(own.map((each) => each.design))) {
+				const before = spend.spent();
+				const named = own.filter((each) => each.design === design);
+				try {
+					const scores = await scoresOf(design, cases);
+					jevScores.push({ version, design, scores });
+					// In full, because the cut is chosen on them and the saved file can't be downloaded from the cloud.
+					print(`  scores ${version}@${design} ${JSON.stringify(scores)}`);
+					for (const { name, cut } of named) {
+						helped[name] = Object.fromEntries(Object.entries(scores).map(([id, each]) => [id, each.map((score) => score >= cut)]));
+						costs[`help ${name}`] = spend.spent() - before;
+					}
+				} catch (error) { for (const { name } of named) say(`help ${name}: INCOMPLETE, left out of the pairs: ${(error as Error).message}`); }
+				await save();
 			}
 			try {
 				const { rows, line } = await gradeByKey(practice, chance);
@@ -278,7 +275,7 @@ async function main() {
 				for (const row of rows) print(`  key ${version} ${row.id} ${row.right ? 'right' : 'not right'} ${row.ideas.map((each) => each.toFixed(2)).join(' ')}`);
 			} catch (error) { say(`${version} grading by the written key: INCOMPLETE. ${(error as Error).message}`); }
 		}
-		await save();
+		if (values.set === 'gold') for (const { version, design, cut, fitted, held } of ranked(jevScores, cases, labels)) say(`Jev ${version}@${design}: with a cut chosen without each conversation, ${held.missed} helps missed + ${held.invented} invented of ${Object.keys(cases).length * runs}; best cut on all ${Math.round(cut * 100)}, ${fitted.missed} + ${fitted.invented}`);
 	};
 	const ready: Setup[] = [];
 	const unusable = new Map<string, string | undefined>();

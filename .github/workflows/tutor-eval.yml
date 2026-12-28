@@ -322,8 +322,8 @@ jobs:
           SWEEP_SET: ${{ inputs.conversations }}
           JON_LOCAL_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          # Only when a Jev setup is named, such as jev-1.16.0@new:50.
-          TYPESAFE_API_KEY: ${{ contains(inputs.setups, 'jev-') && secrets.TYPESAFE_API_KEY || '' }}
+          # Only for the help job with a setup whose name starts with jev-, such as jev-1.16.0@new:50. Write the list without spaces.
+          TYPESAFE_API_KEY: ${{ contains(inputs.roles, 'help') && contains(format(',{0}', inputs.setups), ',jev-') && secrets.TYPESAFE_API_KEY || '' }}
         run: |
           set -euo pipefail
           node evals/tutor/role-sweep.ts --live --roles "$SWEEP_ROLES" --setups "$SWEEP_SETUPS" --runs "$EVAL_RUNS" --only "$EVAL_ONLY" --max-dollars "$SWEEP_MAX_DOLLARS" --set "$SWEEP_SET"
