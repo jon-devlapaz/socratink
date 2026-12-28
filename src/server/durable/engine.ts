@@ -218,6 +218,9 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 		const one = async (target: string, at: number, catchUp: boolean) => {
 			const marked = ahead.get(`${id}/${target}`);
+			// The learner may have been told a mark that was never saved and that this process does not hold. Marking the answer again could
+			// store another one, so nothing is stored: the check stays unanswered on the map and comes back.
+			if (!marked && writtenDue(snapshot.submissions[at]?.step)) return;
 			// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
 			const scope = options.trace && { store: options.trace, conversationId: id, submissionId: target };
 			// Why the judge decided as it did goes on the trace only: the app log line keeps outcomes alone.

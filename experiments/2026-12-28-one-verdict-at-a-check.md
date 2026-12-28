@@ -20,7 +20,7 @@ None on a later check. In study chats the tutor said "holds" where the map said 
 ## Scenarios and runs
 - Target: `due-check-half-call-stack`, `due-check-half-recursive-step`, `due-check-half-counting-cases`. Each gives one of the two key ideas and nothing wrong.
 - Guards: `due-check-right-base-rates`, `due-check-wrong-base-rates`, `later-check-hint-first-base-rates`, `later-check-miss-then-ask-base-rates`.
-- 5 runs a side for each, in one dispatch. A second dispatch of the same size only if the first breaks no rule. That is 30 target replies a side.
+- 5 runs a side for each, in one dispatch. A second dispatch of the same size, unless the first already makes the keep rule impossible to meet over both (for example 4 checks late or failed of 70, or 2 disagreements). That is 30 target replies a side.
 - `pnpm eval:tutor:ci --suite tutor --ref <candidate> --compare <base> --only <the seven names> --runs 5 --tutor claude`
 
 ## Measures

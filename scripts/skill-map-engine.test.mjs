@@ -433,8 +433,9 @@ async function dueRoom(judge, run, wrap = (store) => store, extra = {}) {
 				return response;
 			};
 			const graded = async () => (await store.checks(id, owners)).filter((check) => check.kind !== 'placement');
-			await run({ engine, store, app, home, requests, opening, say, graded, post, settle });
-			await agree(store, engine, home);
+			// A run names the answers it leaves without a grade on purpose.
+			const ungraded = await run({ engine, store, app, home, requests, opening, say, graded, post, settle, options });
+			await agree(store, engine, home, id, { ungraded: ungraded ?? [] });
 		} finally { await engine.close(); await store.close(); }
 	});
 }
@@ -633,6 +634,26 @@ test('a mark the tutor was told but that could not be saved is the one saved wit
 		await say('Thanks, that makes sense.');
 		assert.deepEqual((await graded()).map((check) => check.result), ['partial'], 'the mark the learner was told');
 		assert.equal(marks, 1);
+	}, failsTwice);
+});
+
+test('a mark that was never saved and that this server does not hold stores nothing, so the check comes back', async () => {
+	let marks = 0;
+	let broken = 2;
+	const failsTwice = (store) => new Proxy(store, { get: (target, name) => name === 'recordCheck'
+		? async (conversationId, ...rest) => { if (conversationId === id && broken > 0) { broken -= 1; throw new Error('the store is away'); } return target.recordCheck(conversationId, ...rest); }
+		: typeof target[name] === 'function' ? target[name].bind(target) : target[name] });
+	await dueRoom(() => (marks += 1) === 1 ? partlyRight : generous, async ({ engine, store, home, opening, say, graded, settle, options }) => {
+		const asked = (await opening()).question;
+		await say('It stops at the base case.');
+		assert.deepEqual([broken, await graded()], [0, []]);
+		// Another server with the same database takes the next message.
+		const other = await openEngine({ ...options, curatedMaps: true, skillMap: store });
+		try { await turn(other, settle, 'Thanks, that makes sense.'); } finally { await other.close(); }
+		assert.deepEqual([marks, await graded()], [1, []], 'no second mark that could differ from what the learner was told');
+		await store.linkMap(`${owners[0]}:next`, home, 'base-case');
+		assert.deepEqual([(await opening(`${owners[0]}:next`)).move, (await opening(`${owners[0]}:next`)).question], ['due', asked], 'the same check is asked again');
+		return [(await engine.snapshot(id)).submissions[0].id];
 	}, failsTwice);
 });
 
