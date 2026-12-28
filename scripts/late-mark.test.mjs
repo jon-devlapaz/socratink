@@ -82,12 +82,58 @@ test('an answer that showed before its card counts as help for the answer after 
 	assert.equal(await seenHelp('It checks if n is 0.', [['You saw the check.', 'full_answer'], [answer, undefined]]), true, 'feedback, the mark, then the answer');
 });
 
+test('any words before a late mark count as help, because the record cannot tell what the page showed of them', async () => {
+	// Astra's reads of PR 732: the page shows the clue as it arrives. Then it takes the sentence back, or freezes with the clue on screen.
+	for (const words of ['Stop at zero or the calls never end — without giving the answer away.', 'Stop at zero or the calls never end. The answer is zero.',
+		'Stop at zero or the calls never end, okay?', '[]', 'Stop at zero or the calls never end. <think>I should mark this.</think>']) {
+		assert.equal(await seenHelp('It checks if n is 0.', [[words, 'full_answer'], ['', undefined]]), true, words);
+	}
+	// The price: words that gave nothing away count too.
+	for (const words of ['What do we know?', 'Reveal recorded.']) {
+		assert.equal(await seenHelp('It checks if n is 0.', [[words, 'full_answer'], [answer, undefined]]), true, words);
+	}
+});
+
 test('an answer the learner never read is no help', async () => {
 	assert.equal(await seenHelp('It checks if n is 0.', [['', 'full_answer'], [answer, undefined]]), false, 'marked first');
-	assert.equal(await seenHelp('It checks if n is 0.', [['What do we know?', 'full_answer'], [answer, undefined]]), false, 'a question first');
 	assert.equal(await seenHelp('Show me the answer because my exam is today.', [[answer, 'full_answer'], ['', undefined]]), false, 'held back by the page');
-	assert.equal(await seenHelp('It checks if n is 0.', [['Reveal recorded.', 'full_answer'], [answer, undefined]]), false, 'only a line that the page hides');
 	assert.equal(await seenHelp('It checks if n is 0.', [[answer, 'full_answer'], ['', undefined]], 'try', 'next question'), false, 'another question since');
+});
+
+test('in a room, the next written question counts as help too, because it can give away the answer to the one before', async () => {
+	const home = curatedHomeId('learner-late', 'ai-agents');
+	const curated = curatedAtHome(home);
+	const room = curated.map.rooms.find(({ id }) => curated.checks.get(id)?.[1]?.prompt.includes('two kinds of stop'));
+	const next = curated.checks.get(room.id)[1].prompt;
+	/** Sends `words` one at a time, then the mark. */
+	const readBeforeCard = async (words) => {
+		let found;
+		await fixture(async ({ requests, responses, options }) => {
+			const store = createSqliteSkillMapStore(':memory:');
+			const id = 'learner-late:room';
+			const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store, keepAlive: () => {} });
+			const tutorAt = async (count) => responses[(await until(async () => requests.flatMap((messages, index) =>
+				messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content)) ? [] : [index]), (all) => all.length >= count))[count - 1]];
+			try {
+				await store.saveMap(home, curated.map);
+				await store.linkMap(id, home, room.id);
+				await engine.submit(id, 'It acts, reads the result, and never stops.');
+				const first = await tutorAt(1);
+				for (const word of words.match(/\s*\S+/gu)) chunk(first, { content: word });
+				finishTool(first, 'mark_reveal', { kind: 'full_answer' });
+				finish(await tutorAt(2), '');
+				const { submissions, messages } = await until(() => engine.snapshot(id), (value) => value.submissions[0]?.outcome);
+				assert.equal(messages.at(-1).data?.questionnaire?.length, 1, 'the reply went behind the See it card');
+				found = submissions[0].readBeforeCard ?? false;
+			} finally {
+				for (const response of responses) if (!response.writableEnded) response.end();
+				await engine.close(); await store.close();
+			}
+		});
+		return found;
+	};
+	assert.equal(await readBeforeCard(next), true, 'the next question alone');
+	assert.equal(await readBeforeCard(`It stops when the job is done.\n\n${next}`), true, 'words above it');
 });
 
 test('a typed topic\'s opening is code\'s own words, so what the tutor wrote and marked there was never read', () => fixture(async ({ requests, responses, options }) => {
