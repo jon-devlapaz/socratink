@@ -170,7 +170,8 @@ async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, en
 	if (!record) throw new Error('Input has no durable submission.');
 	const submissionId = String(record.id);
 	const { lead, words: text } = splitPage(entry.model?.map(messageText).join('') ?? '', data.page);
-	snapshot.submissions.push({ id: submissionId, text, ...settlement(record),
+	const at = entry.model?.[0]?.timestamp;
+	snapshot.submissions.push({ id: submissionId, text, ...settlement(record), ...(at === undefined ? {} : { at }),
 		...(data.cardHelp ? { cardHelp: data.cardHelp } : {}),
 		...(data.cardAnswer ? { cardAnswer: data.cardAnswer } : {}),
 		...(data.hintCardFrom ? { hintCardFrom: data.hintCardFrom } : {}),

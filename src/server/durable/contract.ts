@@ -51,6 +51,8 @@ export type ProductMessage = {
 	data?: Record<string, unknown[]>; tools?: ProductTool[]; metadata?: { socratink?: ModelRouteRecord; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { id: string; name: string } };
 };
 type Submission = { id: string; text: string; outcome?: Outcome; error?: string; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string; step?: Step;
+	/** For credit alone, never sent to a browser: when the learner sent it, in milliseconds. */
+	at?: number;
 	/** For credit alone, never sent to a browser: the tutor's note that was cut from this finished reply took its first paragraph. */
 	openedOnNote?: true;
 	/** For credit alone, never sent to a browser: the tutor wrote the answer first and marked it last, so it showed and then turned into a See it card. */

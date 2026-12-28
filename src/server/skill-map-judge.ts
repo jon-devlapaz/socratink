@@ -7,7 +7,7 @@ import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, saysDontKnow, shows
 import { laterHelpLine, learnerVisibleText } from '../learning/learner-text.ts';
 import { sentencesOf, wordsOf } from '../learning/page-goals.ts';
 import { goalMessage } from '../learning/page-room.ts';
-import { cleanPageLine, pageRoomId, pageRoomOf, recordCheck, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
+import { cleanPageLine, pageRoomId, pageRoomOf, recordCheck, spacedClearMs, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
 import { asksForAnswer, namesHint } from '../learning/mark-reveal.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
@@ -68,6 +68,8 @@ type JudgeOptions = { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' 
 	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void;
 	/** Grade an earlier answer that has no grade yet. Only in a room on a saved map, where every answer is graded and no map is drawn. */
 	catchUp?: boolean;
+	/** Reads another chat of this learner's map, so help there reaches an answer here. Without it, only this chat is read. */
+	readChat?: (conversationId: string) => Promise<Snapshot>;
 	/** How long to wait for the previous answer's grade when it decides this answer's help (tests shorten it). */
 	gradeWaitMs?: number };
 
@@ -433,8 +435,10 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		const item = askedWords === undefined ? -1 : (curatedAtHome(home) ?? curatedForMap(previousMap))?.checks.get(check.roomId)?.findIndex((entry) => entry.prompt === askedWords) ?? -1;
 		return item < 0 ? check : { ...check, item };
 	};
-	const taughtIn = async (roomId: string) => taughtBefore ?? (options.roomLab !== undefined
-		&& (await helpRecords(options, owner, talkMaps(previousMap, home, roomId), roomId)).some((record) => taughtElsewhere(record, conversationId, now.toISOString())));
+	const taughtIn = async (roomId: string) => taughtBefore ?? (drafted(previousMap)
+		? await taughtInOtherChat(options, home, owner, roomId, now)
+		: options.roomLab !== undefined
+			&& (await helpRecords(options, owner, talkMaps(previousMap, home, roomId), roomId)).some((record) => taughtElsewhere(record, conversationId, now.toISOString())));
 	const later = dueAsked?.later === undefined ? {} : { later: dueAsked.later };
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
@@ -474,6 +478,36 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// room's first answer.
 	if (!kept && (check.later !== undefined || onlyFirst)) return { grade: 'skipped' };
 	return { grade: 'recorded' };
+}
+
+/** A map the model drew from the learner's own question: its rooms have no written questions, and note no help (talkMaps). */
+const drafted = (map: SkillMap) => curatedForMap(map) === undefined && pageRoomOf(map) === undefined;
+
+/** Whether a reply in another chat of a drafted map, in the hours that help counts, was help on this room (#668: the tutor
+ * explained an idea in the first chat, and the same words in a fresh room were stored as the learner's own work). Read from
+ * the chats themselves when an answer is graded, by the rule each chat's own answers are read by, so no copy can drift.
+ * A visit's help is on the room it was opened from. The first chat covers many rooms: help between two graded answers is
+ * on their rooms, and any other help there may be on every room, since unsure counts as helped. */
+async function taughtInOtherChat({ store, readChat, conversationId }: JudgeOptions, home: string, owner: string, roomId: string, now: Date): Promise<boolean> {
+	if (!readChat) return false;
+	const links = await store.mapLinks(home, [owner]);
+	const chats = [{ conversationId: home, roomId: undefined }, ...links.filter((link) => link.roomId === roomId)]
+		.filter((chat) => chat.conversationId !== conversationId);
+	return (await Promise.all(chats.map(async (chat) => {
+		const [{ submissions, messages }, checks] = await Promise.all([readChat(chat.conversationId), store.checks(chat.conversationId, [owner])]);
+		const graded = (id: string | undefined) => checks.find((check) => check.submissionId === id);
+		return submissions.some((entry, index) => {
+			if (entry.at !== undefined && now.getTime() - entry.at >= spacedClearMs) return false;
+			const reply = helpIn(messages.findLast((message) => message.role === 'assistant' && message.submissionId === entry.id));
+			const answered = graded(entry.id);
+			const afterRight = answered !== undefined && answered.kind !== 'placement' && answered.result === 'correct';
+			const helped = entry.readBeforeCard === true || (entry.cardHelp !== undefined && reply.visible)
+				|| sawHelp({ ...reply, afterRight }) || (entry.openedOnNote === true && sawHelp(reply));
+			if (!helped || chat.roomId !== undefined) return helped;
+			const next = graded(submissions[index + 1]?.id);
+			return !answered || !next || answered.roomId === roomId || next.roomId === roomId;
+		});
+	}))).some(Boolean);
 }
 
 /** Words that mark a try, or a request that is no give-up: "maybe salt", "tell me if I'm right", "don't tell me yet". */

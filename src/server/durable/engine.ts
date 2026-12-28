@@ -60,6 +60,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		const reader = await manager.read(id);
 		try { return await readSnapshot(reader); } finally { await reader.close(context); }
 	}
+	/** The same read under a name that a grade's own `snapshot` does not hide. */
+	const readChat = snapshot;
 	function follow(id: string) {
 		let reader: Promise<ReadStorage> | undefined;
 		return {
@@ -197,7 +199,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			const config = await options.resolveModel(id);
 			const { store, learnerIds } = await (learner ??= learnerOfConversation(base, id, options.learnerIds));
 			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
-				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, why: (found) => { Object.assign(facts, found); } });
+				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, readChat, why: (found) => { Object.assign(facts, found); } });
 			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};
 		// Help this reply gave its room is noted first, so a slow grade before it leaves no gap for a fresh chat to answer in.
