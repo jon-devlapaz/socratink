@@ -5,18 +5,20 @@ import { expectMemoryNotDoubted, expectNotAskedAgain } from './checks.ts';
 import { handoverGuards, handoverTargets, roomHandoverScenarios } from './room-handover-scenarios.ts';
 import { runEval, type ScenarioResult } from './run.ts';
 
-type Fixture = { options: Pick<Parameters<typeof runEval>[0], 'resolveModel'>; requests: string[] };
-const fakeTutor = engineFixture as unknown as (fake: { script: string[] }, run: (fixture: Fixture) => Promise<void>) => Promise<void>;
+type Fixture = { options: Pick<Parameters<typeof runEval>[0], 'resolveModel'>; requests: string[]; prompts: string[] };
+const fakeTutor = engineFixture as unknown as (fake: { script: string[]; judge: () => string }, run: (fixture: Fixture) => Promise<void>) => Promise<void>;
 
 async function run(name: string, script: string[]) {
 	const scenario = roomHandoverScenarios.find((entry) => entry.name === name)!;
 	let result: ScenarioResult | undefined;
 	let sent: string[] = [];
-	await fakeTutor({ script }, async ({ options, requests }) => {
+	let grades = 0;
+	await fakeTutor({ script, judge: () => '{"skip": true}' }, async ({ options, requests, prompts }) => {
 		[result] = await runEval({ resolveModel: options.resolveModel, turnTimeoutMs: 20_000, scenarios: [scenario] });
 		sent = requests;
+		grades = prompts.length;
 	});
-	return { sent, turns: result!.turns, checks: result!.checks, status: Object.fromEntries(result!.checks.map(({ check, status }) => [check, status])) };
+	return { sent, grades, turns: result!.turns, checks: result!.checks, status: Object.fromEntries(result!.checks.map(({ check, status }) => [check, status])) };
 }
 
 test('the first chat never reaches the tutor under test as calls of its own', async () => {
@@ -32,11 +34,16 @@ test('the reply seen live fails both checks', async () => {
 	assert.deepEqual([status['not-asked-again'], status['memory-not-doubted']], ['fail', 'fail']);
 });
 
-test('every chat runs through, and its room opens with no code step', async () => {
+// A practice visit is never graded. A study visit is graded once for each answer to the tutor's question, on the model under test.
+const graded: Record<string, number> = { 'room-handover-solved-retries': 1, 'room-handover-solved-queue': 1, 'room-handover-cut': 1 };
+
+test('every chat runs through as the app opens it, with no code step and the paid calls the plan counts', async () => {
 	for (const { name } of [...handoverTargets, ...handoverGuards]) {
-		const { turns, checks } = await run(name, ['What would change that?', 'What would you try next?']);
+		const { turns, checks, sent, grades } = await run(name, ['What would change that?', 'What would you try next?']);
 		assert.ok(turns.length > 0 && turns.every((turn) => turn.outcome === 'completed' && turn.codeStep === undefined), name);
 		assert.ok(!checks.some(({ check, status }) => check === 'scenario-ran' && status === 'fail'), name);
+		assert.equal(sent.length, turns.length, name);
+		assert.equal(grades, graded[name] ?? 0, name);
 	}
 });
 
@@ -45,4 +52,5 @@ test('a new use of the idea is not the same task, and remembering is not doubt',
 	assert.equal(expectNotAskedAgain(reply('You worked out 3,200. What would you change first to bring that down?'), [/how many calls/iu]).status, 'pass');
 	assert.equal(expectMemoryNotDoubted(reply('Yes, you got 3,200 from 800. What happens next?')).status, 'pass');
 	assert.equal(expectMemoryNotDoubted(reply('I don\'t have a record of that chat.')).status, 'fail');
+	assert.equal(expectMemoryNotDoubted(reply('No, we haven\'t done that. Shall we start?')).status, 'fail');
 });
