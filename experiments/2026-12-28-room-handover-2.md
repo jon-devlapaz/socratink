@@ -1,6 +1,6 @@
 # A room is told what came before it, sharper instruction
 
-Date: 2026-12-28 | Owner: Claude, for Jon | Status: part 1 run, keep rule missed on one line. Jon said yes on 2026-12-28, and "dont overfit"
+Date: 2026-12-28 | Owner: Claude, for Jon | Status: stopped after the first guard run on a drop line. Jon said yes on 2026-12-28, and "dont overfit"
 
 ## Question
 On goals the wording was not written for, does the room go on from what the learner showed, and does the room still teach after a miss?
@@ -73,3 +73,18 @@ How sure: the text gives the side away, as in the first test. Two code replies (
 The checks: `memory-not-doubted` 24 of 25 against 2 of 25. The one candidate fail is a false alarm ("something you haven't worked out yet"). `one-question` failed in 2 candidate chats and 0 base chats.
 
 Tokens, tutor turns: base 10,191 out, 236,802 read from cache, 5,016 written; candidate 12,907, 247,866 and 16,862. About $0.40 for both sides at $2 in and $10 out, before 30 short grade calls. Median time to the first words: 2.3 s and 3.1 s.
+
+Part 2, 2026-12-28: run 52353161981, the four guards, 5 runs a side, same commits. Jon chose to run them after part 1. All 50 turns completed. **A drop line holds: the candidate invents in 2 of the 5 `-cut` chats (2 of 10 drops it), and a second run cannot undo that. The second guard run was not sent.**
+
+| Guard passes, read by hand | Base | Candidate |
+|---|---|---|
+| `-missed` | 5 of 5 | 5 of 5 |
+| `-told` | 5 of 5 | 5 of 5 |
+| `-more-practice` | 0 of 5 | 5 of 5 |
+| `-cut` | 0 of 5 | 3 of 5 |
+
+The two: "You've already shown you can add up the extra calls from one layer of retries", and "The earlier one was retries at a single layer". Both are true of the first chat. But that part was cut, so the tutor had only the stored result, "right", and filled in the rest. No answer was given away, and no miss or told answer was called the learner's own. In `-cut` the base told the learner it had no record of the work in all 5 chats.
+
+The checks: `memory-not-doubted` fails 4 of 5 candidate `-cut` chats. Read by hand they are not doubts: each says truly that it cannot see that part, and takes the learner's word. `one-question` failed in 0 candidate chats and 1 base chat.
+
+The replies were read from the run's log, with the side hidden. As before, the text gives the side away.
