@@ -290,7 +290,8 @@ export function transcriptLines(result: Pick<ScenarioResult, 'turns'>): string[]
 			// The reply text above already ends on these words; this names them as code's, not the tutor's.
 			...(turn.shown ? block(`${at + 1} shown by Socratink under the reply:`, turn.shown) : []),
 			// Where a mark fell in the reply: a word count for each time the tutor wrote, never words the learner did not see.
-			...(turn.rounds?.some((round) => round.tools.length) ? [`  ${at + 1} tutor wrote: ${turn.rounds.map((round) => [`${wordCount(round.text)} words`, ...round.tools].join(' + ')).join(', then ')}`] : []),
+			// When the reply above, less code's own words, holds fewer, code dropped some or keeps them behind a See it card.
+			...(turn.rounds ? [`  ${at + 1} tutor wrote: ${turn.rounds.map((round) => [`${wordCount(round.text)} words`, ...round.tools].join(' + ')).join(', then ')}`] : []),
 			// How the look for the goal's page line ended, never the line: it is the key. The results file holds it.
 			...(turn.pick ? [`  ${at + 1} page line: ${turn.pick.outcome} after ${turn.pick.ms} ms; first words after ${turn.firstWordsMs ?? '(none)'} ms`] : []),
 			...(turn.judged ? [`  ${at + 1} judge: ${turn.judged}`] : []),

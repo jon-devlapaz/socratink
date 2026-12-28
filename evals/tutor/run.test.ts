@@ -71,6 +71,13 @@ test('a turn reports each reply the tutor sent, in order, and the log says where
 	assert.ok(transcriptLines(result!).includes('  1 tutor wrote: 7 words + mark_reveal, then 3 words'), transcriptLines(result!).join('\n'));
 });
 
+// Failure case: code drops the tutor's own copy of the next question, and the log shows only the finished reply. A reply with no tool
+// call had no word count, so 112 of 310 room replies in four runs could not say whether anything was dropped (2026-12-28).
+test('the log says how many words the tutor wrote in a reply with no tool call too', () => {
+	const turn = { learner: 'The empty list.', outcome: 'completed', reply: undefined, rounds: [{ text: 'Yes, that holds.', tools: [] }] };
+	assert.ok(transcriptLines({ turns: [turn] }).includes('  1 tutor wrote: 3 words'), transcriptLines({ turns: [turn] }).join('\n'));
+});
+
 // Failure case: the provider accepts the call, starts the reply and drops the connection. No HTTP status says so, and the sweep
 // ranked the failed conversation as the tutor's own (Astra's read of PR 744).
 test('a turn that failed because its reply broke off says so, and a model learner whose reply broke off ends the scenario', async () => {

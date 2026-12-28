@@ -9,6 +9,7 @@ Failure here means a learner is told they know something they don't. Always Impo
 Rules:
 
 - A claim about behavior needs a file and line as evidence.
+- A fix for something the tutor might write says how often it does. Count it in past `tutor-eval` run logs, which hold the chats.
 - If a bug is part of a pattern, say so, so every case gets fixed.
 - Skip lockfiles, generated files, and anything `pnpm check` already checks.
 - Style and naming are Nits. Report five at most. Do not fix Nits in a new commit unless asked.
