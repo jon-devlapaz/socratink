@@ -68,7 +68,8 @@ function shownReply(message: ProductMessage): string {
 	return [learnerVisibleText(message.text), ...asked].filter((part) => part.trim()).join('\n\n');
 }
 
-/** The first chat within the limit: the answers behind this room's results with their question and reply, then the newest part. */
+/** The first chat within the limit: the newest answer, the answers behind this room's results, each with its question and reply, then the
+ * newest of the rest. */
 function firstChat({ submissions, messages }: Snapshot, answered: readonly string[]): { kept: string; cut?: string } {
 	// Settled turns only: a reply still being written may yet be stopped or put behind a card. A message the learner took back left the
 	// tutor's context there, so it is left out here too. A failed turn keeps the learner's words.
@@ -80,30 +81,44 @@ function firstChat({ submissions, messages }: Snapshot, answered: readonly strin
 		const who = message.role === 'user' ? `Learner${page ? ` (added the page "${plain(page.name)}", which is not included here)` : ''}: ` : 'Tutor: ';
 		return text.trim() ? [{ from: message.role, submissionId: message.submissionId, line: who + text, who }] : [];
 	});
-	const kept = new Map<number, string>();
-	let size = 0;
-	let shortened = false;
-	const keep = (at: number, line: string) => { kept.set(at, line); size += line.length + 2; };
-	// With only "right" to go on, the tutor made up what the learner had solved (paid test, 2026-12-28). At most half the limit, so the
-	// newest part always goes along too.
-	for (const id of answered) {
+	const kept = new Set<number>();
+	// Measured as the tutor gets it, gap marks included.
+	const render = (places: Iterable<number>) => [...new Set(places)].sort((a, b) => a - b)
+		.map((place, index, all) => (index && place !== all[index - 1]! + 1 ? '(some of the chat is left out here)\n\n' : '') + lines[place]!.line).join('\n\n');
+	const take = (places: readonly number[], limit = handoverChatLimit) => {
+		const fits = render([...kept, ...places]).length <= limit;
+		if (fits) for (const place of places) kept.add(place);
+		return fits;
+	};
+	const from = (first: number, end: number) => Array.from({ length: end - first }, (_, index) => first + index);
+	const exchangeAt = (at: number, end: number) => from(lines[at - 1]?.from === 'assistant' ? at - 1 : at, end);
+	// First the learner's newest answer. Then the answers behind the results: with only "right" to go on, the tutor made up what the
+	// learner had solved (paid test, 2026-12-28). When the newest answer is too long to keep whole, they get at most half.
+	const newest = Math.max(0, lines.findLastIndex((entry) => entry.from === 'user'));
+	const whole = take(exchangeAt(newest, lines.length));
+	const shown = answered.filter((id) => {
 		const at = lines.findIndex((entry) => entry.submissionId === id && entry.from === 'user');
-		if (at < 0) continue;
-		const exchange = [at - 1, at, at + 1].filter((place) => !kept.has(place) && (place === at || lines[place]?.from === 'assistant'));
-		if (size + exchange.reduce((sum, place) => sum + lines[place]!.line.length + 2, 0) <= handoverChatLimit / 2) for (const place of exchange) keep(place, lines[place]!.line);
-	}
-	const answers = kept.size > 0;
+		return at >= 0 && take(exchangeAt(at, lines[at + 1]?.from === 'assistant' ? at + 2 : at + 1), whole ? handoverChatLimit : handoverChatLimit / 2);
+	});
+	let shortened = false;
 	for (let at = lines.length - 1; at >= 0; at -= 1) {
-		if (kept.has(at)) continue;
-		const { line, who } = lines[at]!;
-		if (size + line.length <= handoverChatLimit) { keep(at, line); continue; }
+		if (kept.has(at) || take([at])) continue;
 		// A newest message longer than the room left still leaves its end. The cut can fall inside a character.
-		const head = `${who}(cut) …`;
-		if (at === lines.length - 1) { shortened = true; keep(at, head + line.slice(head.length + size - handoverChatLimit).toWellFormed()); }
+		if (at >= newest) {
+			const { line, who } = lines[at]!;
+			lines[at]!.line = `${who}(cut) …`;
+			const left = handoverChatLimit - render([...kept, at]).length;
+			if (left > 0) {
+				lines[at]!.line += line.slice(-left).toWellFormed();
+				kept.add(at);
+				shortened = true;
+			}
+		}
 		break;
 	}
-	const places = [...kept.keys()].sort((a, b) => a - b);
-	const text = places.map((place, index) => (index && place !== places[index - 1]! + 1 ? '(some of the chat is left out here)\n\n' : '') + kept.get(place)!).join('\n\n');
-	if (places.length === lines.length && !shortened) return { kept: text };
-	return { kept: text, cut: answers ? 'the answers behind these results and the newest part only (the rest was cut for length)' : 'newest part only (the start was cut for length)' };
+	const text = render(kept);
+	if (kept.size === lines.length && !shortened) return { kept: text };
+	if (!answered.length) return { kept: text, cut: 'newest part only (the start was cut for length)' };
+	return { kept: text, cut: shown.length === answered.length ? 'the answers behind these results and the newest part only (the rest was cut for length)'
+		: 'parts of it only (the rest was cut for length, and the answers behind some of these results are not here)' };
 }

@@ -72,6 +72,7 @@ describe('what a room of the learner\'s own map is told', () => {
 		const long = (tag) => [`${tag} asked`, `${tag} ${'x'.repeat(handoverChatLimit / 3)}`];
 		const read = async () => chat(['Why do retries hurt?', 'What load does it see?'], [answer, 'Yes, 800.'], long('A'), long('B'), long('C'), ['LAST', 'NEWEST']);
 		const text = await told({ read, checks: [check('2026-12-28T07:00:00.000Z')] });
+		assert.ok(text.includes('the answers behind these results and the newest part only'));
 		const places = ['Tutor: What load does it see?', `Learner: ${answer}`, 'Tutor: Yes, 800.', '(some of the chat is left out here)', 'NEWEST'].map((part) => text.indexOf(part));
 		assert.ok(places.every((place, index) => place > (places[index - 1] ?? -1)), String(places));
 		assert.ok(!text.includes('A asked') && text.length < handoverChatLimit + 1500);
@@ -79,10 +80,35 @@ describe('what a room of the learner\'s own map is told', () => {
 		assert.ok(!other.includes(answer), 'an answer for another room is not kept');
 	});
 
-	it('answers behind the results never push out the newest part, and one too long to fit is left out whole', async () => {
-		const read = async () => chat(['Q', 'What load?'], [`HUGE ${'y'.repeat(handoverChatLimit)}`, 'Yes.'], ['LAST', 'NEWEST']);
-		const text = await told({ read, checks: [check('2026-12-28T07:00:00.000Z')] });
-		assert.ok(text.includes('NEWEST') && !text.includes('HUGE') && text.includes('newest part only') && text.length < handoverChatLimit + 1500);
+	// The transcript as the tutor gets it, gap marks and all, stays inside the limit.
+	const keptChat = (text) => /[^\n]*:\n\n((?:Learner|Tutor)[\s\S]*)\n<\/earlier-work>/.exec(text)[1];
+	const result = (id, more) => check(`2026-12-28T07:0${id}:00.000Z`, { submissionId: String(id), callId: `grade-${id}`, turn: id - 1, ...more });
+
+	it('a newest exchange that fits is never given up for an older answer', async () => {
+		const read = async () => chat(['start', 'Q1?'], [`A1${'x'.repeat(5500)}`, 'Yes'], ['middle', 'gap'], ['last', 'Q2?'], [`A2${'y'.repeat(7000)}`, 'DONE']);
+		const text = await told({ read, checks: [result(2), result(5)] });
+		assert.ok(text.includes('Tutor: Q2?') && text.includes('Learner: A2') && text.includes('DONE') && !text.includes('A1'));
+		assert.ok(text.includes('the answers behind some of these results are not here'), 'the first answer did not fit, and the text says so');
+		const nearly = await told({ read: async () => chat(['start', 'Q1?'], ['A1', 'Yes'], ['middle', 'Q2?'], [`A2${'y'.repeat(11_940)}`, 'DONE']), checks: [result(2)] });
+		assert.ok(nearly.includes('Learner: A2') && !nearly.includes('Learner: A1') && keptChat(nearly).length <= handoverChatLimit);
+	});
+
+	it('gap marks count toward the limit, with one gap, two gaps and a shortened newest message', async () => {
+		const gap = ['middle', 'x'.repeat(5000)];
+		for (const last of ['y'.repeat(12_000), 'y'.repeat(5000), 'y'.repeat(11_000)]) for (const two of [false, true]) {
+			const text = await told({ read: async () => chat(['start', 'Q1?'], ['A1', 'Yes'], gap, ...(two ? [['more', 'Q3?'], ['A3', 'Right'], gap, gap] : []), ['last', `${last}END`]), checks: [result(2), ...(two ? [result(5)] : [])] });
+			const kept = keptChat(text);
+			assert.ok(kept.length <= handoverChatLimit, String(kept.length));
+			assert.ok(kept.endsWith('END'));
+			const answers = ['Learner: A1', ...(two ? ['Learner: A3'] : []), 'END'].map((part) => kept.indexOf(part));
+			assert.ok(answers.every((place, index) => place > (answers[index - 1] ?? -1)), `${two} ${last.length} ${answers}`);
+			assert.equal(times(kept, 'Learner: A1'), 1);
+		}
+	});
+
+	it('a newest answer longer than the limit leaves its end, beside the older answers', async () => {
+		const text = await told({ read: async () => chat(['start', 'Q1?'], ['A1', 'Yes'], ['middle', 'Q2?'], [`${'y'.repeat(14_000)}THE END`, 'DONE']), checks: [result(2)] });
+		assert.ok(text.includes('Learner: A1') && text.includes('Learner: (cut) …') && text.includes('THE END') && text.includes('DONE') && keptChat(text).length <= handoverChatLimit);
 	});
 
 	it('words in the first chat cannot end the block, and a stopped turn is left out', async () => {
