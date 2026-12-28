@@ -1,7 +1,7 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
-import { laterHelpLine, practiceLabel, roomDoneLine, typedStartLead } from './learner-text.ts';
+import { laterHelpLine, learnerVisibleText, practiceLabel, roomDoneLine, splitReasoning, typedStartLead, withoutTutorNote } from './learner-text.ts';
 import { asksForAnswer, asksForHint, saysNoIdea } from './mark-reveal.ts';
 import type { Reading } from './curated-maps.ts';
 
@@ -146,9 +146,10 @@ export const seeItRetryBody = 'The learner cannot see any earlier reply of yours
 
 /** After a press of See it the reply must hold the explanation. In runs 50395792518 and 50408118848 the tutor wrote only
  * "I've written out the full explanation above", about the reply the learner never saw. A sentence on the miss and a
- * few on the idea take far more than 40 words, and a pointer to another message takes far fewer. Words after a copy of the next question never show. */
+ * few on the idea take far more than 40 words, and a pointer to another message takes far fewer. Words after a copy of the next question never show, and
+ * neither do the tutor's notes to itself, which may quote that question. */
 export function owesSeeItWords(step: Step | undefined, replyText: string): boolean {
-	return step?.kind === 'room-next' && step.seeIt === true && wordCount(aboveCopy(replyText, nextQuestion(step), answeredQuestion(step))) < 40;
+	return step?.kind === 'room-next' && step.seeIt === true && wordCount(aboveCopy(learnerVisibleText(withoutTutorNote(splitReasoning(replyText).text)), nextQuestion(step), answeredQuestion(step))) < 40;
 }
 
 export const wordCount = (text: string): number => (text.match(/[\p{L}\p{N}]+/gu) ?? []).length;
@@ -264,7 +265,11 @@ function ownCopy(text: string, ending: string, answeredOne?: string): number {
 	if (whole >= 0) return whole;
 	const sentences = sentencesOf(ending);
 	if (sentences.length < 2 || sentences.some((sentence) => text.search(loosely(sentence)) < 0)) return -1;
-	return Math.min(...longSentencesOf(ending, answeredOne).map((sentence) => text.search(loosely(sentence))));
+	const start = Math.min(...longSentencesOf(ending, answeredOne).map((sentence) => text.search(loosely(sentence))));
+	// A short sentence of the question right before that ("Explain.") opens the copy, when it stands as a sentence of its own.
+	const short = sentences.filter((sentence) => sentence.split(' ').length <= 4).map((sentence) => loosely(sentence).source).join('|');
+	const before = short ? new RegExp(`(?<=^|[.?!:\\n][^\\p{L}\\p{N}]*)(?:(?:${short})[^\\p{L}\\p{N}]+)+$`, 'iu').exec(text.slice(0, start)) : null;
+	return before ? before.index : start;
 }
 
 /** The room's next written question, which the learner answers after the reply to this step. */
@@ -319,7 +324,12 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
 	const next = nextQuestion(step);
 	const above = aboveCopy(text, next, answeredQuestion(step));
 	const feedback = next === ending ? above : aboveCopy(above, ending);
-	return feedback ? `${feedback}\n\n${shown}` : shown;
+	const reply = feedback ? `${feedback}\n\n${shown}` : shown;
+	if (learnerVisibleText(reply).endsWith(ending)) return reply;
+	// The tutor wrote its copy inside something the learner never sees (a question card as JSON text, a note to itself). Its opening is
+	// still there without its end, and would hide the written question too (review of PR 732, 2026-12-28).
+	const visible = learnerVisibleText(feedback).trimEnd();
+	return visible ? `${visible}\n\n${shown}` : shown;
 }
 
 /** Whether a reveal in the reply to this step is kept behind the See it card until the learner chooses. After a room's

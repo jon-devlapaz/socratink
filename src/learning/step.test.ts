@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 import { formatQuestionnaireAnswers, questionnaireFromPresentQuestion } from '../questionnaire.ts';
 import { curatedById, curatedLibrary } from './curated-maps.ts';
 import { keepsRevealBack, nextStep, owesSeeItWords, stepNote, upToNextQuestion, withWrittenEnding, type Step, type StepState } from './step.ts';
-import { laterHelpLine } from './learner-text.ts';
+import { laterHelpLine, learnerVisibleText } from './learner-text.ts';
 
 // Failure cases: a re-check never comes due, comes due too early, interrupts the
 // learner's own move, repeats on back-to-back turns, counts a hidden reveal or a
@@ -215,6 +215,36 @@ describe('withWrittenEnding', () => {
 		const own = 'Yes. That is why he counts the deaths.';
 		assert.equal(upToNextQuestion(`${own} He asks who dies.`, { ...asking, next: who }), `${own} He asks who dies.`);
 		assert.equal(withWrittenEnding(`${own}\n\nDoes it matter who pulls it? Would he pull the lever here? Why?`, { ...asking, next: who }), `${own}\n\n${who.question}`);
+	});
+
+	// Failure case (review of PR 732, 2026-12-28): the tutor wrote the next question as a card in JSON text. Its opening, `{"prompt":`, stayed above
+	// the written question and hid it, so the learner had nothing to answer and their next message was stored as the answer to it.
+	it('always shows the written question, also when the tutor wrote its copy inside something the learner never sees', () => {
+		const pairs = curatedLibrary().flatMap(({ id }) => [...curatedById(id)!.checks.values()]).flatMap((checks) => checks.slice(1).map((check, at) => [checks[at]!, check] as const)).filter((_, index) => index % 4 === 0);
+		for (const [before, { prompt: question, keyIdeas }] of pairs) {
+			const answered = { question: before.prompt, keyIdeas: before.keyIdeas };
+			const ask = { question, keyIdeas };
+			const [scene, ...rest] = question.split(/(?<=[.?!]["”’)]*)\s/u);
+			const tail = rest.join(' ') || scene;
+			const steps: Step[] = [{ ...asking, open: answered, next: ask }, { kind: 'room-help', roomTitle: 'Room', open: ask }, { kind: 'room-ask', roomId: 'page-1', roomTitle: 'Room', ask }];
+			for (const step of steps) for (const opening of ['Good.\n\n', 'Good. ', '']) for (const copy of [`{"prompt": "${question}", "choices": ["a", "b"]}`, `{\n  "prompt": "${question}",\n  "choices": ["a"]\n}`,
+				`{"reasoning": "${scene}", "prompt": "${tail}"}`, `${scene}\n\n{"prompt": "${tail}"}`, `${scene} <think>${tail}`, `<think>${question}`]) {
+				const shown = learnerVisibleText(withWrittenEnding(`${opening}${copy}`, step));
+				assert.ok(shown.endsWith(question) && shown.startsWith(opening.trim()), `${step.kind}: ${opening}${copy} -> ${shown}`);
+			}
+		}
+	});
+
+	it('counts for See it only words the learner can read, and drops a short sentence of the question that opens the copy', () => {
+		const seeIt: Step = { ...asking, seeIt: true };
+		const told = 'A token is a piece of a word, so one word can take two or three of them. '.repeat(3);
+		for (const note of [`<think>Socratink will show "${next.question}", so I must not ask it.</think>\n\n`, `The learner pressed See it. Socratink then shows "${next.question}"\n\n`]) {
+			assert.equal(owesSeeItWords(seeIt, `${note}${told}`), false, 'an explanation under a hidden note stays');
+			assert.equal(owesSeeItWords(seeIt, `${note}See the explanation above.`), true, 'a hidden note is no explanation');
+		}
+		const lever = { question: 'Would he pull the lever here? Does it matter who pulls it? Explain.', keyIdeas: ['fewer die'] };
+		const step: Step = { ...asking, next: lever };
+		for (const own of ['Yes. You explained it well.', 'Close. Now explain.']) assert.equal(withWrittenEnding(`${own}\n\n**Explain.** Does it matter who pulls it? Would he pull the lever here?`, step), `${own}\n\n${lever.question}`);
 	});
 
 	it('ends the room in fixed words after the last written question', () => {
