@@ -75,7 +75,7 @@ test('loginErrorCopy explains known OAuth failures and ignores unknown codes', (
 
 test('only opening a page counts as a visit; asking again who is signed in does not', async () => {
 	const asked = [];
-	await withFetch(async (url) => { asked.push(String(url)); return Response.json({ userId: 'guest-a', aliases: [], kind: 'guest' }); }, async () => {
+	await withFetch(async (url) => { asked.push(String(url)); return Response.json({ userId: 'guest-a', aliases: [], kind: 'guest', renewed: true }); }, async () => {
 		await readOrCreateSession();
 		await readSession();
 	});
@@ -89,7 +89,7 @@ test('a page left open keeps its guest: once a week, asking who is signed in cou
 	let up = true;
 	await withFetch(async (url) => {
 		asked.push(String(url).includes('visit=1'));
-		return up ? Response.json({ userId: 'guest-a', aliases: [], kind: 'guest' }) : new Response('down', { status: 503 });
+		return up ? Response.json({ userId: 'guest-a', aliases: [], kind: 'guest', renewed: true }) : new Response('down', { status: 503 });
 	}, async () => {
 		await readOrCreateSession();
 		t.mock.timers.tick(6 * day);
@@ -102,4 +102,28 @@ test('a page left open keeps its guest: once a week, asking who is signed in cou
 		await readSession();
 	});
 	assert.deepEqual(asked, [true, false, true, true, false], 'a visit that failed is tried again');
+});
+
+test('a page counts its guest as renewed only when the server says so, and asks an account once', async () => {
+	const asks = async (...answers) => {
+		const asked = [];
+		await withFetch(async (url, init) => {
+			asked.push(init?.method ?? (String(url).includes('visit=1') ? 'visit' : 'ask'));
+			const [status, body] = answers.shift();
+			return Response.json(body, { status });
+		}, async () => {
+			await readOrCreateSession();
+			while (answers.length > 0) await readSession();
+		});
+		return asked;
+	};
+	const guest = { userId: 'guest-a', aliases: [], kind: 'guest' };
+	const renewed = { ...guest, renewed: true };
+	// Opened during a sign-in in another tab, which holds the renewal back.
+	assert.deepEqual(await asks([200, guest], [200, renewed], [200, guest]), ['visit', 'visit', 'ask']);
+	// The first read failed, and the server found the same guest again.
+	assert.deepEqual(await asks([503, {}], [200, guest], [200, renewed], [200, guest]), ['visit', 'POST', 'visit', 'ask']);
+	assert.deepEqual(await asks([401, {}], [200, renewed], [200, guest]), ['visit', 'POST', 'ask'], 'a new guest');
+	// Nothing to renew. Asking as a visit each time could renew a guest who came after, over the next sign-in.
+	assert.deepEqual(await asks([200, { ...guest, kind: 'registered' }], [200, guest]), ['visit', 'ask'], 'an account');
 });
