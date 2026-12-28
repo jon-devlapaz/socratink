@@ -32,7 +32,7 @@ export type SessionCookieKind = 'guest' | 'registered';
 
 /** How long the browser keeps each kind of session cookie, in seconds; undefined ends it with the browser.
  * A guest has no other way back to their maps, so the cookie must outlast the longest gap before a check (30 days,
- * check-schedule.ts) with two weeks to spare; each visit starts the time again. On a shared computer the next person can
+ * check-schedule.ts) with two weeks to spare; each visit starts the time again, and so does a page left open, once a week. On a shared computer the next person can
  * open that guest's work until then, unless the guest clears it in Settings (forget-guest.ts). A signed-in learner loses nothing by signing in again, and the server cannot yet
  * end their session early (#255), so theirs still ends with the browser. */
 export const guestSessionMaxAge = 45 * 24 * 60 * 60;
