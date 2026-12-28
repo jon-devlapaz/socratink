@@ -128,3 +128,7 @@ test('each side runs Sonnet 5.6 when asked for claude-5-6, and the command line 
 	assert.ok(model('Run the eval on the ref under test').includes("inputs.tutor == 'claude-5-6' && 'claude-sonnet-5-6'"));
 	assert.ok(model('Run the eval on the comparison ref').includes("(inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'claude-5-6' && 'claude-sonnet-5-6'"));
 });
+
+test('a gold run names the grader beside Approve, not the tutor choice it never calls', () => {
+	assert.match(workflow, /^ {4}name: Tutor eval on .*inputs\.suite == 'skill-map-gold' && format\('grader \{0\}', inputs\.grader\) \|\| inputs\.tutor/mu);
+});

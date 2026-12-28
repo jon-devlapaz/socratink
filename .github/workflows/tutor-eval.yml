@@ -93,7 +93,8 @@ concurrency:
 
 jobs:
   eval:
-    name: Tutor eval on ${{ inputs.ref }} (${{ inputs.tutor }})${{ (inputs.compare != '' || inputs.compare_tutor != 'none') && format(' vs {0} ({1})', inputs.compare || inputs.ref, inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) || '' }}
+    # What Jon reads beside Approve: a gold run calls the grader's model, whatever the tutor choice says.
+    name: Tutor eval on ${{ inputs.ref }} (${{ inputs.suite == 'skill-map-gold' && format('grader {0}', inputs.grader) || inputs.tutor }})${{ (inputs.compare != '' || inputs.compare_tutor != 'none') && format(' vs {0} ({1})', inputs.compare || inputs.ref, inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     environment: tutor-eval
