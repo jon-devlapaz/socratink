@@ -111,6 +111,8 @@ describe('what a room of the learner\'s own map is told', () => {
 			const text = await told({ read: async () => chat(['start', 'Q1?'], [older, 'Yes'], ['middle', question], [`${'y'.repeat(given)}THE END`, reply]), checks: [result(2), result(4)] });
 			for (const part of ['Q2?', 'THE END', 'DONE']) assert.ok(text.includes(part), `${given} ${reply.length} ${part}`);
 			assert.ok(keptChat(text).length <= handoverChatLimit);
+			if (older === 'A1') assert.ok(text.includes('Learner: A1'), 'the older answer fits beside it');
+			assert.equal(text.includes('Learner: (cut) …'), given > handoverChatLimit / 2);
 		}
 	});
 
