@@ -104,10 +104,13 @@ describe('stepNote', () => {
 		for (const mark of [{ result: 'correct' as const }, { result: 'partial' as const }, { result: 'wrong' as const }, { result: 'wrong' as const, dontKnow: true }, undefined]) {
 			const note = stepNote(step, mark);
 			assert.doesNotMatch(note, /say in one to three sentences whether it holds/);
+			// Another chat can take the same check first, so the note says nothing about what the map keeps.
+			assert.doesNotMatch(note, /\bmap\b/);
 			assert.match(note, /Ask no new question/);
 		}
 		assert.match(stepNote(step, { result: 'correct' }), /marked this answer: right\..*Name no gap/);
 		assert.match(stepNote(step, { result: 'partial', misconception: 'It "skips"\nthe stop.' }), /partly right\..*"It 'skips' the stop\."/);
+		assert.match(stepNote(step, { result: 'partial' }), /only a part that a key idea asks for and their words truly lack/);
 		assert.match(stepNote(step, { result: 'wrong' }), /marked this answer: not right\./);
 		assert.match(stepNote(step, { result: 'wrong', dontKnow: true }), /said that they do not know.*Do not call that wrong/);
 		assert.match(stepNote(step), /has not marked this answer yet.*Do not say or hint whether it is right/);

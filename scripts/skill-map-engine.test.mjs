@@ -619,6 +619,23 @@ test('a later check whose mark is late: the tutor gives no verdict of its own, a
 	}, undefined, { markAheadMs: 0 });
 });
 
+test('a mark the tutor was told but that could not be saved is the one saved with the next message, not a new one', async () => {
+	let marks = 0;
+	let broken = 2;
+	const failsTwice = (store) => new Proxy(store, { get: (target, name) => name === 'recordCheck'
+		? async (conversationId, ...rest) => { if (conversationId === id && broken > 0) { broken -= 1; throw new Error('the store is away'); } return target.recordCheck(conversationId, ...rest); }
+		: typeof target[name] === 'function' ? target[name].bind(target) : target[name] });
+	// A second marker call would disagree with the first.
+	await dueRoom(() => (marks += 1) === 1 ? partlyRight : generous, async ({ requests, say, graded }) => {
+		await say('It stops at the base case.');
+		assert.match(dueNote(requests), /already marked this answer: partly right/);
+		assert.deepEqual([broken, await graded()], [0, []], 'both tries to save failed');
+		await say('Thanks, that makes sense.');
+		assert.deepEqual((await graded()).map((check) => check.result), ['partial'], 'the mark the learner was told');
+		assert.equal(marks, 1);
+	}, failsTwice);
+});
+
 test('Cancel while a later check waits for its mark stops the reply and stores nothing', async () => {
 	let reply;
 	await dueRoom(() => generous, async ({ engine, post, graded, settle }) => {

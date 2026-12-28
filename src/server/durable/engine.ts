@@ -202,7 +202,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 					...ended, ...(owner.interrupted ? { status: 'interrupted' } : {}), ...tokensOf(owner) }));
 				await cancellation?.catch(() => {});
 				await owner.stop().catch(reportFailed);
-				ahead.take(`${id}/${String(submissionId)}`);
+				// A reply that did not end leaves no mark. The pass that stores a finished reply's mark drops it once it is stored.
+				if (ended.status !== 'completed' || owner.interrupted) ahead.drop(`${id}/${String(submissionId)}`);
 				if (active.get(id) === owner) active.delete(id);
 			}
 		})();
@@ -215,15 +216,15 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		// One learner for the whole grade, catch-up included, resolved once and only when a grade call is made.
 		let learner: ReturnType<typeof learnerOfConversation> | undefined;
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
-		const marked = ahead.take(`${id}/${submissionId}`);
 		const one = async (target: string, at: number, catchUp: boolean) => {
+			const marked = ahead.get(`${id}/${target}`);
 			// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
 			const scope = options.trace && { store: options.trace, conversationId: id, submissionId: target };
 			// Why the judge decided as it did goes on the trace only: the app log line keeps outcomes alone.
 			const facts: JudgeFacts = {};
 			const log = async (judged: JudgeRecord['judged'], error?: unknown) => {
 				if (catchUp && !('grade' in judged && judged.grade === 'recorded')) return;
-				const waited = target === submissionId && marked?.ahead ? { ahead: marked.ahead } : {};
+				const waited = marked?.ahead ? { ahead: marked.ahead } : {};
 				if (Object.keys(judged).length > 0) bestEffort(() => options.logJudged?.({ conversationId: id, submissionId: target, turn: at, judged: { ...judged, ...waited } }));
 				if (scope) await recordJudged(scope, { ...judged, ...facts, ...(catchUp ? { 'socratink.grade.caught_up': true } : {}),
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
@@ -237,8 +238,11 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			const { store, learnerIds } = await (learner ??= learnerOfConversation(base, id, options.learnerIds));
 			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, ...grader, drafter,
 				conversationId: id, snapshot, submissionId: target, catchUp, readChat,
-				...(marked && target === submissionId ? { grade: async (make) => { const made = await marked.made; return typeof made === 'object' && made.ok ? made : make(); } } : {}), why: (found) => { Object.assign(facts, found); } });
-			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
+				...(marked ? { grade: async (make) => { const made = await marked.made; return typeof made === 'object' && made.ok ? made : make(); } } : {}), why: (found) => { Object.assign(facts, found); } });
+			await attempt().catch(attempt).then((judged) => {
+				if (judged.grade !== 'failed') ahead.drop(`${id}/${target}`);
+				return log(judged);
+			}, (error: unknown) => log({ error: true }, error));
 		};
 		// Help this reply gave its room is noted first, so a slow grade before it leaves no gap for a fresh chat to answer in.
 		// It reads only this conversation's own link and map, so it never waits on the learner lookup: a failed lookup must
