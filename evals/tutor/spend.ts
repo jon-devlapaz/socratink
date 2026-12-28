@@ -58,6 +58,41 @@ export function budget(limit: number) {
 	};
 }
 
+/** How a call ended: with a reply, refused by the provider before it began, or broken in a way that may be billed. */
+export type CallEnd = 'answered' | 'refused' | 'broken';
+
+/** The money of one tutor process, whose calls start inside the app's own engine. `gate` wraps fetch: no request leaves unless the
+ * most it can cost still fits. `ended` settles the smallest hold of that model, so what stays held is never too little. A call that
+ * never reports its end keeps its hold, and `spent` counts it. */
+export function callLedger(limit: number) {
+	const spend = budget(limit);
+	const open: { model: string; most: number; settle: (actual?: number) => void }[] = [];
+	const hold = (model: string, most: number) => { open.push({ model, most, settle: spend.reserve(most) }); };
+	return {
+		hold,
+		refused: spend.refused,
+		spent: () => spend.spent() + open.reduce((sum, { most }) => sum + most, 0),
+		gate: (request: typeof fetch): typeof fetch => async (input, init) => {
+			if (typeof init?.body === 'string' && /"(?:messages|input)"/u.test(init.body)) {
+				const body = JSON.parse(init.body) as { model?: unknown; max_tokens?: unknown; max_output_tokens?: unknown };
+				const most = body.max_tokens ?? body.max_output_tokens;
+				if (typeof body.model !== 'string' || typeof most !== 'number') throw new Error('A model request with no model or no reply limit was stopped.');
+				hold(body.model, callBound(body.model, init.body, most));
+			}
+			return request(input, init);
+		},
+		ended(model: string, usage: Usage, end: CallEnd) {
+			const own = open.filter((call) => call.model === model).sort((a, b) => a.most - b.most)[0];
+			if (!own) return;
+			open.splice(open.indexOf(own), 1);
+			own.settle(end === 'refused' ? 0 : end === 'answered' && reported(usage) ? dollars(model, usage) : undefined);
+		},
+	};
+}
+
+/** Whether a reply says what it used. An adapter starts every count at zero, so a reply with none is a cost nobody knows. */
+const reported = ({ input, output, cacheRead = 0, cacheWrite = 0 }: Usage) => input + cacheRead + cacheWrite > 0 && output > 0;
+
 /** Holds the most a call can cost, asks, and settles from the reply. A call that fails keeps its whole hold, unless the provider
  * turned it away. Ten failures in a row that may be billed end the work, so a model that only times out can't use up the limit. */
 export function paying<Reply>(spend: ReturnType<typeof budget>, model: string, maxTokens: number, ask: (prompt: string) => Promise<Reply & { usage: Usage }>) {
@@ -67,9 +102,7 @@ export function paying<Reply>(spend: ReturnType<typeof budget>, model: string, m
 		const settle = spend.reserve(callBound(model, prompt, maxTokens));
 		try {
 			const reply = await ask(prompt);
-			// An adapter starts every count at zero, so a reply with none is a cost nobody knows, not a free call.
-			const { input, output, cacheRead = 0, cacheWrite = 0 } = reply.usage;
-			if (!(input + cacheRead + cacheWrite > 0 && output > 0)) throw new Error(`${model} reported no usable token count.`);
+			if (!reported(reply.usage)) throw new Error(`${model} reported no usable token count.`);
 			settle(dollars(model, reply.usage));
 			if (failing < 10) failing = 0;
 			return reply;

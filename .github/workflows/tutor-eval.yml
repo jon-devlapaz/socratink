@@ -81,7 +81,7 @@ on:
         options: [gateway, sol, claude, claude-5-6]
         default: gateway
       roles:
-        description: For role-sweep, the jobs to try, grader and drafter, comma separated (help and tutor are refused for now)
+        description: For role-sweep, the jobs to try, from grader, help, drafter and tutor, comma separated
         type: string
         required: false
         default: grader,drafter

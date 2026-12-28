@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { placementChatsOf } from './draft-placements.ts';
-import { against, creditLine, drafterGroups, helpItems, pairItems, practised, score, type HelpAnswers, type Items } from './role-score.ts';
+import { against, creditLine, drafterGroups, helpItems, losesRightGrade, pairItems, practised, score, type HelpAnswers, type Items } from './role-score.ts';
 import { gradeGold, loadGold, unseenDirectory } from './skill-map-gold.ts';
-import { helpPrompt, helpQuestions, parseRoles, parseScenarios, parseSetups, pooled, runnableRoles, scrub, tutorLine } from './role-sweep.ts';
-import { budget, callBound, dollars, LimitReached, paying, probeBound, turnedAway } from './spend.ts';
+import { helpPrompt, helpQuestions, parseRoles, parseScenarios, parseSetups, pooled, scrub, tutorLine } from './role-sweep.ts';
+import { budget, callBound, callLedger, dollars, LimitReached, paying, probeBound, turnedAway } from './spend.ts';
 
 test('all means every model at every effort, the live setup always runs, and an unknown setup or role is refused', () => {
 	const all = parseSetups('all');
@@ -13,8 +13,6 @@ test('all means every model at every effort, the live setup always runs, and an 
 	assert.deepEqual(parseSetups('claude-opus-5-6@high').map(({ name }) => name), ['claude-sonnet-5-5@low', 'claude-opus-5-6@high']);
 	for (const bad of ['claude-opus-5-6', 'claude-opus-5-6@max', 'other@low', 'claude-opus-5-6@low@low']) assert.throws(() => parseSetups(bad), /Unknown setup/u);
 	assert.deepEqual(parseRoles('help,grader'), ['grader', 'help']);
-	assert.deepEqual(runnableRoles('drafter,grader'), ['grader', 'drafter']);
-	for (const held of ['help', 'tutor', 'grader,tutor']) assert.throws(() => runnableRoles(held), /can't run yet/u);
 	for (const bad of ['', 'grader,judge']) assert.throws(() => parseRoles(bad), /Name the roles/u);
 });
 
@@ -67,6 +65,32 @@ test('a call the provider turned away costs nothing, one that broke keeps its ho
 	for (let call = 0; call < 12; call += 1) await assert.rejects(broken('x'));
 	assert.equal(calls, 10);
 	assert.ok(Math.abs(spend.spent() - dollars('claude-sonnet-5-5', usage) - 10 * most) < 1e-9);
+});
+
+test('a tutor process sends no request that could pass its limit, and a call that never reports its end stays counted', async () => {
+	const body = (model: string, size = 0) => ({ method: 'POST', body: JSON.stringify({ model, max_tokens: 16_000, messages: ['x'.repeat(size)] }) });
+	const most = callBound('claude-fable-5-2', body('claude-fable-5-2').body, 16_000);
+	const ledger = callLedger(most * 2.5);
+	let sent = 0;
+	const send = ledger.gate(async () => { sent += 1; return new Response(''); });
+	await send('https://provider.test', body('claude-fable-5-2'));
+	await send('https://provider.test', body('claude-fable-5-2'));
+	await assert.rejects(send('https://provider.test', body('claude-fable-5-2')), LimitReached);
+	assert.deepEqual([sent, ledger.refused()], [2, true]);
+	assert.ok(Math.abs(ledger.spent() - 2 * most) < 1e-9);
+	const usage = { input: 1000, output: 100 };
+	ledger.ended('claude-fable-5-2', usage, 'answered');
+	assert.ok(Math.abs(ledger.spent() - most - dollars('claude-fable-5-2', usage)) < 1e-9);
+	ledger.ended('claude-fable-5-2', { input: 0, output: 0 }, 'answered');
+	assert.ok(Math.abs(ledger.spent() - most - dollars('claude-fable-5-2', usage)) < 1e-9, 'no reported tokens is not free');
+	const mixed = callLedger(100);
+	const both = mixed.gate(async () => new Response(''));
+	await both('https://provider.test', body('claude-sonnet-5-5', 9000));
+	await both('https://provider.test', body('claude-sonnet-5-5'));
+	await both('https://provider.test', body('claude-haiku-5-5'));
+	mixed.ended('claude-sonnet-5-5', usage, 'refused');
+	assert.ok(mixed.spent() > callBound('claude-sonnet-5-5', 'x'.repeat(9000), 16_000), 'the smaller hold goes first, and the other model keeps its own');
+	await assert.rejects(both('https://provider.test', { method: 'POST', body: '{"model":"claude-sonnet-5-5","messages":[]}' }), /no reply limit/u);
 });
 
 test('a failed call is tried four times in all, and no more than the pool size runs at once', async () => {
@@ -128,6 +152,17 @@ test('a pair takes the result from one and help from the other, and every answer
 	const refused = score((await gradeGold(async () => { throw new LimitReached('limit'); }, conversations, 1, true)).items, conversations);
 	assert.match(creditLine('stopped', refused), /INCOMPLETE, do not rank/u, 'a call that never came back is not the model\'s mistake');
 	assert.ok(!creditLine('done', alone).includes('INCOMPLETE'));
+});
+
+test('a pair is not ranked when an unreadable help reply takes a right grade that later answers rest on', async () => {
+	const conversations = (await loadGold()).filter(({ id }) => id === 'gold-room-agent-loop-01');
+	const { items } = await gradeGold(generous, conversations, 1, true);
+	const asked = new Set(items.map(({ id }) => id));
+	const help = (lost: number) => Object.fromEntries(items.map(({ id }, at) => [id, [at === lost ? 'unreadable' as const : false]]));
+	assert.equal(losesRightGrade(items, help(1), asked), items[1]!.judgments[0]!.check?.result === 'correct');
+	assert.equal(items[1]!.judgments[0]!.check?.result, 'correct');
+	assert.equal(losesRightGrade(items, help(items.length - 1), asked), false, 'nothing rests on the last answer');
+	assert.equal(losesRightGrade(items, help(-1), asked), false);
 });
 
 test('first-chat answers cost no grader or help call and count nowhere', async () => {
@@ -192,7 +227,7 @@ test('a tutor setup that missed a conversation is not ranked, and no key reaches
 	assert.match(tutorLine('a', { spent: 1, results: [result('one', 'pass')] }, ['one', 'two'], 1), /INCOMPLETE, do not rank: 1 conversation/u);
 	assert.match(tutorLine('a', { spent: 1, results: [result('one', 'pass'), result('one', 'pass')] }, ['one', 'two'], 1), /INCOMPLETE/u, 'a repeat does not stand in for a missing one');
 	const turn = (over: object) => ({ ...result('one', 'pass'), turns: [over] }) as unknown as ReturnType<typeof result>;
-	for (const over of [{ error: 'turn failed provider status 529 after 9 ms' }, { judged: '{"error":true}' }]) assert.match(tutorLine('a', { spent: 1, results: [turn(over)] }, ['one'], 1), /INCOMPLETE.*1 broken/u);
+	for (const over of [{ error: 'turn failed provider status 529 after 9 ms' }, { judged: '{"error":true}' }, { judged: '{"grade":"failed"}' }]) assert.match(tutorLine('a', { spent: 1, results: [turn(over)] }, ['one'], 1), /INCOMPLETE.*1 broken/u);
 	assert.match(tutorLine('a', { spent: 1, results: [{ ...result('one', 'pass'), checks: [{ check: 'scenario-ran', status: 'fail' }] }] }, ['one'], 1), /INCOMPLETE/u);
 	const text = scrub('HTTP 401: sk-ant-synthetic and sk-openai-synthetic', { ANTHROPIC_API_KEY: 'sk-ant-synthetic', JON_LOCAL_API_KEY: ' sk-openai-synthetic ' });
 	assert.equal(text, 'HTTP 401: [redacted] and [redacted]');

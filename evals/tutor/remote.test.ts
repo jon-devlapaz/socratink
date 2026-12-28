@@ -103,7 +103,8 @@ test('a model sweep passes its jobs, setups and limit, and a wrong one is refuse
 	assert.ok(!dispatchArgs({ ...options, suite: 'tutor' }).some((arg) => arg.startsWith('roles=')));
 	assert.throws(() => dispatchArgs({ ...options, setups: 'claude-opus-5-6' }), /Unknown setup/u);
 	assert.ok(dispatchArgs({ ...options, set: 'unseen' }).includes('conversations=unseen'));
-	for (const roles of ['tutor', 'help']) assert.throws(() => dispatchArgs({ ...options, roles, only: 'pack' }), /can't run yet/u);
+	assert.throws(() => dispatchArgs({ ...options, roles: 'tutor' }), /Unknown: all/u);
+	assert.ok(dispatchArgs({ ...options, roles: 'tutor', only: 'pack' }).includes('only=pack'));
 	assert.throws(() => dispatchArgs({ ...options, compare: 'other' }), /leave --compare out/u);
 	assert.throws(() => dispatchArgs({ ...options, set: 'all' }), /gold or unseen/u);
 	assert.throws(() => dispatchArgs({ ...options, roles: 'judge' }), /Name the roles/u);
