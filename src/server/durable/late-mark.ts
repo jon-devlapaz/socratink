@@ -25,7 +25,7 @@ export function answerMark(entry: EntryRecord, reply: ProductMessage): Omit<Answ
 }
 
 /** Known words that only hand the turn back: "Your turn.", "Now you try it." Any other word after the mark may be the answer itself. */
-const handsOver = new Set('your turn now you try it this that one again once more over to have give a go shot ok okay so please'.split(' '));
+const handsOver = /^(?:your|turn|now|you|try|it|this|that|one|again|once|more|over|to|have|give|a|go|shot|ok|okay|so|please)$/u;
 
 /** What a text says, questions left out. Code counts, because an answer can be code alone. */
 const says = (text: string) => (text.replace(/[^.!?\n]*\?+/gu, ' ').toLowerCase().match(/[\p{L}\p{N}]+|`[^`\n]+`/gu) ?? []);
@@ -44,6 +44,6 @@ export function noteReadAnswers(projected: Snapshot, marks: ReadonlyMap<string, 
 		const after = learnerVisibleText(noted ? withoutTutorNote(mark.after) : mark.after);
 		const held = holdsBackAnswer(submission.text) || markRevealRetryReason({ revealed: mark.marked, learnerText: submission.text,
 			cardHelp: submission.cardHelp?.kind, assistantText: words, alreadyRetried: false }) !== undefined;
-		if (!held && says(words).length > 0 && says(after).every((word) => handsOver.has(word))) submission.readBeforeCard = true;
+		if (!held && says(words).length > 0 && says(after).every((word) => handsOver.test(word))) submission.readBeforeCard = true;
 	}
 }
