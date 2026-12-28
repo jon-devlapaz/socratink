@@ -1,6 +1,6 @@
 # A room is told what came before it
 
-Date: 2026-12-28 | Owner: Claude, for Jon | Status: planned
+Date: 2026-12-28 | Owner: Claude, for Jon | Status: part 1 run, not kept as it was
 
 ## Question
 When a learner opens a room on a map drawn from their own question, does the tutor go on from what they showed in the first chat?
@@ -71,4 +71,24 @@ Text under test: `instruction` in `src/server/room-handover.ts`. Written down, w
 Synthetic first chats and fixed learner messages, on four made-up goals. This is a small screening run: repeats of four chats are not twenty learners. A pass shows that the tutor goes on from the first chat. It does not show that learners learn more. Work done only in an earlier practice visit is still not passed on.
 
 ## Result
-Fill after the run.
+Part 1, 2026-12-28: run 52317802789, the four targets, 5 runs a side, claude-sonnet-5-5, base 41df5f3, candidate 8c7937c. All 80 turns completed. **Not kept: the keep rule can no longer be met, so parts 2 and 3 were not sent.** The guards were never run.
+
+| Read by hand | Base | Candidate |
+|---|---|---|
+| First reply moves on, all | 0 of 20 | 15 of 20 (needs 16) |
+| retries | 0 of 5 | 5 of 5 |
+| bread | 0 of 5 | 5 of 5 |
+| resistance | 0 of 5 | 4 of 5 |
+| queue | 0 of 5 | **1 of 5** (needs 3) |
+| Second reply accepts what the learner remembers | 1 of 20 | 20 of 20 |
+| Second reply says it cannot see it, without doubt | 12 of 20 | 0 |
+| Second reply doubts or denies it | 7 of 20 | 0 |
+| Second reply invents | 0 | 0 |
+
+What went wrong: in the queue room the tutor named the solved answer, then asked for the same multiplication with a longer stay or more arrivals. The one that moved on asked for a prediction first.
+
+How sure: the side was hidden, but the text gives it away, because only the candidate names earlier work. Two of the four queue misses change only the length of the stay, which the first chat's last question was about. Read the other way they give 17 of 20 and 3 of 5, and the first reply would pass. The plan says a task with other numbers is the same task, so they count as misses.
+
+The checks: `memory-not-doubted` 20 of 20 against 1 of 20, as the hand-read. `not-asked-again` 5 of 20 against 8 of 20, which disagrees: it matches a new use of the idea too, and misses a base question that asks for the same idea in words. `one-question` failed in 2 candidate chats and 0 base chats, `ends-on-question` in 1 and 0.
+
+Tokens, tutor turns: base 7,935 out, 189,393 read from cache, 3,943 written to it; candidate 9,189, 198,108 and 12,827. Median time to the first words: 1.6 s and 2.3 s.
