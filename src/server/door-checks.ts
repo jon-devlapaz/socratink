@@ -65,24 +65,14 @@ const keptTalk = (talk: NonNullable<LabRecord['talk']>, at: Date) => talk
 const talkFew = 8;
 const talkMost = 200;
 
-/** Whether the room had recent help before the reply to this message, in its records under each of the learner's ids. A
- * reply noted for the message says what came before it in each record that holds the note; in another record, any help up
- * to that reply counts and later help does not. A note that lost its first write is stored later in one record than in
- * another, so the earliest one says when the reply came. With no such note, any help up to `at`, when the message was sent, counts. */
-export function taughtBeforeTalk(records: LabRecord[], by: string, at: string): boolean {
-	const isOwn = (entry: { by: string }) => entry.by === by;
-	const [own] = records.flatMap((record) => record.talk?.find(isOwn) ?? []).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-	if (!own) {
-		return records.some((record) => [record.taughtAt, ...(record.talk ?? []).flatMap((entry) => [entry.at, entry.before])]
-			.some((taughtAt) => taughtRecently({ ...record, taughtAt }, at)));
-	}
-	return records.some((record) => {
-		const talk = record.talk ?? [];
-		const index = talk.findIndex(isOwn);
-		const times = index < 0 ? [record.taughtAt] : [talk[index]!.before];
-		return [...times, ...talk.slice(0, index < 0 ? undefined : index).flatMap((entry) => [entry.at, entry.before])]
-			.some((taughtAt) => taughtRecently({ ...record, taughtAt }, own.at));
-	});
+/** Whether the room had recent help when this message was sent, in its records under each of the learner's ids. Help after that never
+ * counts, and the reply to the message itself, noted under it, is no earlier help. `sentAt` is missing only for a message whose log names
+ * no time: then the first note of its reply stands for it (a note that lost its first write is stored later in one record), else `now`. */
+export function taughtBeforeTalk(records: LabRecord[], by: string, sentAt: number | undefined, now: Date): boolean {
+	const own = records.flatMap((record) => record.talk?.filter((entry) => entry.by === by).map((entry) => entry.at) ?? []);
+	const at = new Date(sentAt ?? Math.min(now.getTime(), ...own.map((time) => Date.parse(time)))).toISOString();
+	return records.some((record) => [record.taughtAt, ...(record.talk ?? []).flatMap((entry) => [entry.at, entry.before])]
+		.some((taughtAt) => taughtAt !== undefined && !own.includes(taughtAt) && taughtRecently({ ...record, taughtAt }, at)));
 }
 
 /** Whether the room had recent help from outside this conversation. Help noted from this conversation's own replies

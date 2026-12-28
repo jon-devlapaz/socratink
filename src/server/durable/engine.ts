@@ -219,8 +219,10 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 	function grading(id: string, snapshot: Snapshot, base: SkillMapStore) {
 		// One learner for the whole grade, catch-up included, resolved once and only when a grade call is made.
 		let learner: ReturnType<typeof learnerOfConversation> | undefined;
-		return async (turn: number, catchUp: boolean, ahead?: MarkAhead): Promise<void> => {
+		return async (turn: number, late: boolean, ahead?: MarkAhead): Promise<void> => {
 			const at = firstSent(snapshot.submissions, turn);
+			// An earlier message is caught up: its reply was shown then, so it is no new help now (noteRoomHelp).
+			const catchUp = late || at !== turn;
 			const target = snapshot.submissions[at]!.id;
 			// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
 			const scope = options.trace && { store: options.trace, conversationId: id, submissionId: target };

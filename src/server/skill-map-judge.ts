@@ -82,9 +82,8 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	if (!talk) return gradeSubmission(options);
 	const now = options.now ?? new Date();
 	const records = await helpRecords(options, talk.owner, talk.mapIds, talk.roomId);
-	// A mark can come long after its answer, when a reply failed: the help that counts is what the learner had when they sent it.
-	const sentAt = options.snapshot.submissions.find((entry) => entry.id === options.submissionId)?.at ?? now.getTime();
-	return gradeSubmission(options, taughtBeforeTalk(records, `${options.conversationId}/${options.submissionId}`, new Date(sentAt).toISOString()));
+	const sentAt = options.snapshot.submissions.find((entry) => entry.id === options.submissionId)?.at;
+	return gradeSubmission(options, taughtBeforeTalk(records, `${options.conversationId}/${options.submissionId}`, sentAt, now));
 }
 
 /** The room's records under each map id and each id of the learner: a chat from guest days keeps its guest id after they sign in, so
