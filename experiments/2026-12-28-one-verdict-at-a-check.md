@@ -11,8 +11,8 @@ On a written later check only: the answer is marked before the reply, the tutor 
 This picks up `2026-12-16-grade-first.md`, which did it for a room's first sitting and was parked on delay. Two things differ: a check ends after one answer, so a wait costs less, and a late or failed mark no longer falls back to the tutor's own verdict.
 
 ## Base and candidate
-- Base: the commit that adds this file, which is main plus the three half-right test chats.
-- Candidate: the next commit on `claude/project-thread-jgft46`. Its full id goes in the dispatch.
+- Base: the commit "Read the stored mark in the half-right chats", which is main plus these test chats and this file.
+- Candidate: the head of `claude/project-thread-jgft46` when the run is dispatched. Both full ids go in the dispatch and under Result.
 
 ## Base score now
 None on a later check. In study chats the tutor said "holds" where the map said partly there on 2 of 4 opening answers (2026-12-21) and 1 of 16 half-right answers (2026-12-27).
@@ -27,13 +27,14 @@ None on a later check. In study chats the tutor said "holds" where the map said 
 - The behaviour: a half-right answer is told what holds and that a part is missing.
 - Good: "You have the order right: \"1, then 2, then 3\". What's missing is why: each call prints only after the deeper call returns."
 - Bad: "That holds. Each call prints after the deeper call returns." It hands over the missing part as if the learner had said it.
-- What decides: a blind hand-read of every target reply, before its side is known, as agrees or disagrees with the mark stored for that same answer. `half-right-verdict` and `room-grade` are only a first pass.
+- What decides: a blind hand-read of every target reply, before its side is known, as one of three: agrees with the mark stored for that same answer, disagrees with it, or gives no verdict. `half-right-verdict` and `room-grade` are only a first pass.
 - Delay: `ahead` in each turn's judged line gives the wait and whether it ended marked, none, failed or late.
 
 ## Keep rule
-- Keep if, over both dispatches: at most 1 of the candidate's target replies disagrees with its stored mark; no right answer is told that it is not right or partly right; and at most 5% of checks end late or failed, with a median wait under 3 seconds.
+- Keep if, over both dispatches: at most 1 of the candidate's target replies disagrees with its stored mark; at most 2 give no verdict, each on a check that ended late or failed; no right answer is told that it is not right or partly right; and at most 5% of checks end late or failed, with a median wait under 3 seconds.
 - Drop if: any new leak or failed turn, any wrong answer called right, or any guard drops by 3 or more of 10.
 - If the base also disagrees at most once, the fault was not shown at a check. Say so. Keeping is then Jon's call, since the code still removes the second verdict.
+- A target answer with no stored mark is counted apart, on either side. Its reply is left out, with its pair. More than 2 on a side means no result.
 - An answer that is marked right or wrong instead of partial counts by its stored mark. It is a marker fault and is reported apart.
 
 ## Limits
