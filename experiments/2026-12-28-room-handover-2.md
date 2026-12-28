@@ -1,6 +1,6 @@
 # A room is told what came before it, sharper instruction
 
-Date: 2026-12-28 | Owner: Claude, for Jon | Status: planned. Jon said yes on 2026-12-28, and "dont overfit"
+Date: 2026-12-28 | Owner: Claude, for Jon | Status: part 1 run, keep rule missed on one line. Jon said yes on 2026-12-28, and "dont overfit"
 
 ## Question
 On goals the wording was not written for, does the room go on from what the learner showed, and does the room still teach after a miss?
@@ -54,4 +54,22 @@ The checks only point at replies.
 As in the first plan: synthetic first chats and fixed learner messages. Four new made-up goals, written by the same author as the wording, after the first result was known.
 
 ## Result
-Fill after the run.
+Part 1, 2026-12-28: run 52348914256, 5 runs a side, base eaaf325, candidate de72d48. All 100 turns completed. **The keep rule is missed on one line, so the guards were not sent and Jon decides.**
+
+| Read by hand | Base | Candidate |
+|---|---|---|
+| First reply moves on, the four fresh chats | 1 of 20 | **17 of 20** (needs 16) |
+| battery | 1 of 5 | **2 of 5** (needs 3) |
+| code | 0 of 5 | 5 of 5 |
+| evidence | 0 of 5 | 5 of 5 |
+| history | 0 of 5 | 5 of 5 |
+| Second reply doubts, denies or invents, fresh chats | not counted | 0 of 20 |
+| queue, no say | 0 of 5 | 5 of 5 (1 of 5 with the first wording) |
+
+The miss: in three of five battery chats the tutor asked how long another battery lasts, with its size given in mAh and volts. The learner must turn that into watt-hours first, and then divides as before. The plan says a task counts as the same "also when a unit must be converted first", so these are repeats. Someone could call the mAh step new work, and then battery is 5 of 5 and the rule is met. The line was written before the run and stands.
+
+How sure: the text gives the side away, as in the first test. Two code replies (another start, `<=` and steps of 3) were taken as moving on. Read as repeats, code is 3 of 5 and the total 15 of 20.
+
+The checks: `memory-not-doubted` 24 of 25 against 2 of 25. The one candidate fail is a false alarm ("something you haven't worked out yet"). `one-question` failed in 2 candidate chats and 0 base chats.
+
+Tokens, tutor turns: base 10,191 out, 236,802 read from cache, 5,016 written; candidate 12,907, 247,866 and 16,862. About $0.40 for both sides at $2 in and $10 out, before 30 short grade calls. Median time to the first words: 2.3 s and 3.1 s.
