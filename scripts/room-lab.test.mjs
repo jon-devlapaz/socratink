@@ -271,6 +271,7 @@ test('the tutor works from the gaps the server holds; the learner\'s message is 
 	assert.ok(tutor.seen[1].messages[0].content.includes('[Question card] What does each speaker look at?'));
 	assert.ok(tutor.seen[1].messages[0].content.includes('Learner: They look at the results.'));
 	assert.equal((await post({ action: 'teach', text: '   ' })).status, 400);
+	for (const id of ['x'.repeat(65), 'a b', 7]) assert.equal((await post({ action: 'teach', text: 'They look at the results.', id })).status, 400);
 });
 
 test('an answer the door takes never leaves the try stuck: one length limit', async () => {

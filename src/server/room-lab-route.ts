@@ -36,7 +36,7 @@ type RoomLabOptions = {
 	registered?: (context: Context) => Promise<boolean>;
 	gradeWithinMs?: number; teachWithinMs?: number;
 };
-type Body = { action?: unknown; from?: unknown; attempt?: unknown; question?: unknown; map?: unknown; room?: unknown; day?: unknown; answer?: unknown; dontKnow?: unknown; text?: unknown; tutor?: unknown };
+type Body = { action?: unknown; from?: unknown; attempt?: unknown; question?: unknown; map?: unknown; room?: unknown; day?: unknown; answer?: unknown; dontKnow?: unknown; text?: unknown; id?: unknown; tutor?: unknown };
 
 export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 	const { store } = options;
@@ -148,10 +148,14 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 				if (typeof body.text !== 'string' || body.text.trim() === '') return invalid(c, 'Write a reply.');
 				const tooLong = learnerMessageLengthError(body.text);
 				if (tooLong) return invalid(c, tooLong);
-				// The learner's message is kept before the tutor is called. Sent again after a failed reply, it is not added twice.
-				if (teach.turns.at(-1)?.who !== 'learner') {
+				if (body.id !== undefined && (typeof body.id !== 'string' || !/^[\w-]{8,64}$/u.test(body.id))) return invalid(c, 'Name the message.');
+				// The learner's message is kept before the tutor is called. Sent again after a failed or lost reply, it is not added twice.
+				const waiting = teach.turns.at(-1)?.who === 'learner';
+				if (body.id !== undefined && teach.turns.some(({ id }) => id === body.id)) {
+					if (!waiting) return view(record);
+				} else if (!waiting) {
 					if (teach.turns.length + 2 > maxTurns) return invalid(c, 'This session is full for today.');
-					teach = { ...teach, turns: [...teach.turns, { who: 'learner', text: body.text }] };
+					teach = { ...teach, turns: [...teach.turns, { who: 'learner', text: body.text, ...(body.id !== undefined && { id: body.id }) }] };
 					if (!await store.write(...at, { ...record, teach }, from)) return view((await store.read(...at)).record);
 					from += 1;
 				}

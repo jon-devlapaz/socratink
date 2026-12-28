@@ -13,6 +13,9 @@
 					(stored !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 				if (stored === 'light' || stored === 'dark') document.documentElement.dataset.theme = stored;
 				document.getElementById('theme-color').setAttribute('content', dark ? '#100f0f' : '#fffcf0');
+				var typeSize = null;
+				try { typeSize = localStorage.getItem('%SOCRATINK_TYPE_SIZE_STORAGE_KEY%'); } catch {}
+				if (typeSize === 'big' || typeSize === 'medium' || typeSize === 'small') document.documentElement.dataset.typeSize = typeSize;
 			})();
 		</script>
 		<title>Room · Socratink</title>

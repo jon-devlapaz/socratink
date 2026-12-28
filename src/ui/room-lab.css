@@ -272,7 +272,8 @@ body.room-lab-page {
 	text-wrap: pretty;
 }
 
-.room-lab-q:focus {
+.room-lab-q:focus,
+.room-lab-log #active-turn:focus {
 	outline: none;
 }
 

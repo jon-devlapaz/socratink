@@ -1,3 +1,4 @@
+import { randomId } from './client/random-id.ts';
 import { appConfig } from '../config/app.config.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
 import { doorOpen, labDay } from '../learning/room-lab-day.ts';
@@ -37,6 +38,7 @@ async function start() {
 	watchSystemAppearance();
 	const user = await readOrCreateSession();
 	if (!user) return location.replace('/login.html');
+	const learner = user.userId;
 	const from = new URLSearchParams(location.hash.slice(1)).get('from');
 	$<HTMLAnchorElement>('back-map').href = `/#${new URLSearchParams({ map: from || curatedHomeId(user.userId, mapId), room: roomId })}`;
 	offerTutorPick(user.tutorModels);
@@ -55,6 +57,8 @@ async function start() {
 	const take = (reply: Partial<State> | undefined): reply is State => { if (!reply || !Array.isArray(reply.tries)) return false; state = reply as State; return true; };
 	let busy = false;
 	let onSend: (text: string | undefined) => Promise<void> = async () => {};
+	let onDeskWords: (text: string) => void = () => {};
+	let deskWords: () => string | null = () => null;
 
 	const call = async (body: Record<string, unknown>): Promise<(Partial<State> & { error?: { message: string } }) | undefined> => fetch(path, { method: 'POST', credentials: 'same-origin',
 		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ map: mapId, room: roomId, from: from || undefined, day: requestedDay(), ...tutorField(), ...body }),
@@ -110,7 +114,14 @@ async function start() {
 	};
 	addEventListener('focus', () => void checkLearner());
 	// Only a page the browser had kept: a first load ends with this event too, when the learner may already be writing.
-	addEventListener('pageshow', (event) => { if (event.persisted) void checkLearner(); });
+	addEventListener('pageshow', (event) => {
+		if (!event.persisted) return;
+		// A later page of this tab sent or changed these words, so the old ones must not come back as unsent.
+		if (deskWords() !== atLeave) return location.reload();
+		void checkLearner();
+	});
+	let atLeave: string | null = null;
+	addEventListener('pagehide', () => { atLeave = deskWords(); });
 	document.addEventListener('visibilitychange', () => void checkLearner());
 	// Only to bring a hidden page back: a check in the middle of a sentence would lock the box for nothing.
 	addEventListener('online', () => { if (main.hidden) void checkLearner(); });
@@ -164,10 +175,15 @@ async function start() {
 		if (mode === 'paper' && !matchMedia('(pointer: fine)').matches) stage.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
 		else writing().input.focus();
 	};
+	const onScreen = (node: HTMLElement) => { const { top, bottom } = node.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; };
 	const next = (...buttons: HTMLElement[]) => {
 		$('next').replaceChildren(...buttons);
 		$('next').hidden = buttons.length === 0;
-		buttons.at(-1)?.focus();
+		const key = buttons.at(-1);
+		if (!key || mode === 'desk') return key?.focus();
+		// A result is read from its start. A key below the screen waits its turn, so Enter never presses what is not seen.
+		scrollTo(0, 0);
+		(onScreen(key) ? key : stage.querySelector<HTMLElement>('h1') ?? key).focus({ preventScroll: true });
 	};
 	const button = (label: string, primary: boolean, onClick: () => void) => {
 		const node = el('button', `gauntlet-button${primary ? ' is-primary' : ''}`, label);
@@ -335,14 +351,25 @@ async function start() {
 
 	async function teachView(last: Try) {
 		// What the server holds, plus a message of the learner's that is on its way there.
-		let sending: string | undefined;
+		let sending: { text: string; id: string } | undefined;
 		const held = () => state.teach ?? { turns: [], worked: [] };
 		const attempt = state.tries.length;
-		const turns = () => {
-			const kept = held().turns;
-			const newest = kept.at(-1);
-			return sending === undefined || (newest?.who === 'learner' && newest.text === sending) ? kept : [...kept, { who: 'learner' as const, text: sending }];
+		const kept = (id: string | undefined) => id !== undefined && held().turns.some((turn) => turn.id === id);
+		const turns = () => sending === undefined || kept(sending.id) ? held().turns : [...held().turns, { who: 'learner' as const, ...sending }];
+		// Words the server does not have yet stay in this tab, for this session only. They get their id when they are sent, and
+		// lose it when they change, so a copied tab that finishes them another way sends a message of its own.
+		const deskKey = `socratink-desk-draft:${learner}:${mapId}:${roomId}:${attempt}`;
+		const keepWords = (words: { text: string; id?: string } | undefined) => { try { if (words?.text) sessionStorage.setItem(deskKey, JSON.stringify(words)); else sessionStorage.removeItem(deskKey); } catch { /* Private mode: the words stay in the box. */ } };
+		const unsent = (): { text: string; id?: string } | undefined => {
+			try {
+				const { text, id } = JSON.parse(sessionStorage.getItem(deskKey) ?? '{}') as { text?: unknown; id?: unknown };
+				if (typeof text !== 'string') return undefined;
+				if (typeof id !== 'string') return { text };
+				return kept(id) ? undefined : { text, id };
+			} catch { return undefined; }
 		};
+		onDeskWords = (text) => keepWords({ text });
+		deskWords = () => { try { return sessionStorage.getItem(deskKey); } catch { return null; } };
 		next();
 		setMode('desk');
 		const gaps = el('p', 'room-lab-gaps');
@@ -361,16 +388,29 @@ async function start() {
 			const lastTutor = all.at(-1)?.who === 'tutor' ? all.length - 1 : -1;
 			const active = el('div', '');
 			active.id = 'active-turn';
+			active.tabIndex = -1;
 			if (lastTutor >= 0) active.append(turnNode(all[lastTutor]!, true, lastTutor >= painted));
 			log.replaceChildren(...all.filter((_, at) => at !== lastTutor).map((turn) => turnNode(turn, false, false)), ...(lastTutor >= 0 ? [active] : []));
 			if (worked.length > shownWorked) { gaps.removeAttribute('data-bump'); void gaps.offsetWidth; gaps.dataset.bump = ''; }
 			// A tutor reply is read from its first line, so it scrolls to its start; the learner's own words to their end.
-			log.lastElementChild?.scrollIntoView({ block: lastTutor >= painted ? 'start' : 'end' });
+			log.lastElementChild?.scrollIntoView({ block: lastTutor >= 0 ? 'start' : 'end' });
 			painted = all.length;
 			shownWorked = worked.length;
 		};
+		/** The learner's turn: the page rests at the start of the tutor's reply, and the focus on the box or key under it, or on
+		 * the reply itself while those are below the screen. */
+		const yourTurn = () => {
+			compose(true, { placeholder: 'Your reply', words: unsent()?.text });
+			const done = held().worked.length >= last.gaps.length ? button('Done for today', false, home) : undefined;
+			if (done) next(done);
+			paint();
+			const rest = done ?? desk.input;
+			(onScreen(rest) ? rest : $('active-turn')).focus({ preventScroll: true });
+		};
 		show(gaps, log);
 		paint();
+		// A session that is only starting has no words waiting, also when a preview was started over.
+		if (held().turns.length === 0) keepWords(undefined);
 		const ask = async () => {
 			lock(true);
 			const waiting = el('div', 'turn pending gauntlet-checking');
@@ -381,12 +421,12 @@ async function start() {
 			log.querySelector('.turn.error')?.remove();
 			log.append(waiting);
 			waiting.scrollIntoView({ block: 'end' });
-			const reply = await call({ action: 'teach', attempt, ...(sending === undefined ? {} : { text: sending }) });
+			const reply = await call({ action: 'teach', attempt, ...sending });
 			const answered = take(reply);
 			lock(false);
 			// The server did not keep the message: refused, or another tab wrote first. The words go back in the box to send again.
 			const refused = sending === undefined ? undefined : reply?.error?.message
-				?? (answered && !held().turns.some(({ who, text }) => who === 'learner' && text === sending) ? 'Another tab wrote here first. Your words are still in the box.' : undefined);
+				?? (answered && !kept(sending?.id) ? 'Another tab wrote here first. Your words are still in the box.' : undefined);
 			if (answered && (!state.teach || state.door !== undefined || state.tries.length !== attempt)) {
 				if (sending === undefined) return home();
 				// A later try has begun, so there is no session to send this to. It stays on the page, never in a box that sends.
@@ -396,7 +436,7 @@ async function start() {
 				return next(button('Back to the room', true, home));
 			}
 			if (refused) {
-				const words = sending;
+				const words = sending?.text;
 				sending = undefined;
 				paint();
 				waiting.className = 'turn error';
@@ -413,19 +453,20 @@ async function start() {
 				next(again);
 				return lock(false);
 			}
+			if (sending) keepWords(undefined);
 			sending = undefined;
-			paint();
-			compose(true, { placeholder: 'Your reply' });
-			if (held().worked.length >= last.gaps.length) next(button('Done for today', false, home));
+			yourTurn();
 		};
 		onSend = async (text) => {
 			if (text === undefined) return;
-			sending = text;
+			const before = unsent();
+			sending = { text, id: before?.id !== undefined && before.text === text ? before.id : randomId() };
+			keepWords(sending);
 			paint();
 			desk.input.value = '';
 			await ask();
 		};
-		if (held().turns.at(-1)?.who === 'tutor') compose(true, { placeholder: 'Your reply' });
+		if (held().turns.at(-1)?.who === 'tutor') yourTurn();
 		else await ask();
 	}
 
@@ -442,6 +483,7 @@ async function start() {
 		});
 	}
 	paper.input.addEventListener('input', edited);
+	desk.input.addEventListener('input', () => onDeskWords(desk.input.value));
 	dontKnow.addEventListener('click', () => { paper.input.value = dontKnowWords; edited(); settle(); });
 	$('reset').addEventListener('click', async () => { if (take(await call({ action: 'reset' }))) home(); });
 

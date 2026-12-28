@@ -44,9 +44,11 @@ export function doorResult(set: readonly CuratedCheck[], answers: readonly DoorA
 
 export { doorOpen } from './room-lab-day.ts';
 
+/** `id` is the page's own name for a learner's message, so one sent again is known even when its words are not new. */
+export type StoredTurn = { who: 'learner' | 'tutor'; text: string; cards?: TeachCard[]; id?: string };
+
 /** What the server keeps for one learner and room (room-lab-store.ts): finished door tries, the answers of a try in
  * progress, and the tutor session after the last miss. Only code on the server writes it. */
-export type StoredTurn = { who: 'learner' | 'tutor'; text: string; cards?: TeachCard[] };
 export type LabRecord = {
 	tries: { day: string; passed: boolean; gaps: Gap[] }[];
 	door?: (Omit<DoorAnswer, 'prompt'> & { model?: string; afterTutor?: true })[];
