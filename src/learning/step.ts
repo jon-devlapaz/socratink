@@ -1,7 +1,7 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
-import { laterHelpLine, learnerVisibleText, practiceLabel, roomDoneLine, splitReasoning, typedStartLead, withoutTutorNote } from './learner-text.ts';
+import { laterHelpLine, learnerVisibleText, practiceLabel, roomDoneLine, typedStartLead, withoutTutorNote } from './learner-text.ts';
 import { asksForAnswer, asksForHint, saysNoIdea } from './mark-reveal.ts';
 import type { Reading } from './curated-maps.ts';
 
@@ -149,7 +149,7 @@ export const seeItRetryBody = 'The learner cannot see any earlier reply of yours
  * few on the idea take far more than 40 words, and a pointer to another message takes far fewer. Words after a copy of the next question never show, and
  * neither do the tutor's notes to itself, which may quote that question. */
 export function owesSeeItWords(step: Step | undefined, replyText: string): boolean {
-	return step?.kind === 'room-next' && step.seeIt === true && wordCount(aboveCopy(learnerVisibleText(withoutTutorNote(splitReasoning(replyText).text)), nextQuestion(step), answeredQuestion(step))) < 40;
+	return step?.kind === 'room-next' && step.seeIt === true && wordCount(aboveCopy(learnerVisibleText(withoutTutorNote(replyText)), nextQuestion(step), answeredQuestion(step))) < 40;
 }
 
 export const wordCount = (text: string): number => (text.match(/[\p{L}\p{N}]+/gu) ?? []).length;
