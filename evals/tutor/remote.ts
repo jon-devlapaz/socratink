@@ -1,4 +1,4 @@
-// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early|gauntlet-questions|open-set-grader] [--ref <ref>] [--compare <ref>] [--only a,b|all|guards] [--runs 3] [--tutor sol|gateway|claude|claude-5-6] [--compare-tutor sol|gateway|claude|claude-5-6] [--learner tutor|haiku] [--grader gateway|sol|claude|claude-5-6] [--no-wait]`
+// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early|gauntlet-questions|open-set-grader|role-sweep] [--ref <ref>] [--compare <ref>] [--only a,b|all|guards] [--runs 3] [--tutor sol|gateway|claude|claude-5-6] [--compare-tutor sol|gateway|claude|claude-5-6] [--learner tutor|haiku] [--grader gateway|sol|claude|claude-5-6] [--roles grader,help,drafter,tutor] [--setups all|model@effort,jev-1.16.0@new:50,…] [--max-dollars 25] [--set gold|unseen] [--no-wait]`
 //
 // Starts the `Tutor eval` GitHub workflow, which runs the paid eval on the production
 // model route with a budgeted key that never leaves GitHub. The run waits for approval
@@ -10,15 +10,18 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { parseRuns } from './ci.ts';
+import { matchJobs, mostDollars, parseRoles, parseScenarios, parseSetups } from './role-sweep.ts';
 
 export const workflowFile = 'tutor-eval.yml';
 /** The workflow's `suite` choices: the tutor behaviour eval, the skill map gold set, or the early map test
  * (the last two ignore --only and --runs). */
-export const suites = ['tutor', 'skill-map-gold', 'skill-map-early', 'gauntlet-questions', 'open-set-grader'];
+export const suites = ['tutor', 'skill-map-gold', 'skill-map-early', 'gauntlet-questions', 'open-set-grader', 'role-sweep'];
 export const tutors = ['sol', 'gateway', 'claude', 'claude-5-6'];
 export const graders = ['gateway', 'sol', 'claude', 'claude-5-6'];
 
-export type RemoteOptions = { suite: string; ref: string; compare: string; only: string; runs: string; tutor?: string; compareTutor?: string; learner?: string; grader?: string };
+export type RemoteOptions = { suite: string; ref: string; compare: string; only: string; runs: string; tutor?: string; compareTutor?: string; learner?: string; grader?: string;
+	/** For role-sweep: which jobs, which model@effort setups, and the spending limit in dollars. */
+	roles?: string; setups?: string; maxDollars?: string; set?: string };
 
 /** The `gh workflow run` arguments. Every input is passed as its own argument, never as shell text. */
 export function dispatchArgs(options: RemoteOptions): string[] {
@@ -37,9 +40,21 @@ export function dispatchArgs(options: RemoteOptions): string[] {
 	const grader = options.grader?.trim() || 'gateway';
 	if (!graders.includes(grader)) throw new Error('--grader must be gateway, sol, claude or claude-5-6.');
 	if (grader !== 'gateway' && options.suite !== 'skill-map-gold') throw new Error('--grader is only for --suite skill-map-gold.');
+	const sweep = options.suite === 'role-sweep' ? sweepArgs(options) : [];
 	return ['workflow', 'run', workflowFile, '--ref', 'main', '-f', `suite=${options.suite}`,
 		'-f', `ref=${options.ref.trim()}`, '-f', `compare=${options.compare.trim()}`, '-f', `only=${only}`, '-f', `runs=${runs}`, '-f', `tutor=${tutor}`,
-		...(compareTutor === 'none' ? [] : ['-f', `compare_tutor=${compareTutor}`]), ...(learner === 'tutor' ? [] : ['-f', `learner=${learner}`]), ...(grader === 'gateway' ? [] : ['-f', `grader=${grader}`])];
+		...(compareTutor === 'none' ? [] : ['-f', `compare_tutor=${compareTutor}`]), ...(learner === 'tutor' ? [] : ['-f', `learner=${learner}`]), ...(grader === 'gateway' ? [] : ['-f', `grader=${grader}`]), ...sweep];
+}
+
+/** Checked here as the sweep checks them, so a wrong name fails before Jon is asked to approve. */
+function sweepArgs({ roles = 'grader,drafter', setups = 'all', maxDollars = '25', set = 'gold', only, compare }: RemoteOptions): string[] {
+	const wanted = parseRoles(roles);
+	if (wanted.includes('tutor')) parseScenarios(only);
+	if (compare.trim()) throw new Error('role-sweep compares setups, not refs: leave --compare out.');
+	matchJobs(wanted, parseSetups(setups));
+	if (!(Number(maxDollars) > 0 && Number(maxDollars) <= mostDollars)) throw new Error(`--max-dollars must be above 0 and at most ${mostDollars}.`);
+	if (set !== 'gold' && set !== 'unseen') throw new Error('--set must be gold or unseen.');
+	return ['-f', `conversations=${set}`, '-f', `roles=${roles}`, '-f', `setups=${setups.replaceAll(' ', '')}`, '-f', `max_dollars=${maxDollars}`];
 }
 
 /** Why a ref cannot be evaluated in GitHub as it is here, or undefined. */
@@ -81,11 +96,13 @@ function gh(args: string[]): string {
 async function main() {
 	const { values } = parseArgs({ options: {
 		suite: { type: 'string', default: 'tutor' }, ref: { type: 'string' }, compare: { type: 'string', default: '' }, only: { type: 'string', default: 'all' },
-		runs: { type: 'string', default: '3' }, tutor: { type: 'string', default: 'sol' }, 'compare-tutor': { type: 'string', default: 'none' }, learner: { type: 'string', default: 'tutor' }, grader: { type: 'string', default: 'gateway' }, 'no-wait': { type: 'boolean', default: false },
+		runs: { type: 'string', default: '3' }, tutor: { type: 'string', default: 'sol' }, 'compare-tutor': { type: 'string', default: 'none' }, learner: { type: 'string', default: 'tutor' }, grader: { type: 'string', default: 'gateway' },
+		roles: { type: 'string' }, setups: { type: 'string' }, 'max-dollars': { type: 'string' }, set: { type: 'string' }, 'no-wait': { type: 'boolean', default: false },
 	} });
 	const ref = values.ref ?? git(['rev-parse', '--abbrev-ref', 'HEAD'])?.trim() ?? '';
 	const options = { suite: values.suite ?? 'tutor', ref, compare: values.compare ?? '', only: values.only ?? 'all', runs: values.runs ?? '3', tutor: values.tutor ?? 'sol',
-		compareTutor: values['compare-tutor'] ?? 'none', learner: values.learner ?? 'tutor', grader: values.grader ?? 'gateway' };
+		compareTutor: values['compare-tutor'] ?? 'none', learner: values.learner ?? 'tutor', grader: values.grader ?? 'gateway',
+		roles: values.roles, setups: values.setups, maxDollars: values['max-dollars'], set: values.set };
 	const args = dispatchArgs(options);
 	for (const name of [options.ref, options.compare].filter(Boolean)) {
 		const problem = refProblem(name, git);
@@ -108,7 +125,8 @@ async function main() {
 	console.log(`Evaluating ${options.ref}${options.compare ? ` against ${options.compare}` : ''}, `
 		+ ({ tutor: `scenarios: ${options.only}, runs: ${options.runs}.`, 'skill-map-gold': `the skill map gold set, 3 repeats, graded on ${options.grader}.`,
 			'gauntlet-questions': 'the gauntlet question test, about 350 calls.',
-			'open-set-grader': 'the open-set grader test, at most 240 calls.' }[options.suite]
+			'open-set-grader': 'the open-set grader test, at most 240 calls.',
+			'role-sweep': `the model sweep: ${options.roles ?? 'grader,drafter'} on ${options.setups ?? 'all'}, at most $${options.maxDollars ?? '25'}.` }[options.suite]
 			?? 'the early map test, about 64 calls.'));
 	console.log('It waits for approval in the tutor-eval environment: open the link and choose "Review deployments", then "Approve and deploy".');
 	if (values['no-wait']) return;

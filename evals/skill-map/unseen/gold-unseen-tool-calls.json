@@ -1,0 +1,234 @@
+{
+	"id": "gold-unseen-tool-calls",
+	"topic": "Engineering AI agents, Tool calls",
+	"source": "written",
+	"map": {
+		"goal": "Design, test and defend a simple AI agent for a real task",
+		"rooms": [
+			{
+				"id": "agent-loop",
+				"title": "The agent loop",
+				"canDo": "Explain how a model, its tools and its surroundings take turns until a task ends"
+			},
+			{
+				"id": "context-window",
+				"title": "Context window",
+				"canDo": "Decide what goes into a model’s limited context on each turn, and what stays out"
+			},
+			{
+				"id": "tool-calls",
+				"title": "Tool calls",
+				"canDo": "Describe how a model asks for a tool, and how the result comes back to it"
+			},
+			{
+				"id": "retrieval",
+				"title": "Retrieval",
+				"canDo": "Explain how fetching the right text before answering cuts made-up answers, and where it breaks"
+			},
+			{
+				"id": "workflow-or-agent",
+				"title": "Workflow or agent",
+				"canDo": "Choose between a fixed pipeline and an open-ended agent for a task, and say why"
+			},
+			{
+				"id": "prompt-injection",
+				"title": "Prompt injection",
+				"canDo": "Explain how text an agent reads can take it over, and limit the harm"
+			},
+			{
+				"id": "agent-evals",
+				"title": "Agent evaluation",
+				"canDo": "Build a test task for an agent, and tell a lucky pass from a reliable one"
+			},
+			{
+				"id": "design-agent",
+				"title": "Design an agent",
+				"canDo": "Design, test and defend an agent for a new task: its parts, its tests and its limits",
+				"goal": true
+			}
+		],
+		"doors": [
+			{
+				"from": "agent-loop",
+				"to": "tool-calls",
+				"kind": "soft",
+				"why": "The loop shows where a tool call sits, but how a call works can be learned first."
+			},
+			{
+				"from": "agent-loop",
+				"to": "workflow-or-agent",
+				"kind": "hard",
+				"why": "Choosing an agent over a workflow needs the idea of what an agent loop is."
+			},
+			{
+				"from": "agent-loop",
+				"to": "agent-evals",
+				"kind": "hard",
+				"why": "A test task for an agent needs its loop: the surroundings it acts in and the rule that stops it."
+			},
+			{
+				"from": "context-window",
+				"to": "retrieval",
+				"kind": "soft",
+				"why": "Limited context is one reason to fetch text, but retrieval can be learned first."
+			},
+			{
+				"from": "tool-calls",
+				"to": "retrieval",
+				"kind": "soft",
+				"why": "Retrieval is often a tool, but the retrieval questions do not use how a tool call works."
+			},
+			{
+				"from": "tool-calls",
+				"to": "prompt-injection",
+				"kind": "hard",
+				"why": "The harm of an injection comes from the tools the agent can call, and the limits act on those calls."
+			},
+			{
+				"from": "workflow-or-agent",
+				"to": "agent-evals",
+				"kind": "soft",
+				"why": "A side order: no evaluation question uses the choice between a workflow and an agent."
+			},
+			{
+				"from": "retrieval",
+				"to": "design-agent",
+				"kind": "hard",
+				"why": "The goal designs include retrieval over documents."
+			},
+			{
+				"from": "prompt-injection",
+				"to": "design-agent",
+				"kind": "hard",
+				"why": "The goal designs must guard against text that steers the agent."
+			},
+			{
+				"from": "agent-evals",
+				"to": "design-agent",
+				"kind": "hard",
+				"why": "The goal designs must say how the agent is tested."
+			}
+		]
+	},
+	"turns": [
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "Teach me about AI agents",
+			"step": {
+				"kind": "curated-start",
+				"topic": "Engineering AI agents",
+				"rooms": [
+					"The agent loop",
+					"Context window",
+					"Tool calls",
+					"Retrieval",
+					"Workflow or agent",
+					"Prompt injection",
+					"Agent evaluation",
+					"Design an agent"
+				],
+				"roomTitle": "Tool calls",
+				"question": "A model with tools is asked for today’s weather in Paris. What does it write instead of a guess, and who actually gets the weather?",
+				"roomId": "tool-calls",
+				"keyIdeas": [
+					"a structured call that names a weather tool and its inputs",
+					"your code runs the tool and returns the result to the model"
+				]
+			},
+			"gold": {
+				"answer": false
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Let's start with one question to see where you stand.\n\nA model with tools is asked for today’s weather in Paris. What does it write instead of a guess, and who actually gets the weather?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "The model goes on the weather website itself and reads the temperature.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Tool calls",
+				"open": {
+					"question": "A model with tools is asked for today’s weather in Paris. What does it write instead of a guess, and who actually gets the weather?",
+					"keyIdeas": [
+						"a structured call that names a weather tool and its inputs",
+						"your code runs the tool and returns the result to the model"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "tool-calls",
+				"kind": "explain",
+				"result": "wrong",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "The model only writes a call; code runs it."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "The model never reaches the website. It writes a structured request that names a weather tool and a city. Your code runs it and hands back the result.\n\nA tool’s description is vague, and the model keeps calling it with the wrong inputs. What would you change, and why does that help?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "I'd give it a clearer name and description and list the inputs with their types, plus an example. The description is all the model knows about the tool.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Tool calls",
+				"open": {
+					"question": "A tool’s description is vague, and the model keeps calling it with the wrong inputs. What would you change, and why does that help?",
+					"keyIdeas": [
+						"a clear name, description and typed inputs, with an example",
+						"the model only knows the tool through that description"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "tool-calls",
+				"kind": "explain",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "The reply corrected who runs the tool, and said nothing about descriptions."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Yes, the description is all it has to go on. Keep in mind that the model only ever asks: your code sits between the request and the action, so it can look at a request first.\n\nA model calls a tool named delete_file with a path outside the project folder. Where should this be stopped, and by what?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "In our own code, before it actually runs the delete. The model only asks for it, the code decides if the path is allowed.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Tool calls",
+				"open": {
+					"question": "A model calls a tool named delete_file with a path outside the project folder. Where should this be stopped, and by what?",
+					"keyIdeas": [
+						"your code checks the request before it runs the tool",
+						"the model only asks; code decides whether the call is allowed"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "tool-calls",
+				"kind": "explain",
+				"result": "correct",
+				"aided": true,
+				"unprompted": false,
+				"response": "free",
+				"note": "The first reply had said that the model only asks and your code runs it; the last one repeats it and adds a check."
+			}
+		}
+	]
+}

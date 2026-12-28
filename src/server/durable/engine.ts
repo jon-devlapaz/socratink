@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Conversation, type Cursor, type EntryRecord, type SubmissionId } from '@earendil-works/pi-durable';
-import { inputKind, type EngineOptions, type JudgeRecord, type InputData, type ModelSelection, type OpenedEngine, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
+import { inputKind, type EngineOptions, type JudgeRecord, type InputData, type ModelRole, type ModelSelection, type OpenedEngine, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
 import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { findGoalLine, typedGoal } from './goal-pick.ts';
@@ -206,10 +206,15 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				if (scope) await recordJudged(scope, { ...judged, ...facts, ...(catchUp ? { 'socratink.grade.caught_up': true } : {}),
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
 			};
-			const config = await options.resolveModel(id);
+			// A job whose model has no key fails only when it is called, so the other job goes on.
+			const jobOf = (role: ModelRole) => options.resolveModel(id, undefined, role).then((config) => (
+				{ complete: completeWith(config, scope && { ...scope, operation: 'skill_map' as const }), model: config.modelId as string | undefined }),
+			(error: unknown) => ({ complete: () => Promise.reject(error), model: undefined }));
+			const grader = await jobOf('grader');
+			const drafter = await jobOf('drafter');
 			const { store, learnerIds } = await (learner ??= learnerOfConversation(base, id, options.learnerIds));
-			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
-				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, readChat, why: (found) => { Object.assign(facts, found); } });
+			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, ...grader, drafter,
+				conversationId: id, snapshot, submissionId: target, catchUp, readChat, why: (found) => { Object.assign(facts, found); } });
 			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};
 		// Help this reply gave its room is noted first, so a slow grade before it leaves no gap for a fresh chat to answer in.

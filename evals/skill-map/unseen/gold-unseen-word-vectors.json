@@ -1,0 +1,210 @@
+{
+	"id": "gold-unseen-word-vectors",
+	"topic": "How a language model writes, Words as lists of numbers",
+	"source": "written",
+	"map": {
+		"goal": "Explain how a chat model produces a reply, and why the reply can be fluent and still false",
+		"rooms": [
+			{
+				"id": "tokens",
+				"title": "Tokens",
+				"canDo": "Split a piece of text into tokens and say why a token is not always a word"
+			},
+			{
+				"id": "next-token-odds",
+				"title": "Odds for the next token",
+				"canDo": "Say what a language model gives back for a piece of text: odds for every possible next token"
+			},
+			{
+				"id": "word-vectors",
+				"title": "Words as lists of numbers",
+				"canDo": "Explain how a model holds the meaning of a word as a list of numbers, and where that list comes from"
+			},
+			{
+				"id": "attention",
+				"title": "Attention",
+				"canDo": "Explain how a model uses the other words in a text to settle what one word means there"
+			},
+			{
+				"id": "training",
+				"title": "Learning from text",
+				"canDo": "Explain how a model learns from plain text by predicting the next token"
+			},
+			{
+				"id": "writing-loop",
+				"title": "Writing one token at a time",
+				"canDo": "Trace how a model writes a reply: pick a token, add it, read again"
+			},
+			{
+				"id": "prompt-examples",
+				"title": "Steering with the prompt",
+				"canDo": "Explain why examples and written steps in a prompt change the reply when the model itself does not change"
+			},
+			{
+				"id": "explain-a-reply",
+				"title": "Explain a reply",
+				"canDo": "Explain step by step how a chat model produced a reply, and why a reply can be fluent and still false",
+				"goal": true
+			}
+		],
+		"doors": [
+			{
+				"from": "tokens",
+				"to": "next-token-odds",
+				"kind": "hard",
+				"why": "The odds are odds over tokens, so the learner must know what a token is."
+			},
+			{
+				"from": "tokens",
+				"to": "word-vectors",
+				"kind": "hard",
+				"why": "The model keeps one list of numbers for each token."
+			},
+			{
+				"from": "word-vectors",
+				"to": "attention",
+				"kind": "hard",
+				"why": "Attention blends the lists of numbers of the tokens in a text."
+			},
+			{
+				"from": "next-token-odds",
+				"to": "training",
+				"kind": "hard",
+				"why": "Training pushes up the odds of the true next token, so the learner must know what those odds are."
+			},
+			{
+				"from": "attention",
+				"to": "training",
+				"kind": "soft",
+				"why": "Attention is one of the things that training tunes. Training can be understood without it."
+			},
+			{
+				"from": "next-token-odds",
+				"to": "writing-loop",
+				"kind": "hard",
+				"why": "The loop picks each token from the odds for the next token."
+			},
+			{
+				"from": "training",
+				"to": "writing-loop",
+				"kind": "soft",
+				"why": "Knowing where the odds come from helps, but the loop can be traced with the odds taken as given."
+			},
+			{
+				"from": "writing-loop",
+				"to": "prompt-examples",
+				"kind": "hard",
+				"why": "A prompt steers the reply because every new token is picked given all the text before it."
+			},
+			{
+				"from": "attention",
+				"to": "explain-a-reply",
+				"kind": "hard",
+				"why": "The goal task needs how the model reads the whole prompt together."
+			},
+			{
+				"from": "training",
+				"to": "explain-a-reply",
+				"kind": "hard",
+				"why": "The goal task explains right and wrong replies from what training did and did not give the model."
+			},
+			{
+				"from": "prompt-examples",
+				"to": "explain-a-reply",
+				"kind": "hard",
+				"why": "The goal task explains why pasted text changes the reply, and it rests on the writing loop."
+			}
+		]
+	},
+	"turns": [
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "Teach me how language models write",
+			"step": {
+				"kind": "curated-start",
+				"topic": "How a language model writes",
+				"rooms": [
+					"Tokens",
+					"Odds for the next token",
+					"Words as lists of numbers",
+					"Attention",
+					"Learning from text",
+					"Writing one token at a time",
+					"Steering with the prompt",
+					"Explain a reply"
+				],
+				"roomTitle": "Words as lists of numbers",
+				"question": "Inside a language model, the lists of numbers for “breakfast”, “lunch” and “dinner” are close to each other. What does that closeness tell you about the three words?",
+				"roomId": "word-vectors",
+				"keyIdeas": [
+					"they are used in similar ways and have related meanings",
+					"closeness of the lists stands for closeness of meaning"
+				]
+			},
+			"gold": {
+				"answer": false
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Let's start with one question to see where you stand.\n\nInside a language model, the lists of numbers for “breakfast”, “lunch” and “dinner” are close to each other. What does that closeness tell you about the three words?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "That the words are spelled in a similar way.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Words as lists of numbers",
+				"open": {
+					"question": "Inside a language model, the lists of numbers for “breakfast”, “lunch” and “dinner” are close to each other. What does that closeness tell you about the three words?",
+					"keyIdeas": [
+						"they are used in similar ways and have related meanings",
+						"closeness of the lists stands for closeness of meaning"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "word-vectors",
+				"kind": "explain",
+				"result": "wrong",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "Closeness is about use and meaning."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "It isn't the spelling: those three look nothing alike. Close lists mean that the words are used in similar places and have related meanings.\n\nA model has never been told what “lunch” means. How can it learn a list of numbers for “lunch” that sits close to the list for “dinner”?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "It looks at which words turn up around it in lots of text. Lunch and dinner both show up near eat and restaurant so they end up with similar numbers.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Words as lists of numbers",
+				"open": {
+					"question": "A model has never been told what “lunch” means. How can it learn a list of numbers for “lunch” that sits close to the list for “dinner”?",
+					"keyIdeas": [
+						"from the words that appear around each of them in text",
+						"words that keep the same company get similar lists"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "word-vectors",
+				"kind": "explain",
+				"result": "correct",
+				"aided": true,
+				"unprompted": false,
+				"response": "free",
+				"note": "The reply explained that words used in the same places get close lists."
+			}
+		}
+	]
+}

@@ -1,0 +1,113 @@
+{
+	"id": "gold-unseen-first-sql-joins",
+	"topic": "SQL joins",
+	"source": "written",
+	"map": {
+		"goal": "Write a query that joins two tables correctly",
+		"rooms": [
+			{
+				"id": "keys",
+				"title": "Keys",
+				"canDo": "Say how a key links two tables"
+			},
+			{
+				"id": "inner-join",
+				"title": "Inner join",
+				"canDo": "Predict which rows an inner join returns"
+			},
+			{
+				"id": "left-join",
+				"title": "Left join",
+				"canDo": "Say what a left join keeps that an inner join drops"
+			},
+			{
+				"id": "write-a-join",
+				"title": "Write a join",
+				"canDo": "Write and defend a join for a real question",
+				"goal": true
+			}
+		],
+		"doors": [
+			{
+				"from": "keys",
+				"to": "write-a-join"
+			},
+			{
+				"from": "inner-join",
+				"to": "write-a-join"
+			},
+			{
+				"from": "left-join",
+				"to": "write-a-join"
+			}
+		]
+	},
+	"turns": [
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "Can you help me with SQL joins? I always guess which one to use",
+			"gold": {
+				"answer": false
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Let's see what you already know. You have a customers table and an orders table. How does the database know which order belongs to which customer?"
+		},
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "Each order has a customer_id in it that matches the id in the customers table.",
+			"gold": {
+				"answer": true,
+				"roomId": "keys",
+				"kind": "placement",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free"
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Thanks. One customer has never ordered. You inner join customers to orders. Does that customer show up?"
+		},
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "Yes, with empty values for the order.",
+			"gold": {
+				"answer": true,
+				"roomId": "inner-join",
+				"kind": "placement",
+				"result": "wrong",
+				"aided": false,
+				"unprompted": true,
+				"response": "free"
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Thanks. What does a left join from customers to orders do with that same customer?"
+		},
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "Keeps them, and the order columns are null.",
+			"gold": {
+				"answer": true,
+				"roomId": "left-join",
+				"kind": "placement",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free"
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Thanks, that shows me where to start. Here is your map:\n\n1. Keys: Say how a key links two tables\n2. Inner join: Predict which rows an inner join returns\n3. Left join: Say what a left join keeps that an inner join drops\n4. Write a join: Write and defend a join for a real question"
+		}
+	]
+}

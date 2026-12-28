@@ -15,6 +15,7 @@ import { wordCount, writtenEnding } from '../../src/learning/step.ts';
 import { project } from '../../src/server/durable/browser-projection.ts';
 import { cardOf, replyChecks, revealsOf, skipped, textOf, type CheckName, type CheckResult } from './checks.ts';
 import { openScriptedTutor } from './scripted-tutor.ts';
+import { turnedAway, type CallEnd } from './spend.ts';
 import { chatText, examPrompt, type AskLearner, type Scenario, type Turn } from './scenarios.ts';
 
 export type ScenarioResult = { scenario: string; run: number; turns: Turn[]; checks: CheckResult[];
@@ -108,7 +109,11 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	/** The model that plays the learner, when it is not the tutor's own (SOCRATINK_LEARNER_MODEL). */
 	learnerModel?: ModelConfig;
 	/** The tokens of each settled tutor turn, so a paid run can report what it used. */
-	onTokens?: (tokens: TurnTokens) => void }): Promise<ScenarioResult[]> {
+	onTokens?: (tokens: TurnTokens) => void;
+	/** Every model call, the tutor's, the learner's, the grader's and the map drafter's, with its tokens and how it ended. */
+	onCall?: (model: string, usage: { input: number; output: number; cacheRead: number; cacheWrite: number }, end: CallEnd) => void;
+	/** Asked after each conversation: true ends the run there. */
+	stopWhen?: () => boolean }): Promise<ScenarioResult[]> {
 	await mkdir('.cache', { recursive: true });
 	const directory = await mkdtemp(resolve('.cache/tutor-eval-db-'));
 	const work: Promise<void>[] = [];
@@ -119,9 +124,20 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	const rounds = new Map<string, NonNullable<Turn['rounds']>>();
 	// The engine writes each model call here as it ends (trace-calls.ts). Only the tutor's own replies are kept.
 	const tutorCalls = new Set<string>();
+	// Why the tutor's latest call failed, for a turn that fails with it: a stream that breaks after HTTP 200 shows no status. Turns run one at a time.
+	let brokeOff: string | undefined;
+	// Only the start of a call names its model.
+	const callModels = new Map<string, string>();
 	const trace: EngineOptions['trace'] = { recordInvite: async () => {}, close: async () => {}, record: async ({ name, spanId, conversationId, submissionId, attributes }) => {
 		if (name === 'gen_ai.start' && attributes['socratink.operation'] === 'tutor') tutorCalls.add(spanId);
-		if (name !== 'gen_ai.end' || !tutorCalls.has(spanId)) return;
+		if (name === 'gen_ai.start') callModels.set(spanId, String(attributes['gen_ai.request.model']));
+		if (name !== 'gen_ai.end') return;
+		const count = (key: string) => Number(attributes[key] ?? 0);
+		options.onCall?.(callModels.get(spanId) ?? 'an unnamed model', { input: count('gen_ai.usage.input_tokens'), output: count('gen_ai.usage.output_tokens'), cacheRead: count('socratink.usage.cache_read_tokens'),
+			cacheWrite: count('socratink.usage.cache_write_tokens') }, endOf(attributes['error.type'] !== undefined, String(attributes['socratink.error'] ?? '')));
+		if (!tutorCalls.has(spanId)) return;
+		// A retry that got its answer clears it. An abort is the app's own stop or the turn's time limit.
+		brokeOff = attributes['error.type'] === 'error' ? `the reply broke off: ${String(attributes['socratink.error'] ?? 'no reason given').slice(0, 300)}` : undefined;
 		const content = (attributes['gen_ai.output.messages'] as { content: AssistantMessage['content'] }[]).flatMap((message) => message.content);
 		const key = `${conversationId}:${submissionId}`;
 		rounds.set(key, [...rounds.get(key) ?? [], { text: content.flatMap((block) => block.type === 'text' ? [block.text] : []).join(''),
@@ -161,11 +177,20 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 		await drain();
 		return statuses.get(`${conversationId}:${submissionId}`);
 	};
+	const takeErrors = () => {
+		const taken = [...watch.take(), ...(brokeOff ? [brokeOff] : [])];
+		brokeOff = undefined;
+		return taken;
+	};
 	const ask: AskLearner = options.learner ?? (async (prompt) => {
 		const config = options.learnerModel ?? await options.resolveModel('learner:tutor-eval-model-learner');
 		if (config.apiKey) keys.add(config.apiKey);
 		const reply = await operatorComplete(config, normalizeContext({ messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] }),
 			{ signal: AbortSignal.timeout(60_000) });
+		const failed = reply.stopReason === 'error' || reply.stopReason === 'aborted';
+		options.onCall?.(config.modelId, reply.usage, endOf(failed, reply.errorMessage ?? ''));
+		// Half an answer is not the learner's answer.
+		if (failed) throw new Error(`The model learner's reply broke off (${reply.stopReason}).`);
 		const text = reply.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('').trim();
 		if (!text) throw new Error(`The model learner wrote nothing (${reply.stopReason}).`);
 		return text;
@@ -195,7 +220,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 						}
 					}
 					if (scenario.setup && mapStore) await scenario.setup(mapStore, conversationId, firstChatIds);
-					outcome = await runScenario(scenarioEngine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask, drain,
+					outcome = await runScenario(scenarioEngine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, takeErrors, ask, drain,
 						(conversation, submission) => judgedTurns.get(`${conversation}:${submission}`), (conversation, submission) => picks.get(`${conversation}:${submission}`),
 						(conversation, submission) => rounds.get(`${conversation}:${submission}`));
 				} catch (error) {
@@ -209,6 +234,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 					options.onStop?.(stop);
 					break runs;
 				}
+				if (options.stopWhen?.()) break runs;
 			}
 		}
 	} finally {
@@ -223,6 +249,8 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	}
 	return results;
 }
+
+const endOf = (failed: boolean, reason: string): CallEnd => !failed ? 'answered' : turnedAway(reason) ? 'refused' : 'broken';
 
 /** The engine keeps provider text out of its turn records, so the eval watches this
  * process's fetch calls to report why a turn failed. Turns run one at a time, so a

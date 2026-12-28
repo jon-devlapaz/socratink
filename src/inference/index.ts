@@ -1,8 +1,8 @@
 import type { ChatModel, Tutor } from '../config/chat-model.ts';
 import { appConfig } from '../config/app.config.ts';
 import { userIdFromConversationId } from '../config/session.ts';
-import { resolveChatModel, resolveSecondTutor, type ChatModelEnvironment } from './operator.ts';
-import type { ModelConfig, ModelSelection } from '../server/durable/contract.ts';
+import { resolveChatModel, resolveRoleModel, resolveSecondTutor, type ChatModelEnvironment } from './operator.ts';
+import type { ModelConfig, ModelRole, ModelSelection } from '../server/durable/contract.ts';
 
 type InferenceRoute = 'gateway' | 'openai' | 'anthropic' | 'local';
 export type InferenceStatus = { state: 'ready'; route: InferenceRoute } | { state: 'unconfigured' };
@@ -11,7 +11,9 @@ export class InferenceUnavailableError extends Error {
 	constructor() { super('No model provider is configured.'); this.name = 'InferenceUnavailableError'; }
 }
 
-export function createInference(options: { operator: () => ChatModel | undefined; baseline?: () => ChatModel | undefined }) {
+export function createInference(options: { operator: () => ChatModel | undefined; baseline?: () => ChatModel | undefined;
+	/** A job's own model, or undefined when it runs on the conversation's. */
+	role?: (role: ModelRole) => { model: ChatModel | undefined } | undefined }) {
 	function operatorModel(): ChatModel {
 		const operator = options.operator();
 		if (!operator) throw new InferenceUnavailableError();
@@ -43,9 +45,15 @@ export function createInference(options: { operator: () => ChatModel | undefined
 			return { provider: model.providerId, modelId: model.modelId };
 		},
 		/** A stored selection changes the route only when it names the baseline. Any other
-		 * saved selection, old ones included, gets the operator's model. */
-		async resolveModel(conversationId: string, selection?: ModelSelection): Promise<ModelConfig> {
+		 * saved selection, old ones included, gets the operator's model. A job with a model of its own gets that one,
+		 * whichever tutor the learner picked. */
+		async resolveModel(conversationId: string, selection?: ModelSelection, role?: ModelRole): Promise<ModelConfig> {
 			if (!userIdFromConversationId(conversationId)) throw new Error('Conversation must belong to a learner.');
+			const own = role && options.role?.(role);
+			if (own) {
+				if (!own.model) throw new InferenceUnavailableError();
+				return modelConfig(own.model);
+			}
 			const operator = operatorModel();
 			const baseline = options.baseline?.();
 			const wantsBaseline = baseline && selection && selection.modelId !== operator.modelId
@@ -69,5 +77,6 @@ export type Inference = ReturnType<typeof createInference>;
  * SOCRATINK_TUTOR_MODEL_B is set and the learner picked "b" in Settings (Jon, 2026-12-15). The AI Gateway
  * is never a tutor route (Jon, 2026-12-13, #261); resolveBaselineModel stays for offline evals only. */
 export function appInference(environment: ChatModelEnvironment): Inference {
-	return createInference({ operator: () => resolveChatModel(environment), baseline: () => resolveSecondTutor(environment) });
+	return createInference({ operator: () => resolveChatModel(environment), baseline: () => resolveSecondTutor(environment),
+		role: (role) => resolveRoleModel(environment, role) });
 }
