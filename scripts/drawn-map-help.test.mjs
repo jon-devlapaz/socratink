@@ -118,8 +118,8 @@ describe('help in another chat of a map drawn from the learner\'s own question',
 });
 
 /** Two chats through the real engine: the learner sends `words` in the first, the tutor answers with `replies`, and the learner answers in
- * a fresh room when that reply has ended, was stopped (`stop`), or still runs (`running`). */
-async function throughEngine(replies, { words = 'Go on.', stop = false, running = false } = {}) {
+ * a fresh room when that reply has ended (to an answer graded right: `right`), was stopped (`stop`), or still runs (`running`). */
+async function throughEngine(replies, { words = 'Go on.', stop = false, running = false, right = false } = {}) {
 	let stored;
 	const grade = JSON.stringify({ roomId: 'load', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
 	const script = [asked.reply, ...replies, 'What load does it see?', 'Yes.'];
@@ -136,6 +136,7 @@ async function throughEngine(replies, { words = 'Go on.', stop = false, running 
 			if (stop || running) { await until(() => script.length === 2); await delay(500); }
 			if (stop) await engine.abort(home, sent);
 			if (!running) await ended(home, sent);
+			if (right) await store.recordCheck(home, check(sent, 'load', 0));
 			await store.linkMap(visit, home, 'load');
 			await send(visit, 'I want to practice this.');
 			await send(visit, 'Four times the load.');
@@ -161,6 +162,14 @@ describe('the engine gives the grader what the first chat showed', () => {
 
 	it('an explanation that a later closing tag took off the page', async () => {
 		assert.equal(await throughEngine([{ streams: [lesson, '</think>What load does it see?'] }]), 'helped');
+	});
+
+	it('an explanation a later closing tag took away, in the reply to a right answer', async () => {
+		assert.equal(await throughEngine([{ streams: [lesson, '</think>Next?'] }], { right: true }), 'helped');
+	});
+
+	it('an answer behind a See it card the learner did not open is not help', async () => {
+		assert.equal(await throughEngine([{ calls: 'mark_reveal', input: { kind: 'full_answer' } }, lesson]), 'own');
 	});
 
 	it('reasoning the learner never saw is not help', async () => {

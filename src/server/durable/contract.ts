@@ -58,8 +58,8 @@ type Submission = { id: string; text: string; outcome?: Outcome; error?: string;
 	/** For credit alone, never sent to a browser: the tutor wrote the answer first and marked it last, so it showed and then turned into a See it card. */
 	readBeforeCard?: true;
 	/** For credit alone, and only in a read made for it (projection.ts `forCredit`): what the page may have shown of the reply while it ran.
-	 * `held`: the page shows none of it until it ends. `beforeMark`: it wrote words before it marked an answer. `text`: every word it wrote
-	 * outside its reasoning, those the finished reply lost included. */
+	 * `held`: the page shows none of it until it ends. `beforeMark`: it wrote words before it marked an answer. `text`: with no such mark, every word
+	 * it wrote outside its reasoning, those the finished reply lost included. */
 	shown?: { held: boolean; beforeMark: boolean; text: string };
 	/** The page that went with it, as the tutor was sent it. `text` is the learner's words alone. */
 	page?: { id: string; name: string; lead: string };

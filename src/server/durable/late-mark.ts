@@ -57,6 +57,7 @@ export function noteShown(projected: Snapshot, marks: ReadonlyMap<string, Answer
 		if (submission.tryOnceMore) continue;
 		const mark = marks.get(submission.id);
 		submission.shown = { held: heldUntilItEnds(submission, mark ? mark.marked : anyMark.has(submission.id)), beforeMark: mark?.wrote === true,
-			text: (said.get(submission.id) ?? []).map(everShownText).filter(Boolean).join('\n\n') };
+			// Words before a mark count whole (`beforeMark`). After one, the answer waits behind its See it card or shows in the finished reply.
+			text: mark ? '' : (said.get(submission.id) ?? []).map(everShownText).filter(Boolean).join('\n\n') };
 	}
 }

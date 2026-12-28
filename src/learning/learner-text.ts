@@ -61,9 +61,9 @@ export function splitReasoning(raw: string): { text: string; reasoning: string }
 }
 
 /** What the page may have shown of raw model text at any moment while it arrived. A closing tag with no opening one turns the words
- * before it into reasoning, but they had shown by then, so here they stay. Credit reads this; the learner never does. */
+ * before it into reasoning, but they had shown by then, so here they stay, in the paragraph they were in. Credit reads this; the learner never does. */
 export function everShownText(raw: string): string {
-	return learnerVisibleText(raw.replace(/<think>[\s\S]*?(?:<\/think>|$)/gu, '').replaceAll(thinkClose, '\n\n'));
+	return learnerVisibleText(raw.replace(/<think>[\s\S]*?(?:<\/think>|$)/gu, '').replaceAll(thinkClose, ' '));
 }
 
 /** A reply to an answer that the tutor held against a written key (step.ts holdsKey), without the tutor's notes to itself
