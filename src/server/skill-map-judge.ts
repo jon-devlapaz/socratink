@@ -371,9 +371,12 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		: stayedOpen ?? (replied ? { text: questionOf(replied), seenHelp: sitting || lostOpeningHelped || hinted || marked || helpedBy(previous!, replied.text, afterRight) }
 		: openingAsked);
 	if (!question) return {};
-	// The answer showed before its See it card (late-mark.ts), so what follows may be a copy, also past any press of Try once more.
-	const carded = snapshot.submissions.slice(0, index).findLast((earlier) => !earlier.tryOnceMore);
-	const readAnswer = carded?.readBeforeCard === true;
+	// The answer showed before its See it card (late-mark.ts), so what follows may be a copy, also past any press of Try once more
+	// and past a message that answers nothing ("ok").
+	let carded = index - 1;
+	while (carded > 0 && !snapshot.submissions[carded]!.readBeforeCard
+		&& (snapshot.submissions[carded]!.tryOnceMore || isNonAnswer(snapshot.submissions[carded]!.text))) carded -= 1;
+	const readAnswer = snapshot.submissions[carded]?.readBeforeCard === true;
 	if (readAnswer) question = { ...question, seenHelp: true };
 	// The first answer to a page room is always stored with help (PEDAGOGY.md rule 5), whatever turns came before it.
 	if (firstAnswer) question = { ...question, seenHelp: true };

@@ -12,7 +12,7 @@ import { presentQuestionToolName } from '../../learning/present-question.ts';
 import { revealToolName } from '../../reveal.ts';
 import { holdsKey, seeItRetryBody, withRepairAsked, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
 import { withRevealConsent } from './reveal-consent.ts';
-import { noteReadAnswers, wordsAtMark, type WordsAtMark } from './late-mark.ts';
+import { answerMark, noteReadAnswers, type AnswerMark } from './late-mark.ts';
 import { projectCardHints, withoutRestoredQuestion } from './card-hint.ts';
 import { splitPage } from './learner-page.ts';
 import type { CommittedStorage } from './storage.ts';
@@ -26,7 +26,7 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	const tools = new Map<string, ProductTool>();
 	let tryOnceMore = false;
 	const consentRequired = new Set<string>();
-	const marks = new Map<string, WordsAtMark>();
+	const marks = new Map<string, AnswerMark>();
 	do {
 		const page = await storage.scanEntries({ conversationId: ROOT_CONVERSATION_ID, order: 'ascending' }, 100, cursor, context);
 		for (const entry of page.items) {
@@ -38,8 +38,9 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 				silenced = false;
 			} else if (assistant) {
 				silenced = appendEntry(assistant, entry, tools, tryOnceMore, silenced);
-				const mark = marks.has(assistant.submissionId) ? undefined : wordsAtMark(entry, assistant);
-				if (mark) marks.set(assistant.submissionId, mark);
+				const earlier = marks.get(assistant.submissionId);
+				const mark = earlier ?? answerMark(entry, assistant);
+				if (mark) marks.set(assistant.submissionId, { ...mark, after: assistant.text.slice(mark.words.length) });
 			}
 		}
 		cursor = page.next;
@@ -78,7 +79,7 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 		else if (message.role === 'assistant' && settled.has(message.submissionId)) message.text = instructionBeforeQuestion(message.text);
 	}
 	const projected = withRevealConsent(snapshot, consentRequired);
-	noteReadAnswers(snapshot, projected, marks);
+	noteReadAnswers(projected, marks);
 	// Only for a reply that was shown: one behind a See it card is another message by now, and was no help.
 	for (const message of projected.messages) {
 		const submission = opened.has(message) && projected.submissions.find(({ id }) => id === message.submissionId);
