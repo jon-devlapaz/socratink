@@ -22,6 +22,8 @@ import { converseWith } from '../../src/server/skill-map-judge.ts';
 import { scenarioRuns } from './ci.ts';
 import { modelRouteProblem } from './credential.ts';
 import { checkPlacements, loadPlacementChats, placementChatsOf } from './draft-placements.ts';
+import { askBound, chanceFrom, gradeByKey, helpCases, helpChance, parseJev, type JevSetup } from './jev.ts';
+import type { Ask } from './key-idea-jev.ts';
 import { againstLine, creditLine, drafterGroups, helpItems, losesRightGrade, pairItems, practised, score, type Groups, type HelpAnswers, type Items } from './role-score.ts';
 import type { ScenarioResult } from './run.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
@@ -32,8 +34,8 @@ const efforts = ['low', 'medium', 'high'];
 const roles = ['grader', 'help', 'drafter', 'tutor'] as const;
 type Role = typeof roles[number];
 type Job = { model: string; effort: string };
-/** `grader` and `drafter` are set only for a whole setup, which only the tutor job runs. */
-type Setup = Job & { name: string; grader?: Job; drafter?: Job };
+/** `grader` and `drafter` are set only for a whole setup, which only the tutor job runs. `jev` is set for Jev (jev.ts), which only the help job runs. */
+type Setup = Job & { name: string; grader?: Job; drafter?: Job; jev?: JevSetup };
 /** The most one run may be given, so no single approval can spend the whole plan. */
 export const mostDollars = 120;
 const live: Job = { model: 'claude-sonnet-5-5', effort: 'low' };
@@ -54,11 +56,13 @@ export function parseScenarios(text: string): string[] {
 	return names;
 }
 
-/** `all`, or a comma-separated list of model@effort. The live setup, Sonnet 5.5 at low, always runs, as the base. */
+/** `all` (every Claude and GPT setup, not Jev), or a comma-separated list of model@effort, or of Jev's version@design:cut. The live setup, Sonnet 5.5 at low, always runs, as the base. */
 export function parseSetups(text: string): Setup[] {
 	const names = text.trim() === 'all' ? Object.keys(prices).flatMap((model) => efforts.map((effort) => `${model}@${effort}`))
 		: text.split(',').map((name) => name.trim()).filter(Boolean);
-	return [...new Set(['claude-sonnet-5-5@low', ...names])].map((name) => {
+	return [...new Set(['claude-sonnet-5-5@low', ...names])].map((name): Setup => {
+		const jev = parseJev(name);
+		if (jev) return { name, model: jev.version, effort: '', jev };
 		const jobs = name.split('/').map((job) => {
 			const [model = '', effort = '', ...rest] = job.split('@');
 			if (!prices[model] || !efforts.includes(effort) || rest.length) throw new Error(`Unknown setup ${name}. Use model@effort with ${Object.keys(prices).join(', ')} and ${efforts.join(', ')}.`);
@@ -74,6 +78,12 @@ export function parseRoles(text: string): Role[] {
 	const known = roles.filter((role) => named.includes(role));
 	if (!named.length || known.length !== new Set(named).size) throw new Error(`Name the roles from: ${roles.join(', ')}.`);
 	return known;
+}
+
+/** Refuses a setup that none of the named jobs can run, or that some can't. Jev runs the help job, and the others pass it by. */
+export function matchJobs(wanted: readonly Role[], setups: readonly Setup[]): void {
+	if (setups.some((setup) => setup.grader) && wanted.some((role) => role !== 'tutor')) throw new Error('A whole setup runs with --roles tutor only.');
+	if (setups.some((setup) => setup.jev) && !wanted.includes('help')) throw new Error('A Jev setup needs --roles help.');
 }
 
 /** At most `size` calls at once. A call the provider fails is tried up to three more times, with a longer wait each time. */
@@ -143,7 +153,7 @@ const configFor = (setup: Job, environment: ChatModelEnvironment): ModelConfig =
 
 /** No key this process holds may reach the log or the saved file, whatever a provider puts in an error. */
 export function scrub(text: string, environment: Record<string, string | undefined> = process.env): string {
-	return ['ANTHROPIC_API_KEY', 'JON_LOCAL_API_KEY', 'AI_GATEWAY_API_KEY'].reduce((clean, name) => {
+	return ['ANTHROPIC_API_KEY', 'JON_LOCAL_API_KEY', 'AI_GATEWAY_API_KEY', 'TYPESAFE_API_KEY'].reduce((clean, name) => {
 		const key = environment[name]?.trim();
 		return key ? clean.split(key).join('[redacted]') : clean;
 	}, text);
@@ -182,7 +192,7 @@ async function runTutor(setup: Setup, scenarios: readonly string[], runs: number
 	const grader = setup.grader ?? live;
 	const drafter = setup.drafter ?? live;
 	const child = spawn(process.execPath, ['evals/tutor/cli.ts', '--live', '--only', scenarios.join(','), '--runs', String(runs), '--out', directory, '--max-dollars', String(limit)], { stdio: ['ignore', 'pipe', 'pipe'],
-		env: { ...process.env, SOCRATINK_TUTOR_MODEL: setup.model, SOCRATINK_TUTOR_EFFORT: setup.effort, SOCRATINK_GRADER_MODEL: grader.model, SOCRATINK_GRADER_EFFORT: grader.effort,
+		env: { ...process.env, TYPESAFE_API_KEY: '', SOCRATINK_TUTOR_MODEL: setup.model, SOCRATINK_TUTOR_EFFORT: setup.effort, SOCRATINK_GRADER_MODEL: grader.model, SOCRATINK_GRADER_EFFORT: grader.effort,
 			SOCRATINK_DRAFTER_MODEL: drafter.model, SOCRATINK_DRAFTER_EFFORT: drafter.effort, SOCRATINK_LEARNER_MODEL: 'claude-haiku-5-5' } });
 	let log = '';
 	for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk: Buffer) => { log += chunk.toString(); });
@@ -204,7 +214,7 @@ async function main() {
 	if (!Number.isInteger(runs) || runs < 1 || runs > 5) throw new Error('--runs must be a whole number from 1 to 5.');
 	if (values.set !== 'gold' && values.set !== 'unseen') throw new Error('--set must be gold or unseen.');
 	if (!(limit > 0 && limit <= mostDollars)) throw new Error(`--max-dollars must be above 0 and at most ${mostDollars}.`);
-	if (setups.some((setup) => setup.grader) && wanted.some((role) => role !== 'tutor')) throw new Error('A whole setup runs with --roles tutor only.');
+	matchJobs(wanted, setups);
 	const lines: string[] = [];
 	const print = (line: string) => console.log(scrub(line));
 	const say = (line: string) => { lines.push(line); print(line); };
@@ -232,6 +242,44 @@ async function main() {
 		await writeFile('.cache/tutor-eval/role-sweep.tmp', scrub(JSON.stringify({ setups, runs, set: values.set, graded, helped, drafted, costs, tutors, spent: spend.spent() })));
 		await rename('.cache/tutor-eval/role-sweep.tmp', '.cache/tutor-eval/role-sweep.json');
 	});
+	const askJev = async () => {
+		const key = process.env.TYPESAFE_API_KEY?.trim();
+		if (!key) return say('Jev: left out. No key for it.');
+		const cases = Object.entries(helpCases(practice, questions));
+		const versions = new Map(setups.flatMap(({ jev }) => jev ? [[jev.version, chanceFrom(key, jev.version)] as const] : []));
+		for (const [version, once] of versions) {
+			let before = spend.spent();
+			const pool = pooled(async (text) => {
+				const ask = JSON.parse(text) as Ask;
+				spend.reserve(askBound(ask))();
+				return String(await once(ask));
+			}, 10);
+			const chance = async (ask: Ask) => Number(await pool(JSON.stringify(ask)));
+			// Designs are asked once each. Setups that differ only in their cut read the same chances.
+			const read = new Map<string, Promise<number[]>[]>();
+			for (const { name, jev } of setups) {
+				if (jev?.version !== version) continue;
+				if (!read.has(jev.design)) read.set(jev.design, cases.map(([, item]) => Promise.all(Array.from({ length: runs }, () => helpChance(jev.design, item, chance)))));
+				const said = await Promise.allSettled(read.get(jev.design)!);
+				const lost = said.find((each) => each.status === 'rejected');
+				if (lost) {
+					say(`help ${name}: INCOMPLETE, left out of the pairs: ${(lost.reason as Error).message}`);
+					continue;
+				}
+				const chances = said.map((each) => each.status === 'fulfilled' ? each.value : []);
+				helped[name] = Object.fromEntries(cases.map(([id], at) => [id, chances[at]!.map((each) => each >= jev.cut)]));
+				print(`  chances ${name} ${JSON.stringify(Object.fromEntries(cases.map(([id], at) => [id, chances[at]!.map((each) => Number(each.toFixed(3)))])))}`);
+				costs[`help ${name}`] = spend.spent() - before;
+				before = spend.spent();
+			}
+			try {
+				const { rows, line } = await gradeByKey(practice, chance);
+				say(`${version} grading by the written key, one read, a side count that picks nothing: ${line}`);
+				for (const row of rows) print(`  key ${version} ${row.id} ${row.right ? 'right' : 'not right'} ${row.ideas.map((each) => each.toFixed(2)).join(' ')}`);
+			} catch (error) { say(`${version} grading by the written key: INCOMPLETE. ${(error as Error).message}`); }
+		}
+		await save();
+	};
 	const ready: Setup[] = [];
 	const unusable = new Map<string, string | undefined>();
 	const problemOf = async (job: Job) => {
@@ -242,13 +290,15 @@ async function main() {
 		}
 		return unusable.get(key);
 	};
-	for (const setup of setups) {
+	for (const setup of setups.filter(({ jev }) => !jev)) {
 		const problems = [];
 		for (const job of [setup, setup.grader, setup.drafter]) if (job) problems.push(await problemOf(job));
 		const problem = problems.find(Boolean);
 		if (problem) say(`${setup.name}: left out. ${problem}`);
 		else ready.push(setup);
 	}
+	// Before the others, because it costs next to nothing.
+	if (setups.some(({ jev }) => jev)) await askJev();
 	for (const setup of ready.filter(() => wanted.some((role) => role !== 'tutor'))) {
 		const config = configFor(setup, process.env);
 		const converse = converseWith(config);
