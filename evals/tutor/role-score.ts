@@ -34,6 +34,12 @@ export function pairItems(items: Items, help: HelpAnswers, asked: ReadonlySet<st
 	}) }));
 }
 
+/** Whether an unreadable help reply takes a right grade from an answer that others follow. The app reads the reply after a right
+ * answer as a confirmation and after any other as help, so those later grades would have come out differently. */
+export const losesRightGrade = (items: Items, help: HelpAnswers, asked: ReadonlySet<string>) => items.some((item) => asked.has(item.id)
+	&& items.some((later) => later.conversation === item.conversation && later.turn > item.turn)
+	&& item.judgments.some(({ check }, run) => check?.result === 'correct' && typeof help[item.id]?.[run] !== 'boolean'));
+
 export type Score = { wrongCredit: number; falseHelp: number; lost: number; judgments: number; mistakes: number; right: number; answers: number; unanswered: number;
 	groups: Groups };
 

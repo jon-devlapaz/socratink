@@ -12,7 +12,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { modelConfig } from '../../src/inference/index.ts';
 import { resolveChatModel, resolveRoleModel } from '../../src/inference/operator.ts';
-import { callBound, dollars, prices, probeBound } from './spend.ts';
+import { callLedger, probeBound } from './spend.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
 import { runEval, summarize, transcriptLines } from './run.ts';
 import { gatewayCredentialProblem, modelRouteProblem } from './credential.ts';
@@ -83,6 +83,10 @@ if (learner.problem) {
 	process.exit(2);
 }
 if (learner.config) console.log(`Learner: ${learner.config.modelId} at ${learner.config.baseUrl}`);
+// With a limit, no request leaves unless the most it can cost still fits (spend.ts). No new conversation starts once three quarters
+// is spent, so the last one is seldom cut off. The two probes below are counted at their most, before they are sent.
+const ledger = limit === Infinity ? undefined : callLedger(limit);
+for (const probed of [config, learner.config]) if (ledger && probed) ledger.hold(probed.modelId, probeBound(probed.modelId));
 const routeProblem = await modelRouteProblem(config) ?? (learner.config ? await modelRouteProblem(learner.config) : undefined);
 if (routeProblem) {
 	console.error(`${routeProblem}\nNo conversation ran.`);
@@ -91,17 +95,13 @@ if (routeProblem) {
 console.log(`Scenarios: ${scenarios.length} x ${runs} run(s)\n`);
 
 const started = new Date();
-// Both probes above are counted at their most. A call that failed may still be billed, so it counts at its most too, as does
-// one with no usable token count.
-let spent = limit === Infinity ? 0 : probeBound(config.modelId) + (learner.config ? probeBound(learner.config.modelId) : 0);
-const count = (model: string, usage: Parameters<typeof dollars>[1], failed = false) => {
-	if (limit === Infinity) return;
-	const most = callBound(prices[model] ? model : 'claude-fable-5-2', 'x'.repeat(60_000), 16_000);
-	try { spent += failed ? most : dollars(model, usage); } catch { spent += most; }
-};
+if (ledger) {
+	for (const probed of [config, learner.config]) if (probed) ledger.ended(probed.modelId, { input: 0, output: 0 }, 'broken');
+	globalThis.fetch = ledger.gate(globalThis.fetch);
+}
 const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 };
 const results = await runEval({ scenarios, runs, resolveModel: async (_id, _selection, role) => role ? roles[role] : config, learnerModel: learner.config,
-	onCall: count, stopWhen: () => spent >= limit, onTokens: (turn) => {
+	onCall: ledger?.ended, stopWhen: () => ledger !== undefined && (ledger.refused() || ledger.spent() >= limit * 0.75), onTokens: (turn) => {
 	for (const key of Object.keys(tokens) as (keyof typeof tokens)[]) tokens[key] += turn[key];
 }, onResult: (entry) => {
 	const failed = entry.checks.filter((c) => c.status === 'fail');
@@ -131,10 +131,10 @@ for (const [name, { clean, runs: total }] of Object.entries(byScenario)) console
 await mkdir(values.out, { recursive: true });
 const file = `${values.out}/${started.toISOString().replace(/[:.]/g, '-')}.json`;
 await writeFile(file, JSON.stringify({ model: config.modelId, learnerModel: learner.config?.modelId ?? config.modelId, fallbackModelIds: config.fallbackModelIds ?? [], ...provenance(), startedAt: started.toISOString(),
-	runs, tokens, spent, summary, results }, null, 2));
+	runs, tokens, spent: ledger?.spent() ?? 0, summary, results }, null, 2));
 // Tutor turns only: the model learner and skill map grader calls are not counted.
 console.log(`Tutor tokens: ${tokens.input} in (${tokens.cacheRead} cached), ${tokens.output} out (${tokens.reasoning} reasoning)`);
-if (limit !== Infinity) console.log(`All calls: about $${spent.toFixed(2)}${spent >= limit ? `, past the limit of $${limit}: the run stopped there` : ''}.`);
+if (ledger) console.log(`All calls: about $${ledger.spent().toFixed(2)} of $${limit}${ledger.refused() ? '. THE LIMIT STOPPED A CALL' : ''}.`);
 console.log(`\nTranscripts and results: ${file}`);
 console.log('A pass shows the rule held in these synthetic runs only. It does not establish learning effectiveness.');
 process.exit(Object.values(summary).some((counts) => counts.fail > 0) ? 1 : 0);
