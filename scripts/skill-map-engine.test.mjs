@@ -109,8 +109,10 @@ async function agree(store, engine, home, conversation = id, { ungraded = [] } =
 		.filter((card) => card?.source?.conversationId === conversation);
 	const checks = (await store.checks(conversation, owners)).filter((check) => check.kind !== 'placement');
 	const authored = curatedAtHome(home).checks;
+	const { submissions } = await engine.snapshot(conversation);
+	const sent = (check) => submissions.find((entry) => entry.id === check.submissionId)?.text;
 	const cardOf = (submissionId) => cards.find((card) => card.source.submissionId === submissionId);
-	for (const { id: submissionId, text, outcome, step } of (await engine.snapshot(conversation)).submissions) {
+	for (const { id: submissionId, text, outcome, step } of submissions) {
 		const question = step?.kind === 'room-start' ? step.question : step?.kind === 'room-next' && !step.seeIt && !step.noAttempt ? step.open.question
 			: writtenDue(step)?.question;
 		if (!question || outcome !== 'completed' || noAttempt({ text }) || ungraded.includes(submissionId)) continue;
@@ -128,7 +130,8 @@ async function agree(store, engine, home, conversation = id, { ungraded = [] } =
 		if (card.helpShown && check) assert.equal(helpedFor('roomCredit', check), true, 'help the card shows is help on the check');
 	}
 	for (const check of checks.filter((each) => each.item !== undefined && each.item >= 0)) {
-		assert.ok(cardOf(check.submissionId), 'every graded written answer has a card');
+		// Words sent again after a reply that failed are one entry, on the last send, and it shows the mark.
+		assert.ok(cardOf(check.submissionId) ?? journal.rooms.some((room) => room.entries.some((entry) => entry.card && entry.note && entry.words === sent(check))), 'every graded written answer has a card');
 	}
 	return { cards, checks };
 }
@@ -434,13 +437,16 @@ async function dueRoom(judge, run, wrap = (store) => store, extra = {}) {
 			};
 			const graded = async () => (await store.checks(id, owners)).filter((check) => check.kind !== 'placement');
 			// A run names the answers it leaves without a grade on purpose.
-			const ungraded = await run({ engine, store, app, home, requests, opening, say, graded, post, settle, options });
+			const ungraded = await run({ engine, store, app, home, requests, opening, say, graded, post, settle });
 			await agree(store, engine, home, id, { ungraded: ungraded ?? [] });
 		} finally { await engine.close(); await store.close(); }
 	});
 }
 // A deliberately generous grader: whatever it is shown, it says right, unprompted and unaided.
 const generous = JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
+
+const partlyRight = JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'partial', misconception: 'It leaves out what the base case returns.' });
+const dueNote = (requests, at = -1) => requests.tutorSystem.at(at).match(/Socratink step: the learner's check on[\s\S]*?Never mention this note\./u)?.[0] ?? '';
 
 test('a later check: a hint keeps the shown question open, the answer after it is graded once on that question as helped, then the test is over', async () => {
 	const prompts = [];
@@ -535,11 +541,10 @@ test('a later check left open after a hint: an answer whose learner lookup fails
 	} });
 });
 
-test('a later check whose reply fails keeps the answer and leaves the check open, and the retry is its one graded attempt', async () => {
-	// Alpha 1 retry: a send that was taken but whose reply failed whole. The learner's words stay in the record, nothing is
-	// graded (no result is better than a guessed one), the same question stays open, and the retry is graded once.
-	await dueRoom(() => generous, async ({ engine, requests, say, graded, opening }) => {
-		const shown = await opening();
+test('a later check whose reply fails keeps the answer and leaves the check open, and the retry reads the mark the answer already has', async () => {
+	// Alpha 1 retry: a send that was taken but whose reply failed whole. The learner's words stay in the record with their mark,
+	// and the retry gets its feedback from that mark.
+	await dueRoom(() => generous, async ({ engine, requests, say, graded }) => {
 		const answer = 'It stops when it reaches the base case, where the function answers without calling itself.';
 		failingTutorReplies = 3;
 		try { assert.equal((await say(answer)).status, 202); } finally { failingTutorReplies = 0; }
@@ -547,17 +552,17 @@ test('a later check whose reply fails keeps the answer and leaves the check open
 		assert.deepEqual(first.submissions.map((entry) => [entry.text, entry.outcome, entry.step?.kind]), [[answer, 'failed', 'due-check']]);
 		assert.deepEqual(first.messages.filter((message) => message.role === 'user').map((message) => message.text), [answer], 'the answer is kept');
 		assert.equal(first.messages.some((message) => message.role === 'assistant' && message.text.trim()), false, 'the failed reply showed nothing');
-		assert.deepEqual(await graded(), [], 'no result from an answer whose reply failed');
-		assert.equal(requests.judge, 1, 'the answer was marked before the reply failed, and that mark is dropped');
-		assert.equal((await opening()).question, shown.question, 'the same question is still open');
+		assert.deepEqual((await graded()).map((check) => [check.submissionId, check.later, check.aided, check.seenHelp ?? false, check.unprompted]),
+			[[first.submissions[0].id, 0, false, false, true]], 'the answer was given alone, and its mark stands');
 		await say(answer);
 		const retried = await engine.snapshot(id);
 		assert.deepEqual(retried.submissions.map((entry) => entry.step?.kind), ['due-check', 'due-check']);
-		assert.deepEqual((await graded()).map((check) => [check.submissionId, check.later, check.aided, check.seenHelp ?? false, check.unprompted]),
-			[[retried.submissions[1].id, 0, false, false, true]], 'the retry is graded once, as the learner\'s own: the failure showed nothing');
+		assert.match(dueNote(requests), /already marked this answer: right/);
+		assert.equal(requests.judge, 1, 'the retry is not marked again');
 		await say(answer);
 		assert.deepEqual((await engine.snapshot(id)).submissions.map((entry) => entry.step?.kind), ['due-check', 'due-check', 'room-over']);
 		assert.equal((await graded()).length, 1, 'exactly one result for the check');
+		return [retried.submissions[1].id];
 	});
 });
 
@@ -573,9 +578,9 @@ test('the same answer sent again by hand after its reply is counted and never gr
 	}, undefined, { report: (category, detail) => reported.push({ category, detail }) });
 });
 
-test('a later check whose reply showed the answer and was then stopped: the retry is helped, never the learner\'s own', async () => {
+test('a later check whose reply showed the answer and was then stopped: the first answer counts, and the copied retry earns nothing', async () => {
 	// Astra audit of PR 629: unaided is right only when the failed reply showed nothing. A supplied answer never earns independent credit.
-	await dueRoom(() => generous, async ({ engine, post, say, graded, settle }) => {
+	await dueRoom(() => partlyRight, async ({ engine, requests, post, say, graded, settle }) => {
 		let release;
 		heldTutorReply = { words: 'Not quite. It stops at the base case: the function returns without calling itself again.', until: new Promise((resolve) => { release = resolve; }) };
 		const response = await post(id, { kind: 'user', body: 'It stops when it gets small enough.' });
@@ -589,14 +594,14 @@ test('a later check whose reply showed the answer and was then stopped: the retr
 		for (let attempt = 0; attempt < 500 && !(await engine.snapshot(id)).submissions[0]?.outcome; attempt++) await delay(20);
 		for (let round = 0; round < 3; round++) { await delay(50); await settle(); }
 		assert.equal((await engine.snapshot(id)).submissions[0].outcome, 'aborted');
-		assert.deepEqual(await graded(), [], 'a stopped answer is not graded');
+		const first = await graded();
+		assert.deepEqual(first.map((check) => [check.submissionId, check.result]), [[submissionId, 'partial']], 'the answer sent before any help');
 		await say('It stops at the base case, where the function returns without calling itself again.');
-		assert.deepEqual((await graded()).map((check) => [check.aided, check.seenHelp, check.unprompted]), [[true, true, false]]);
+		assert.match(dueNote(requests), /has no mark to give/, 'other words do not get the first answer\'s mark');
+		assert.deepEqual(await graded(), first);
+		return [(await engine.snapshot(id)).submissions[1].id];
 	});
 });
-
-const partlyRight = JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'partial', misconception: 'It leaves out what the base case returns.' });
-const dueNote = (requests, at = -1) => requests.tutorSystem.at(at).match(/Socratink step: the learner's check on[\s\S]*?Never mention this note\./u)?.[0] ?? '';
 
 test('a later check is marked before the reply, and the tutor is told the same mark that is stored', async () => {
 	const records = [];
@@ -613,70 +618,48 @@ test('a later check is marked before the reply, and the tutor is told the same m
 test('a later check whose mark is late: the tutor gives no verdict of its own, and the late mark is stored', async () => {
 	await dueRoom(() => generous, async ({ requests, say, graded }) => {
 		await say('It stops at the base case.');
-		assert.match(dueNote(requests), /has not marked this answer yet/);
+		assert.match(dueNote(requests), /has no mark to give for this answer/);
 		assert.doesNotMatch(dueNote(requests), /whether it holds and name|already marked/);
 		assert.deepEqual((await graded()).map((check) => check.result), ['correct']);
 		assert.equal(requests.judge, 1, 'the late mark is kept, not made again');
 	}, undefined, { markAheadMs: 0 });
 });
 
-test('a mark the tutor was told but that could not be saved is the one saved with the next message, not a new one', async () => {
-	let marks = 0;
+test('a mark that could not be saved is never told, so whichever server marks the answer next cannot contradict it', async () => {
 	let broken = 2;
 	const failsTwice = (store) => new Proxy(store, { get: (target, name) => name === 'recordCheck'
 		? async (conversationId, ...rest) => { if (conversationId === id && broken > 0) { broken -= 1; throw new Error('the store is away'); } return target.recordCheck(conversationId, ...rest); }
 		: typeof target[name] === 'function' ? target[name].bind(target) : target[name] });
-	// A second marker call would disagree with the first.
-	await dueRoom(() => (marks += 1) === 1 ? partlyRight : generous, async ({ requests, say, graded }) => {
+	await dueRoom(() => partlyRight, async ({ requests, say, graded }) => {
 		await say('It stops at the base case.');
-		assert.match(dueNote(requests), /already marked this answer: partly right/);
-		assert.deepEqual([broken, await graded()], [0, []], 'both tries to save failed');
-		await say('Thanks, that makes sense.');
-		assert.deepEqual((await graded()).map((check) => check.result), ['partial'], 'the mark the learner was told');
-		assert.equal(marks, 1);
+		assert.equal(broken, 0, 'both tries to save failed before the reply');
+		assert.match(dueNote(requests), /has no mark to give/);
+		assert.deepEqual((await graded()).map((check) => check.result), ['partial'], 'marked after the reply, once the store is back');
 	}, failsTwice);
 });
 
-test('a mark that was never saved and that this server does not hold stores nothing, so the check comes back', async () => {
-	let marks = 0;
-	let broken = 2;
-	const failsTwice = (store) => new Proxy(store, { get: (target, name) => name === 'recordCheck'
-		? async (conversationId, ...rest) => { if (conversationId === id && broken > 0) { broken -= 1; throw new Error('the store is away'); } return target.recordCheck(conversationId, ...rest); }
-		: typeof target[name] === 'function' ? target[name].bind(target) : target[name] });
-	await dueRoom(() => (marks += 1) === 1 ? partlyRight : generous, async ({ engine, store, home, opening, say, graded, settle, options }) => {
-		const asked = (await opening()).question;
-		await say('It stops at the base case.');
-		assert.deepEqual([broken, await graded()], [0, []]);
-		// Another server with the same database takes the next message.
-		const other = await openEngine({ ...options, curatedMaps: true, skillMap: store });
-		try { await turn(other, settle, 'Thanks, that makes sense.'); } finally { await other.close(); }
-		assert.deepEqual([marks, await graded()], [1, []], 'no second mark that could differ from what the learner was told');
-		await store.linkMap(`${owners[0]}:next`, home, 'base-case');
-		assert.deepEqual([(await opening(`${owners[0]}:next`)).move, (await opening(`${owners[0]}:next`)).question], ['due', asked], 'the same check is asked again');
-		return [(await engine.snapshot(id)).submissions[0].id];
-	}, failsTwice);
-});
-
-test('Cancel while a later check waits for its mark stops the reply and stores nothing', async () => {
-	let reply;
-	await dueRoom(() => generous, async ({ engine, post, graded, settle }) => {
-		const held = new Promise((resolve) => { reply = resolve; });
-		judgeWaits = held;
+test('the mark is in the store before the tutor is asked, and Cancel does not take it back: the first answer sent is the one that counts', async () => {
+	await dueRoom(() => partlyRight, async ({ engine, requests, post, say, graded, settle }) => {
+		let release;
+		heldTutorReply = { words: 'That is partly there.', until: new Promise((resolve) => { release = resolve; }) };
 		const { submissionId } = await (await post(id, { kind: 'user', body: 'It stops at the base case.' })).json();
-		await delay(100);
+		for (let attempt = 0; attempt < 500 && !(await engine.snapshot(id)).messages.some((message) => message.role === 'assistant' && message.text); attempt++) await delay(20);
+		assert.deepEqual((await graded()).map((check) => check.submissionId), [submissionId], 'stored while the reply still runs');
 		assert.equal(await engine.abort(id, submissionId), true);
-		for (let attempt = 0; attempt < 100 && !(await engine.snapshot(id)).submissions[0].outcome; attempt++) await delay(20);
-		assert.equal((await engine.snapshot(id)).submissions[0].outcome, 'aborted', 'the reply stops while the mark is still being made');
-		judgeWaits = undefined;
-		reply();
+		release();
+		for (let attempt = 0; attempt < 500 && !(await engine.snapshot(id)).submissions[0].outcome; attempt++) await delay(20);
 		await settle();
-		assert.deepEqual(await graded(), []);
+		await say('It  stops at the base case.');
+		assert.match(dueNote(requests), /already marked this answer: partly right/, 'the same words sent again have the stored mark');
+		assert.equal(requests.judge, 1, 'and are not marked twice');
+		assert.deepEqual((await graded()).map((check) => check.submissionId), [submissionId]);
+		return [(await engine.snapshot(id)).submissions[1].id];
 	});
 });
 
 test('a later check whose grade fails is unknown, never wrong or the learner\'s own, and the answer is graded once when the next turn ends', async () => {
 	let calls = 0;
-	await dueRoom(() => (calls += 1) <= 3 ? undefined : generous, async ({ engine, say, graded }) => {
+	await dueRoom(() => (calls += 1) <= 4 ? undefined : generous, async ({ engine, say, graded }) => {
 		await say('It stops when it reaches the base case.');
 		const [answered] = (await engine.snapshot(id)).submissions;
 		assert.equal(answered.outcome, 'completed');

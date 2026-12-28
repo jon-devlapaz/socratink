@@ -438,7 +438,7 @@ export type Mark = { result: 'correct' | 'partial' | 'wrong'; misconception?: st
 /** What the tutor is told about the answer to a written later check. The stored mark is the only verdict: the tutor explains it, and with
  * no mark yet it gives none. Told "right" and asked for what was missing, a tutor made up a gap (grade-first run 1, 2026-12-16). */
 function markedReply(mark: Mark | undefined): string {
-	if (!mark) return 'Socratink has not marked this answer yet. Do not say or hint whether it is right, partly right or wrong. '
+	if (!mark) return 'Socratink has no mark to give for this answer. Do not say or hint whether it is right, partly right or wrong. '
 		+ 'If they tried to answer, say in one to three sentences what a full answer holds, so that they can compare. ';
 	if (mark.dontKnow) return 'The learner said that they do not know. Do not call that wrong or name what their answer missed. Explain the idea in one to three sentences. ';
 	const lead = 'Socratink has already marked this answer: ';

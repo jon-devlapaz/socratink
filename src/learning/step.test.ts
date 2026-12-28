@@ -113,7 +113,7 @@ describe('stepNote', () => {
 		assert.match(stepNote(step, { result: 'partial' }), /only a part that a key idea asks for and their words truly lack/);
 		assert.match(stepNote(step, { result: 'wrong' }), /marked this answer: not right\./);
 		assert.match(stepNote(step, { result: 'wrong', dontKnow: true }), /said that they do not know.*Do not call that wrong/);
-		assert.match(stepNote(step), /has not marked this answer yet.*Do not say or hint whether it is right/);
+		assert.match(stepNote(step), /has no mark to give for this answer.*Do not say or hint whether it is right/);
 	});
 	it('names the idea, keeps the escape clause, and keeps itself out of the reply', () => {
 		const note = stepNote({ kind: 'recheck', teachSubmissionId: '2', turnsAgo: 4, target: 'why\nthe near side bulges' });

@@ -280,23 +280,28 @@ export function visibleTurnsFromHistory(
 
 /** Each learner turn in the words the learner saw, with the visible question it answered, for the
  * journal (#395). Hint and "I don't know" presses and steering controls are not the learner's words, so
- * they stay out; a failed send that was sent again counts once, as the transcript shows it. */
+ * they stay out; a failed send that was sent again counts once, as the transcript shows it, and `resent` names those sends. */
 export function learnerWordsFromHistory(
 	history: Pick<WireSnapshot, 'messages' | 'settlements'>,
-): { submissionId: string; words: string; question?: string }[] {
-	const words: { submissionId: string; words: string; question?: string }[] = [];
+): { submissionId: string; words: string; question?: string; resent?: string[] }[] {
+	const words: { submissionId: string; words: string; question?: string; resent?: string[] }[] = [];
 	const supersededSubmissionIds = supersededFailedSubmissionIds(history);
+	let resent: string[] = [];
 	let last: DisplayedTurn | undefined;
 	for (const message of history.messages) {
-		if (message.submissionId && supersededSubmissionIds.has(message.submissionId)) continue;
+		if (message.submissionId && supersededSubmissionIds.has(message.submissionId)) {
+			if (!resent.includes(message.submissionId)) resent.push(message.submissionId);
+			continue;
+		}
 		const text = visibleText(message);
 		if (message.role === 'user') {
 			if (!text) continue;
 			const turn = displayedLearnerTurn(text, last?.questionnaire, message.metadata?.cardHelp, message.metadata?.cardAnswer);
 			const question = last?.role === 'Assistant' ? plainQuestion(last.text, last.questionnaire?.items[0]?.prompt) : '';
 			if (message.submissionId && !isHelpAction(turn) && turn.learnerKind !== 'steering') {
-				words.push({ submissionId: message.submissionId, words: turn.shownText ?? turn.text, ...(question ? { question } : {}) });
+				words.push({ submissionId: message.submissionId, words: turn.shownText ?? turn.text, ...(question ? { question } : {}), ...(resent.length ? { resent } : {}) });
 			}
+			resent = [];
 			last = turn;
 			continue;
 		}

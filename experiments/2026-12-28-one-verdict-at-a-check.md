@@ -6,7 +6,7 @@ Date: 2026-12-28 | Owner: thread "Build one coherent learning loop" | Status: pl
 On a later check, does marking the answer first and telling the tutor that mark stop the tutor and the map from giving different verdicts?
 
 ## Change
-On a written later check only: the answer is marked before the reply, the tutor is told the mark and not to judge again, and the same mark is stored. A reply waits at most 8 seconds. With no mark by then, the tutor gives no verdict and says what a full answer holds. Study chats, practice and drafted maps are unchanged.
+On a written later check only: the answer is marked and the mark is stored before the reply. The tutor is told the stored mark and not to judge again. A reply waits at most 8 seconds. With no stored mark by then, the tutor gives no verdict and says what a full answer holds. Once sent, the answer counts, also when its reply fails or is stopped. Study chats, practice and drafted maps are unchanged.
 
 This picks up `2026-12-16-grade-first.md`, which did it for a room's first sitting and was parked on delay. Two things differ: a check ends after one answer, so a wait costs less, and a late or failed mark no longer falls back to the tutor's own verdict.
 

@@ -65,11 +65,19 @@ export function mountJournalRoute(app: Hono, store: SkillMapStore | undefined, e
 		const title = name?.title ?? curatedAtHome(home)?.topic;
 		// Revisions by answer, read once. Only revisions these learner ids wrote: never another account's (Astra, PR 631).
 		const versions = Map.groupBy(kept, (each) => `${each.conversationId}\n${each.submissionId}`);
+		// An answer whose reply failed can have its mark (a written later check is marked before the reply). When the learner sent the
+		// same words again, the journal shows them once, so the mark goes to the entry it shows.
+		const marked = new Set(checks.map((check) => check.submissionId));
+		const shownAs = new Map<string, string>();
 		const words = (await Promise.all(conversations.map(async (conversation, index) => {
 			const { snapshot, rooms, cards } = await cardsOf(engine, scope, index);
 			return learnerWordsFromHistory(project(conversation, snapshot))
-				.map((each) => {
-					const card = cards.get(each.submissionId);
+				.map(({ resent = [], ...each }) => {
+					const counted = resent.find((sent) => marked.has(mapSubmissionId(conversations, index, sent)));
+					if (counted) shownAs.set(mapSubmissionId(conversations, index, counted), mapSubmissionId(conversations, index, each.submissionId));
+					const found = cards.get(each.submissionId);
+					// Help that came after the answer that counts is no help on it.
+					const card = found && counted ? { ...found, helpShown: cards.get(counted)?.helpShown } : found;
 					const revised = (versions.get(`${conversation}\n${each.submissionId}`) ?? []).map(({ id, words, at }) => ({ id, words, at }));
 					return { ...each, submissionId: mapSubmissionId(conversations, index, each.submissionId),
 						...(rooms.has(each.submissionId) ? { roomId: rooms.get(each.submissionId) } : {}),
@@ -78,7 +86,8 @@ export function mountJournalRoute(app: Hono, store: SkillMapStore | undefined, e
 							...(revised.length ? { revisions: revised } : {}) } } : {}) };
 				});
 		}))).flat();
-		return c.json({ journal: journalView({ ...mapView(map, checks), ...(title && { title }) }, checks, words, now()) });
+		return c.json({ journal: journalView({ ...mapView(map, checks), ...(title && { title }) },
+			checks.map((check) => ({ ...check, submissionId: shownAs.get(check.submissionId) ?? check.submissionId })), words, now()) });
 	});
 
 	/** `POST <chat path>/:id/journal/revisions` `{ id, submissionId, words }`: keep the learner's revision of one of their

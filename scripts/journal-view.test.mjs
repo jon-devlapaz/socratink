@@ -456,6 +456,30 @@ test('GET :id/journal gives a practice answer its card: the question as asked, t
 	}
 });
 
+test('GET :id/journal shows a later check answer sent again after a stopped reply once, with the mark of the first send and no help that came after it', async () => {
+	const home = 'guest_44444444-4444-4444-8444-444444444444:home';
+	const words = 'It stops when it gets small enough';
+	const step = { kind: 'due-check', roomId: 'base-case', title: 'Base case', later: 0, question: 'When does it stop?', keyIdeas: ['At n = 0'] };
+	const snapshot = { revision: 2, submissions: [{ id: '1', text: words, outcome: 'aborted', step }, { id: '2', text: words, outcome: 'completed', step }],
+		messages: [{ role: 'user', submissionId: '1', text: words }, { role: 'assistant', submissionId: '1', text: 'Partly. It stops at the base case.' },
+			{ role: 'user', submissionId: '2', text: words }, { role: 'assistant', submissionId: '2', text: 'Partly right.' }] };
+	const store = createSqliteSkillMapStore(':memory:');
+	const app = new Hono();
+	mountJournalRoute(app, store, { snapshot: async () => snapshot }, () => start + hour);
+	try {
+		await store.saveMap(home, map);
+		await store.recordCheck(home, checksFor([{ submission: '1', result: 'partial' }])[0]);
+		const { journal } = await (await app.request(`/${encodeURIComponent(home)}/journal`)).json();
+		const entries = [...journal.rooms.flatMap((each) => each.entries), ...journal.other];
+		assert.equal(entries.length, 1);
+		assert.ok(entries[0].note, 'the mark shows');
+		assert.equal(entries[0].card.feedback, 'Partly right.');
+		assert.equal(entries[0].card.helpShown, undefined, 'the answer that counts came before the reply');
+	} finally {
+		await store.close();
+	}
+});
+
 test('answer cards: only a turn that answers a written question gets one, with the question that was open and the feedback above Socratink\'s ending', async () => {
 	const { answerCards, answerRooms } = await import('../src/learning/answer-card.ts');
 	const { roomDoneLine } = await import('../src/learning/learner-text.ts');

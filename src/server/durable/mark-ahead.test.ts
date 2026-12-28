@@ -1,24 +1,29 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { marksAhead } from './mark-ahead.ts';
+import type { Check } from '../../learning/skill-map.ts';
+import type { Step } from '../../learning/step.ts';
+import type { Snapshot } from './contract.ts';
+import { storedMark, waitForMark } from './mark-ahead.ts';
 
-// Failure case: a reply that already waited its whole limit waits it again on a tool round, and is then told a mark its first words were not.
-test('one turn waits for its mark once: after a late mark, a later request gets none at once', async () => {
-	const ahead = marksAhead(40);
-	let finish = (_: undefined) => {};
-	const make = () => new Promise<undefined>((resolve) => { finish = resolve; });
-	assert.equal(await ahead.markFor('a', make), undefined);
-	const started = Date.now();
-	assert.equal(await ahead.markFor('a', make), undefined);
-	assert.ok(Date.now() - started < 30, 'no second wait');
-	assert.equal(ahead.get('a')?.ahead?.status, 'late');
-	finish(undefined);
+const due = { kind: 'due-check', roomId: 'base-case', title: 'Base case', later: 1, question: 'When does it stop?', keyIdeas: ['At n = 0'] } as unknown as Step;
+const state = (...texts: string[]) => ({ revision: 1, messages: [], submissions: texts.map((text, index) =>
+	({ id: `s${index}`, text, step: due, ...(index < texts.length - 1 ? { outcome: 'failed' } : {}) })) }) as unknown as Snapshot;
+const check = { submissionId: 's0', roomId: 'base-case', later: 1, kind: 'recall', result: 'partial', misconception: 'Stops at 1' } as unknown as Check;
+
+test('the stored mark goes to the answer it was given for, and to the same words sent again', () => {
+	const mark = { result: 'partial', misconception: 'Stops at 1' };
+	assert.deepEqual(storedMark(state('At one'), [check]), mark);
+	assert.deepEqual(storedMark(state('At one', ' At  one\n'), [check]), mark);
+	assert.equal(storedMark(state('At one', 'At zero'), [check]), undefined, 'other words were never marked');
+	assert.equal(storedMark(state('At one'), [{ ...check, later: 0 }]), undefined, 'an earlier check of this room is not this one');
 });
 
-test('a mark is kept until it is dropped, and a failed call says so', async () => {
-	const ahead = marksAhead(1_000);
-	assert.equal(await ahead.markFor('b', () => Promise.reject(new Error('down'))), undefined);
-	assert.equal(ahead.get('b')?.ahead?.status, 'failed');
-	ahead.drop('b');
-	assert.equal(ahead.get('b'), undefined);
+test('a mark that is late, missing or unreadable is never told', async () => {
+	const read = async () => ({ result: 'correct' }) as const;
+	assert.equal((await waitForMark(Promise.resolve(), read)).ahead.status, 'marked');
+	const late = await waitForMark(new Promise(() => {}), read, 5);
+	assert.deepEqual([late.mark, late.ahead.status], [undefined, 'late']);
+	assert.equal((await waitForMark(Promise.resolve(), async () => undefined)).ahead.status, 'none');
+	const failed = await waitForMark(Promise.resolve(), async () => { throw new Error('the database is away'); });
+	assert.deepEqual([failed.mark, failed.ahead.status], [undefined, 'failed']);
 });

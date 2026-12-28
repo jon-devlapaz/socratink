@@ -3,7 +3,7 @@ import type { AssistantMessage, Context } from '@earendil-works/pi-ai';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, curatedForMap, isCurated } from '../learning/curated-maps.ts';
-import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, saysDontKnow, showsSkillMap, type Complete, type Grade } from '../learning/skill-map-grader.ts';
+import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, saysDontKnow, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { laterHelpLine, learnerVisibleText } from '../learning/learner-text.ts';
 import { sentencesOf, wordsOf } from '../learning/page-goals.ts';
 import { goalMessage } from '../learning/page-room.ts';
@@ -74,9 +74,7 @@ type JudgeOptions = { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' 
 	/** Reads another chat of this learner's map, so help there reaches an answer here. Without it, only this chat is read. */
 	readChat?: (conversationId: string) => Promise<Snapshot>;
 	/** How long to wait for the previous answer's grade when it decides this answer's help (tests shorten it). */
-	gradeWaitMs?: number;
-	/** Runs the grade call. A later check's grade is made before the reply and stored after it (mark-ahead.ts); undefined stores nothing. */
-	grade?: (make: () => Promise<Grade>) => Promise<Grade | undefined> };
+	gradeWaitMs?: number };
 
 export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	await noteRoomHelp(options);
@@ -399,6 +397,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A press of See it or Try once more chooses how to go on: it answers no question on the subject, and code knows it.
 	if (replied && submission.text.startsWith(questionnaireAnswerPrefix) && asksConsent(replied)) return { grade: 'skipped' };
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
+	// The first answer sent to a later check is the one that counts, also when its reply failed and the learner sent it again.
+	if (dueAsked?.later !== undefined && own.some((check) => check.roomId === dueAsked.roomId && check.later === dueAsked.later)) return { grade: 'already' };
 	// Each answer is graded in its own pass, so the right answer before may not have stored its grade yet: a learner who
 	// answered within seconds of a confirmation had it counted as a correction (prod swarm, 2026-12-19). When that grade
 	// alone decides whether the reply was help, and the answer before could be graded, wait for it.
@@ -446,15 +446,13 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		: options.roomLab !== undefined
 			&& (await helpRecords(options, owner, talkMaps(previousMap, home, roomId), roomId)).some((record) => taughtElsewhere(record, conversationId, now.toISOString())));
 	const later = dueAsked?.later === undefined ? {} : { later: dueAsked.later };
-	const make = () => gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
+	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
 		target, seenHelp: question.seenHelp,
 		// Help on a written question that code showed and kept open is help on that question's room.
 		...((helpTurns > 0 || sitting || firstAnswer || repaired) && helpRoom ? { helpRoom } : {}),
 		...later });
-	const graded = await (options.grade ? options.grade(make) : make());
-	if (!graded) return {};
 	if (!graded.ok) {
 		options.why?.({ 'socratink.grade.problems': graded.problems });
 		return { grade: 'failed', problems: graded.problems };
