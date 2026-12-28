@@ -17,16 +17,23 @@ import { executeLearningTool as executeTool, learningToolDefinitions as toolDefi
 import { repeatedCardToolResult } from './card-hint.ts';
 import { createCardHelpContext } from './card-help-context.ts';
 import { hintCardSource, inputKind, type InputData, type ProductMessage, type Snapshot } from './contract.ts';
-import { splitLeads } from './learner-page.ts';
+import { splitPage } from './learner-page.ts';
 import { tryOnceMoreRule } from './reveal-consent.ts';
 
 const retryBodies: readonly string[] = [...Object.values({ ...presentQuestionRetryBodies, ...markRevealRetryBodies }), seeItRetryBody];
 // After a mark-only correction the call ends the turn; after asText the marked content still follows.
 const revealBodies: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked];
 
-export function productRegistry(readState: () => Promise<Snapshot>) {
+export function productRegistry(readState: () => Promise<Snapshot>, earlierWork: () => Promise<string | undefined> = async () => undefined) {
 	const registry = createRegistry();
 	const cardHelpContext = createCardHelpContext();
+	/** What came before the room goes ahead of the visit's first message, in the request alone: no entry holds a copy. */
+	const withEarlierWork = async (messages: readonly Message[], api: HookApi, context: Context) => {
+		const first = messages.findIndex((message) => message.role === 'user');
+		const lead = first >= 0 && await startsFromEarlierWork(api, context) ? await earlierWork() : undefined;
+		return lead ? messages.map((message, index) => index !== first || message.role !== 'user' ? message
+			: { ...message, content: typeof message.content === 'string' ? lead + message.content : [{ type: 'text' as const, text: lead }, ...message.content] }) : undefined;
+	};
 	registry.install({
 		name: 'socratink',
 		sections: [{ key: 'product', tag: false, render: () => systemPrompt }],
@@ -106,7 +113,11 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 				beforeRequest: async ({ messages }, api, context) => {
 					const entries = await currentInputEntries(api, context, true);
 					const input = entries.findLastIndex((entry) => entry.kind === inputKind);
-					if (!isTryOnceMore(entries.slice(input))) return cardHelpContext(messages, entries[input], api, context);
+					if (!isTryOnceMore(entries.slice(input))) {
+						const noted = await cardHelpContext(messages, entries[input], api, context);
+						const led = await withEarlierWork(noted?.messages ?? messages, api, context);
+						return led ? { messages: led } : noted;
+					}
 					const prior = input > 0 && entries[0]?.kind === inputKind
 						? entries[0].model?.find((message) => message.role === 'user') : undefined;
 					const boundary = prior ? messages.findLastIndex((message) => message.role === 'user'
@@ -116,7 +127,7 @@ export function productRegistry(readState: () => Promise<Snapshot>) {
 					const { correction } = ruleFor(entries.slice(input));
 					const content = triedCorrection(entries.slice(input), correction)
 						? `${correction} The previous reply did not meet this format.` : correction;
-					return { messages: [...history, { role: 'user', content, timestamp: Date.now() }] };
+					return { messages: [...await withEarlierWork(history, api, context) ?? history, { role: 'user', content, timestamp: Date.now() }] };
 				},
 				beforeProviderRequest: async ({ payload }, api, context) => {
 					// OpenAI's word form. The model here is a placeholder, so provider.ts fits it to the API that is called.
@@ -223,7 +234,24 @@ function revealed(entries: readonly EntryRecord[]): boolean {
 
 function learnerText(entries: readonly EntryRecord[]): string {
 	const input = entries.find((entry) => entry.kind === inputKind);
-	return splitLeads(input?.model?.map(messageText).join('') ?? '', inputData(input)).words;
+	return splitPage(input?.model?.map(messageText).join('') ?? '', inputData(input)?.page).words;
+}
+
+/** Whether this chat's first message that still stands was sent into a room that starts from earlier work (engine.ts submit). */
+async function startsFromEarlierWork(api: HookApi, context: Context): Promise<boolean> {
+	let marked = false;
+	let cursor;
+	do {
+		const page = await api.entries({ order: 'ascending' }, 100, cursor, context);
+		for (const entry of page.items) {
+			if (entry.kind !== inputKind) continue;
+			// Stopped messages come first, each marked or not on its own; the first one after them that is not marked ends the search.
+			if (!inputData(entry)?.handover) return marked;
+			marked = true;
+		}
+		cursor = page.next;
+	} while (cursor);
+	return marked;
 }
 
 async function currentInputEntries(api: HookApi, context: Context, includeConsentInput = false): Promise<EntryRecord[]> {

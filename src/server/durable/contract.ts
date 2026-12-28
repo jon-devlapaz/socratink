@@ -22,8 +22,8 @@ export type InputData = { requestId: string; selection?: ModelSelection; revealC
 	use?: string;
 	/** A page from Home's tray leads this message (learner-page.ts). */
 	page?: SentPage;
-	/** How many characters at the very start of this message tell the tutor what came before the room (room-handover.ts). */
-	handover?: number;
+	/** The tutor reads what came before the room ahead of this message (room-handover.ts). It is read again for each request and never stored here. */
+	handover?: true;
 	/** The line of that page the goal in this message rests on (page-goals.ts lineOnPage). It is the answer key, so it is never sent back to the browser. */
 	goalLine?: string;
 	/** The engine looked for that line itself, for a goal the learner typed (goal-pick.ts), whether or not it found one. */
@@ -83,7 +83,7 @@ export type EngineOptions = {
 	target: DatabaseTarget;
 	resolveModel: (conversationId: string, selection?: ModelSelection) => Promise<ModelConfig>;
 	keepAlive?: (promise: Promise<void>) => void;
-	report?: (category: 'submission_failed' | 'submission_recovery' | 'repeated_send' | 'tool_text_hidden' | 'question_round_hidden' | 'due_lookup_failed', detail: FailureDetail) => void;
+	report?: (category: 'submission_failed' | 'submission_recovery' | 'repeated_send' | 'tool_text_hidden' | 'question_round_hidden' | 'due_lookup_failed' | 'room_handover_failed', detail: FailureDetail) => void;
 	logTurn?: (turn: TurnRecord) => void;
 	executionMs?: number;
 	/** How long a first message waits for its goal's page line (goal-pick.ts). 5 seconds when absent. */

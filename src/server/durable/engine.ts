@@ -6,7 +6,7 @@ import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { findGoalLine, typedGoal } from './goal-pick.ts';
 import { pageLead } from './learner-page.ts';
-import { roomHandover } from '../room-handover.ts';
+import { opensOnEarlierWork, roomHandover } from '../room-handover.ts';
 import { feedbackExtension } from './feedback-extension.ts';
 import { hiddenQuestionRounds, readSnapshot, tutorNoteEdits } from './projection.ts';
 import { conversationModels, modelRef, providerErrorType, providerHttpStatus } from './provider.ts';
@@ -63,6 +63,15 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 	}
 	/** Another chat of the learner's, as a grade reads it. It only looks, so an unfinished reply there is not started again. */
 	const readChat = (id: string) => snapshot(id, true);
+	/** What came before this room, read for one request to the tutor. The learner is resolved each time, so work that has moved to another
+	 * account since the room opened is no longer told, and neither is any when that cannot be established. */
+	async function earlierWork(id: string): Promise<string | undefined> {
+		if (!options.skillMap) return undefined;
+		const base = options.skillMap;
+		const read = await bounded(storeForConversation(base, id, options.learnerIds).then((store) => roomHandover(store, id, (chat) => snapshot(chat))));
+		if (!read.ok) report('room_handover_failed', { conversationId: id });
+		return read.ok ? read.value : undefined; // guard-ok: hidden-failure: reported on the line above, and an unproven owner must not be told
+	}
 	function follow(id: string) {
 		let reader: Promise<ReadStorage> | undefined;
 		return {
@@ -83,7 +92,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			const storage = await manager.acquire(id);
 			if (!storage) return undefined;
 			try {
-				const owner = await openOwner(id, storage, options, () => report('submission_recovery', { conversationId: id }));
+				const owner = await openOwner(id, storage, options, () => report('submission_recovery', { conversationId: id }), () => earlierWork(id));
 				active.set(id, owner);
 				return owner;
 			} catch (error) { await storage.close(context); throw error; }
@@ -286,12 +295,11 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				// A room of the learner's own map starts from what came before it. A stopped message leaves the tutor's context, so the next one
 				// carries it again. Never into a check from memory: neither a visit that opened as one nor a study visit that came due.
 				const fresh = !step && state.submissions.every((entry) => entry.outcome === 'aborted' && !entry.step);
-				const told = fresh && skillMap ? await bounded(roomHandover(skillMap, id, (chat) => snapshot(chat))) : undefined;
-				const handover = told?.ok ? told.value : undefined;
-				const input = { type: 'input', content: `${handover ?? ''}${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
+				const told = fresh && skillMap ? await bounded(opensOnEarlierWork(skillMap, id)) : undefined;
+				const input = { type: 'input', content: `${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
 										entry: { kind: inputKind, data: { requestId, ...(keepsRevealBack(step) ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use?.ok && use.value ? { use: use.value } : {}),
-						...(handover ? { handover: handover.length } : {}),
+						...(told?.ok && told.value ? { handover: true as const } : {}),
 						...(sentPage ? { page: { id: sentPage.id, name: sentPage.name, length: sentPage.lead.length } } : {}), ...(keyLine ? { goalLine: keyLine } : {}), ...(found ? { pick: true as const } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const previous = state.submissions.at(-1);
@@ -352,7 +360,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 	};
 }
 
-async function openOwner(id: string, storage: OwnedStorage, options: EngineOptions, reportRetry: () => void): Promise<Owner> {
+async function openOwner(id: string, storage: OwnedStorage, options: EngineOptions, reportRetry: () => void, earlierWork: () => Promise<string | undefined>): Promise<Owner> {
 	let root: Conversation;
 	let modelId: string | undefined;
 	let tokens: TurnTokens | undefined;
@@ -371,7 +379,7 @@ async function openOwner(id: string, storage: OwnedStorage, options: EngineOptio
 			cacheRead: (tokens?.cacheRead ?? 0) + used.cacheRead, cacheWrite: (tokens?.cacheWrite ?? 0) + used.cacheWrite,
 			reasoning: (tokens?.reasoning ?? 0) + used.reasoning };
 	}, () => submissionId);
-	const registry = productRegistry(() => readSnapshot(storage, { showEmptyHintNotice: false }));
+	const registry = productRegistry(() => readSnapshot(storage, { showEmptyHintNotice: false }), earlierWork);
 	const feedback = await feedbackExtension(id);
 	if (feedback) registry.install(feedback);
 	const harness = await Harness.open(storage, { models, registry,

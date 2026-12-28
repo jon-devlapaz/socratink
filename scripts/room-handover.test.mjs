@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { curatedFor } from '../src/learning/curated-maps.ts';
+import { questionnaireFromPresentQuestion } from '../src/questionnaire.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { project } from '../src/server/durable/browser-projection.ts';
@@ -71,6 +72,44 @@ describe('what a room of the learner\'s own map is told', () => {
 		assert.equal(text.split('</earlier-work>').length, 2);
 		assert.ok(!text.includes('TAKEN BACK') && !text.includes('HALF'));
 	});
+
+	it('only what the learner saw goes along: no hidden tool words, no reply still being written, no answer behind a card', async () => {
+		const hidden = await told({ read: async () => chat(['Why?', '{"kind":"full_answer","target":"HIDDEN"} What do you think?']) });
+		assert.ok(!hidden.includes('HIDDEN') && hidden.includes('Tutor: What do you think?'));
+		const running = await told({ read: async () => chat(['Why?', 'SETTLED'], ['And then?', 'UNFINISHED', { outcome: undefined }]) });
+		assert.ok(running.includes('SETTLED') && !running.includes('UNFINISHED') && !running.includes('And then?'));
+		const failed = await told({ read: async () => chat(['Why?', 'SETTLED'], ['My answer is 800.', 'BROKEN OFF', { outcome: 'failed' }]) });
+		assert.ok(failed.includes('My answer is 800.') && !failed.includes('BROKEN OFF'));
+	});
+
+	it('a question card goes along with its choices, and a card that holds an answer back does not', async () => {
+		const card = questionnaireFromPresentQuestion({ prompt: 'How many calls a second?', choices: ['200', '800'], reasoning: false });
+		const asked = chat(['Why?', '']);
+		asked.messages[1].data = { questionnaire: [card] };
+		const text = await told({ read: async () => asked });
+		assert.ok(text.includes('Tutor: How many calls a second?\n- 200\n- 800'), text);
+		asked.messages[1].data = { questionnaire: [{ ...card, kind: 'reveal-consent' }] };
+		assert.ok(!(await told({ read: async () => asked })).includes('How many calls a second?'));
+	});
+
+	it('a corrected judgment is one result, and an estimate from the first chat says so', async () => {
+		const first = check('2026-12-28T07:00:00.000Z', { result: 'wrong' });
+		assert.match(await told({ checks: [first, check('2026-12-28T07:01:00.000Z', { callId: 'grade-2b' })] }), /for this room: right, without help \(2026-12-28\)\n/);
+		assert.match(await told({ checks: [{ ...first, kind: 'placement', unprompted: false, result: 'correct' }] }), /for this room: right, estimated from the first chat, help not judged/);
+	});
+
+	it('an answer given in this visit is not told as earlier work', async () => {
+		assert.match(await told({ checks: [check('2026-12-28T07:00:00.000Z', { submissionId: `${visit}/2` })] }), /for this room: none yet/);
+	});
+
+	it('a long message is cut inside the limit, keeps its speaker and never splits a character', async () => {
+		for (const pad of ['', 'x']) {
+			const text = await told({ read: async () => chat(['Q', '😀'.repeat(handoverChatLimit) + pad]) });
+			assert.ok(text.isWellFormed());
+			const kept = /for length\):\n\n([\s\S]*)\n<\/earlier-work>/.exec(text)[1];
+			assert.ok(kept.startsWith('Tutor: (cut) …') && kept.length <= handoverChatLimit, String(kept.length));
+		}
+	});
 });
 
 /** The first chat, then `messages` sent in a visit to its room, through the real engine. */
@@ -125,5 +164,53 @@ describe('the handover through the engine', () => {
 			assert.equal(state.submissions[0].step?.kind, 'due-check');
 			for (const request of requests) assert.ok(!request.includes(answer), JSON.stringify(options));
 		}
+	});
+
+	it('stops when the first chat moves to another account, on a retry and on a later turn', async () => {
+		const guest = 'guest_99999999-9999-4999-8999-999999999999';
+		const alice = 'user_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+		let ids = [alice, guest];
+		await engineFixture({ script: ['What load does it see?', { fails: true }, 'What is next?', 'And then?'] }, async ({ options, requests, settle }) => {
+			const store = createSqliteSkillMapStore(':memory:');
+			const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true, learnerIds: async (id) => ids.includes(id) ? ids : [id] });
+			const say = async (id, text) => {
+				const sent = await engine.submit(id, text);
+				for (let tries = 0; tries < 500 && !(await engine.snapshot(id)).submissions.find((entry) => entry.id === sent)?.outcome; tries += 1) await delay(20);
+				await delay(50);
+			};
+			try {
+				await say(`${guest}:one`, answer);
+				await store.saveMap(`${guest}:one`, drawn.value);
+				await store.linkMap(`${alice}:visit`, `${guest}:one`, 'load', new Date(), 'study');
+				await say(`${alice}:visit`, 'I want to practice this.');
+				assert.equal(times(requests.at(-1), answer), 1, 'told while the guest work is hers');
+				ids = [alice];
+				for (const text of ['I want to practice this.', 'And now?']) {
+					await say(`${alice}:visit`, text);
+					assert.ok(!requests.at(-1).includes(answer) && !requests.at(-1).includes('earlier-work'), text);
+				}
+				await settle();
+			} finally { await engine.close(); await store.close(); }
+		});
+	});
+
+	it('a reply still running in the first chat is never told, also after it was stopped', async () => {
+		await engineFixture({ script: ['What load does it see?', { holds: 'HALF A THOUGHT' }, 'What is next?', 'And then?'] }, async ({ options, requests, settle }) => {
+			const store = createSqliteSkillMapStore(':memory:');
+			const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true });
+			const ended = async (id, sent) => { for (let tries = 0; tries < 500 && !(await engine.snapshot(id)).submissions.find((entry) => entry.id === sent)?.outcome; tries += 1) await delay(20); await delay(50); };
+			try {
+				await ended(home, await engine.submit(home, 'Why do retries hurt?'));
+				await store.saveMap(home, drawn.value);
+				await store.linkMap(visit, home, 'load', new Date(), 'study');
+				const running = await engine.submit(home, answer);
+				await delay(500);
+				await ended(visit, await engine.submit(visit, 'I want to practice this.'));
+				await engine.abort(home, running);
+				await ended(visit, await engine.submit(visit, 'And now?'));
+				await settle();
+				for (const request of requests.slice(-2)) assert.ok(request.includes('What load does it see?') && !request.includes('HALF A THOUGHT'));
+			} finally { await engine.close(); await store.close(); }
+		});
 	});
 });
