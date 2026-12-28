@@ -85,40 +85,34 @@ function firstChat({ submissions, messages }: Snapshot, answered: readonly strin
 	// Measured as the tutor gets it, gap marks included.
 	const render = (places: Iterable<number>) => [...new Set(places)].sort((a, b) => a - b)
 		.map((place, index, all) => (index && place !== all[index - 1]! + 1 ? '(some of the chat is left out here)\n\n' : '') + lines[place]!.line).join('\n\n');
-	const take = (places: readonly number[], limit = handoverChatLimit) => {
-		const fits = render([...kept, ...places]).length <= limit;
+	const take = (places: readonly number[]) => {
+		const fits = render([...kept, ...places]).length <= handoverChatLimit;
 		if (fits) for (const place of places) kept.add(place);
 		return fits;
 	};
-	const from = (first: number, end: number) => Array.from({ length: end - first }, (_, index) => first + index);
-	const exchangeAt = (at: number, end: number) => from(lines[at - 1]?.from === 'assistant' ? at - 1 : at, end);
-	// First the learner's newest answer. Then the answers behind the results: with only "right" to go on, the tutor made up what the
-	// learner had solved (paid test, 2026-12-28). When the newest answer is too long to keep whole, they get at most half.
+	const all = lines.map((_, place) => place);
+	if (take(all)) return { kept: render(kept) };
+	/** An answer with the tutor's question before it and the reply after it. */
+	const exchange = (at: number) => all.slice(lines[at - 1]?.from === 'assistant' ? at - 1 : at, lines[at + 1]?.from === 'assistant' ? at + 2 : at + 1);
+	// First the learner's newest answer. When that exchange is too long to keep whole, each message leaves its end: up to half the limit for
+	// the learner's own words, a fifth for the tutor's.
 	const newest = Math.max(0, lines.findLastIndex((entry) => entry.from === 'user'));
-	const whole = take(exchangeAt(newest, lines.length));
-	const shown = answered.filter((id) => {
-		const at = lines.findIndex((entry) => entry.submissionId === id && entry.from === 'user');
-		return at >= 0 && take(exchangeAt(at, lines[at + 1]?.from === 'assistant' ? at + 2 : at + 1), whole ? handoverChatLimit : handoverChatLimit / 2);
-	});
-	let shortened = false;
-	for (let at = lines.length - 1; at >= 0; at -= 1) {
-		if (kept.has(at) || take([at])) continue;
-		// A newest message longer than the room left still leaves its end. The cut can fall inside a character.
-		if (at >= newest) {
-			const { line, who } = lines[at]!;
-			lines[at]!.line = `${who}(cut) …`;
-			const left = handoverChatLimit - render([...kept, at]).length;
-			if (left > 0) {
-				lines[at]!.line += line.slice(-left).toWellFormed();
-				kept.add(at);
-				shortened = true;
-			}
+	if (!take(exchange(newest))) {
+		for (const entry of exchange(newest).map((place) => lines[place]!)) {
+			const most = handoverChatLimit / (entry.from === 'user' ? 2 : 5);
+			const head = `${entry.who}(cut) …`;
+			// The cut can fall inside a character.
+			if (entry.line.length > most) entry.line = head + entry.line.slice(head.length - most).toWellFormed();
 		}
-		break;
+		take(exchange(newest));
 	}
-	const text = render(kept);
-	if (kept.size === lines.length && !shortened) return { kept: text };
-	if (!answered.length) return { kept: text, cut: 'newest part only (the start was cut for length)' };
-	return { kept: text, cut: shown.length === answered.length ? 'the answers behind these results and the newest part only (the rest was cut for length)'
-		: 'parts of it only (the rest was cut for length, and the answers behind some of these results are not here)' };
+	// Then the answers behind the results: with only "right" to go on, the tutor made up what the learner had solved (paid test, 2026-12-28).
+	const behind = answered.map((id) => lines.findIndex((entry) => entry.submissionId === id && entry.from === 'user')).map((at) => at < 0 ? undefined : exchange(at));
+	for (const places of behind) if (places) take(places);
+	// Then the newest of the rest, up to the first message that does not fit.
+	for (const at of all.toReversed()) if (!kept.has(at) && !take([at])) break;
+	const complete = behind.every((places) => places?.every((place) => kept.has(place)));
+	return { kept: render(kept), cut: !answered.length ? 'newest part only (the start was cut for length)'
+		: complete ? 'the answers behind these results and the newest part only (the rest was cut for length)'
+			: 'parts of it only (the rest was cut for length, and some of what these results rest on is not here)' };
 }

@@ -98,5 +98,5 @@ Written before the run. It goes out only if Jon picks it, and it is the third an
 - `-cut` is judged on its 5 new chats, at the same rate or stricter: drop if the candidate invents in 1 or more, or passes in fewer than 4, or in 2 or more fewer than base.
 - Every other drop line stays. Go live only if none holds. The battery miss of part 1 stands, accepted by Jon.
 - Two questions in one reply: counted over all 40 guard chats a side of parts 2 and 3, the first cut chats included.
-- A pass would not mean the original keep rule was met: the battery line and the first cut chats failed it. It would mean the fix works, under an exception Jon approved. It says nothing about a solved answer too long to send along: there the text says that the answer is not here, and that case is untested with the live tutor.
+- A pass would not mean the original keep rule was met: the battery line and the first cut chats failed it. It would mean the fix works, under an exception Jon approved. It says nothing about a solved answer too long to send along: there the text says that some of what the result rests on is not here, and that case is untested with the live tutor.
 - No fourth dispatch. If this fails, the result is recorded and Jon decides.

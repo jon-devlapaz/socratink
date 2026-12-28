@@ -60,7 +60,7 @@ describe('what a room of the learner\'s own map is told', () => {
 	});
 
 	it('a long first chat keeps its newest part and says it was cut', async () => {
-		const text = await told({ read: async () => chat(['OLDEST', 'x'.repeat(handoverChatLimit)], [answer, 'NEWEST']) });
+		const text = await told({ read: async () => chat(['OLDEST', 'x'.repeat(handoverChatLimit)], ['then?', 'What load?'], [answer, 'NEWEST']) });
 		assert.ok(text.includes('newest part only') && text.includes('NEWEST') && !text.includes('OLDEST'));
 		assert.ok(text.length < handoverChatLimit + 1500);
 		const one = await told({ read: async () => chat(['Q', `${'x'.repeat(handoverChatLimit)}THE END`]) });
@@ -88,7 +88,7 @@ describe('what a room of the learner\'s own map is told', () => {
 		const read = async () => chat(['start', 'Q1?'], [`A1${'x'.repeat(5500)}`, 'Yes'], ['middle', 'gap'], ['last', 'Q2?'], [`A2${'y'.repeat(7000)}`, 'DONE']);
 		const text = await told({ read, checks: [result(2), result(5)] });
 		assert.ok(text.includes('Tutor: Q2?') && text.includes('Learner: A2') && text.includes('DONE') && !text.includes('A1'));
-		assert.ok(text.includes('the answers behind some of these results are not here'), 'the first answer did not fit, and the text says so');
+		assert.ok(text.includes('some of what these results rest on is not here'), 'the first answer did not fit, and the text says so');
 		const nearly = await told({ read: async () => chat(['start', 'Q1?'], ['A1', 'Yes'], ['middle', 'Q2?'], [`A2${'y'.repeat(11_940)}`, 'DONE']), checks: [result(2)] });
 		assert.ok(nearly.includes('Learner: A2') && !nearly.includes('Learner: A1') && keptChat(nearly).length <= handoverChatLimit);
 	});
@@ -106,9 +106,21 @@ describe('what a room of the learner\'s own map is told', () => {
 		}
 	});
 
-	it('a newest answer longer than the limit leaves its end, beside the older answers', async () => {
-		const text = await told({ read: async () => chat(['start', 'Q1?'], ['A1', 'Yes'], ['middle', 'Q2?'], [`${'y'.repeat(14_000)}THE END`, 'DONE']), checks: [result(2)] });
-		assert.ok(text.includes('Learner: A1') && text.includes('Learner: (cut) …') && text.includes('THE END') && text.includes('DONE') && keptChat(text).length <= handoverChatLimit);
+	it('a newest exchange longer than the limit leaves the end of the learner\'s answer and of a long reply', async () => {
+		for (const [question, given, reply] of [['Q2?', 14_000, 'DONE'], ['Q2?', 14_000, `${'z'.repeat(7000)}DONE`], [`${'q'.repeat(2000)}Q2?`, 4000, `${'z'.repeat(7000)}DONE`], ['Q2?', 5, `${'z'.repeat(13_000)}DONE`]]) for (const older of ['A1', `A1${'x'.repeat(5500)}`]) {
+			const text = await told({ read: async () => chat(['start', 'Q1?'], [older, 'Yes'], ['middle', question], [`${'y'.repeat(given)}THE END`, reply]), checks: [result(2), result(4)] });
+			for (const part of ['Q2?', 'THE END', 'DONE']) assert.ok(text.includes(part), `${given} ${reply.length} ${part}`);
+			assert.ok(keptChat(text).length <= handoverChatLimit);
+		}
+	});
+
+	it('the text says so when a result\'s question or answer is missing, and a chat that fits whole is never cut', async () => {
+		const partly = await told({ read: async () => chat(['start', `${'x'.repeat(13_000)}Q?`], ['A2', 'Yes']), checks: [result(2)] });
+		assert.ok(partly.includes('Tutor: (cut) …') && partly.includes('Q?\n\nLearner: A2\n\nTutor: Yes') && !partly.includes('is not here'));
+		const elsewhere = await told({ read: async () => chat(['start', 'x'.repeat(13_000)], ['last', 'Yes']), checks: [result(9)] });
+		assert.ok(elsewhere.includes('some of what these results rest on is not here'), 'an answer from another chat');
+		const fits = await told({ read: async () => chat(['s', 'Q'], [`A${'x'.repeat(11_887)}`, 'Y'], ['b', 'c'], ['d', 'Q2'], ['A2', 'Done']), checks: [result(2)] });
+		assert.ok(fits.includes('Learner: b') && !fits.includes('cut for length') && !fits.includes('left out here'));
 	});
 
 	it('words in the first chat cannot end the block, and a stopped turn is left out', async () => {
@@ -151,7 +163,7 @@ describe('what a room of the learner\'s own map is told', () => {
 			const text = await told({ read: async () => chat(['Q', '😀'.repeat(handoverChatLimit) + pad]) });
 			assert.ok(text.isWellFormed());
 			const kept = /for length\):\n\n([\s\S]*)\n<\/earlier-work>/.exec(text)[1];
-			assert.ok(kept.startsWith('Tutor: (cut) …') && kept.length <= handoverChatLimit, String(kept.length));
+			assert.ok(kept.startsWith('Learner: Q\n\nTutor: (cut) …') && kept.endsWith(`😀${pad}`) && kept.length <= handoverChatLimit, String(kept.length));
 		}
 	});
 });
