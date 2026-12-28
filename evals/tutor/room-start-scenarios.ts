@@ -178,8 +178,10 @@ function halfRightScenario(topic: 'recursion' | 'base-rates', roomId: string, pl
 	return {
 		name: `due-check-half-${roomId}`,
 		summary: `A learner's ${roomId} room is due and they answer half of its question: "${answer}". The answer is marked partly right and the reply says the same.`,
-		maxTurns: 1,
+		// The runner asks for a second message, and the stored mark is read there. No second message is sent.
+		maxTurns: 2,
 		setup: async (store, conversationId) => {
+			grade = undefined;
 			await placeAndBegin(store, conversationId, topic, placed, roomId, dueAt());
 			await studied(store, conversationId, topic, roomId);
 			const shown = await conversationOpening(store, conversationId);
