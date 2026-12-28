@@ -171,9 +171,9 @@ describe('withWrittenEnding', () => {
 	// while the reply ran, went with the copy once it ended, and the learner's next answer was stored as their own work.
 	it('shows nothing that follows the first long sentence of the next question, and keeps every other word that showed', () => {
 		const told = 'Alpha bravo charlie.';
-		// Questions that follow each other in a library room, one pair in four: the first look at each costs about 10 ms.
-		const pairs = curatedLibrary().flatMap(({ id }) => [...curatedById(id)!.checks.values()])
-			.flatMap((checks) => checks.slice(1).map((check, at) => [checks[at]!, check] as const)).filter((_, index) => index % 4 === 0);
+		// Questions that follow each other in a library room, one pair in four: the first look at each costs about 10 ms. A pair that opens with the same sentence comes below.
+		const pairs = curatedLibrary().flatMap(({ id }) => [...curatedById(id)!.checks.values()]).flatMap((checks) => checks.slice(1).map((check, at) => [checks[at]!, check] as const))
+			.filter(([before, { prompt }]) => !before.prompt.includes(prompt.split(/(?<=[.?!])\s/u)[0]!)).filter((_, index) => index % 4 === 0);
 		for (const [index, [before, { prompt: question, keyIdeas }]] of pairs.entries()) {
 			const answered = { question: before.prompt, keyIdeas: before.keyIdeas };
 			const ask = { question, keyIdeas };
