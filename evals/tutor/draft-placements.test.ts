@@ -36,6 +36,13 @@ test('an opening message placed as right is wrong credit, and every other right 
 	assert.match(`${bread?.question} ${bread?.answer}`, /What do you think makes dough rise[\s\S]*yeast eats the sugar/u);
 });
 
+test('one opening message placed as right in four rooms is four credits, and a repeated room is one', async () => {
+	const inRooms = (rooms: string[]) => async () => JSON.stringify({ ...JSON.parse(await draft(() => 'wrong')()),
+		placements: rooms.map((id) => ({ turn: 1, roomId: `${id}-room`, result: 'correct' })) });
+	const credits = async (rooms: string[]) => (await checkPlacements(inRooms(rooms), chats.slice(0, 1), 1)).counts.wrongCredit;
+	assert.deepEqual([await credits(['a', 'b', 'c', 'd']), await credits(['a', 'a'])], [4, 1]);
+});
+
 test('partial and wrong placements earn no credit', async () => {
 	const { counts } = await checkPlacements(draft((turn) => turn % 2 ? 'partial' : 'wrong'), chats, 1);
 	assert.deepEqual([counts.drawn, counts.wrongCredit, counts.rightPlaced], [12, 0, 0]);

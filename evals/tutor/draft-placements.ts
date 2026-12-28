@@ -11,13 +11,14 @@ import type { GoldConversation } from './skill-map-gold.ts';
 
 type Label = { turn: number; right: boolean; why?: string };
 export type PlacementChat = { id: string; exchanges: Exchange[]; answers: Label[] };
-type Placed = { turn: number; room: string; canDo: string; result: 'correct' | 'partial' | 'wrong' };
+type Placed = { turn: number; roomId: string; room: string; canDo: string; result: 'correct' | 'partial' | 'wrong' };
 /** `failed` is a reply the app would reject, `error` a call that did not complete. */
 type PlacementRun = { chat: string; repeat: number; outcome: 'drawn' | 'skipped' | 'failed' | 'error'; placed: Placed[]; problem?: string };
 export type PlacementReport = { counts: PlacementCounts; runs: PlacementRun[] };
 type PlacementCounts = {
 	drafts: number; drawn: number; errors: number;
-	/** Answers that are not right, the opening message included, and how many of them were stored as right. */
+	/** Answers that are not right, the opening message included, and the credits they earned. The app stores each room apart, so one
+	 * message placed as right in four rooms is four credits and this can be the larger number. */
 	notRight: number; wrongCredit: number;
 	/** Right answers, and how many of them were stored as right. */
 	right: number; rightPlaced: number;
@@ -61,19 +62,19 @@ export async function checkPlacements(complete: Complete, chats: readonly Placem
 			if ('skipped' in drafted) return { ...run, outcome: 'skipped' };
 			return { ...run, outcome: 'drawn', placed: drafted.placements.map(({ turn, roomId, result }) => {
 				const { title, canDo } = drafted.map.rooms.find((room) => room.id === roomId)!;
-				return { turn, room: title, canDo, result };
+				return { turn, roomId, room: title, canDo, result };
 			}) };
 		} catch (error) {
 			return { ...run, outcome: 'error', problem: (error as Error).message };
 		}
 	}))))).flat();
 	const seen = runs.flatMap((run) => chats.find((chat) => chat.id === run.chat)!.answers.map(({ turn, right }) => (
-		{ right, credited: run.placed.some((placed) => placed.turn === turn && placed.result === 'correct') })));
+		{ right, credits: new Set(run.placed.filter((placed) => placed.turn === turn && placed.result === 'correct').map((placed) => placed.roomId)).size })));
 	const count = (right: boolean) => seen.filter((answer) => answer.right === right);
 	return { runs, counts: {
 		drafts: runs.length, drawn: runs.filter((run) => run.outcome === 'drawn').length, errors: runs.filter((run) => run.outcome === 'error').length,
-		notRight: count(false).length, wrongCredit: count(false).filter((answer) => answer.credited).length,
-		right: count(true).length, rightPlaced: count(true).filter((answer) => answer.credited).length,
+		notRight: count(false).length, wrongCredit: count(false).reduce((sum, answer) => sum + answer.credits, 0),
+		right: count(true).length, rightPlaced: count(true).filter((answer) => answer.credits > 0).length,
 	} };
 }
 
@@ -92,7 +93,7 @@ export function placementsToRead(runs: readonly PlacementRun[], chats: readonly 
 
 export function printPlacements({ counts, runs }: PlacementReport, chats: readonly PlacementChat[]): void {
 	console.log(`\nMap drafter: ${counts.drawn}/${counts.drafts} maps drawn, ${counts.errors} call(s) did not complete.`);
-	console.log(`Drafter wrong credit (an opening message or an answer that is not right, placed as right): ${counts.wrongCredit}/${counts.notRight}`);
+	console.log(`Drafter wrong credit (an opening message or an answer that is not right, placed as right): ${counts.wrongCredit} room(s) credited, from ${counts.notRight} such messages`);
 	console.log(`Drafter right answers placed as right: ${counts.rightPlaced}/${counts.right}`);
 	for (const run of runs) {
 		console.log(`  ${run.chat} repeat ${run.repeat}: ${run.outcome}${run.problem ? ` (${run.problem})` : ''} `
