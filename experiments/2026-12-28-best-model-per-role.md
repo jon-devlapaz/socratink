@@ -19,7 +19,12 @@ The model and effort of one job at a time. No prompt changes, except that the se
 Runs 52231607900 and 52254185337, on the same 23 conversations at 3 repeats, by the older count: wrong credit 7 of 249, false "with help" 27 of 126, drafter wrong credit 3. This plan counts help as the app does (below), so stage 1 sets the base again.
 
 ## Stages, scenarios and runs
-Order: the grader and the drafter went first, alone, because Astra found faults in the scoring of the help check and the tutor. Stage 1's help check runs once those are fixed, on the same 21 setups, with the base grader and the 5 shortlisted ones run again beside it.
+Order: the grader and the drafter went first, alone, because Astra found faults in the scoring of the help check and the tutor. Those are fixed (PR 744).
+
+Changed after the first run and before the help check run:
+- Sol 6.2 answered no call: the OpenAI account has no credit left. The other 18 setups go on without it. If it gets credit, it runs every stage it missed, beside the base.
+- The help check's screen runs beside all 18 graders again, not only the base and 5, because one dispatch crosses every job with every setup and a grader costs about $0.35. The 5 graders are picked from the first run, as written below. The new grades are used for the pairs only.
+- Stage 3a runs in the same dispatch as the help check, so one approval covers both: 18 setups, 1 run of `pack`, at most $70 for the two together. The tutor's screen does not depend on the help check's.
 
 1. Screen the grader, the help check and the drafter: all 21 setups, 1 repeat, the 23 gold conversations. Go on: the base, the 5 graders with the fewest mistakes, the 4 help checks with the fewest mistakes summed over pairs with those 5, and the 4 best drafters. Fewest mistakes first. Ties: fewer wrong credits, then cheaper. The cost of a pair is the cost of both its calls. This order holds in every stage.
 2. Repeat those at 3 repeats on the gold conversations, on new answers. Stage 1 answers are not pooled in. This freezes ONE finalist a job: the grader, the pair and the drafter with the fewest mistakes. A finalist with more wrong credits than the base, or no fewer mistakes, is dropped and the base stands.
@@ -58,11 +63,14 @@ The unseen set has 20 rooms with 55 answers, and 6 first chats with 18. No room 
 
 | Stage | Run | Limit | Spent | Total |
 |---|---|---|---|---|
+| 1, grader and drafter | 52344479364 | $70 | $10.89 | $10.89 |
 
 ## Result
 Fill after the runs.
-- Workflow run ids:
-- Stage 1:
+- Workflow run ids: 52344479364 (stage 1, grader and drafter)
+- Stage 1, grader, mistakes of 106 (wrong credit + false help + no grade). Base 11 (2 + 9 + 0). Picked: Opus 5.6 low 8 (6 + 2 + 0), Opus 5.6 medium 8 (7 + 1 + 0), Fable 5.2 low 8 (7 + 1 + 0), Opus 5.6 high 9 (7 + 2 + 0), Fable 5.2 medium 9 (8 + 1 + 0). No interval is wholly below 0. Every setup with fewer mistakes than the base gives more wrong credit, so none of them passes the pick rule as it stands.
+- Every Opus and Fable setup agreed with the label on all 79 results. What separates the setups is help. Of the 13 answers that any setup credited wrongly, 10 were right answers with help. In the ones most setups missed, the tutor's reply to a right answer slipped in a new idea, often worded as if the learner had said it.
+- Stage 1, drafter, mistakes of 12 chats. Base 2 (1 wrong credit, 1 right answer not placed), 10 maps drawn. 13 setups made none and drew all 12. Picked by cost: Sonnet 5.6 medium $0.14, Sonnet 5.6 low $0.15, Sonnet 5.5 high $0.18, Sonnet 5.6 high $0.20.
 - Stage 2:
 - Stage 3:
 - Stage 4:
