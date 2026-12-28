@@ -1,0 +1,210 @@
+{
+	"id": "gold-unseen-next-token-odds",
+	"topic": "How a language model writes, Odds for the next token",
+	"source": "written",
+	"map": {
+		"goal": "Explain how a chat model produces a reply, and why the reply can be fluent and still false",
+		"rooms": [
+			{
+				"id": "tokens",
+				"title": "Tokens",
+				"canDo": "Split a piece of text into tokens and say why a token is not always a word"
+			},
+			{
+				"id": "next-token-odds",
+				"title": "Odds for the next token",
+				"canDo": "Say what a language model gives back for a piece of text: odds for every possible next token"
+			},
+			{
+				"id": "word-vectors",
+				"title": "Words as lists of numbers",
+				"canDo": "Explain how a model holds the meaning of a word as a list of numbers, and where that list comes from"
+			},
+			{
+				"id": "attention",
+				"title": "Attention",
+				"canDo": "Explain how a model uses the other words in a text to settle what one word means there"
+			},
+			{
+				"id": "training",
+				"title": "Learning from text",
+				"canDo": "Explain how a model learns from plain text by predicting the next token"
+			},
+			{
+				"id": "writing-loop",
+				"title": "Writing one token at a time",
+				"canDo": "Trace how a model writes a reply: pick a token, add it, read again"
+			},
+			{
+				"id": "prompt-examples",
+				"title": "Steering with the prompt",
+				"canDo": "Explain why examples and written steps in a prompt change the reply when the model itself does not change"
+			},
+			{
+				"id": "explain-a-reply",
+				"title": "Explain a reply",
+				"canDo": "Explain step by step how a chat model produced a reply, and why a reply can be fluent and still false",
+				"goal": true
+			}
+		],
+		"doors": [
+			{
+				"from": "tokens",
+				"to": "next-token-odds",
+				"kind": "hard",
+				"why": "The odds are odds over tokens, so the learner must know what a token is."
+			},
+			{
+				"from": "tokens",
+				"to": "word-vectors",
+				"kind": "hard",
+				"why": "The model keeps one list of numbers for each token."
+			},
+			{
+				"from": "word-vectors",
+				"to": "attention",
+				"kind": "hard",
+				"why": "Attention blends the lists of numbers of the tokens in a text."
+			},
+			{
+				"from": "next-token-odds",
+				"to": "training",
+				"kind": "hard",
+				"why": "Training pushes up the odds of the true next token, so the learner must know what those odds are."
+			},
+			{
+				"from": "attention",
+				"to": "training",
+				"kind": "soft",
+				"why": "Attention is one of the things that training tunes. Training can be understood without it."
+			},
+			{
+				"from": "next-token-odds",
+				"to": "writing-loop",
+				"kind": "hard",
+				"why": "The loop picks each token from the odds for the next token."
+			},
+			{
+				"from": "training",
+				"to": "writing-loop",
+				"kind": "soft",
+				"why": "Knowing where the odds come from helps, but the loop can be traced with the odds taken as given."
+			},
+			{
+				"from": "writing-loop",
+				"to": "prompt-examples",
+				"kind": "hard",
+				"why": "A prompt steers the reply because every new token is picked given all the text before it."
+			},
+			{
+				"from": "attention",
+				"to": "explain-a-reply",
+				"kind": "hard",
+				"why": "The goal task needs how the model reads the whole prompt together."
+			},
+			{
+				"from": "training",
+				"to": "explain-a-reply",
+				"kind": "hard",
+				"why": "The goal task explains right and wrong replies from what training did and did not give the model."
+			},
+			{
+				"from": "prompt-examples",
+				"to": "explain-a-reply",
+				"kind": "hard",
+				"why": "The goal task explains why pasted text changes the reply, and it rests on the writing loop."
+			}
+		]
+	},
+	"turns": [
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "How does a language model write?",
+			"step": {
+				"kind": "curated-start",
+				"topic": "How a language model writes",
+				"rooms": [
+					"Tokens",
+					"Odds for the next token",
+					"Words as lists of numbers",
+					"Attention",
+					"Learning from text",
+					"Writing one token at a time",
+					"Steering with the prompt",
+					"Explain a reply"
+				],
+				"roomTitle": "Odds for the next token",
+				"question": "A language model reads “I drink my coffee with milk and”. What does the model give back at this point, and which token would get high odds and which low odds?",
+				"roomId": "next-token-odds",
+				"keyIdeas": [
+					"odds for every possible next token, not one fixed word",
+					"a fitting token such as “sugar” gets high odds, and unfitting tokens get low odds"
+				]
+			},
+			"gold": {
+				"answer": false
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Let's start with one question to see where you stand.\n\nA language model reads “I drink my coffee with milk and”. What does the model give back at this point, and which token would get high odds and which low odds?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "It gives back the word sugar, because that is the most common ending.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Odds for the next token",
+				"open": {
+					"question": "A language model reads “I drink my coffee with milk and”. What does the model give back at this point, and which token would get high odds and which low odds?",
+					"keyIdeas": [
+						"odds for every possible next token, not one fixed word",
+						"a fitting token such as “sugar” gets high odds, and unfitting tokens get low odds"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "next-token-odds",
+				"kind": "explain",
+				"result": "partial",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "It names a fitting word but says one word comes back, not odds for all."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Sugar is a likely one. The model doesn't give back one word, though. It gives every token it knows a share of the odds, high for sugar and low for something like brick.\n\nAfter the text “Once upon a”, a model gives the token “time” a chance of 90%. What must be true of the chances of all the other tokens together, and why?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "10% together, because it all has to add up to 100%.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Odds for the next token",
+				"open": {
+					"question": "After the text “Once upon a”, a model gives the token “time” a chance of 90%. What must be true of the chances of all the other tokens together, and why?",
+					"keyIdeas": [
+						"together they are 10%",
+						"the chances over all tokens add to 100%"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "next-token-odds",
+				"kind": "explain",
+				"result": "correct",
+				"aided": true,
+				"unprompted": false,
+				"response": "free",
+				"note": "The reply explained that every possible token gets a share."
+			}
+		}
+	]
+}

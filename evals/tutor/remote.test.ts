@@ -95,3 +95,19 @@ test('a workflow that is on main is started, not called missing', () => {
 		assert.match(stderr, /STARTED/);
 	} finally { rmSync(bin, { recursive: true, force: true }); }
 });
+
+test('a model sweep passes its jobs, setups and limit, and a wrong one is refused before anyone approves it', () => {
+	const options = { suite: 'role-sweep', ref: 'main', compare: '', only: 'all', runs: '1' };
+	assert.deepEqual(dispatchArgs({ ...options, roles: 'grader', setups: 'claude-opus-5-6@low', maxDollars: '40' }).slice(-6),
+		['-f', 'roles=grader', '-f', 'setups=claude-opus-5-6@low', '-f', 'max_dollars=40']);
+	assert.ok(dispatchArgs({ ...options, roles: 'help', setups: 'claude-opus-5-6@low, jev-1.16.0@new:50' }).includes('setups=claude-opus-5-6@low,jev-1.16.0@new:50'), 'the workflow looks for ,jev- before it gives the key');
+	assert.ok(!dispatchArgs({ ...options, suite: 'tutor' }).some((arg) => arg.startsWith('roles=')));
+	assert.throws(() => dispatchArgs({ ...options, setups: 'claude-opus-5-6' }), /Unknown setup/u);
+	assert.ok(dispatchArgs({ ...options, set: 'unseen' }).includes('conversations=unseen'));
+	assert.throws(() => dispatchArgs({ ...options, roles: 'tutor' }), /Unknown: all/u);
+	assert.ok(dispatchArgs({ ...options, roles: 'tutor', only: 'pack' }).includes('only=pack'));
+	assert.throws(() => dispatchArgs({ ...options, compare: 'other' }), /leave --compare out/u);
+	assert.throws(() => dispatchArgs({ ...options, set: 'all' }), /gold or unseen/u);
+	assert.throws(() => dispatchArgs({ ...options, roles: 'judge' }), /Name the roles/u);
+	assert.throws(() => dispatchArgs({ ...options, maxDollars: '121' }), /at most 120/u);
+});

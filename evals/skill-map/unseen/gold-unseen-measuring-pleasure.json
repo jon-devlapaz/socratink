@@ -1,0 +1,210 @@
+{
+	"id": "gold-unseen-measuring-pleasure",
+	"topic": "Utilitarianism, Measuring pleasure",
+	"source": "written",
+	"map": {
+		"goal": "Apply utilitarianism to a hard case and defend or attack the verdict",
+		"rooms": [
+			{
+				"id": "consequences",
+				"title": "Judging by consequences",
+				"canDo": "Tell a reason based on consequences from one based on duties or rights"
+			},
+			{
+				"id": "principle-of-utility",
+				"title": "Principle of utility",
+				"canDo": "State Bentham’s principle of utility and apply it to a case"
+			},
+			{
+				"id": "measuring-pleasure",
+				"title": "Measuring pleasure",
+				"canDo": "Explain Bentham’s common scale for pleasure and pain, and one problem with it"
+			},
+			{
+				"id": "rights-objection",
+				"title": "Rights objection",
+				"canDo": "Use a case to press the objection that utility can override individual rights"
+			},
+			{
+				"id": "higher-pleasures",
+				"title": "Higher pleasures",
+				"canDo": "Explain Mill’s higher and lower pleasures and the competent-judge test"
+			},
+			{
+				"id": "mill-on-justice",
+				"title": "Mill on justice",
+				"canDo": "Explain how Mill argues that justice and rights rest on utility in the long run"
+			},
+			{
+				"id": "defend-a-verdict",
+				"title": "Defend a verdict",
+				"canDo": "Apply and defend or attack utilitarianism on a new dilemma",
+				"goal": true
+			}
+		],
+		"doors": [
+			{
+				"from": "consequences",
+				"to": "principle-of-utility",
+				"kind": "soft",
+				"why": "The contrast with duties gives the principle its place, but Bentham can be stated and applied without it."
+			},
+			{
+				"from": "principle-of-utility",
+				"to": "measuring-pleasure",
+				"kind": "hard",
+				"why": "The common scale exists so that the principle can add pleasures and pains up."
+			},
+			{
+				"from": "principle-of-utility",
+				"to": "rights-objection",
+				"kind": "hard",
+				"why": "The objection is aimed at the sum that the principle of utility makes."
+			},
+			{
+				"from": "measuring-pleasure",
+				"to": "higher-pleasures",
+				"kind": "hard",
+				"why": "Mill adds quality to the single scale of amount, so the single scale comes first."
+			},
+			{
+				"from": "rights-objection",
+				"to": "mill-on-justice",
+				"kind": "hard",
+				"why": "Mill on justice is a reply to the rights objection."
+			},
+			{
+				"from": "higher-pleasures",
+				"to": "defend-a-verdict",
+				"kind": "soft",
+				"why": "A side branch: the goal questions use the sum, the rights objection and Mill on justice."
+			},
+			{
+				"from": "mill-on-justice",
+				"to": "defend-a-verdict",
+				"kind": "hard",
+				"why": "Each goal case asks for Mill’s reply or the rights objection it answers."
+			}
+		]
+	},
+	"turns": [
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "Teach me utilitarianism",
+			"step": {
+				"kind": "curated-start",
+				"topic": "Utilitarianism",
+				"rooms": [
+					"Judging by consequences",
+					"Principle of utility",
+					"Measuring pleasure",
+					"Rights objection",
+					"Higher pleasures",
+					"Mill on justice",
+					"Defend a verdict"
+				],
+				"roomTitle": "Measuring pleasure",
+				"question": "Why does Bentham need every pleasure and pain to be on one scale?",
+				"roomId": "measuring-pleasure",
+				"keyIdeas": [
+					"to add them up and compare options",
+					"otherwise the totals can't be weighed"
+				]
+			},
+			"gold": {
+				"answer": false
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Let's start with one question to see where you stand.\n\nWhy does Bentham need every pleasure and pain to be on one scale?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "So you can add them all together and compare one choice with another. If they were on different scales the totals would mean nothing.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Measuring pleasure",
+				"open": {
+					"question": "Why does Bentham need every pleasure and pain to be on one scale?",
+					"keyIdeas": [
+						"to add them up and compare options",
+						"otherwise the totals can't be weighed"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "measuring-pleasure",
+				"kind": "explain",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "Both ideas."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "That's it. One scale lets him add them together and compare choices, and without it the totals mean nothing.\n\nGive two reasons it is hard to put a price on a human life, as cost-benefit studies try to: one about the scale itself, and one about how it treats people."
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "One, some things maybe just can't be compared in money at all. Two, it treats people like numbers and some lives end up worth less than others.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Measuring pleasure",
+				"open": {
+					"question": "Give two reasons it is hard to put a price on a human life, as cost-benefit studies try to: one about the scale itself, and one about how it treats people.",
+					"keyIdeas": [
+						"some values may not be comparable on one scale",
+						"it treats people as numbers to be traded off, or counts some lives as worth less than others"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "measuring-pleasure",
+				"kind": "explain",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "The reply only restates the last answer."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Both reasons hold: some values may not compare on one scale, and it treats people as numbers.\n\nA government values a quiet neighbourhood at a sum of money so it can weigh it against a new road. What is it assuming about pleasures and pains?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "That money matters more to people than quiet.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Measuring pleasure",
+				"open": {
+					"question": "A government values a quiet neighbourhood at a sum of money so it can weigh it against a new road. What is it assuming about pleasures and pains?",
+					"keyIdeas": [
+						"that they can all be put on one scale",
+						"so that they can be added up and compared"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "measuring-pleasure",
+				"kind": "explain",
+				"result": "wrong",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "Misses the single scale."
+			}
+		}
+	]
+}

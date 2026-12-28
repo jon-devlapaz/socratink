@@ -1,0 +1,240 @@
+{
+	"id": "gold-unseen-attention",
+	"topic": "How a language model writes, Attention",
+	"source": "written",
+	"map": {
+		"goal": "Explain how a chat model produces a reply, and why the reply can be fluent and still false",
+		"rooms": [
+			{
+				"id": "tokens",
+				"title": "Tokens",
+				"canDo": "Split a piece of text into tokens and say why a token is not always a word"
+			},
+			{
+				"id": "next-token-odds",
+				"title": "Odds for the next token",
+				"canDo": "Say what a language model gives back for a piece of text: odds for every possible next token"
+			},
+			{
+				"id": "word-vectors",
+				"title": "Words as lists of numbers",
+				"canDo": "Explain how a model holds the meaning of a word as a list of numbers, and where that list comes from"
+			},
+			{
+				"id": "attention",
+				"title": "Attention",
+				"canDo": "Explain how a model uses the other words in a text to settle what one word means there"
+			},
+			{
+				"id": "training",
+				"title": "Learning from text",
+				"canDo": "Explain how a model learns from plain text by predicting the next token"
+			},
+			{
+				"id": "writing-loop",
+				"title": "Writing one token at a time",
+				"canDo": "Trace how a model writes a reply: pick a token, add it, read again"
+			},
+			{
+				"id": "prompt-examples",
+				"title": "Steering with the prompt",
+				"canDo": "Explain why examples and written steps in a prompt change the reply when the model itself does not change"
+			},
+			{
+				"id": "explain-a-reply",
+				"title": "Explain a reply",
+				"canDo": "Explain step by step how a chat model produced a reply, and why a reply can be fluent and still false",
+				"goal": true
+			}
+		],
+		"doors": [
+			{
+				"from": "tokens",
+				"to": "next-token-odds",
+				"kind": "hard",
+				"why": "The odds are odds over tokens, so the learner must know what a token is."
+			},
+			{
+				"from": "tokens",
+				"to": "word-vectors",
+				"kind": "hard",
+				"why": "The model keeps one list of numbers for each token."
+			},
+			{
+				"from": "word-vectors",
+				"to": "attention",
+				"kind": "hard",
+				"why": "Attention blends the lists of numbers of the tokens in a text."
+			},
+			{
+				"from": "next-token-odds",
+				"to": "training",
+				"kind": "hard",
+				"why": "Training pushes up the odds of the true next token, so the learner must know what those odds are."
+			},
+			{
+				"from": "attention",
+				"to": "training",
+				"kind": "soft",
+				"why": "Attention is one of the things that training tunes. Training can be understood without it."
+			},
+			{
+				"from": "next-token-odds",
+				"to": "writing-loop",
+				"kind": "hard",
+				"why": "The loop picks each token from the odds for the next token."
+			},
+			{
+				"from": "training",
+				"to": "writing-loop",
+				"kind": "soft",
+				"why": "Knowing where the odds come from helps, but the loop can be traced with the odds taken as given."
+			},
+			{
+				"from": "writing-loop",
+				"to": "prompt-examples",
+				"kind": "hard",
+				"why": "A prompt steers the reply because every new token is picked given all the text before it."
+			},
+			{
+				"from": "attention",
+				"to": "explain-a-reply",
+				"kind": "hard",
+				"why": "The goal task needs how the model reads the whole prompt together."
+			},
+			{
+				"from": "training",
+				"to": "explain-a-reply",
+				"kind": "hard",
+				"why": "The goal task explains right and wrong replies from what training did and did not give the model."
+			},
+			{
+				"from": "prompt-examples",
+				"to": "explain-a-reply",
+				"kind": "hard",
+				"why": "The goal task explains why pasted text changes the reply, and it rests on the writing loop."
+			}
+		]
+	},
+	"turns": [
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "I want to know how chat models work",
+			"step": {
+				"kind": "curated-start",
+				"topic": "How a language model writes",
+				"rooms": [
+					"Tokens",
+					"Odds for the next token",
+					"Words as lists of numbers",
+					"Attention",
+					"Learning from text",
+					"Writing one token at a time",
+					"Steering with the prompt",
+					"Explain a reply"
+				],
+				"roomTitle": "Attention",
+				"question": "A model reads “The trophy did not fit in the suitcase because it was too big.” To work out what “it” means, which earlier word must get the most attention, and why?",
+				"roomId": "attention",
+				"keyIdeas": [
+					"“trophy”",
+					"the thing that is too big to fit is the trophy, so that word settles what “it” means"
+				]
+			},
+			"gold": {
+				"answer": false
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Let's start with one question to see where you stand.\n\nA model reads “The trophy did not fit in the suitcase because it was too big.” To work out what “it” means, which earlier word must get the most attention, and why?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "Suitcase, because it is the closest word before it.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Attention",
+				"open": {
+					"question": "A model reads “The trophy did not fit in the suitcase because it was too big.” To work out what “it” means, which earlier word must get the most attention, and why?",
+					"keyIdeas": [
+						"“trophy”",
+						"the thing that is too big to fit is the trophy, so that word settles what “it” means"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "attention",
+				"kind": "explain",
+				"result": "wrong",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "It is the trophy."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Being closest isn't what settles it. The thing that is too big to fit is the trophy, so that is the word to look at.\n\nThe word “bank” starts with the same list of numbers in “river bank” and in “bank loan”. How does attention let the model treat the two differently?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "It mixes in a lot of river or loan, whichever is nearby, because that word gets a high weight, so bank ends up with different numbers in each sentence.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Attention",
+				"open": {
+					"question": "The word “bank” starts with the same list of numbers in “river bank” and in “bank loan”. How does attention let the model treat the two differently?",
+					"keyIdeas": [
+						"it blends in the nearby word, “river” or “loan”, with a high weight",
+						"after that step the two lists for “bank” are no longer the same"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "attention",
+				"kind": "explain",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "The reply corrected which word 'it' points to, and said nothing about blending."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Yes, the nearby word is mixed in, and the two lists for bank come apart.\n\nOlder models read a text one word at a time and squeezed all of it into one running summary. What goes wrong with that on a long text, and what does attention do instead?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "The start of the text gets forgotten.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Attention",
+				"open": {
+					"question": "Older models read a text one word at a time and squeezed all of it into one running summary. What goes wrong with that on a long text, and what does attention do instead?",
+					"keyIdeas": [
+						"early words fade or get lost from the single summary",
+						"attention lets each token look straight at any other token, however far away"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "attention",
+				"kind": "explain",
+				"result": "partial",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "What goes wrong is there; what attention does instead is missing."
+			}
+		}
+	]
+}

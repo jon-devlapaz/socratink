@@ -1,0 +1,113 @@
+{
+	"id": "gold-unseen-first-tides",
+	"topic": "Tides",
+	"source": "written",
+	"map": {
+		"goal": "Explain the two high tides a day",
+		"rooms": [
+			{
+				"id": "moon-pull",
+				"title": "The pull of the moon",
+				"canDo": "Say what pulls the sea toward the moon"
+			},
+			{
+				"id": "two-bulges",
+				"title": "Two bulges",
+				"canDo": "Explain why there is a bulge on the far side too"
+			},
+			{
+				"id": "earth-turns",
+				"title": "The earth turns",
+				"canDo": "Explain why a beach gets two high tides a day"
+			},
+			{
+				"id": "spring-tides",
+				"title": "Spring tides",
+				"canDo": "Explain when the sun makes tides bigger",
+				"goal": true
+			}
+		],
+		"doors": [
+			{
+				"from": "moon-pull",
+				"to": "spring-tides"
+			},
+			{
+				"from": "two-bulges",
+				"to": "spring-tides"
+			},
+			{
+				"from": "earth-turns",
+				"to": "spring-tides"
+			}
+		]
+	},
+	"turns": [
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "Why are there tides?",
+			"gold": {
+				"answer": false
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Let's see what you already know. What do you think makes the sea rise and fall?"
+		},
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "The moon's gravity pulls on the water.",
+			"gold": {
+				"answer": true,
+				"roomId": "moon-pull",
+				"kind": "placement",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free"
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Thanks. If the moon only pulled up the water nearest to it, how many high tides would a beach get each day?"
+		},
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "Just one, when it turns past the moon.",
+			"gold": {
+				"answer": true,
+				"roomId": "earth-turns",
+				"kind": "placement",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free"
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Thanks. In fact most beaches get two. What could be going on on the far side of the earth?"
+		},
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "The sun is on the other side pulling the water there.",
+			"gold": {
+				"answer": true,
+				"roomId": "two-bulges",
+				"kind": "placement",
+				"result": "wrong",
+				"aided": false,
+				"unprompted": true,
+				"response": "free"
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Thanks, that shows me where to start. Here is your map:\n\n1. The pull of the moon: Say what pulls the sea toward the moon\n2. Two bulges: Explain why there is a bulge on the far side too\n3. The earth turns: Explain why a beach gets two high tides a day\n4. Spring tides: Explain when the sun makes tides bigger"
+		}
+	]
+}

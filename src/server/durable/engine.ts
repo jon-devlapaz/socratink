@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Conversation, type Cursor, type EntryRecord, type SubmissionId } from '@earendil-works/pi-durable';
-import { inputKind, type EngineOptions, type JudgeRecord, type InputData, type ModelSelection, type OpenedEngine, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
+import { inputKind, type EngineOptions, type JudgeRecord, type InputData, type ModelRole, type ModelSelection, type OpenedEngine, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
 import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { findGoalLine, typedGoal } from './goal-pick.ts';
@@ -56,10 +56,12 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 	const report: NonNullable<EngineOptions['report']> = (category, detail) => {
 		bestEffort(() => options.report?.(category, detail));
 	};
-	async function snapshot(id: string): Promise<Snapshot> {
+	async function snapshot(id: string, forCredit = false): Promise<Snapshot> {
 		const reader = await manager.read(id);
-		try { return await readSnapshot(reader); } finally { await reader.close(context); }
+		try { return await readSnapshot(reader, { forCredit }); } finally { await reader.close(context); }
 	}
+	/** Another chat of the learner's, as a grade reads it. It only looks, so an unfinished reply there is not started again. */
+	const readChat = (id: string) => snapshot(id, true);
 	function follow(id: string) {
 		let reader: Promise<ReadStorage> | undefined;
 		return {
@@ -194,10 +196,15 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				if (scope) await recordJudged(scope, { ...judged, ...facts, ...(catchUp ? { 'socratink.grade.caught_up': true } : {}),
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
 			};
-			const config = await options.resolveModel(id);
+			// A job whose model has no key fails only when it is called, so the other job goes on.
+			const jobOf = (role: ModelRole) => options.resolveModel(id, undefined, role).then((config) => (
+				{ complete: completeWith(config, scope && { ...scope, operation: 'skill_map' as const }), model: config.modelId as string | undefined }),
+			(error: unknown) => ({ complete: () => Promise.reject(error), model: undefined }));
+			const grader = await jobOf('grader');
+			const drafter = await jobOf('drafter');
 			const { store, learnerIds } = await (learner ??= learnerOfConversation(base, id, options.learnerIds));
-			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
-				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, why: (found) => { Object.assign(facts, found); } });
+			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, ...grader, drafter,
+				conversationId: id, snapshot, submissionId: target, catchUp, readChat, why: (found) => { Object.assign(facts, found); } });
 			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};
 		// Help this reply gave its room is noted first, so a slow grade before it leaves no gap for a fresh chat to answer in.
@@ -316,7 +323,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			const follower = follow(id);
 			try { return await follower.snapshot(); } finally { await follower.close(); }
 		},
-		peek: snapshot,
+		peek: (id) => snapshot(id),
 		follow,
 		async abort(id, submissionId) {
 			// Cancel through this submission only: a later one, such as a reply another

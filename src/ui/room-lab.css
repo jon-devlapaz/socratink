@@ -180,6 +180,11 @@ body.room-lab-page {
 	background: var(--paper-2);
 }
 
+/* While the page asks who came back: out of sight, and out of reach of keys, copying and screen readers. It keeps its place. */
+.room-lab.is-away {
+	visibility: hidden;
+}
+
 .room-lab {
 	--line: calc(1.875rem * max(1, var(--type-scale))); /* off-scale: one ruled line, the height of a line of writing. */
 	position: relative;
@@ -272,7 +277,8 @@ body.room-lab-page {
 	text-wrap: pretty;
 }
 
-.room-lab-q:focus {
+.room-lab-q:focus,
+.room-lab-log #active-turn:focus {
 	outline: none;
 }
 

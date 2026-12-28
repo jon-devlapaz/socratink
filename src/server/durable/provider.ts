@@ -111,7 +111,8 @@ function effortOptions(config: ModelConfig) {
 
 /** Claude models newer than the installed Pi catalog, each with the listed model whose limits and thinking support it shares
  * (Pi 1.12.0 lists each pair with the same values). Remove an entry once the installed Pi lists the model. */
-const sameAsListed: Record<string, string> = { 'claude-sonnet-5-6': 'claude-sonnet-5-5', 'claude-opus-5-6': 'claude-opus-5-5' };
+const sameAsListed: Record<string, string> = { 'claude-sonnet-5-6': 'claude-sonnet-5-5', 'claude-opus-5-6': 'claude-opus-5-5',
+	'claude-fable-5-2': 'claude-fable-5-1' };
 
 /** The model Pi calls for a resolved operator config: OpenAI-compatible chat
  * completions, or OpenAI's Responses API or Anthropic's Messages API when the config

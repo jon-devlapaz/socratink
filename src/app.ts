@@ -57,7 +57,7 @@ async function sessionPeople(context: Context): Promise<string[]> {
 mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId), { store: roomLab, learner: registeredLearner }, engine, sessionPeople);
 mountJournalRoute(chat, skillMap, engine, Date.now, sessionPeople, revisions);
 mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, roomLab: roomHelp, learnerIds, modelFor: async (id, tutor) => {
-	const config = await inference.resolveModel(id, await inference.selection(tutor));
+	const config = await inference.resolveModel(id, await inference.selection(tutor), 'grader');
 	return { complete: completeWith(config, { store: trace, conversationId: id, operation: 'placement' }), model: config.modelId };
 } });
 // The voice gauntlet grades with the model this learner's tutor uses, and stores nothing (gauntlet-route.ts).

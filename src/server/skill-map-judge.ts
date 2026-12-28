@@ -7,7 +7,7 @@ import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, saysDontKnow, shows
 import { laterHelpLine, learnerVisibleText } from '../learning/learner-text.ts';
 import { sentencesOf, wordsOf } from '../learning/page-goals.ts';
 import { goalMessage } from '../learning/page-room.ts';
-import { cleanPageLine, pageRoomId, pageRoomOf, recordCheck, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
+import { cleanPageLine, pageRoomId, pageRoomOf, recordCheck, spacedClearMs, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
 import { asksForAnswer, namesHint } from '../learning/mark-reveal.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
@@ -65,9 +65,14 @@ type TalkOptions = Pick<JudgeOptions, 'store' | 'roomLab' | 'conversationId' | '
 type JudgeOptions = { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' | 'write'>;
 	/** Every id this learner has now (learner-ids.ts). Help is noted under the chat's own id and read under all of them. */
 	learnerIds?: readonly string[]; complete: Complete; conversationId: string;
-	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void;
+	snapshot: Snapshot; submissionId: string; now?: Date; model?: string;
+	/** The call that draws maps, and its model's name, when it is not the grader's. */
+	drafter?: { complete: Complete; model?: string };
+	why?: (facts: JudgeFacts) => void;
 	/** Grade an earlier answer that has no grade yet. Only in a room on a saved map, where every answer is graded and no map is drawn. */
 	catchUp?: boolean;
+	/** Reads another chat of this learner's map, so help there reaches an answer here. Without it, only this chat is read. */
+	readChat?: (conversationId: string) => Promise<Snapshot>;
 	/** How long to wait for the previous answer's grade when it decides this answer's help (tests shorten it). */
 	gradeWaitMs?: number };
 
@@ -220,6 +225,7 @@ async function laterCheckTalk(options: TalkOptions) {
 
 async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): Promise<Judged> {
 	const { store, complete, conversationId, snapshot, submissionId, model } = options;
+	const drafter = options.drafter ?? { complete, model };
 	const now = options.now ?? new Date();
 	const owner = userIdFromConversationId(conversationId);
 	const index = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
@@ -278,7 +284,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const fixed = previousMap !== undefined && (isCurated(previousMap) || pageRoomOf(previousMap) !== undefined);
 	if (!linked && !fixed && proposal && index >= 1 && (overdue || replanned)) {
 		const exchanges = snapshot.submissions.slice(0, index + 1).map((entry) => ({ learner: entry.text, tutor: replyTo(entry.id)?.text }));
-		const drafted = await draftMap(complete, exchanges, previousMap);
+		const drafted = await draftMap(drafter.complete, exchanges, previousMap);
 		if (!drafted.ok) return { map: 'failed' };
 		// A skip, or a re-draw that changes nothing, keeps the map as it is.
 		if ('skipped' in drafted || drafted.map.version === previousMap?.version) return { map: 'skipped' };
@@ -290,7 +296,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 			const check = recordCheck({ roomId: placement.roomId, kind: 'placement', unprompted: false, aided: false,
 				result: placement.result, response: 'free' }, { map, checks, reveals: revealsBefore(snapshot, placement.turn - 1, replyTo), submissionId: placed.id,
 				callId: `place-${map.version}-${placed.id}`, turn: placement.turn - 1, at: now.toISOString(),
-				...(model ? { by: { grader: drafterVersion, model } } : {}) });
+				...(drafter.model ? { by: { grader: drafterVersion, model: drafter.model } } : {}) });
 			if (check.ok) await store.recordCheck(conversationId, check.value);
 		}
 		return { map: previousMap ? 'redrawn' : 'drawn' };
@@ -433,8 +439,10 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		const item = askedWords === undefined ? -1 : (curatedAtHome(home) ?? curatedForMap(previousMap))?.checks.get(check.roomId)?.findIndex((entry) => entry.prompt === askedWords) ?? -1;
 		return item < 0 ? check : { ...check, item };
 	};
-	const taughtIn = async (roomId: string) => taughtBefore ?? (options.roomLab !== undefined
-		&& (await helpRecords(options, owner, talkMaps(previousMap, home, roomId), roomId)).some((record) => taughtElsewhere(record, conversationId, now.toISOString())));
+	const taughtIn = async (roomId: string) => taughtBefore ?? (drafted(previousMap)
+		? await taughtInOtherChat(options, home, owner, roomId, submission.at ?? now.getTime())
+		: options.roomLab !== undefined
+			&& (await helpRecords(options, owner, talkMaps(previousMap, home, roomId), roomId)).some((record) => taughtElsewhere(record, conversationId, now.toISOString())));
 	const later = dueAsked?.later === undefined ? {} : { later: dueAsked.later };
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
@@ -474,6 +482,50 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// room's first answer.
 	if (!kept && (check.later !== undefined || onlyFirst)) return { grade: 'skipped' };
 	return { grade: 'recorded' };
+}
+
+/** A map the model drew from the learner's own question: its rooms have no written questions, and note no help (talkMaps). */
+const drafted = (map: SkillMap) => curatedForMap(map) === undefined && pageRoomOf(map) === undefined;
+
+/** Whether a reply in another chat of a drafted map, in the hours before this answer that help counts, was help on this room (#668:
+ * the tutor explained an idea in the first chat, and the same words in a fresh room were stored as the learner's own work). Read
+ * from the chats themselves when an answer is graded, by the rule each chat's own answers are read by, so no copy can drift.
+ * `asked` is when the answer was sent: a grade can come much later. A chat that cannot be read twice counts as help, since unsure
+ * does, and the grade is kept. */
+async function taughtInOtherChat({ store, readChat, conversationId }: JudgeOptions, home: string, owner: string, roomId: string, asked: number): Promise<boolean> {
+	if (!readChat) return false;
+	const links = await store.mapLinks(home, [owner]);
+	const chats = [{ conversationId: home, roomId: undefined }, ...links.filter((link) => link.roomId === roomId)]
+		.filter((chat) => chat.conversationId !== conversationId);
+	return (await Promise.all(chats.map(async (chat) => {
+		const read = async () => {
+			const [snapshot, checks] = await Promise.all([readChat(chat.conversationId), store.checks(chat.conversationId, [owner])]);
+			return helpedIn(snapshot, checks, chat.roomId === undefined ? roomId : undefined, asked);
+		};
+		return read().catch(read).catch(() => true);
+	}))).some(Boolean);
+}
+
+/** Whether a chat gave help in the hours before `asked`. A visit's help is on the room it was opened from. The first chat covers many
+ * rooms, so there `roomId` is given: help between two graded answers is on the rooms either was graded or placed in, and any
+ * other help there may be on every room. */
+function helpedIn({ submissions, messages }: Snapshot, checks: readonly Check[], roomId: string | undefined, asked: number): boolean {
+	const graded = (id: string | undefined) => checks.filter((check) => check.submissionId === id);
+	return submissions.some((entry, index) => {
+		if (entry.at !== undefined && (entry.at > asked || asked - entry.at >= spacedClearMs)) return false;
+		// Nothing of a reply that the page holds back until it ends has been read while it runs.
+		if (entry.shown?.held && !entry.outcome) return false;
+		const reply = helpIn(messages.findLast((message) => message.role === 'assistant' && message.submissionId === entry.id));
+		const answered = graded(entry.id);
+		const afterRight = answered.length > 0 && answered.every((check) => check.kind !== 'placement' && check.result === 'correct');
+		const early = entry.shown?.held ? undefined : entry.shown;
+		const helped = entry.readBeforeCard === true || early?.beforeMark === true || (entry.cardHelp !== undefined && reply.visible)
+			|| sawHelp({ ...reply, afterRight }) || (entry.openedOnNote === true && sawHelp(reply))
+			|| (early !== undefined && sawHelp({ text: early.text, revealed: false, afterRight }));
+		if (!helped || roomId === undefined) return helped;
+		const next = graded(submissions[index + 1]?.id);
+		return !answered.length || !next.length || [...answered, ...next].some((check) => check.roomId === roomId);
+	});
 }
 
 /** Words that mark a try, or a request that is no give-up: "maybe salt", "tell me if I'm right", "don't tell me yet". */

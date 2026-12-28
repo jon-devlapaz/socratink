@@ -58,6 +58,9 @@ Claude model (`claude-…`). When it is set, every tutor, probe and skill map ca
 OpenAI's Responses API with `JON_LOCAL_API_KEY`, or to Anthropic's Messages API with
 `ANTHROPIC_API_KEY` for a Claude model, on Vercel and locally. `SOCRATINK_TUTOR_EFFORT`
 sets the reasoning effort (`minimal`, `low`, `medium` or `high`; default `low`).
+`SOCRATINK_GRADER_MODEL` and `SOCRATINK_DRAFTER_MODEL`, each with an `_EFFORT`, give the grader
+(room and placement answers) and the map drafter a model of their own; unset, they run on the tutor's.
+The gate and the voice gauntlet still grade on the tutor's model.
 Requests are sent with `store: false`. There is no fallback model: without the
 key, inference is unconfigured. Unset the variable to return to the routes above.
 Every learner gets that model. `SOCRATINK_TUTOR_MODEL_B` names a second tutor (OpenAI or Claude,

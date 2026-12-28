@@ -1,0 +1,113 @@
+{
+	"id": "gold-unseen-first-vaccines",
+	"topic": "How vaccines work",
+	"source": "written",
+	"map": {
+		"goal": "Explain how a vaccine protects a person",
+		"rooms": [
+			{
+				"id": "antigens",
+				"title": "What the body sees",
+				"canDo": "Say what a vaccine shows the immune system"
+			},
+			{
+				"id": "memory-cells",
+				"title": "Memory cells",
+				"canDo": "Explain why a second meeting goes faster"
+			},
+			{
+				"id": "herd",
+				"title": "Protecting others",
+				"canDo": "Explain how vaccinated people protect others"
+			},
+			{
+				"id": "explain-vaccine",
+				"title": "Explain a vaccine",
+				"canDo": "Explain a vaccine to someone who doubts it",
+				"goal": true
+			}
+		],
+		"doors": [
+			{
+				"from": "antigens",
+				"to": "explain-vaccine"
+			},
+			{
+				"from": "memory-cells",
+				"to": "explain-vaccine"
+			},
+			{
+				"from": "herd",
+				"to": "explain-vaccine"
+			}
+		]
+	},
+	"turns": [
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "explain vaccines to me, I have a biology exam",
+			"gold": {
+				"answer": false
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Let's see what you already know. What is in a vaccine that helps the body, as far as you know?"
+		},
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "A harmless piece or weak version of the germ, so the body can see what it looks like.",
+			"gold": {
+				"answer": true,
+				"roomId": "antigens",
+				"kind": "placement",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free"
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Thanks. Then the real germ turns up a year later. Why is the body quicker this time?"
+		},
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "Because the vaccine is still in the blood and kills it.",
+			"gold": {
+				"answer": true,
+				"roomId": "memory-cells",
+				"kind": "placement",
+				"result": "wrong",
+				"aided": false,
+				"unprompted": true,
+				"response": "free"
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Thanks. Some people can't be vaccinated. How do the others protect them?"
+		},
+		{
+			"role": "learner",
+			"phase": "diagnostic",
+			"text": "If most people are immune the germ can't find enough people to spread, so it hardly reaches them.",
+			"gold": {
+				"answer": true,
+				"roomId": "herd",
+				"kind": "placement",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free"
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Thanks, that shows me where to start. Here is your map:\n\n1. What the body sees: Say what a vaccine shows the immune system\n2. Memory cells: Explain why a second meeting goes faster\n3. Protecting others: Explain how vaccinated people protect others\n4. Explain a vaccine: Explain a vaccine to someone who doubts it"
+		}
+	]
+}

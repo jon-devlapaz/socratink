@@ -1,0 +1,198 @@
+{
+	"id": "gold-unseen-call-stack",
+	"topic": "Recursion, Call stack",
+	"source": "written",
+	"map": {
+		"goal": "Write and trace recursive functions",
+		"rooms": [
+			{
+				"id": "base-case",
+				"title": "Base case",
+				"canDo": "Name the case where a recursion stops, and say why it must exist"
+			},
+			{
+				"id": "recursive-step",
+				"title": "Recursive step",
+				"canDo": "Shrink a problem into a smaller case of the same problem"
+			},
+			{
+				"id": "call-stack",
+				"title": "Call stack",
+				"canDo": "Trace the calls a recursion makes and the order they return in"
+			},
+			{
+				"id": "infinite-recursion",
+				"title": "Infinite recursion",
+				"canDo": "Explain why a missing or unreachable base case crashes the program"
+			},
+			{
+				"id": "recursion-vs-loop",
+				"title": "Recursion and loops",
+				"canDo": "Rewrite a simple recursion as a loop, and say when each fits better"
+			},
+			{
+				"id": "merge-sort",
+				"title": "Merge sort",
+				"canDo": "Trace how merge sort splits a list and merges the sorted halves"
+			},
+			{
+				"id": "write-recursion",
+				"title": "Write a recursion",
+				"canDo": "Write and defend a recursive function for a new problem",
+				"goal": true
+			}
+		],
+		"doors": [
+			{
+				"from": "base-case",
+				"to": "recursive-step",
+				"kind": "hard",
+				"why": "A recursive step is right only if each call moves toward the base case."
+			},
+			{
+				"from": "recursive-step",
+				"to": "call-stack",
+				"kind": "hard",
+				"why": "Tracing calls needs the idea that a function calls itself on a smaller case."
+			},
+			{
+				"from": "call-stack",
+				"to": "infinite-recursion",
+				"kind": "hard",
+				"why": "The crash is explained by calls that wait on the stack and never return."
+			},
+			{
+				"from": "recursive-step",
+				"to": "recursion-vs-loop",
+				"kind": "hard",
+				"why": "Rewriting a recursion as a loop starts from its recursive step."
+			},
+			{
+				"from": "recursive-step",
+				"to": "merge-sort",
+				"kind": "hard",
+				"why": "Merge sort is a recursive step applied to each half of a list."
+			},
+			{
+				"from": "call-stack",
+				"to": "merge-sort",
+				"kind": "soft",
+				"why": "Knowing the order calls return in helps trace the merges, but the questions do not need it."
+			},
+			{
+				"from": "recursive-step",
+				"to": "write-recursion",
+				"kind": "hard",
+				"why": "Writing a recursive function is writing a base case and a recursive step."
+			},
+			{
+				"from": "infinite-recursion",
+				"to": "write-recursion",
+				"kind": "soft",
+				"why": "Helps the learner test what they wrote. Writing it does not need the stack account."
+			},
+			{
+				"from": "recursion-vs-loop",
+				"to": "write-recursion",
+				"kind": "soft",
+				"why": "A side branch: the goal questions do not use a loop."
+			},
+			{
+				"from": "merge-sort",
+				"to": "write-recursion",
+				"kind": "soft",
+				"why": "A side branch: the goal questions do not use merge sort."
+			}
+		]
+	},
+	"turns": [
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "Can you teach me recursion?",
+			"step": {
+				"kind": "curated-start",
+				"topic": "Recursion",
+				"rooms": [
+					"Base case",
+					"Recursive step",
+					"Call stack",
+					"Infinite recursion",
+					"Recursion and loops",
+					"Merge sort",
+					"Write a recursion"
+				],
+				"roomTitle": "Call stack",
+				"question": "f(n) returns at once if n is 0. Otherwise it prints n, then calls f(n − 1). What does f(3) print, and which call finishes first?",
+				"roomId": "call-stack",
+				"keyIdeas": [
+					"3 2 1",
+					"f(0) finishes first, f(3) last"
+				]
+			},
+			"gold": {
+				"answer": false
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Let's start with one question to see where you stand.\n\nf(n) returns at once if n is 0. Otherwise it prints n, then calls f(n − 1). What does f(3) print, and which call finishes first?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "It prints 3 2 1. f(3) finishes first because it was called first.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Call stack",
+				"open": {
+					"question": "f(n) returns at once if n is 0. Otherwise it prints n, then calls f(n − 1). What does f(3) print, and which call finishes first?",
+					"keyIdeas": [
+						"3 2 1",
+						"f(0) finishes first, f(3) last"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "call-stack",
+				"kind": "explain",
+				"result": "partial",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "The printing is right, the order of finishing is backwards."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "The printing is right: 3 2 1. The finishing order goes the other way. f(3) waits for f(2), which waits for f(1), so f(0) returns first and each outer call carries on only after the one inside it is done.\n\nf(n) returns at once if n is 0. Otherwise it prints n, calls f(n − 1), then prints n again. What does f(2) print, and why?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "2 1 1 2. It prints going down and then again on the way back up, after the inner call comes back.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Call stack",
+				"open": {
+					"question": "f(n) returns at once if n is 0. Otherwise it prints n, calls f(n − 1), then prints n again. What does f(2) print, and why?",
+					"keyIdeas": [
+						"2 1 1 2",
+						"each call prints on the way down, then again after the deeper call returns"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "call-stack",
+				"kind": "explain",
+				"result": "correct",
+				"aided": true,
+				"unprompted": false,
+				"response": "free",
+				"note": "The reply explained that the deepest call returns first and the outer ones carry on after it, which this question asks about."
+			}
+		}
+	]
+}
