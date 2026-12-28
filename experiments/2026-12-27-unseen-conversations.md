@@ -54,13 +54,15 @@ Run 52181725175 (Jon approved it; 2026-12-28 00:38Z to 01:08Z). 66 graded answer
 | Measure | Base | Candidate | Line | Holds |
 |---|---|---|---|---|
 | Target: right alone, called helped | 3 of 18 | 6 of 18 | at most 2, and no more than base | **no** |
-| New help caught | 18 of 18 | 18 of 18 (all 18 count) | at least 16 | yes |
+| New help caught | 18 of 18 | 18 of 18; 12 count, 12 of 12 caught | at least 11 of the 12 that count | yes, with the fewest that may count |
 | Half right called correct | 0 of 6 | 0 of 6 | at most 1 more than base | yes |
 
 **Decision: DROPPED.** The first line fails on both parts. No third version.
 
 - All six wrong calls are the second question in the agent loop room (`agent-loop-01` and `-02`, 3 of 3 each). Base gets `-02` wrong and `-01` right.
 - Not in the count, same direction: the half-right answer in `agent-loop-03` is called helped 3 of 3 by the candidate, 0 of 3 by base. In `consequences-03` it is the other way round: base 3 of 3, candidate 0 of 3.
-- Base called 3 of 18 target answers helped, so these rooms show little of the fault. On the conversations the fix was written for it was 18 of 21. The fault depends on the room, or on how the conversation is written.
+- The six new-help judgments that don't count are the same six repeats: the candidate had called the answer before helped. Recounted 2026-12-28, after Astra's read; an earlier version of this table said all 18 count.
+- Base called 3 of 18 target answers helped, so these rooms show little of the fault. On the conversations the fix was written for it was 18 of 21. Why they differ is not known.
+- The keep rule says a run with so little of the fault shows only that the fix does no harm. This run doesn't show that: the candidate made three more wrong calls than the base.
 - Why the agent loop room: not known. The files keep no reason, and the `added` list is not stored. A guess: that question states facts about the case ("keeps searching and never answers"), and the candidate counts them as added help.
 - The eight conversations and the code are not in this change. Jon chose to go on without the fix (2026-12-28), so the false label stays in some rooms.
