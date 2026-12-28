@@ -12,7 +12,7 @@ import { presentQuestionToolName } from '../../learning/present-question.ts';
 import { revealToolName } from '../../reveal.ts';
 import { holdsKey, seeItRetryBody, withRepairAsked, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
 import { withRevealConsent } from './reveal-consent.ts';
-import { answerMark, noteReadAnswers, type AnswerMark } from './late-mark.ts';
+import { answerMark, noteReadAnswers, wroteWords, type AnswerMark } from './late-mark.ts';
 import { projectCardHints, withoutRestoredQuestion } from './card-hint.ts';
 import { splitPage } from './learner-page.ts';
 import type { CommittedStorage } from './storage.ts';
@@ -27,6 +27,7 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	let tryOnceMore = false;
 	const consentRequired = new Set<string>();
 	const marks = new Map<string, AnswerMark>();
+	let wrote = false;
 	do {
 		const page = await storage.scanEntries({ conversationId: ROOT_CONVERSATION_ID, order: 'ascending' }, 100, cursor, context);
 		for (const entry of page.items) {
@@ -36,11 +37,12 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 				tryOnceMore = (entry.data as InputData).tryOnceMore === true;
 				tools.clear();
 				silenced = false;
+				wrote = false;
 			} else if (assistant) {
-				const before = assistant.text;
 				silenced = appendEntry(assistant, entry, tools, tryOnceMore, silenced);
-				const mark = marks.has(assistant.submissionId) ? undefined : answerMark(entry, before, assistant);
+				const mark = marks.has(assistant.submissionId) ? undefined : answerMark(entry, wrote, assistant);
 				if (mark) marks.set(assistant.submissionId, mark);
+				wrote ||= wroteWords(entry);
 			}
 		}
 		cursor = page.next;
