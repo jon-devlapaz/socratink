@@ -372,7 +372,7 @@ for (const [where, topic, told, pieces, shows] of [
 	['above its own copy of it', tokens, answersIt, [`${answersIt}\n\n`, `${scene} ${asks}`], true],
 ]) {
 	const script = ['Yes, that is right.\n\n', ...pieces];
-	test(`what a room reply explains ${where} ${shows ? 'shows, stays and counts as help' : 'never shows: not while it runs, not once it ended, not after Stop'}`, () => engineFixture({
+	test(`what a room reply explains ${where} ${shows ? 'shows and stays, and in a finished reply it counts as help' : 'never shows: not while it runs, not once it ended, not after Stop'}`, () => engineFixture({
 		script: ['Let us start.', { holds: script }, { streams: script }, 'Yes.'],
 		judge: () => JSON.stringify({ roomId: topic.room, kind: 'recall', unprompted: true, aided: false, result: 'correct' }),
 	}, async ({ options, settle, prompts }) => {
@@ -406,3 +406,18 @@ for (const [where, topic, told, pieces, shows] of [
 		} finally { await engine.close(); await store.close(); }
 	}));
 }
+
+test('a short hint that follows the tutor\'s own copy of the question that stays open is still there once the reply ended', () => engineFixture({
+	script: ['Let us start.', 'Yes.', { calls: 'mark_reveal', input: { kind: 'hint' } }, `Look at your empty list again. ${written(baseCase)} ${shortHint}`],
+	judge: () => JSON.stringify({ roomId: baseCase.room, kind: 'recall', unprompted: true, aided: false, result: 'partial' }),
+}, async ({ options, settle }) => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true });
+	const chat = `${owner}:hint`;
+	try {
+		for (const text of [baseCase.says, baseCase.right, 'The empty list, and it returns 1.']) { await engine.submit(chat, text); await settle(); }
+		const { messages, submissions } = await engine.snapshot(chat);
+		assert.equal(submissions.at(-1).step.repair, 'asked', 'the hint leaves the answered question open');
+		assert.equal(messages.at(-1).text, `Look at your empty list again. ${shortHint}\n\n${written(baseCase)}`);
+	} finally { await engine.close(); await store.close(); }
+}));

@@ -171,12 +171,14 @@ describe('withWrittenEnding', () => {
 	// while the reply ran, went with the copy once it ended, and the learner's next answer was stored as their own work.
 	it('shows nothing that follows the first long sentence of the next question, and keeps every other word that showed', () => {
 		const told = 'Alpha bravo charlie.';
-		// One library question in four: the first look at each costs about 10 ms.
-		const written = curatedLibrary().flatMap(({ id }) => [...curatedById(id)!.checks.values()].flat()).filter((_, index) => index % 4 === 0);
-		for (const [index, { prompt: question, keyIdeas }] of written.entries()) {
+		// Questions that follow each other in a library room, one pair in four: the first look at each costs about 10 ms.
+		const pairs = curatedLibrary().flatMap(({ id }) => [...curatedById(id)!.checks.values()])
+			.flatMap((checks) => checks.slice(1).map((check, at) => [checks[at]!, check] as const)).filter((_, index) => index % 4 === 0);
+		for (const [index, [before, { prompt: question, keyIdeas }]] of pairs.entries()) {
+			const answered = { question: before.prompt, keyIdeas: before.keyIdeas };
 			const ask = { question, keyIdeas };
-			const steps: Step[] = [{ ...asking, next: ask, repair: 'offer' }, { kind: 'room-ask', roomId: 'page-1', roomTitle: 'Room', ask },
-				{ kind: 'room-start', roomTitle: 'Room', canDo: 'Do it.', move: 'ask', ...open, placed: [], next: ask }];
+			const steps: Step[] = [{ ...asking, open: answered, next: ask, repair: 'offer' }, { kind: 'room-ask', roomId: 'page-1', roomTitle: 'Room', ask },
+				{ kind: 'room-start', roomTitle: 'Room', canDo: 'Do it.', move: 'ask', ...answered, placed: [], next: ask }];
 			const step = steps[index % 3]!;
 			const inside = question.replace(/(?<=[.?!]["”’)]*)\s/u, ` ${told} `);
 			for (const [where, reply, own] of [['after it', `Good. **${question}** ${told}`, 'Good.'], ['inside it', `Good.\n\n${inside} ${told}`, 'Good.'],
@@ -193,14 +195,21 @@ describe('withWrittenEnding', () => {
 		}
 		const hint = `Close. Look again.\n\n${next.question} ${told}`;
 		assert.equal(withWrittenEnding(hint, { ...asking, repair: 'asked' }), `Close. Look again.\n\n${open.question}`, 'nor where the reply marked a hint, so its own question stays open');
+		// Both questions of this room open with the same sentence, and feedback may quote it.
+		const [first, second] = curatedById('recursion')!.checks.get('call-stack')!.map(({ prompt: question, keyIdeas }) => ({ question, keyIdeas }));
+		const stack: Step = { ...asking, open: first!, next: second! };
+		const rule = `Close. The rule says that f(n) returns at once if n is 0. ${told}`;
+		const broken = second!.question.replace('is 0. ', `is 0. ${told} `);
+		assert.equal(upToNextQuestion(rule, stack), rule);
+		assert.ok(upToNextQuestion(broken, stack).includes(told) && withWrittenEnding(`${rule}\n\n${broken}`, stack).startsWith(rule), 'what showed above the first sentence that only the next question has stays');
 		const quoting = `Close. ${next.question.slice(0, next.question.indexOf(' What'))} ${told}`;
 		assert.equal(withWrittenEnding(quoting, asking), `${quoting}\n\n${next.question}`, 'one sentence of it is no copy, so the rest shows once the reply has ended');
 		assert.equal(owesSeeItWords({ ...asking, seeIt: true }, `${next.question} ${told.repeat(20)}`), true, 'an explanation after See it that would not show is asked for again');
 	});
 
-	it('keeps the tutor\'s words above its copy: a clue on a line that ends on a colon, the mark that closes a word, and "why" when the question ends on "Why?"', () => {
-		for (const own of ['Hint: cut it into re, play and ing:', 'It ends on **ing.**', 'You wrote "the rest"']) {
-			for (const copy of ['', `\n\nNext question:\n\n**${next.question}**`, `\n\n> ${next.question}`]) assert.equal(withWrittenEnding(`Good.\n\n${own}${copy}`, asking), `Good.\n\n${own}\n\n${next.question}`);
+	it('keeps the tutor\'s words above its copy: a clue on a line that ends on a colon, the mark that closes a word or a code block, and "why" when the question ends on "Why?"', () => {
+		for (const own of ['Hint: cut it into re, play and ing:', 'It ends on **ing.**', 'You wrote "the rest"', 'Here it is:\n\n```\nsum([2]) = 2 + 0\n```']) {
+			for (const copy of ['', `\n\nNext question:\n\n**${next.question}**`, `\n\n**Next: ${next.question}**`, `\n\n> ${next.question}`]) assert.equal(withWrittenEnding(`Good.\n\n${own}${copy}`, asking), `Good.\n\n${own}\n\n${next.question}`);
 		}
 		const who = { question: 'Would he pull the lever here? Does it matter who pulls it? Why?', keyIdeas: ['fewer die'] };
 		const own = 'Yes. That is why he counts the deaths.';

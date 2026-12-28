@@ -64,8 +64,8 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 			snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id));
 	}
 	withoutCardBesideWrittenQuestion(snapshot, hintCards);
-	// Not a reply that leads to a next written question (below): a line after the tutor's own copy of it was held back, and the move would show it.
-	const settled = new Set(snapshot.submissions.filter((entry) => entry.outcome && !nextQuestion(entry.step)).map((entry) => entry.id));
+	// Not where the reply ends on the next written question (below): a line after the tutor's own copy of it was held back, and the move would show it.
+	const settled = new Set(snapshot.submissions.filter(({ outcome, step }) => outcome && (!nextQuestion(step) || nextQuestion(step) !== writtenEnding(step))).map(({ id }) => id));
 	for (const message of snapshot.messages) {
 		if (hintCards.has(message.submissionId)) continue;
 		if (message.role === 'assistant' && message.data?.questionnaire?.length) message.text = withoutQuestionBesideCard(message.text);
