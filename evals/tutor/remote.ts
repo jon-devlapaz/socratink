@@ -54,7 +54,7 @@ function sweepArgs({ roles = 'grader,drafter', setups = 'all', maxDollars = '25'
 	matchJobs(wanted, parseSetups(setups));
 	if (!(Number(maxDollars) > 0 && Number(maxDollars) <= mostDollars)) throw new Error(`--max-dollars must be above 0 and at most ${mostDollars}.`);
 	if (set !== 'gold' && set !== 'unseen') throw new Error('--set must be gold or unseen.');
-	return ['-f', `conversations=${set}`, '-f', `roles=${roles}`, '-f', `setups=${setups}`, '-f', `max_dollars=${maxDollars}`];
+	return ['-f', `conversations=${set}`, '-f', `roles=${roles}`, '-f', `setups=${setups.replaceAll(' ', '')}`, '-f', `max_dollars=${maxDollars}`];
 }
 
 /** Why a ref cannot be evaluated in GitHub as it is here, or undefined. */

@@ -22,7 +22,7 @@ import { converseWith } from '../../src/server/skill-map-judge.ts';
 import { scenarioRuns } from './ci.ts';
 import { modelRouteProblem } from './credential.ts';
 import { checkPlacements, loadPlacementChats, placementChatsOf } from './draft-placements.ts';
-import { chanceFrom, counted, gradeByKey, helpCases, parseJev, ranked, repeats, type JevSetup, type Scores } from './jev.ts';
+import { chanceFrom, counted, gradeByKey, helpCases, parseJev, rankingLines, repeats, type JevSetup, type Scores } from './jev.ts';
 import type { Ask } from './key-idea-jev.ts';
 import { againstLine, creditLine, drafterGroups, helpItems, losesRightGrade, pairItems, practised, score, type Groups, type HelpAnswers, type Items } from './role-score.ts';
 import type { ScenarioResult } from './run.ts';
@@ -243,11 +243,10 @@ async function main() {
 		await writeFile('.cache/tutor-eval/role-sweep.tmp', scrub(JSON.stringify({ setups, runs, set: values.set, graded, helped, drafted, costs, tutors, jevScores, spent: spend.spent() })));
 		await rename('.cache/tutor-eval/role-sweep.tmp', '.cache/tutor-eval/role-sweep.json');
 	});
+	const cases = helpCases(practice, questions);
 	const askJev = async () => {
 		const key = process.env.TYPESAFE_API_KEY?.trim();
 		if (!key) return say('Jev: left out. No key for it.');
-		const cases = helpCases(practice, questions);
-		const labels = new Map(practice.flatMap(({ id, turns }) => turns.flatMap((turn, at) => turn.role === 'learner' ? [[`${id}#${at / 2 + 1}`, turn.gold.answer && turn.gold.aided] as const] : [])));
 		for (const version of new Set(setups.flatMap(({ jev }) => jev ? [jev.version] : []))) {
 			const once = counted(spend, version, chanceFrom(key, version));
 			const pool = pooled(async (text) => String(await once(JSON.parse(text) as Ask)), 10);
@@ -275,7 +274,6 @@ async function main() {
 				for (const row of rows) print(`  key ${version} ${row.id} ${row.right ? 'right' : 'not right'} ${row.ideas.map((each) => each.toFixed(2)).join(' ')}`);
 			} catch (error) { say(`${version} grading by the written key: INCOMPLETE. ${(error as Error).message}`); }
 		}
-		if (values.set === 'gold') for (const { version, design, cut, fitted, held } of ranked(jevScores, cases, labels)) say(`Jev ${version}@${design}: with a cut chosen without each conversation, ${held.missed} helps missed + ${held.invented} invented of ${Object.keys(cases).length * runs}; best cut on all ${Math.round(cut * 100)}, ${fitted.missed} + ${fitted.invented}`);
 	};
 	const ready: Setup[] = [];
 	const unusable = new Map<string, string | undefined>();
@@ -346,6 +344,11 @@ async function main() {
 		await save();
 	}
 	const baseName = 'claude-sonnet-5-5@low';
+	// Only on the gold set: no Jev design is picked on the unseen one.
+	if (jevScores.length && values.set === 'gold') {
+		const labels = new Map(practice.flatMap(({ id, turns }) => turns.flatMap((turn, at) => turn.role === 'learner' ? [[`${id}#${at / 2 + 1}`, turn.gold.answer && turn.gold.aided] as const] : [])));
+		for (const line of rankingLines(jevScores, cases, labels, Boolean(helped[baseName]))) say(line);
+	}
 	const singles = Object.fromEntries(Object.entries(graded).map(([name, items]) => [name, { ...score(items, practice), cost: costs[`grader ${name}`]! }]));
 	const pairs = Object.entries(graded).flatMap(([grader, items]) => Object.entries(helped).map(([help, answers]) => ({ name: `${grader} + help ${help}`, single: grader, rewritten: losesRightGrade(items, answers, asked),
 		...score(pairItems(items, answers, asked), practice), cost: costs[`grader ${grader}`]! + costs[`help ${help}`]! })));

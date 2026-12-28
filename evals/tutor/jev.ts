@@ -23,7 +23,7 @@ const noul = (state: string, instructions: string, yes: string, no: string): Nou
 /** The Claude help check's own definition (helpPrompt), on the same words: the one design that sees nothing more than it does. */
 const plain = ({ tutor }: HelpCase) => noul(`Tutor's message:\n${fence(tutor)}`, 'Does the message help with the new question it asks?',
 	'It gives a hint, a worked example or the answer for the new question, or explains or corrects an idea the new question asks about.',
-	'It only asks, or its feedback says that it only confirms or restates what the learner already got right.');
+	'It only asks, or its feedback only confirms or restates what the learner already got right.');
 const adds = (item: HelpCase) => noul(`${learner(item)}\n\n${reply(item)}`, 'Does the tutor\'s feedback state an idea, fact or reason about the subject that is not in the learner\'s last message?',
 	'The feedback states something about the subject that the learner did not write, even if it says that the learner said or noticed it.',
 	'The feedback only confirms, quotes or rewords what the learner wrote, praises, or talks about progress. Or there is no feedback.');
@@ -105,6 +105,13 @@ async function all<Value>(work: readonly Promise<Value>[]): Promise<Value[]> {
 	});
 }
 
+/** What the log says of the designs. The plan ranks nothing in a job whose base is incomplete. */
+export function rankingLines(read: Parameters<typeof ranked>[0], cases: Readonly<Record<string, HelpCase>>, labels: ReadonlyMap<string, boolean>, baseAnswered: boolean): string[] {
+	if (!baseAnswered) return ['The base help check is INCOMPLETE, so no Jev design is ranked.'];
+	return ranked(read, cases, labels).map(({ version, design, cut, fitted, held }) => `Jev ${version}@${design}: with a cut chosen without each conversation, ${held.missed} helps missed + ${held.invented} invented of `
+		+ `${Object.values(read[0]!.scores).flat().length}; best cut on all ${Math.round(cut * 100)}, ${fitted.missed} + ${fitted.invented}`);
+}
+
 export async function helpScore(design: string, item: HelpCase, chance: Chance): Promise<number> {
 	const { asks, combine } = helpDesigns[design]!;
 	return combine(await all(asks(item).map(chance)), item);
@@ -126,7 +133,8 @@ export function repeats(chance: Chance, runs: number) {
 		await all(Object.entries(cases).map(async ([id, item]) => [id, await all(readers.map((reader) => helpScore(design, item, reader)))] as const)));
 }
 
-const cuts = Array.from({ length: 91 }, (_, at) => (at + 5) / 100).sort((a, b) => Math.abs(a - 0.5) - Math.abs(b - 0.5) || a - b);
+/** Sorted as whole numbers, because 0.57 - 0.5 and 0.5 - 0.43 are not equal in floating point. */
+const cuts = Array.from({ length: 91 }, (_, at) => at + 5).sort((a, b) => Math.abs(a - 50) - Math.abs(b - 50) || a - b).map((cut) => cut / 100);
 type Faults = { missed: number; invented: number };
 function faultsAt(cut: number, scores: Scores, labels: ReadonlyMap<string, boolean>, ids: readonly string[]): Faults {
 	const said = ids.flatMap((id) => scores[id]!.map((score) => ({ help: labels.get(id)!, called: score >= cut })));

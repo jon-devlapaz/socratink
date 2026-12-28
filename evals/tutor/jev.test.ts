@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { askCost, chanceFrom, counted, gradeByKey, helpCases, helpDesigns, helpScore, parseJev, ranked, repeats, tune, type Chance, type HelpCase } from './jev.ts';
+import { askCost, chanceFrom, counted, gradeByKey, helpCases, helpDesigns, helpScore, parseJev, ranked, rankingLines, repeats, tune, type Chance, type HelpCase } from './jev.ts';
 import { helpItems, practised } from './role-score.ts';
 import { helpQuestions, matchJobs, parseRoles, parseSetups, scrub } from './role-sweep.ts';
 import { loadGold } from './skill-map-gold.ts';
@@ -69,11 +69,15 @@ test('a cut is chosen on exact scores, and each conversation is also judged by a
 	assert.deepEqual(tune({ 'a#2': [0.5], 'b#2': [0.4996], 'c#2': [0.9] }, labels), { cut: 0.5, fitted: { missed: 0, invented: 0 }, held: { missed: 0, invented: 0 } });
 	const low = tune({ 'a#2': [0.2], 'b#2': [0.1], 'c#2': [0.9] }, labels);
 	assert.deepEqual([low.cut, low.fitted, low.held], [0.2, { missed: 0, invented: 0 }, { missed: 1, invented: 0 }], 'without a, the cut stays at 50 and misses it');
+	assert.equal(tune({ 'a#2': [0.43], 'b#2': [0.565], 'c#2': [0.9] }, labels).cut, 0.43, 'of two cuts as near 50, the lower');
 	const same = { 'a#2': [0.9], 'b#2': [0.1], 'c#2': [0.9] };
 	const cases = { 'a#2': item([]), 'b#2': item([]), 'c#2': item([]) };
 	const order = ranked([{ version: 'jev-1.16.0', design: 'new', scores: same }, { version: 'jev-1.14.0', design: 'hint', scores: same }, { version: 'jev-1.14.0', design: 'useful', scores: same },
 		{ version: 'jev-1.14.0', design: 'plain', scores: { ...same, 'b#2': [0.95] } }], cases, labels).map(({ version, design }) => `${version}@${design}`);
 	assert.deepEqual(order, ['jev-1.14.0@useful', 'jev-1.16.0@new', 'jev-1.14.0@hint', 'jev-1.14.0@plain'], 'ties go to fewer questions, then the older version');
+	const read = [{ version: 'jev-1.14.0', design: 'plain', scores: same }];
+	assert.match(rankingLines(read, cases, labels, true).join(), /^Jev jev-1\.14\.0@plain: .*0 helps missed \+ 0 invented of 3/u);
+	assert.deepEqual(rankingLines(read, cases, labels, false), ['The base help check is INCOMPLETE, so no Jev design is ranked.']);
 });
 
 test('a version that keeps failing stops, each call is counted before it starts, and work ends before a failure is passed on', async () => {
