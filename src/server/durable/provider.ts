@@ -109,6 +109,10 @@ function effortOptions(config: ModelConfig) {
 	return {};
 }
 
+/** Claude models newer than the installed Pi catalog, each with the listed model whose limits and thinking support it shares
+ * (Pi 1.12.0 lists each pair with the same values). Remove an entry once the installed Pi lists the model. */
+const sameAsListed: Record<string, string> = { 'claude-sonnet-5-6': 'claude-sonnet-5-5', 'claude-opus-5-6': 'claude-opus-5-5' };
+
 /** The model Pi calls for a resolved operator config: OpenAI-compatible chat
  * completions, or OpenAI's Responses API or Anthropic's Messages API when the config
  * names it. Refuses a config without the operator provider, endpoint and limits. */
@@ -119,12 +123,13 @@ function operatorApiModel(config: ModelConfig): OperatorModel {
 	if (config.api === 'anthropic-messages') {
 		// Claude models differ in thinking and effort support, so the catalog entry supplies
 		// those flags; the config supplies the endpoint and a lower output limit.
-		const catalog = anthropicProvider().getModels().find((model) => model.id === config.modelId);
+		const listed = anthropicProvider().getModels();
+		const catalog = listed.find((model) => model.id === config.modelId) ?? listed.find((model) => model.id === sameAsListed[config.modelId]);
 		if (!catalog) throw new Error(`The installed Pi catalog has no Claude model named ${config.modelId}.`);
 		// Room and card notes are later system messages. Sent natively, Pi puts them after the learner's message and
 		// Claude took them for pasted text, losing the room's opening question (prod, 2026-12-15). Folded into the
 		// instructions, as OpenAI gets them, they read as the app's own.
-		return { ...catalog, provider: config.provider, baseUrl: config.baseUrl, maxTokens: Math.min(config.maxTokens, catalog.maxTokens),
+		return { ...catalog, id: config.modelId, name: config.modelId, provider: config.provider, baseUrl: config.baseUrl, maxTokens: Math.min(config.maxTokens, catalog.maxTokens),
 			compat: { ...catalog.compat, supportsMidConvoSystemMessages: false },
 			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
 	}

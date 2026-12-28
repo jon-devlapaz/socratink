@@ -45,10 +45,10 @@ test('the OpenAI key reaches only the two tutor eval steps when the tutor is Sol
 	const [candidate, base, goldCandidate, goldBase, gauntlet] = holders;
 	for (const gold of [goldCandidate, goldBase]) {
 		assert.match(gold?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ inputs\.grader == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u, 'the gold set gets the key only when Sol grades');
-		assert.match(gold?.body ?? '', /SOCRATINK_TUTOR_MODEL: \$\{\{ inputs\.grader == 'sol' && 'gpt-6\.2-sol' \|\| inputs\.grader == 'claude' && 'claude-sonnet-5-5' \|\| '' \}\}/u, 'a Sol or Claude grader runs that model');
-		assert.match(gold?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ inputs\.grader == 'claude' && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u, 'the gold set gets the Anthropic key only when Claude grades');
+		assert.match(gold?.body ?? '', /SOCRATINK_TUTOR_MODEL: \$\{\{ inputs\.grader == 'sol' && 'gpt-6\.2-sol' \|\| inputs\.grader == 'claude' && 'claude-sonnet-5-5' \|\| inputs\.grader == 'claude-5-6' && 'claude-sonnet-5-6' \|\| '' \}\}/u, 'a Sol or Claude grader runs that model');
+		assert.match(gold?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ startsWith\(inputs\.grader, 'claude'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u, 'the gold set gets the Anthropic key only when Claude grades');
 	}
-	assert.match(workflow, /grader:\n(?: {8}.*\n)*? {8}options: \[gateway, sol, claude\]\n {8}default: gateway$/mu, 'gold runs grade on the gateway unless asked, so old runs stay comparable');
+	assert.match(workflow, /grader:\n(?: {8}.*\n)*? {8}options: \[gateway, sol, claude, claude-5-6\]\n {8}default: gateway$/mu, 'gold runs grade on the gateway unless asked, so old runs stay comparable');
 	assert.match(gauntlet?.body ?? '', /if: inputs\.suite == 'gauntlet-questions'/u, 'only its own suite gets the key');
 	assert.match(candidate?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ inputs\.tutor == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
 	assert.match(base?.body ?? '', /JON_LOCAL_API_KEY: \$\{\{ \(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'sol' && secrets\.OPENAI_API_KEY \|\| '' \}\}/u);
@@ -60,8 +60,8 @@ test('the Anthropic key reaches only the two tutor eval steps, when that side\'s
 		'Run the gold set on the ref under test', 'Run the gold set on the comparison ref', 'Run the open-set grader test on the ref under test']);
 	assert.match(holders[4]?.body ?? '', /if: inputs\.suite == 'open-set-grader'/u, 'only its own suite gets the key');
 	const [candidate, base] = holders;
-	assert.match(candidate?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(inputs\.tutor == 'claude' \|\| inputs\.learner == 'haiku'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
-	assert.match(base?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(\(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor\) == 'claude' \|\| inputs\.learner == 'haiku'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
+	assert.match(candidate?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(startsWith\(inputs\.tutor, 'claude'\) \|\| inputs\.learner == 'haiku'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
+	assert.match(base?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(startsWith\(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor, 'claude'\) \|\| inputs\.learner == 'haiku'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
 });
 
 test('a compare_tutor run with no compare ref checks out the ref under test twice, so only the model differs', () => {
@@ -116,4 +116,19 @@ test('pnpm eval:tutor:ci accepts exactly the suites the workflow offers', async 
 	const { suites } = await import('./remote.ts');
 	const options = /suite:\n(?:\s+.*\n)*?\s+options: \[([^\]]+)\]/u.exec(workflow)?.[1]?.split(',').map((name) => name.trim());
 	assert.deepEqual([...suites].sort(), [...(options ?? [])].sort(), 'a CLI suite the workflow lacks makes GitHub refuse the dispatch');
+});
+
+test('each side runs Sonnet 5.6 when asked for claude-5-6, and the command line offers the same models as the workflow', async () => {
+	const { tutors, graders } = await import('./remote.ts');
+	const options = (input: string) => new RegExp(`^ {6}${input}:\\n(?: {8}.*\\n)*? {8}options: \\[([^\\]]+)\\]`, 'mu').exec(workflow)?.[1]?.split(', ');
+	assert.deepEqual(options('tutor'), tutors);
+	assert.deepEqual(options('compare_tutor'), ['none', ...tutors]);
+	assert.deepEqual(options('grader'), graders);
+	const model = (name: string) => /SOCRATINK_TUTOR_MODEL: (.+)/u.exec(steps.find((step) => step.name === name)?.body ?? '')?.[1] ?? '';
+	assert.ok(model('Run the eval on the ref under test').includes("inputs.tutor == 'claude-5-6' && 'claude-sonnet-5-6'"));
+	assert.ok(model('Run the eval on the comparison ref').includes("(inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'claude-5-6' && 'claude-sonnet-5-6'"));
+});
+
+test('a gold run names the grader beside Approve, not the tutor choice it never calls', () => {
+	assert.match(workflow, /^ {4}name: Tutor eval on .*inputs\.suite == 'skill-map-gold' && format\('grader \{0\}', inputs\.grader\) \|\| inputs\.tutor/mu);
 });

@@ -353,6 +353,35 @@ test('a room note reaches Claude inside its instructions, never as a system mess
 	}
 });
 
+// The 5.6 models are newer than the installed Pi catalog, and a model it lacks threw before any request: every reply failed.
+for (const modelId of ['claude-sonnet-5-6', 'claude-opus-5-6']) test(`${modelId} is called by its own id at low effort, and reasoning after an edited note is dropped, not refused`, async () => {
+	const bodies: { model?: string; thinking?: unknown; messages: { role: string; output_config?: unknown }[] }[] = [];
+	const server = createServer(async (request, response) => {
+		let input = '';
+		for await (const chunk of request) input += chunk;
+		bodies.push(JSON.parse(input));
+		response.writeHead(500, { 'content-type': 'application/json' });
+		response.end('{}');
+	});
+	server.listen(0, '127.0.0.1');
+	await once(server, 'listening');
+	const address = server.address();
+	assert(address && typeof address !== 'string');
+	const operator = resolveChatModel({ SOCRATINK_TUTOR_MODEL: modelId, ANTHROPIC_API_KEY: 'anthropic-synthetic' });
+	assert(operator);
+	try {
+		await operatorComplete({ ...modelConfig(operator), baseUrl: `http://127.0.0.1:${address.port}` },
+			{ messages: [{ role: 'user', content: 'maybe how common it is?', timestamp: 1 }] } as never, {});
+		assert.equal(bodies[0]?.model, modelId);
+		// The room note is folded into the system prompt and changes each turn. These models refuse that with a 400 unless told to drop the old reasoning.
+		assert.deepEqual(bodies[0]?.thinking, { type: 'adaptive', display: 'summarized', block_binding: { prefix_mismatch_behavior: 'drop_block' } });
+		assert.deepEqual(bodies[0]?.messages.at(-1)?.output_config, { effort: 'low' });
+	} finally {
+		server.close();
+		server.closeAllConnections();
+	}
+});
+
 test('with a trace store, each tutor call writes its request and reply under the learner turn, and never the key', async () => {
 	const server = createServer(async (request, response) => {
 		for await (const _chunk of request) { /* drain */ }

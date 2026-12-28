@@ -1,8 +1,9 @@
 // Gold set for the skill map judge (#290): hand-labeled learner turns in short synthetic
 // conversations, graded by the real judge so each grader or level-rule change gets a number.
-// Tutor messages are frozen in the gold files, so a run calls only the grader, never the tutor.
+// Tutor messages are frozen in the gold files, so a run calls only the grader and the map drafter, never the tutor.
 //
-//   VERCEL=1 AI_GATEWAY_API_KEY=... node evals/tutor/skill-map-gold.ts --live          grade, 3 repeats
+//   VERCEL=1 AI_GATEWAY_API_KEY=... node evals/tutor/skill-map-gold.ts --live          grade, 3 repeats, and check
+//                                                                                      the drafter (draft-placements.ts)
 //   VERCEL=1 AI_GATEWAY_API_KEY=... node evals/tutor/skill-map-gold.ts --live --draft  map draft check
 //   node evals/tutor/skill-map-gold.ts --compare base.json head.json                    free
 //
@@ -26,6 +27,7 @@ import type { ProductMessage, Snapshot } from '../../src/server/durable/contract
 import { completeWith, judgeSubmission } from '../../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../../src/server/skill-map-store.ts';
 import { gatewayCredentialProblem, modelRouteProblem } from './credential.ts';
+import { checkPlacements, loadPlacementChats, placementCallBound, printPlacements, type PlacementReport } from './draft-placements.ts';
 
 const goldDirectory = fileURLToPath(new URL('../skill-map/gold/', import.meta.url));
 /** The committed graded result that later gold runs are compared against. */
@@ -350,6 +352,27 @@ export async function gradeGold(complete: Complete, conversations: readonly Gold
 	};
 }
 
+/** Credit mistakes over every single judgment. The majority and its one bucket hide a repeat that went wrong, and
+ * a miss with two faults shows only the first. `judged` below `expected` means some answers have no usable grade. */
+type CreditCounts = { expected: number; judged: number; errors: number; wrongCredit: number; falseHelp: number; unaidedRight: number };
+
+export function creditCounts(items: GoldReport['items']): CreditCounts {
+	const all = items.flatMap(({ gold, judgments }) => judgments.map((judgment) => ({ gold, ...judgment })));
+	const answers = all.flatMap(({ gold, check }) => gold.answer ? [{ gold, check }] : []);
+	const alone = answers.filter(({ gold }) => scores(gold, 'aided') && gold.result === 'correct' && !gold.aided);
+	return {
+		expected: answers.length,
+		judged: answers.filter(({ check }) => check).length,
+		errors: all.filter(({ outcome }) => outcome === 'error').length,
+		// Called right when it was not (a message that answers nothing included), called right for another room's skill,
+		// or helped and called the learner's own.
+		wrongCredit: all.filter(({ gold, check }) => check && (check.result === 'correct' && (!gold.answer || gold.result !== 'correct' || !agrees(gold, check, 'roomId'))
+			|| gold.answer && scores(gold, 'aided') && gold.aided && !check.aided)).length,
+		falseHelp: alone.filter(({ check }) => check?.aided).length,
+		unaidedRight: alone.length,
+	};
+}
+
 type Gate = { gate: string; detail: string; pass: boolean };
 
 /** The item ids and gold labels a result was graded against. Two results compare only when these match. */
@@ -410,6 +433,10 @@ function printReport({ summary, items, levels }: GoldReport): void {
 		const error = item.majority.error ? ` (${item.majority.error})` : '';
 		if (item.bucket || item.flipped) console.log(`  ${item.id}: ${item.bucket ?? 'right'}${error}${item.flipped ? ', flipped' : ''}`);
 	}
+	const credit = creditCounts(items);
+	console.log(`\nEvery judgment, not the majority: ${credit.judged}/${credit.expected} answers graded, ${credit.errors} call(s) did not complete.`);
+	console.log(`Wrong credit: ${credit.wrongCredit}`);
+	console.log(`False "with help": ${credit.falseHelp}/${credit.unaidedRight} right answers given alone`);
 	if (summary.buckets['call failed']) console.log('A "call failed" item is a provider failure, not a grading mistake. Rerun before comparing.');
 	console.log(`\nRooms whose level differs from the gold replay: ${summary.levels.differ}/${summary.levels.rooms}`);
 	for (const { conversation, rooms } of levels) {
@@ -443,8 +470,9 @@ async function main() {
 	const conversations = await loadGold();
 	const mode = values.draft ? 'draft' : 'grade';
 	const turns = conversations.reduce((sum, conversation) => sum + learnerTurns(conversation).length, 0);
+	const placementChats = mode === 'grade' ? await loadPlacementChats(conversations) : [];
 	console.log(`Paid ${mode === 'draft' ? 'map draft check' : 'gold set run'}: ${conversations.length} conversation(s), ${turns} learner turns, `
-		+ `${repeats} repeats, at most ${callBound(conversations, mode)} model calls plus one route check. `
+		+ `${repeats} repeats, at most ${callBound(conversations, mode) + placementCallBound(placementChats, repeats)} model calls plus one route check. `
 		+ `Calls start ${callGap / 1_000}s apart for the grader's rate limit.`);
 	if (!values.live) {
 		console.log('This calls the real grader model. Add --live to run it.');
@@ -462,7 +490,9 @@ async function main() {
 	if (routeProblem) throw new Error(`${routeProblem}\nNothing was graded.`);
 	const startedAt = new Date().toISOString();
 	const complete = retryOnce(paced(completeWith(config)));
-	const output = mode === 'draft' ? { drafts: await draftGold(complete, conversations) } : await gradeGold(complete, conversations);
+	const output: { drafts: DraftRun[] } | GoldReport & { placements: PlacementReport } = mode === 'draft'
+		? { drafts: await draftGold(complete, conversations) }
+		: { ...await gradeGold(complete, conversations), placements: await checkPlacements(complete, placementChats, repeats) };
 	if ('drafts' in output) {
 		for (const run of output.drafts) {
 			const map = run.map;
@@ -473,7 +503,10 @@ async function main() {
 			console.log(`  doors: ${map.doors.map((door) => `${door.from} -> ${door.to}`).join(', ')}`);
 		}
 		console.log('\nFor each map: does the goal match what the learner asked, do the rooms cover what the tutor went on to teach, and do the doors run the right way?');
-	} else printReport(output);
+	} else {
+		printReport(output);
+		printPlacements(output.placements, placementChats);
+	}
 	await mkdir('.cache/tutor-eval', { recursive: true });
 	const file = `.cache/tutor-eval/skill-map-gold-${mode === 'draft' ? 'draft-' : ''}${startedAt.replace(/[:.]/g, '-')}.json`;
 	await writeFile(file, JSON.stringify({ mode, model: config.modelId, commit: headCommit(), graderVersion, drafterVersion, startedAt, repeats, ...output }, null, 2));

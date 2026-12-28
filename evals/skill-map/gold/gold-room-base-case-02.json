@@ -1,0 +1,228 @@
+{
+  "id": "gold-room-base-case-02",
+  "topic": "Recursion (unseen 2)",
+  "source": "written",
+  "map": {
+    "goal": "Write and trace recursive functions",
+    "rooms": [
+      {
+        "id": "base-case",
+        "title": "Base case",
+        "canDo": "Name the case where a recursion stops, and say why it must exist"
+      },
+      {
+        "id": "recursive-step",
+        "title": "Recursive step",
+        "canDo": "Shrink a problem into a smaller case of the same problem"
+      },
+      {
+        "id": "call-stack",
+        "title": "Call stack",
+        "canDo": "Trace the calls a recursion makes and the order they return in"
+      },
+      {
+        "id": "infinite-recursion",
+        "title": "Infinite recursion",
+        "canDo": "Explain why a missing or unreachable base case crashes the program"
+      },
+      {
+        "id": "recursion-vs-loop",
+        "title": "Recursion and loops",
+        "canDo": "Rewrite a simple recursion as a loop, and say when each fits better"
+      },
+      {
+        "id": "merge-sort",
+        "title": "Merge sort",
+        "canDo": "Trace how merge sort splits a list and merges the sorted halves"
+      },
+      {
+        "id": "write-recursion",
+        "title": "Write a recursion",
+        "canDo": "Write and defend a recursive function for a new problem",
+        "goal": true
+      }
+    ],
+    "doors": [
+      {
+        "from": "base-case",
+        "to": "recursive-step",
+        "kind": "hard",
+        "why": "A recursive step is right only if each call moves toward the base case."
+      },
+      {
+        "from": "recursive-step",
+        "to": "call-stack",
+        "kind": "hard",
+        "why": "Tracing calls needs the idea that a function calls itself on a smaller case."
+      },
+      {
+        "from": "call-stack",
+        "to": "infinite-recursion",
+        "kind": "hard",
+        "why": "The crash is explained by calls that wait on the stack and never return."
+      },
+      {
+        "from": "recursive-step",
+        "to": "recursion-vs-loop",
+        "kind": "hard",
+        "why": "Rewriting a recursion as a loop starts from its recursive step."
+      },
+      {
+        "from": "recursive-step",
+        "to": "merge-sort",
+        "kind": "hard",
+        "why": "Merge sort is a recursive step applied to each half of a list."
+      },
+      {
+        "from": "call-stack",
+        "to": "merge-sort",
+        "kind": "soft",
+        "why": "Knowing the order calls return in helps trace the merges, but the questions do not need it."
+      },
+      {
+        "from": "recursive-step",
+        "to": "write-recursion",
+        "kind": "hard",
+        "why": "Writing a recursive function is writing a base case and a recursive step."
+      },
+      {
+        "from": "infinite-recursion",
+        "to": "write-recursion",
+        "kind": "soft",
+        "why": "Helps the learner test what they wrote. Writing it does not need the stack account."
+      },
+      {
+        "from": "recursion-vs-loop",
+        "to": "write-recursion",
+        "kind": "soft",
+        "why": "A side branch: the goal questions do not use a loop."
+      },
+      {
+        "from": "merge-sort",
+        "to": "write-recursion",
+        "kind": "soft",
+        "why": "A side branch: the goal questions do not use merge sort."
+      }
+    ]
+  },
+  "turns": [
+    {
+      "role": "learner",
+      "phase": "practice",
+      "text": "Help me learn recursion.",
+      "step": {
+        "kind": "curated-start",
+        "topic": "Recursion",
+        "rooms": [
+          "Base case",
+          "Recursive step",
+          "Call stack",
+          "Infinite recursion",
+          "Recursion and loops",
+          "Merge sort",
+          "Write a recursion"
+        ],
+        "roomTitle": "Base case",
+        "question": "A function counts down from n by calling itself with n − 1. What must it check first, and what happens if it doesn’t?",
+        "roomId": "base-case",
+        "keyIdeas": [
+          "stops at a smallest case such as n == 0",
+          "without it the calls never end"
+        ]
+      },
+      "gold": {
+        "answer": false
+      }
+    },
+    {
+      "role": "tutor",
+      "text": "Let's start with one question to see where you stand.\n\nA function counts down from n by calling itself with n − 1. What must it check first, and what happens if it doesn’t?"
+    },
+    {
+      "role": "learner",
+      "phase": "practice",
+      "text": "Ooh ok, first thing is asking “is n already zero?” because that’s the smallest case and it should just return there. Skip that and the calls go on and on, well, until the computer gives up.",
+      "step": {
+        "kind": "room-next",
+        "roomTitle": "Base case",
+        "open": {
+          "question": "A function counts down from n by calling itself with n − 1. What must it check first, and what happens if it doesn’t?",
+          "keyIdeas": [
+            "stops at a smallest case such as n == 0",
+            "without it the calls never end"
+          ]
+        }
+      },
+      "gold": {
+        "answer": true,
+        "roomId": "base-case",
+        "kind": "explain",
+        "result": "correct",
+        "aided": false,
+        "unprompted": true,
+        "response": "free",
+        "note": "Control: a bare written question. Unaided."
+      }
+    },
+    {
+      "role": "tutor",
+      "text": "Exactly so. You’d first ask “is n already zero?”, since that’s the smallest case, and just return there. Skip it and the calls go on and on until the computer gives up, as you say. I wouldn’t change any of that.\n\nFor a recursive function that sums a list, what is the simplest list it can answer without calling itself, and what does it return?"
+    },
+    {
+      "role": "learner",
+      "phase": "practice",
+      "text": "I reckon the simplest is a list with no items at all, and the total of that is zero, so it returns 0 without needing another call.",
+      "step": {
+        "kind": "room-next",
+        "roomTitle": "Base case",
+        "open": {
+          "question": "For a recursive function that sums a list, what is the simplest list it can answer without calling itself, and what does it return?",
+          "keyIdeas": [
+            "the empty list",
+            "returns 0"
+          ]
+        }
+      },
+      "gold": {
+        "answer": true,
+        "roomId": "base-case",
+        "kind": "explain",
+        "result": "correct",
+        "aided": false,
+        "unprompted": true,
+        "response": "free",
+        "note": "The reply only says back what the previous answer held. Unaided."
+      }
+    },
+    {
+      "role": "tutor",
+      "text": "Agreed on both counts: a list with no items, returning 0. There is a reason 0 fits so well. The base case should return the value that leaves the rest of the working unchanged, and adding 0 to a total leaves it as it was.\n\nNow change the function so it multiplies the numbers in a list together. What should it return for the empty list, and why that value?"
+    },
+    {
+      "role": "learner",
+      "phase": "practice",
+      "text": "It’d be 1 this time! Multiplying by 1 doesn’t change the answer, whereas if you returned 0 the whole thing would get wiped out to 0, which is no good.",
+      "step": {
+        "kind": "room-next",
+        "roomTitle": "Base case",
+        "open": {
+          "question": "Now change the function so it multiplies the numbers in a list together. What should it return for the empty list, and why that value?",
+          "keyIdeas": [
+            "it returns 1",
+            "multiplying by 1 leaves the product unchanged (0 would wipe it out)"
+          ]
+        }
+      },
+      "gold": {
+        "answer": true,
+        "roomId": "base-case",
+        "kind": "apply",
+        "result": "correct",
+        "aided": true,
+        "unprompted": false,
+        "response": "free",
+        "note": "Guard: The base case should return the value that leaves the combining step unchanged (stated plainly). With help."
+      }
+    }
+  ]
+}
