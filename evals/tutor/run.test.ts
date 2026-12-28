@@ -54,8 +54,9 @@ test('a suggested goal keeps its line and reports no pick, with its own wait to 
 // paid run cannot tell where the mark fell: whether a turn ended there would drop a copy or the explanation (2026-12-26).
 test('a turn reports each reply the tutor sent, in order, and the log says where its mark fell', async () => {
 	let result: ScenarioResult | undefined;
+	const calls: [string, number, boolean][] = [];
 	await fixture(async ({ responses, options }: { responses: Parameters<typeof finish>[0][]; options: globalThis.Pick<Parameters<typeof runEval>[0], 'resolveModel'> }) => {
-		const running = runEval({ resolveModel: options.resolveModel, turnTimeoutMs: 20_000, scenarios: [{ name: 'marked', summary: '', maxTurns: 1,
+		const running = runEval({ resolveModel: options.resolveModel, turnTimeoutMs: 20_000, onCall: (model, usage, failed) => calls.push([model, usage.input + usage.output + usage.cacheRead + usage.cacheWrite, failed]), scenarios: [{ name: 'marked', summary: '', maxTurns: 1,
 			next: () => ({ text: 'A list with one number.' }), expect: () => [] }] });
 		await until(async () => responses.length, (count: number) => count === 1);
 		chunk(responses[0], { content: 'Not quite, the empty list is simpler.' });
@@ -65,6 +66,8 @@ test('a turn reports each reply the tutor sent, in order, and the log says where
 		[result] = await running;
 	});
 	assert.deepEqual(result!.turns[0]!.rounds, [{ text: 'Not quite, the empty list is simpler.', tools: ['mark_reveal'] }, { text: 'It returns zero.', tools: [] }]);
+	assert.equal(calls.length, 2, 'every call is counted, also one that is not a turn\'s last');
+	assert.ok(calls.every(([model, tokens, failed]) => model !== 'undefined' && model !== 'an unnamed model' && Number.isFinite(tokens) && !failed), JSON.stringify(calls));
 	assert.ok(transcriptLines(result!).includes('  1 tutor wrote: 7 words + mark_reveal, then 3 words'), transcriptLines(result!).join('\n'));
 });
 

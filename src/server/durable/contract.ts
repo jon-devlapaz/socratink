@@ -40,6 +40,8 @@ export type ModelConfig = ModelSelection & {
 	/** Set when the model is called through OpenAI's Responses API or Anthropic's Messages API. */
 	api?: ModelApi; reasoningEffort?: ReasoningEffort;
 };
+/** The jobs that can have a model of their own: grading answers, and drawing a map from a chat. */
+export type ModelRole = 'grader' | 'drafter';
 /** Tokens of every model call in one turn. `input` excludes the cached counts; `output` includes `reasoning`. */
 export type TurnTokens = { input: number; output: number; cacheRead: number; cacheWrite: number; reasoning: number };
 type Outcome = 'completed' | 'failed' | 'aborted';
@@ -79,7 +81,8 @@ export type TurnRecord = {
 export type FailureDetail = { conversationId: string; submissionId?: string; model?: string; providerStatus?: number; providerError?: ProviderError };
 export type EngineOptions = {
 	target: DatabaseTarget;
-	resolveModel: (conversationId: string, selection?: ModelSelection) => Promise<ModelConfig>;
+	/** `role` names a job beside the tutor's that may run on its own model. */
+	resolveModel: (conversationId: string, selection?: ModelSelection, role?: ModelRole) => Promise<ModelConfig>;
 	keepAlive?: (promise: Promise<void>) => void;
 	report?: (category: 'submission_failed' | 'submission_recovery' | 'repeated_send' | 'tool_text_hidden' | 'question_round_hidden' | 'due_lookup_failed', detail: FailureDetail) => void;
 	logTurn?: (turn: TurnRecord) => void;

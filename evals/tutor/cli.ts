@@ -11,13 +11,15 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { modelConfig } from '../../src/inference/index.ts';
-import { resolveChatModel } from '../../src/inference/operator.ts';
+import { resolveChatModel, resolveRoleModel } from '../../src/inference/operator.ts';
+import { callBound, dollars, prices, probeBound } from './spend.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
 import { runEval, summarize, transcriptLines } from './run.ts';
 import { gatewayCredentialProblem, modelRouteProblem } from './credential.ts';
 import { passAllRuns, runCounts, scenarioRuns } from './ci.ts';
 import { provenance } from './provenance.ts';
 import { learnerModel } from './learner-model.ts';
+import type { ModelRole } from '../../src/server/durable/contract.ts';
 
 const { values } = parseArgs({ options: {
 	live: { type: 'boolean', default: false },
@@ -25,6 +27,8 @@ const { values } = parseArgs({ options: {
 	only: { type: 'string' },
 	list: { type: 'boolean', default: false },
 	guards: { type: 'boolean', default: false },
+	out: { type: 'string', default: '.cache/tutor-eval' },
+	'max-dollars': { type: 'string' },
 } });
 
 const guardPack = values.guards || values.only?.trim().toLowerCase() === 'guards';
@@ -32,6 +36,11 @@ const only = guardPack ? allScenarios.filter((s) => s.guard).map((s) => s.name)
 	: values.only?.split(',').map((name) => name.trim()).filter(Boolean);
 const scenarios = only ? allScenarios.filter((s) => only.includes(s.name)) : allScenarios;
 const runs = Number.parseInt(values.runs ?? '1', 10);
+const limit = values['max-dollars'] === undefined ? Infinity : Number(values['max-dollars']);
+if (!(limit > 0)) {
+	console.error('--max-dollars must be above 0.');
+	process.exit(2);
+}
 if (only && scenarios.length !== only.length) {
 	console.error(`Unknown scenario. Known: ${allScenarios.map((s) => s.name).join(', ')}`);
 	process.exit(2);
@@ -60,6 +69,14 @@ if (problem) {
 }
 const config = modelConfig(operator);
 console.log(`Model: ${config.modelId} at ${config.baseUrl}${config.fallbackModelIds?.length ? ` (fallback ${config.fallbackModelIds.join(', ')})` : ''}`);
+// The grader and the map drafter keep a model of their own when one is set, so a tutor comparison changes the tutor alone.
+const roleConfig = (role: ModelRole) => {
+	const own = resolveRoleModel(process.env, role);
+	if (own && !own.model) throw new Error(`The ${role}'s model has no key.`);
+	return own?.model ? modelConfig(own.model) : config;
+};
+const roles = { grader: roleConfig('grader'), drafter: roleConfig('drafter') };
+console.log(`Grader: ${roles.grader.modelId} (${roles.grader.reasoningEffort ?? 'no effort set'}). Map drafter: ${roles.drafter.modelId} (${roles.drafter.reasoningEffort ?? 'no effort set'}).`);
 const learner = learnerModel(process.env);
 if (learner.problem) {
 	console.error(learner.problem);
@@ -74,8 +91,17 @@ if (routeProblem) {
 console.log(`Scenarios: ${scenarios.length} x ${runs} run(s)\n`);
 
 const started = new Date();
+// Both probes above are counted at their most. A call that failed may still be billed, so it counts at its most too, as does
+// one with no usable token count.
+let spent = limit === Infinity ? 0 : probeBound(config.modelId) + (learner.config ? probeBound(learner.config.modelId) : 0);
+const count = (model: string, usage: Parameters<typeof dollars>[1], failed = false) => {
+	if (limit === Infinity) return;
+	const most = callBound(prices[model] ? model : 'claude-fable-5-2', 'x'.repeat(60_000), 16_000);
+	try { spent += failed ? most : dollars(model, usage); } catch { spent += most; }
+};
 const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 };
-const results = await runEval({ scenarios, runs, resolveModel: async () => config, learnerModel: learner.config, onTokens: (turn) => {
+const results = await runEval({ scenarios, runs, resolveModel: async (_id, _selection, role) => role ? roles[role] : config, learnerModel: learner.config,
+	onCall: count, stopWhen: () => spent >= limit, onTokens: (turn) => {
 	for (const key of Object.keys(tokens) as (keyof typeof tokens)[]) tokens[key] += turn[key];
 }, onResult: (entry) => {
 	const failed = entry.checks.filter((c) => c.status === 'fail');
@@ -102,12 +128,13 @@ const byScenario = scenarioRuns(results);
 const { scenarios: scenarioCount, allClean } = passAllRuns(byScenario);
 console.log(`\nScenarios (clean runs / runs). pass^k: ${allClean} of ${scenarioCount} clean on every run`);
 for (const [name, { clean, runs: total }] of Object.entries(byScenario)) console.log(`${name.padEnd(32)} ${clean} / ${total}`);
-await mkdir('.cache/tutor-eval', { recursive: true });
-const file = `.cache/tutor-eval/${started.toISOString().replace(/[:.]/g, '-')}.json`;
+await mkdir(values.out, { recursive: true });
+const file = `${values.out}/${started.toISOString().replace(/[:.]/g, '-')}.json`;
 await writeFile(file, JSON.stringify({ model: config.modelId, learnerModel: learner.config?.modelId ?? config.modelId, fallbackModelIds: config.fallbackModelIds ?? [], ...provenance(), startedAt: started.toISOString(),
-	runs, tokens, summary, results }, null, 2));
+	runs, tokens, spent, summary, results }, null, 2));
 // Tutor turns only: the model learner and skill map grader calls are not counted.
 console.log(`Tutor tokens: ${tokens.input} in (${tokens.cacheRead} cached), ${tokens.output} out (${tokens.reasoning} reasoning)`);
+if (limit !== Infinity) console.log(`All calls: about $${spent.toFixed(2)}${spent >= limit ? `, past the limit of $${limit}: the run stopped there` : ''}.`);
 console.log(`\nTranscripts and results: ${file}`);
 console.log('A pass shows the rule held in these synthetic runs only. It does not establish learning effectiveness.');
 process.exit(Object.values(summary).some((counts) => counts.fail > 0) ? 1 : 0);

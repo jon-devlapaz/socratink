@@ -1,0 +1,234 @@
+{
+	"id": "gold-unseen-workflow-or-agent",
+	"topic": "Engineering AI agents, Workflow or agent",
+	"source": "written",
+	"map": {
+		"goal": "Design, test and defend a simple AI agent for a real task",
+		"rooms": [
+			{
+				"id": "agent-loop",
+				"title": "The agent loop",
+				"canDo": "Explain how a model, its tools and its surroundings take turns until a task ends"
+			},
+			{
+				"id": "context-window",
+				"title": "Context window",
+				"canDo": "Decide what goes into a model’s limited context on each turn, and what stays out"
+			},
+			{
+				"id": "tool-calls",
+				"title": "Tool calls",
+				"canDo": "Describe how a model asks for a tool, and how the result comes back to it"
+			},
+			{
+				"id": "retrieval",
+				"title": "Retrieval",
+				"canDo": "Explain how fetching the right text before answering cuts made-up answers, and where it breaks"
+			},
+			{
+				"id": "workflow-or-agent",
+				"title": "Workflow or agent",
+				"canDo": "Choose between a fixed pipeline and an open-ended agent for a task, and say why"
+			},
+			{
+				"id": "prompt-injection",
+				"title": "Prompt injection",
+				"canDo": "Explain how text an agent reads can take it over, and limit the harm"
+			},
+			{
+				"id": "agent-evals",
+				"title": "Agent evaluation",
+				"canDo": "Build a test task for an agent, and tell a lucky pass from a reliable one"
+			},
+			{
+				"id": "design-agent",
+				"title": "Design an agent",
+				"canDo": "Design, test and defend an agent for a new task: its parts, its tests and its limits",
+				"goal": true
+			}
+		],
+		"doors": [
+			{
+				"from": "agent-loop",
+				"to": "tool-calls",
+				"kind": "soft",
+				"why": "The loop shows where a tool call sits, but how a call works can be learned first."
+			},
+			{
+				"from": "agent-loop",
+				"to": "workflow-or-agent",
+				"kind": "hard",
+				"why": "Choosing an agent over a workflow needs the idea of what an agent loop is."
+			},
+			{
+				"from": "agent-loop",
+				"to": "agent-evals",
+				"kind": "hard",
+				"why": "A test task for an agent needs its loop: the surroundings it acts in and the rule that stops it."
+			},
+			{
+				"from": "context-window",
+				"to": "retrieval",
+				"kind": "soft",
+				"why": "Limited context is one reason to fetch text, but retrieval can be learned first."
+			},
+			{
+				"from": "tool-calls",
+				"to": "retrieval",
+				"kind": "soft",
+				"why": "Retrieval is often a tool, but the retrieval questions do not use how a tool call works."
+			},
+			{
+				"from": "tool-calls",
+				"to": "prompt-injection",
+				"kind": "hard",
+				"why": "The harm of an injection comes from the tools the agent can call, and the limits act on those calls."
+			},
+			{
+				"from": "workflow-or-agent",
+				"to": "agent-evals",
+				"kind": "soft",
+				"why": "A side order: no evaluation question uses the choice between a workflow and an agent."
+			},
+			{
+				"from": "retrieval",
+				"to": "design-agent",
+				"kind": "hard",
+				"why": "The goal designs include retrieval over documents."
+			},
+			{
+				"from": "prompt-injection",
+				"to": "design-agent",
+				"kind": "hard",
+				"why": "The goal designs must guard against text that steers the agent."
+			},
+			{
+				"from": "agent-evals",
+				"to": "design-agent",
+				"kind": "hard",
+				"why": "The goal designs must say how the agent is tested."
+			}
+		]
+	},
+	"turns": [
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "I'd like to learn about building agents",
+			"step": {
+				"kind": "curated-start",
+				"topic": "Engineering AI agents",
+				"rooms": [
+					"The agent loop",
+					"Context window",
+					"Tool calls",
+					"Retrieval",
+					"Workflow or agent",
+					"Prompt injection",
+					"Agent evaluation",
+					"Design an agent"
+				],
+				"roomTitle": "Workflow or agent",
+				"question": "You turn every customer email into a ticket with the same three steps. Would you build a fixed workflow or an open-ended agent? Why?",
+				"roomId": "workflow-or-agent",
+				"keyIdeas": [
+					"a fixed workflow",
+					"the steps are known, so it is cheaper, faster and easier to test"
+				]
+			},
+			"gold": {
+				"answer": false
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Let's start with one question to see where you stand.\n\nYou turn every customer email into a ticket with the same three steps. Would you build a fixed workflow or an open-ended agent? Why?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "Fixed workflow. The three steps are always the same, so it's cheaper and faster and you can test it.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Workflow or agent",
+				"open": {
+					"question": "You turn every customer email into a ticket with the same three steps. Would you build a fixed workflow or an open-ended agent? Why?",
+					"keyIdeas": [
+						"a fixed workflow",
+						"the steps are known, so it is cheaper, faster and easier to test"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "workflow-or-agent",
+				"kind": "explain",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "Both ideas."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "Right: the steps are always the same, so a workflow is cheaper, faster and testable.\n\nGive a task where an agent does better than a fixed workflow, and say what you pay for that freedom."
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "Fixing a bug in code you've never seen. You can't list the steps up front. But it costs more, you never know quite what it'll do, and that makes it harder to test.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Workflow or agent",
+				"open": {
+					"question": "Give a task where an agent does better than a fixed workflow, and say what you pay for that freedom.",
+					"keyIdeas": [
+						"a task whose steps cannot be known ahead, such as fixing a bug in unfamiliar code",
+						"more cost, less predictable behaviour, and harder testing"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "workflow-or-agent",
+				"kind": "explain",
+				"result": "correct",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "The reply only restates the last answer."
+			}
+		},
+		{
+			"role": "tutor",
+			"text": "That's a fair example, with the price you pay: more cost and less predictable behaviour.\n\nA team wants an agent to produce the monthly sales report: the same three queries and the same template each time. What would you tell them?"
+		},
+		{
+			"role": "learner",
+			"phase": "practice",
+			"text": "Good idea, an agent will get better at the report every month as it learns.",
+			"step": {
+				"kind": "room-next",
+				"roomTitle": "Workflow or agent",
+				"open": {
+					"question": "A team wants an agent to produce the monthly sales report: the same three queries and the same template each time. What would you tell them?",
+					"keyIdeas": [
+						"use a fixed workflow",
+						"the steps never change, so an agent only adds cost and ways to fail"
+					]
+				}
+			},
+			"gold": {
+				"answer": true,
+				"roomId": "workflow-or-agent",
+				"kind": "explain",
+				"result": "wrong",
+				"aided": false,
+				"unprompted": true,
+				"response": "free",
+				"note": "Should be a fixed workflow."
+			}
+		}
+	]
+}
