@@ -11,41 +11,49 @@ The model and effort of one job at a time. No prompt changes, except that the se
 ## Base and candidate
 - Base: every job on `claude-sonnet-5-5` at low effort, as live. It runs again in every dispatch.
 - Candidates: Haiku 5.5, Sonnet 5.5, Sonnet 5.6, Opus 5.5, Opus 5.6, Fable 5.2 and GPT Sol 6.2, each at low, medium and high effort: 21 setups with the base.
-- Why this covers the permutations: on frozen conversations the jobs don't feed each other, so each is scored alone. All 21 x 21 pairs of grader and help check are worked out from the saved answers. The tutor does feed the grader, so the picked full setup is run end to end in stage 4.
+- Why this covers the permutations: on frozen conversations the jobs don't feed each other, so each is scored alone. All 21 x 21 pairs of grader and help check are worked out from the saved answers. The tutor does feed the grader, so the picked whole setup is run end to end in stage 4.
 - Not covered: the gate and the voice gauntlet, which grade on the tutor's model; efforts above high; other prompts. The prompts were written for Sonnet 5.5, which favours the base.
-- Commit at pre-registration: the commit that adds this file.
+- Commit at pre-registration: the last commit that changes this file before stage 1.
 
 ## Base score now
-Runs 52231607900 and 52254185337, on the same 23 conversations at 3 repeats: wrong credit 7 of 249, false "with help" 27 of 126, drafter wrong credit 3. Each stage reads the base again.
+Runs 52231607900 and 52254185337, on the same 23 conversations at 3 repeats, by the older count: wrong credit 7 of 249, false "with help" 27 of 126, drafter wrong credit 3. This plan counts help as the app does (below), so stage 1 sets the base again.
 
 ## Stages, scenarios and runs
-1. Screen, 1 repeat: `--roles grader,help,drafter --setups all --runs 1`, the 23 gold conversations.
-2. Repeat, 3 repeats: the base and the best 5 setups of each job from stage 1, the 23 gold conversations.
-3. Tutor: `--roles tutor --setups all --only guards --runs 1`, then the base and the best 3 at 5 runs, twice. The learner is Haiku 5.5, and the grader and the drafter stay on the base.
-4. Confirm, on 26 conversations written for this and never used to pick (`evals/skill-map/unseen/`): the base and at most 2 picks a job, 5 repeats. Then the picked full setup against the base, end to end, on the guards at 5 runs.
+1. Screen the grader, the help check and the drafter: all 21 setups, 1 repeat, the 23 gold conversations. Go on: the base, the 5 graders with the fewest mistakes, the 4 help checks with the fewest mistakes summed over pairs with those 5, and the 4 best drafters. Ties: fewer wrong credits, then cheaper.
+2. Repeat those at 3 repeats on the gold conversations, on new answers. Stage 1 answers are not pooled in. This freezes ONE finalist a job: the grader, the pair and the drafter with the fewest mistakes. A finalist with more wrong credits than the base, or no fewer mistakes, is dropped and the base stands.
+3. Tutor. 3a: all 21 setups, 1 run of each of the 27 scenarios in `pack`. 3b: the base and the best 3, 5 runs each, 135 conversations a setup, on new conversations. This freezes ONE tutor finalist by clean conversations.
+4. Confirm. 4a: the base and the frozen finalists only, 5 repeats, on conversations never used to pick (`evals/skill-map/unseen/`). 4b: the whole setup (tutor, single grader, drafter) against the whole base, 5 runs of `pack`, all new conversations. The room scenarios in it grade the learner's answers with the setup's own grader. Only stage 4 decides. No second finalist is tried on the unseen set.
 
-The unseen set has 20 rooms and 6 first chats. No room question in it is in the gold set. It holds more wrong and half-right answers than the gold set does. Its labels are checked by a second reader who has not seen them, before stage 1 is dispatched. A model wrote the conversations, so they are cleaner than real chats, and it was Opus 5.6, which may favour that model.
+The unseen set has 20 rooms with 55 answers, and 6 first chats with 18. No room question in it is in the gold set. It holds more wrong and half-right answers than the gold set. A model wrote it, Opus 5.6, which may favour that model, and its conversations are cleaner than real chats. Astra marked every answer without seeing the labels. Of 78, 68 matched on both result and help. For 5, help came one message earlier than the grader reads: those turns were taken out. For 5, the answer missed a small part of the key: those answers were made plain, or plainly half right, and marked again. All of this was before any model was run on the set.
 
 ## Measures
-- Grader, and grader with help check: wrong credit first (called right when it was not, or helped and called the learner's own), then false "with help", then how often the result agrees with the label. Counted over every judgment. An answer with no usable grade counts as one mistake.
-- Drafter: wrong credit first, then right answers placed as right, then maps drawn.
-- Tutor: scenario runs with no failed check, and any new leak, failed turn or double question. I also read 3 passes and 3 fails for each of the best 3. The checks find faults. They do not measure how much a learner learns, so a tutor pick is only "no worse on faults" unless it is clearly better.
-- Cost and median seconds a call, for every setup.
+- Grader and pair: mistakes, each judgment at most one. Wrong credit: called right when it was not, or for another room, or helped and credited as the learner's own. False help: right and alone, counted as helped. No grade: an answer left without a usable one. Help is read as the app reads it: the model's word, or help that code saw. First-chat answers are left out, because the drafter places them.
+- Drafter: mistakes are wrong credits plus right answers not placed as right.
+- Tutor: conversations with no failed check, and any new leak, failed turn or double question. I read 3 passes and 3 fails of each 3b setup. The checks find faults. They do not measure how much a learner learns.
+- Comparison: by conversation (by scenario for the tutor), because repeats of one answer are not new examples. The log prints the change in mistakes, how many conversations got better and worse, and a 95% interval from redrawing whole conversations.
+- Cost and median time a call, by job.
+- A setup with a call or a conversation that never came back is marked INCOMPLETE and is not ranked. It may be run once more.
 - If counts and reading disagree, the setup is not picked.
 
-## Pick rule, set before any result
-- Stages 1 and 2 only choose what goes on. Order: fewest wrong credits, then fewest false helps, then most results right. In stage 1 a setup within 2 wrong credits of the best is a tie, and false help decides.
-- A grader or a pair is kept if, in stage 4, its wrong credits are no more than the base's, and wrong credit plus false help together are at least a third lower than the base's, and its results agree with the labels at least as often, less 2 points.
-- A separate help check is kept over a single grader only if it also beats the best single grader by 5 or more mistakes in stage 4, because it adds a second call and code to every answer.
-- A drafter is kept if, in stage 4 and stage 2 together, its wrong credits are no more than the base's and it places at least as many right answers.
-- A tutor is kept only if it has no new leak or failed turn, no guard drops by 3 or more of 10, and it is at least 5 clean runs of 100 better than the base.
-- Otherwise the base stays in that job. Between two that pass and are within noise (4 judgments), the cheaper wins.
+## Pick rule, set before any result. Stage 4 alone decides
+- Grader: fewer mistakes than the base with the whole 95% interval below 0, no more wrong credits than the base, and results that agree with the labels at least as often, less 2 points.
+- Separate help check: the pair passes the same rule against the base AND against the single grader finalist, because it adds a second call and code to every answer. It would still need to be built and tested end to end before it goes live.
+- Drafter: no more wrong credits than the base and fewer mistakes, in 4a, with more chats better than worse. Six chats are few, so a pass means "safe to try", not "shown better".
+- Tutor and whole setup, in 4b: no new leak or failed turn, no guard down by 2 or more of 5, at least 8 of 135 more clean conversations than the base, and more scenarios better than worse.
+- Otherwise the base stays in that job. The result then says "not shown", not "the base is better".
+- If the base makes 5 or fewer mistakes in 4a, that set can't show a better grader, and the result says so.
+- Not tested end to end: a new tutor's first chats with a new drafter. No scenario has one.
 - The live settings change only on Jon's word.
 
 ## Spend cap
-- Providers: Anthropic and OpenAI. Sol's price was not found, so it is counted at Opus's price.
-- Expected, estimated: stage 1 $80, stage 2 $60, stage 3 $90, stage 4 $50.
-- Hard stop: $100, $75, $75 and $50 for the stages, $300 in all. Code starts no call past a dispatch's limit. In stage 3 a setup that has started runs to its end, and the learner's, grader's and drafter's calls are not in the count, so stage 3 can go over by a few dollars.
+- Providers: Anthropic and OpenAI. Sol 6.2's price was not found, so it is counted at Fable's, with no discount for cached input.
+- Hard stops: stage 1 $80, stage 2 $50, 3a $80, 3b $50, 4a $15, 4b $25. $300 in all. No dispatch may ask for more than $120.
+- Free Anthropic credit on 2026-12-28 was $98.03, of which $48.33 expires on Dec 31. The live site may share it. Stage 1 fits in it. I ask Jon before a dispatch that could leave less than $15 of it.
+- In a dispatch, code holds the money for a call before it starts and settles it from the tokens. A tutor setup holds an eighth of the limit and stops after the conversation that reaches it, so stages 3 and 4b can go over by at most six conversations.
+- Across dispatches nothing in code adds them up. I add each run's printed total to the table below before the next dispatch, and lower the next limit to what is left of the $300. If the rest doesn't fit, I ask Jon.
+
+| Stage | Run | Limit | Spent | Total |
+|---|---|---|---|---|
 
 ## Result
 Fill after the runs.
