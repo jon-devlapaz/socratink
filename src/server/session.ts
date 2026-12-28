@@ -39,8 +39,8 @@ export function mountSessionRoutes(app: Hono, options: { secret: string; authDb:
 		if (!session) {
 			return context.json({ error: unauthorizedSessionError }, 401);
 		}
-		// Opening a page asks with `visit`, so each visit starts a guest's time again. An open page asks without it who is signed
-		// in: its late answer must not put a guest back after a sign-in or sign-out. The same cookie goes back, nonce
+		// Opening a page asks with `visit`, so each visit starts a guest's time again. An open page asks without it (but for once
+		// a week) who is signed in: its late answer must not put a guest back after a sign-in or sign-out. The same cookie goes back, nonce
 		// included, and nothing is stored. A guest cookie from before the lifetime gains it here. Not while a sign-in is under
 		// way: an answer to another tab, landing after the callback's, would put the guest back over the account.
 		if (context.req.query('visit') && session.kind === 'guest' && !getCookie(context, oauthStateCookieName)) await sendSessionCookie(context, session, options.secret, process.env);

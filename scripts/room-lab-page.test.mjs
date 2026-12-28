@@ -432,7 +432,7 @@ test('a slow session never offers Home as the map return link, and a prior pass 
 	await store.write('guest-room-lab-420', room.mapId, room.roomId, { tries: [{ passed: true, day: '2026-12-12', gaps: [] }] }, 0);
 	let release;
 	const gate = new Promise((resolve) => { release = resolve; });
-	await page.route('**/api/session', async (route) => { await gate; await route.fallback(); });
+	await page.route('**/api/session*', async (route) => { await gate; await route.fallback(); });
 	await page.goto(`${origin}/room-lab?day=2026-12-19`);
 	try {
 		assert.notEqual(await page.locator('#back-map').getAttribute('href'), '/');
@@ -906,7 +906,7 @@ test('a page still loading its last picture never takes the pen from a learner w
 	await expect(box).toBeEditable();
 	await box.pressSequentially('Half a ');
 	let asked = 0;
-	await page.route('**/api/session', (route) => { asked += 1; return new Promise(() => {}); });
+	await page.route('**/api/session*', (route) => { asked += 1; return new Promise(() => {}); });
 	arrive();
 	await page.waitForLoadState('load');
 	await box.pressSequentially('thought');
