@@ -70,8 +70,8 @@ async function start() {
 
 	/** Someone else can sign in from another tab while this page is open. Coming back to it, the page asks who is signed in, and
 	 * shows itself only to the learner it was opened for. Hidden, it keeps their unsent words until they are back. Until the
-	 * answer comes nothing can be written or sent, so no words are ever in doubt. A quick answer hides nothing, so the screen
-	 * does not flash. */
+	 * answer comes nothing can be written or sent, so no words are ever in doubt. A tab that was out of sight
+	 * shows nothing until then; a window that only lost the focus was in sight all along, so it hides only if the answer is late. */
 	const main = requireElement<HTMLElement>('main');
 	let asked = 0;
 	let hideLate: number | undefined;
@@ -109,20 +109,25 @@ async function start() {
 		if (held?.userId !== user.userId && !held?.aliases.includes(user.userId)) return hide(held ? 'open-mine' : 'sign-back-in');
 		clearTimeout(hideLate);
 		hideLate = undefined;
+		if (document.visibilityState === 'visible') main.classList.remove('is-away');
 		unhide();
 		lock(busy);
 	};
+	/** Also run as the tab goes away, so its first picture on the way back holds no one's words. */
+	const cameBack = () => { main.classList.add('is-away'); void checkLearner(); };
 	addEventListener('focus', () => void checkLearner());
+	// The focus stays where the learner left it, so a key must not press what cannot be seen yet.
+	main.addEventListener('keydown', (event) => { if (main.classList.contains('is-away') && !event.metaKey && !event.ctrlKey) event.preventDefault(); }, true);
 	// Only a page the browser had kept: a first load ends with this event too, when the learner may already be writing.
 	addEventListener('pageshow', (event) => {
 		if (!event.persisted) return;
 		// A later page of this tab sent or changed these words, so the old ones must not come back as unsent.
 		if (deskWords() !== atLeave) return location.reload();
-		void checkLearner();
+		cameBack();
 	});
 	let atLeave: string | null = null;
 	addEventListener('pagehide', () => { atLeave = deskWords(); });
-	document.addEventListener('visibilitychange', () => void checkLearner());
+	document.addEventListener('visibilitychange', cameBack);
 	// Only to bring a hidden page back: a check in the middle of a sentence would lock the box for nothing.
 	addEventListener('online', () => { if (main.hidden) void checkLearner(); });
 	// This room, without the address after #, which names the last learner's map.

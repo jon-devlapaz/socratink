@@ -164,3 +164,38 @@ test('a room started over in a preview does not bring back words from the sessio
 	await toTheTutor();
 	await expect(page.locator('#message')).toHaveValue('');
 });
+
+test('a learner’s words are out of sight from the moment the tab is left until the page knows she is back', async (t) => {
+	const { page, box, session } = await atTheDesk(t, 426);
+	await box.fill('Alice private draft');
+	// The browser says so when a tab goes behind another one, and when it comes back.
+	const turn = (visibilityState) => page.evaluate((state) => {
+		Object.defineProperty(document, 'visibilityState', { configurable: true, value: state });
+		document.dispatchEvent(new Event('visibilitychange'));
+		return getComputedStyle(document.querySelector('main')).opacity;
+	}, visibilityState);
+	const seen = page.locator('main');
+	assert.equal(await turn('hidden'), '0');
+	assert.equal(await turn('visible'), '0', 'nothing shows before the answer');
+	await expect(seen).toHaveCSS('opacity', '1');
+	await expect(box).toBeFocused();
+	await expect(box).toHaveValue('Alice private draft');
+	Object.assign(session, { userId: 'bob', slow: 600 });
+	await turn('hidden');
+	await turn('visible');
+	await page.waitForTimeout(300);
+	await expect(seen).toHaveCSS('opacity', '0');
+	await page.keyboard.press('Tab');
+	await expect(box, 'no key moves about in a page nobody can see').toBeFocused();
+	await expect(page.locator('#open-mine')).toBeVisible();
+	await expect(box).toBeHidden();
+	Object.assign(session, { userId: 'alice-426', slow: 0 });
+	await turn('hidden');
+	await turn('visible');
+	await expect(seen).toHaveCSS('opacity', '1');
+	await expect(box).toHaveValue('Alice private draft');
+	// A window beside this one was never out of sight, so coming back to this one does not make it blink.
+	session.slow = 600;
+	assert.equal(await page.evaluate(() => { dispatchEvent(new Event('focus')); return getComputedStyle(document.querySelector('main')).opacity; }), '1');
+	await expect(box).toBeEditable();
+});

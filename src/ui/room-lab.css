@@ -178,6 +178,12 @@ body.room-lab-page {
    (My Cards v1, research/my-cards/v1.html). The tutor's desk is a lesson, drawn as the live room draws one. ---- */
 .room-lab-page:has(.room-lab:not([data-mode='desk'])) {
 	background: var(--paper-2);
+} /* guard-ok: unseen-but-focusable, in .is-away below: keys do nothing while it is unseen */
+
+/* While the page asks who came back. The writer's place is kept, and keys do nothing until it shows (room-lab-page.ts). */
+.room-lab.is-away {
+	opacity: 0;
+	pointer-events: none;
 }
 
 .room-lab {
