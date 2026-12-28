@@ -51,7 +51,7 @@ export function pageSnapshot(...turns) {
 /** A fake provider for a whole engine. A request is a judge call when it is one message that starts 'You plan' or 'You
  * grade', so grade calls and tutor calls never take each other's reply. `judge(prompt)` answers it, at once or as a promise; undefined fails it.
  * The tutor takes its replies from `script` in order, then asks one plain question. A reply is its words, `{ fails: true }`,
- * `{ holds: words }` (it shows the words, or each of a list in turn, then waits to be stopped), `{ streams: list }` (each in turn, then it ends) or `{ calls: name, input }` (a tool call, after which the
+ * `{ holds: words }` (it shows the words, or each of a list in turn, then waits to be stopped), `{ streams: list }` (each in turn, then it ends) or `{ calls: name, input }` (a tool call, after the words in `says` if any, after which the
  * tutor is asked again). A request for the page line of a typed goal is `pick(prompt)`'s to answer: the reply, undefined to fail
  * it, or a promise of either. `picks` keeps those prompts. `requests` keeps each tutor request's body. `settle` waits for every reply and grade begun so far. */
 export async function engineFixture({ script = [], judge = () => undefined, pick = () => '{"none":true}' }, run) {
@@ -87,6 +87,7 @@ export async function engineFixture({ script = [], judge = () => undefined, pick
 			response.end('data: [DONE]\n\n');
 			return;
 		}
+		if (reply.says) emit({ role: 'assistant', content: reply.says });
 		if (reply.calls) emit({ role: 'assistant', tool_calls: [{ index: 0, id: 'call-1', type: 'function', function: { name: reply.calls, arguments: JSON.stringify(reply.input) } }] });
 		else emit({ role: 'assistant', content: reply });
 		emit({}, reply.calls ? 'tool_calls' : 'stop');
