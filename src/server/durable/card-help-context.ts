@@ -3,7 +3,7 @@ import { contentText, type Message, type UserMessage } from '@earendil-works/pi-
 import type { Cursor, EntryId, EntryRecord, HookApi } from '@earendil-works/pi-durable';
 import { questionnaireAnswerPrefix, type QuestionnaireHelp } from '../../questionnaire.ts';
 import { mapUseNote } from '../../learning/map-use.ts';
-import { earlierQuestion, stepNote } from '../../learning/step.ts';
+import { earlierQuestion, stepNote, writtenDue, type Mark } from '../../learning/step.ts';
 import { inputKind, type InputData } from './contract.ts';
 
 const buttons: Record<QuestionnaireHelp, string> = { hint: 'Hint', unknown: "I don't know" };
@@ -38,7 +38,7 @@ async function earlierInputs(api: HookApi, context: Context, inputId: EntryId, c
 }
 
 /** Each owner handles one submission. Tool rounds and provider retries reuse its immutable earlier actions. */
-export function createCardHelpContext() {
+export function createCardHelpContext(markAhead: (context: Context) => Promise<Mark | undefined> = async () => undefined) {
 	let cached: { inputId: EntryId; earlier: Map<string, Earlier> } | undefined;
 	return async (messages: readonly Message[], input: EntryRecord | undefined, api: HookApi, context: Context) => {
 		if (input?.kind !== inputKind) return;
@@ -72,7 +72,7 @@ export function createCardHelpContext() {
 		// The provider folds later system messages into the leading one, so the step note
 		// goes with the other notes instead of beside the learner's message.
 		const step = (input.data as InputData).step;
-		if (step) notes.push(stepNote(step));
+		if (step) notes.push(stepNote(step, writtenDue(step) && await markAhead(context)));
 		const use = (input.data as InputData).use;
 		if (use) notes.push(mapUseNote(use));
 		if (!notes.length) return;

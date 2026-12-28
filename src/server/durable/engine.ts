@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
+import { awaitWithContext, BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { Harness, LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Conversation, type Cursor, type EntryRecord, type SubmissionId } from '@earendil-works/pi-durable';
 import { inputKind, type EngineOptions, type JudgeRecord, type InputData, type ModelRole, type ModelSelection, type OpenedEngine, type Snapshot, type TurnRecord, type TurnTokens } from './contract.ts';
 import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
@@ -14,13 +14,15 @@ import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { beforeExplain, keptGoalLine } from '../../learning/page-room.ts';
-import { keepsRevealBack, nextStep, openDueCheck, openFixedQuestion, writtenDue, type Step, type StepInput } from '../../learning/step.ts';
+import { keepsRevealBack, nextStep, openDueCheck, openFixedQuestion, writtenDue, type Mark, type Step, type StepInput } from '../../learning/step.ts';
+import type { Grade } from '../../learning/skill-map-grader.ts';
 import { hidesToolCallJson, learnerVisibleText } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
 import { dueAnswerOrHelp, roomNextStep, roomOpeningStep, shownQuestion, stepWithoutMap } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { userIdFromConversationId } from '../../config/session.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
+import { marksAhead } from './mark-ahead.ts';
 import { completeWith, judgeSubmission, noteRoomHelp, type JudgeFacts } from '../skill-map-judge.ts';
 import { recordJudged } from '../trace-calls.ts';
 import { learnerOfConversation, storeForConversation } from '../learner-ids.ts';
@@ -52,6 +54,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 	const active = new Map<string, Owner>();
 	const opening = new Map<string, Promise<Owner | undefined>>();
 	const retryAfter = new Map<string, ReturnType<typeof setTimeout>>();
+	const ahead = marksAhead(options.markAheadMs);
 	let closed = false;
 	const closing = new AbortController();
 	const report: NonNullable<EngineOptions['report']> = (category, detail) => {
@@ -71,6 +74,22 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		const read = await bounded(storeForConversation(base, id, options.learnerIds).then((store) => roomHandover(store, id, (chat) => snapshot(chat))));
 		if (!read.ok) report('room_handover_failed', { conversationId: id });
 		return read.ok ? read.value : undefined; // guard-ok: hidden-failure: reported on the line above, and an unproven owner must not be told
+	}
+	/** Marks the answer to a written later check before the reply to it. Nothing is stored here: a reply that fails leaves no mark. */
+	async function markAhead(id: string, state: Snapshot): Promise<Mark | undefined> {
+		const base = options.skillMap;
+		const pending = state.submissions.find((entry) => !entry.outcome);
+		if (!base || !pending) return undefined;
+		return ahead.markFor(`${id}/${pending.id}`, async () => {
+			const scope = options.trace && { store: options.trace, conversationId: id, submissionId: pending.id, operation: 'skill_map' as const };
+			const config = await options.resolveModel(id, undefined, 'grader');
+			const { store, learnerIds } = await learnerOfConversation(base, id, options.learnerIds);
+			let made: Grade | undefined;
+			await judgeSubmission({ store, learnerIds, roomLab: options.roomLab, complete: completeWith(config, scope), model: config.modelId, conversationId: id,
+				submissionId: pending.id, readChat, grade: async (make) => { made = await make(); return undefined; },
+				snapshot: { ...state, submissions: state.submissions.map((entry) => entry === pending ? { ...entry, outcome: 'completed' as const } : entry) } });
+			return made;
+		});
 	}
 	function follow(id: string) {
 		let reader: Promise<ReadStorage> | undefined;
@@ -92,7 +111,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			const storage = await manager.acquire(id);
 			if (!storage) return undefined;
 			try {
-				const owner = await openOwner(id, storage, options, () => report('submission_recovery', { conversationId: id }), () => earlierWork(id));
+				const owner = await openOwner(id, storage, options, () => report('submission_recovery', { conversationId: id }), () => earlierWork(id), (state) => markAhead(id, state));
 				active.set(id, owner);
 				return owner;
 			} catch (error) { await storage.close(context); throw error; }
@@ -183,6 +202,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 					...ended, ...(owner.interrupted ? { status: 'interrupted' } : {}), ...tokensOf(owner) }));
 				await cancellation?.catch(() => {});
 				await owner.stop().catch(reportFailed);
+				ahead.take(`${id}/${String(submissionId)}`);
 				if (active.get(id) === owner) active.delete(id);
 			}
 		})();
@@ -195,6 +215,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		// One learner for the whole grade, catch-up included, resolved once and only when a grade call is made.
 		let learner: ReturnType<typeof learnerOfConversation> | undefined;
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
+		const marked = ahead.take(`${id}/${submissionId}`);
 		const one = async (target: string, at: number, catchUp: boolean) => {
 			// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
 			const scope = options.trace && { store: options.trace, conversationId: id, submissionId: target };
@@ -202,7 +223,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			const facts: JudgeFacts = {};
 			const log = async (judged: JudgeRecord['judged'], error?: unknown) => {
 				if (catchUp && !('grade' in judged && judged.grade === 'recorded')) return;
-				if (Object.keys(judged).length > 0) bestEffort(() => options.logJudged?.({ conversationId: id, submissionId: target, turn: at, judged }));
+				const waited = target === submissionId && marked?.ahead ? { ahead: marked.ahead } : {};
+				if (Object.keys(judged).length > 0) bestEffort(() => options.logJudged?.({ conversationId: id, submissionId: target, turn: at, judged: { ...judged, ...waited } }));
 				if (scope) await recordJudged(scope, { ...judged, ...facts, ...(catchUp ? { 'socratink.grade.caught_up': true } : {}),
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
 			};
@@ -214,7 +236,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			const drafter = await jobOf('drafter');
 			const { store, learnerIds } = await (learner ??= learnerOfConversation(base, id, options.learnerIds));
 			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, ...grader, drafter,
-				conversationId: id, snapshot, submissionId: target, catchUp, readChat, why: (found) => { Object.assign(facts, found); } });
+				conversationId: id, snapshot, submissionId: target, catchUp, readChat,
+				...(marked && target === submissionId ? { grade: async (make) => { const made = await marked.made; return typeof made === 'object' && made.ok ? made : make(); } } : {}), why: (found) => { Object.assign(facts, found); } });
 			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};
 		// Help this reply gave its room is noted first, so a slow grade before it leaves no gap for a fresh chat to answer in.
@@ -366,7 +389,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 	};
 }
 
-async function openOwner(id: string, storage: OwnedStorage, options: EngineOptions, reportRetry: () => void, earlierWork: () => Promise<string | undefined>): Promise<Owner> {
+async function openOwner(id: string, storage: OwnedStorage, options: EngineOptions, reportRetry: () => void, earlierWork: () => Promise<string | undefined>,
+	markAhead: (state: Snapshot) => Promise<Mark | undefined>): Promise<Owner> {
 	let root: Conversation;
 	let modelId: string | undefined;
 	let tokens: TurnTokens | undefined;
@@ -385,7 +409,9 @@ async function openOwner(id: string, storage: OwnedStorage, options: EngineOptio
 			cacheRead: (tokens?.cacheRead ?? 0) + used.cacheRead, cacheWrite: (tokens?.cacheWrite ?? 0) + used.cacheWrite,
 			reasoning: (tokens?.reasoning ?? 0) + used.reasoning };
 	}, () => submissionId);
-	const registry = productRegistry(() => readSnapshot(storage, { showEmptyHintNotice: false }), earlierWork);
+	const registry = productRegistry(() => readSnapshot(storage, { showEmptyHintNotice: false }), earlierWork,
+		// Cancel ends the wait, not the call.
+		(turn) => awaitWithContext(readSnapshot(storage).then(markAhead), turn));
 	const feedback = await feedbackExtension(id);
 	if (feedback) registry.install(feedback);
 	const harness = await Harness.open(storage, { models, registry,

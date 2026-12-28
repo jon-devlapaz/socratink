@@ -10,7 +10,7 @@ import { systemPrompt } from '../../learning/chat-policy.ts';
 import { presentQuestionRetryBodies, presentQuestionRetryReason } from '../../learning/present-question.ts';
 import { allowsAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
 import { learnerVisibleText, onlyTutorNote, splitReasoning, tutorNoteRetryBody } from '../../learning/learner-text.ts';
-import { holdsKey, owesSeeItWords, seeItRetryBody, wordCount, writtenEnding } from '../../learning/step.ts';
+import { holdsKey, owesSeeItWords, seeItRetryBody, wordCount, writtenEnding, type Mark } from '../../learning/step.ts';
 import { logSeeItFloor } from '../logging.ts';
 import { revealToolName } from '../../reveal.ts';
 import { executeLearningTool as executeTool, learningToolDefinitions as toolDefinitions } from '../../learning/tools.ts';
@@ -24,9 +24,10 @@ const retryBodies: readonly string[] = [...Object.values({ ...presentQuestionRet
 // After a mark-only correction the call ends the turn; after asText the marked content still follows.
 const revealBodies: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked];
 
-export function productRegistry(readState: () => Promise<Snapshot>, earlierWork: () => Promise<string | undefined> = async () => undefined) {
+export function productRegistry(readState: () => Promise<Snapshot>, earlierWork: () => Promise<string | undefined> = async () => undefined,
+	markAhead?: (context: Context) => Promise<Mark | undefined>) {
 	const registry = createRegistry();
-	const cardHelpContext = createCardHelpContext();
+	const cardHelpContext = createCardHelpContext(markAhead);
 	/** What came before the room goes ahead of the visit's first message, in the request alone: no entry holds a copy. */
 	const withEarlierWork = async (messages: readonly Message[], api: HookApi, context: Context) => {
 		const first = messages.findIndex((message) => message.role === 'user');

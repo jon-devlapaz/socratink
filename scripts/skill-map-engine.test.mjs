@@ -30,6 +30,8 @@ const tutorMap = 'Here is where you stand.\n\n```text\nbase case   [####......] 
 let failingTutorReplies = 0;
 /** When set, the next tutor reply streams these words and then waits, so a test can Cancel it after the learner saw them. */
 let heldTutorReply;
+/** When set, a map or grade call answers only after this settles. */
+let judgeWaits;
 /** Tutor replies to give, in order, before the default ones. */
 const tutorScript = [];
 
@@ -55,6 +57,7 @@ async function fixture(judge, run) {
 			return;
 		}
 		requests[judging ? 'judge' : 'tutor'] += 1;
+		if (judging) await judgeWaits;
 		if (!judging) requests.tutorSystem.push(messages.filter((message) => message.role === 'system').map((message) => typeof message.content === 'string' ? message.content : message.content.map((part) => part.text ?? '').join('')).join('\n'));
 		// The tutor's second reply ends its diagnostic with its text skill map, as the skill does.
 		const reply = judging ? judge(prompt) : tutorScript.length ? tutorScript.shift() : requests.tutor === 2 ? tutorMap : 'What makes a recursion stop?';
@@ -544,7 +547,7 @@ test('a later check whose reply fails keeps the answer and leaves the check open
 		assert.deepEqual(first.messages.filter((message) => message.role === 'user').map((message) => message.text), [answer], 'the answer is kept');
 		assert.equal(first.messages.some((message) => message.role === 'assistant' && message.text.trim()), false, 'the failed reply showed nothing');
 		assert.deepEqual(await graded(), [], 'no result from an answer whose reply failed');
-		assert.equal(requests.judge, 0);
+		assert.equal(requests.judge, 1, 'the answer was marked before the reply failed, and that mark is dropped');
 		assert.equal((await opening()).question, shown.question, 'the same question is still open');
 		await say(answer);
 		const retried = await engine.snapshot(id);
@@ -591,13 +594,55 @@ test('a later check whose reply showed the answer and was then stopped: the retr
 	});
 });
 
+const partlyRight = JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'partial', misconception: 'It leaves out what the base case returns.' });
+const dueNote = (requests, at = -1) => requests.tutorSystem.at(at).match(/Socratink step: the learner's check on[\s\S]*?Never mention this note\./u)?.[0] ?? '';
+
+test('a later check is marked before the reply, and the tutor is told the same mark that is stored', async () => {
+	const records = [];
+	await dueRoom(() => partlyRight, async ({ requests, say, graded }) => {
+		await say('It stops at the base case.');
+		assert.match(dueNote(requests), /already marked this answer: partly right/, 'the tutor is told the mark');
+		assert.match(dueNote(requests), /It leaves out what the base case returns\./);
+		assert.deepEqual((await graded()).map((check) => check.result), ['partial'], 'and that mark is the one stored');
+		assert.equal(requests.judge, 1, 'one mark, not two that can differ');
+		assert.equal(records.at(-1).judged.ahead?.status, 'marked');
+	}, undefined, { logJudged: (record) => records.push(record) });
+});
+
+test('a later check whose mark is late: the tutor gives no verdict of its own, and the late mark is stored', async () => {
+	await dueRoom(() => generous, async ({ requests, say, graded }) => {
+		await say('It stops at the base case.');
+		assert.match(dueNote(requests), /has not marked this answer yet/);
+		assert.doesNotMatch(dueNote(requests), /whether it holds and name|already marked/);
+		assert.deepEqual((await graded()).map((check) => check.result), ['correct']);
+		assert.equal(requests.judge, 1, 'the late mark is kept, not made again');
+	}, undefined, { markAheadMs: 0 });
+});
+
+test('Cancel while a later check waits for its mark stops the reply and stores nothing', async () => {
+	let reply;
+	await dueRoom(() => generous, async ({ engine, post, graded, settle }) => {
+		const held = new Promise((resolve) => { reply = resolve; });
+		judgeWaits = held;
+		const { submissionId } = await (await post(id, { kind: 'user', body: 'It stops at the base case.' })).json();
+		await delay(100);
+		assert.equal(await engine.abort(id, submissionId), true);
+		for (let attempt = 0; attempt < 100 && !(await engine.snapshot(id)).submissions[0].outcome; attempt++) await delay(20);
+		assert.equal((await engine.snapshot(id)).submissions[0].outcome, 'aborted', 'the reply stops while the mark is still being made');
+		judgeWaits = undefined;
+		reply();
+		await settle();
+		assert.deepEqual(await graded(), []);
+	});
+});
+
 test('a later check whose grade fails is unknown, never wrong or the learner\'s own, and the answer is graded once when the next turn ends', async () => {
 	let calls = 0;
-	await dueRoom(() => (calls += 1) <= 2 ? undefined : generous, async ({ engine, say, graded }) => {
+	await dueRoom(() => (calls += 1) <= 3 ? undefined : generous, async ({ engine, say, graded }) => {
 		await say('It stops when it reaches the base case.');
 		const [answered] = (await engine.snapshot(id)).submissions;
 		assert.equal(answered.outcome, 'completed');
-		assert.deepEqual(await graded(), [], 'both tries of the grade call failed: no result, not a wrong one');
+		assert.deepEqual(await graded(), [], 'every try of the grade call failed: no result, not a wrong one');
 		await say('Thanks, that makes sense.');
 		const checks = await graded();
 		assert.deepEqual(checks.map((check) => [check.submissionId, check.later]), [[answered.id, 0]], 'the answer itself is graded once, on catch-up');

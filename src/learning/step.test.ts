@@ -99,6 +99,19 @@ describe('stepNote', () => {
 		// A room with no written question has no ending from code: the tutor carries on.
 		assert.match(stepNote({ kind: 'due-check', roomId: 'base-case', title: 'Base case', question: 'Can you name when it stops?' }), /go on from there in this room/);
 	});
+	it('gives a later check one verdict: the stored mark, never the tutor\'s own', () => {
+		const step = { kind: 'due-check' as const, roomId: 'base-case', title: 'Base case', question: 'When does it stop?', keyIdeas: ['at the base case'], later: 1 };
+		for (const mark of [{ result: 'correct' as const }, { result: 'partial' as const }, { result: 'wrong' as const }, { result: 'wrong' as const, dontKnow: true }, undefined]) {
+			const note = stepNote(step, mark);
+			assert.doesNotMatch(note, /say in one to three sentences whether it holds/);
+			assert.match(note, /Ask no new question/);
+		}
+		assert.match(stepNote(step, { result: 'correct' }), /marked this answer: right\..*Name no gap/);
+		assert.match(stepNote(step, { result: 'partial', misconception: 'It "skips"\nthe stop.' }), /partly right\..*"It 'skips' the stop\."/);
+		assert.match(stepNote(step, { result: 'wrong' }), /marked this answer: not right\./);
+		assert.match(stepNote(step, { result: 'wrong', dontKnow: true }), /said that they do not know.*Do not call that wrong/);
+		assert.match(stepNote(step), /has not marked this answer yet.*Do not say or hint whether it is right/);
+	});
 	it('names the idea, keeps the escape clause, and keeps itself out of the reply', () => {
 		const note = stepNote({ kind: 'recheck', teachSubmissionId: '2', turnsAgo: 4, target: 'why\nthe near side bulges' });
 		assert.match(note, /4 learner messages ago \("why the near side bulges"\)/);

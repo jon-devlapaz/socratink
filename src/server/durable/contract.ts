@@ -6,6 +6,7 @@ import type { PickDrop } from '../../learning/page-goals.ts';
 import type { SentPage } from './learner-page.ts';
 import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
 import type { Judged } from '../skill-map-judge.ts';
+import type { MarkAhead } from './mark-ahead.ts';
 import type { RoomLabStore } from '../room-lab-store.ts';
 import type { LearnerIds } from '../learner-ids.ts';
 import type { SkillMapStore } from '../skill-map-store.ts';
@@ -89,6 +90,8 @@ export type EngineOptions = {
 	report?: (category: 'submission_failed' | 'submission_recovery' | 'repeated_send' | 'tool_text_hidden' | 'question_round_hidden' | 'due_lookup_failed' | 'room_handover_failed', detail: FailureDetail) => void;
 	logTurn?: (turn: TurnRecord) => void;
 	executionMs?: number;
+	/** The longest a reply to a later check waits for its mark (mark-ahead.ts). Tests set it low. */
+	markAheadMs?: number;
 	/** How long a first message waits for its goal's page line (goal-pick.ts). 5 seconds when absent. */
 	pickMs?: number;
 	/** When set, each completed learner turn is judged into this store (#290 slice 2). Off when absent. */
@@ -111,7 +114,7 @@ export type EngineOptions = {
 /** Never learner text, the page or the line. */
 export type PickRecord = { conversationId: string; submissionId: string; outcome: 'kept' | PickDrop | 'timeout'; latencyMs: number; pageLength: number };
 /** Outcomes only: never learner text, map content or the grade itself. `turn` is the submission's place. */
-export type JudgeRecord = { conversationId: string; submissionId: string; turn: number; judged: Judged | { error: true } };
+export type JudgeRecord = { conversationId: string; submissionId: string; turn: number; judged: (Judged | { error: true }) & { ahead?: MarkAhead } };
 export type Engine = {
 	/** `shown`: the opening question on the learner's screen when they sent a conversation's first message. `shownReading`: the
 	 * title of the assigned reading above it, if the screen showed one. `goalLine`: the line of `page` the goal in `text` rests on, as the browser gave it. */
