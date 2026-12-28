@@ -2,24 +2,34 @@
 
 type Usage = { input: number; output: number; cacheRead?: number; cacheWrite?: number };
 
-/** Dollars per million tokens, `cached` for input read from the cache, from the public price pages on 2026-12-28. Sol 6.2's price
- * was not found (Sol 6 is $2 and $10), so it counts at Fable's, the highest here, with no discount for cached input. */
+/** Dollars per million tokens, `cached` for input read from the cache, from the public price pages on 2026-12-28. Sol's is from
+ * price trackers, which agree on $2, $10 and $0.10 cached, not from OpenAI's own page, so a fifth is added and more on cached input. */
 export const prices: Record<string, { input: number; output: number; cached: number }> = {
 	'claude-haiku-5-5': { input: 0.1, output: 0.5, cached: 0.1 }, 'claude-sonnet-5-5': { input: 2, output: 10, cached: 0.1 }, 'claude-sonnet-5-6': { input: 2, output: 10, cached: 0.1 },
 	'claude-opus-5-5': { input: 4, output: 20, cached: 0.2 }, 'claude-opus-5-6': { input: 4, output: 20, cached: 0.2 }, 'claude-fable-5-2': { input: 8, output: 40, cached: 0.2 },
-	'gpt-6.2-sol': { input: 8, output: 40, cached: 8 },
+	'gpt-6.2-sol': { input: 2.4, output: 12, cached: 0.24 },
 };
 
-/** Input written to the cache costs a quarter more. A model with no price counts as the dearest. */
+/** Input written to the cache costs a quarter more. A model with no price has no cost to count, so it is refused. */
 export function dollars(model: string, { input, output, cacheRead = 0, cacheWrite = 0 }: Usage): number {
-	const price = prices[model] ?? prices['gpt-6.2-sol']!;
+	const price = prices[model];
+	if (!price) throw new Error(`No price is known for ${model}.`);
+	if (![input, output, cacheRead, cacheWrite].every((count) => Number.isFinite(count) && count >= 0)) throw new Error(`${model} reported no usable token count.`);
 	return (cacheRead * price.cached + (input + cacheWrite * 1.25) * price.input + output * price.output) / 1_000_000;
 }
 
-/** What one call may cost before its usage is known: its prompt at three characters a token, and 6,000 tokens of reply. */
-export const callEstimate = (model: string, prompt: string) => dollars(model, { input: prompt.length / 3, output: 6000 });
+/** The most one call can cost: two characters a token for its prompt, more tokens than any prompt here has, and the longest reply
+ * the request allows. */
+export const callBound = (model: string, prompt: string, maxTokens: number) => dollars(model, { input: 0, cacheWrite: prompt.length / 2, output: maxTokens });
+
+/** The most one probe can cost (modelRouteProblem in credential.ts): a short prompt, and at most 1,024 tokens of reply. */
+export const probeBound = (model: string) => dollars(model, { input: 1000, output: 1024 });
 
 export class LimitReached extends Error {}
+
+/** Whether the provider refused a call before it began, for a rate limit, a full service or a bad request, so nothing was billed.
+ * Its reason then opens with that status. A call that broke later, or timed out, may be billed. */
+export const turnedAway = (reason: string) => /(?:^|\(error: )(?:\S+ API error \()?(?:400|401|403|404|413|429|529)\b/u.test(reason);
 
 /** Holds money before work starts, so work in flight counts too. `settle` replaces the hold with the real cost. Work that ends
  * with no known cost keeps its whole hold. */
@@ -45,5 +55,26 @@ export function budget(limit: number) {
 				spent += actual;
 			};
 		},
+	};
+}
+
+/** Holds the most a call can cost, asks, and settles from the reply. A call that fails keeps its whole hold, unless the provider
+ * turned it away. Ten failures in a row that may be billed end the work, so a model that only times out can't use up the limit. */
+export function paying<Reply>(spend: ReturnType<typeof budget>, model: string, maxTokens: number, ask: (prompt: string) => Promise<Reply & { usage: Usage }>) {
+	let failing = 0;
+	return async (prompt: string) => {
+		if (failing >= 10) throw new LimitReached(`${model} failed ten times in a row.`);
+		const settle = spend.reserve(callBound(model, prompt, maxTokens));
+		try {
+			const reply = await ask(prompt);
+			settle(dollars(model, reply.usage));
+			failing = 0;
+			return reply;
+		} catch (error) {
+			const free = turnedAway((error as Error).message);
+			settle(free ? 0 : undefined);
+			if (!free) failing += 1;
+			throw error;
+		}
 	};
 }

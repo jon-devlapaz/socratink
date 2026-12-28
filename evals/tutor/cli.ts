@@ -12,7 +12,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { modelConfig } from '../../src/inference/index.ts';
 import { resolveChatModel, resolveRoleModel } from '../../src/inference/operator.ts';
-import { dollars } from './spend.ts';
+import { callBound, dollars, prices, probeBound } from './spend.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
 import { runEval, summarize, transcriptLines } from './run.ts';
 import { gatewayCredentialProblem, modelRouteProblem } from './credential.ts';
@@ -91,11 +91,17 @@ if (routeProblem) {
 console.log(`Scenarios: ${scenarios.length} x ${runs} run(s)\n`);
 
 const started = new Date();
-let spent = 0;
+// Both probes above are counted at their most. A call that failed may still be billed, so it counts at its most too, as does
+// one with no usable token count.
+let spent = limit === Infinity ? 0 : probeBound(config.modelId) + (learner.config ? probeBound(learner.config.modelId) : 0);
+const count = (model: string, usage: Parameters<typeof dollars>[1], failed = false) => {
+	if (limit === Infinity) return;
+	const most = callBound(prices[model] ? model : 'claude-fable-5-2', 'x'.repeat(60_000), 16_000);
+	try { spent += failed ? most : dollars(model, usage); } catch { spent += most; }
+};
 const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 };
 const results = await runEval({ scenarios, runs, resolveModel: async (_id, _selection, role) => role ? roles[role] : config, learnerModel: learner.config,
-	onCall: (model, usage) => { spent += dollars(model, usage); }, stopWhen: () => spent >= limit, onTokens: (turn) => {
-	spent += dollars(config.modelId, turn);
+	onCall: count, stopWhen: () => spent >= limit, onTokens: (turn) => {
 	for (const key of Object.keys(tokens) as (keyof typeof tokens)[]) tokens[key] += turn[key];
 }, onResult: (entry) => {
 	const failed = entry.checks.filter((c) => c.status === 'fail');
@@ -128,7 +134,7 @@ await writeFile(file, JSON.stringify({ model: config.modelId, learnerModel: lear
 	runs, tokens, spent, summary, results }, null, 2));
 // Tutor turns only: the model learner and skill map grader calls are not counted.
 console.log(`Tutor tokens: ${tokens.input} in (${tokens.cacheRead} cached), ${tokens.output} out (${tokens.reasoning} reasoning)`);
-console.log(`All calls: about $${spent.toFixed(2)}${spent >= limit ? `, past the limit of $${limit}: the run stopped there` : ''}.`);
+if (limit !== Infinity) console.log(`All calls: about $${spent.toFixed(2)}${spent >= limit ? `, past the limit of $${limit}: the run stopped there` : ''}.`);
 console.log(`\nTranscripts and results: ${file}`);
 console.log('A pass shows the rule held in these synthetic runs only. It does not establish learning effectiveness.');
 process.exit(Object.values(summary).some((counts) => counts.fail > 0) ? 1 : 0);

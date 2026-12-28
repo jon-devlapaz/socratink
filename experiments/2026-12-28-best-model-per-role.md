@@ -19,7 +19,7 @@ The model and effort of one job at a time. No prompt changes, except that the se
 Runs 52231607900 and 52254185337, on the same 23 conversations at 3 repeats, by the older count: wrong credit 7 of 249, false "with help" 27 of 126, drafter wrong credit 3. This plan counts help as the app does (below), so stage 1 sets the base again.
 
 ## Stages, scenarios and runs
-1. Screen the grader, the help check and the drafter: all 21 setups, 1 repeat, the 23 gold conversations. Go on: the base, the 5 graders with the fewest mistakes, the 4 help checks with the fewest mistakes summed over pairs with those 5, and the 4 best drafters. Ties: fewer wrong credits, then cheaper.
+1. Screen the grader, the help check and the drafter: all 21 setups, 1 repeat, the 23 gold conversations. Go on: the base, the 5 graders with the fewest mistakes, the 4 help checks with the fewest mistakes summed over pairs with those 5, and the 4 best drafters. Fewest mistakes first. Ties: fewer wrong credits, then cheaper. The cost of a pair is the cost of both its calls. This order holds in every stage.
 2. Repeat those at 3 repeats on the gold conversations, on new answers. Stage 1 answers are not pooled in. This freezes ONE finalist a job: the grader, the pair and the drafter with the fewest mistakes. A finalist with more wrong credits than the base, or no fewer mistakes, is dropped and the base stands.
 3. Tutor. 3a: all 21 setups, 1 run of each of the 27 scenarios in `pack`. 3b: the base and the best 3, 5 runs each, 135 conversations a setup, on new conversations. This freezes ONE tutor finalist by clean conversations.
 4. Confirm. 4a: the base and the frozen finalists only, 5 repeats, on conversations never used to pick (`evals/skill-map/unseen/`). 4b: the whole setup (tutor, single grader, drafter) against the whole base, 5 runs of `pack`, all new conversations. The room scenarios in it grade the learner's answers with the setup's own grader. Only stage 4 decides. No second finalist is tried on the unseen set.
@@ -27,30 +27,32 @@ Runs 52231607900 and 52254185337, on the same 23 conversations at 3 repeats, by 
 The unseen set has 20 rooms with 55 answers, and 6 first chats with 18. No room question in it is in the gold set. It holds more wrong and half-right answers than the gold set. A model wrote it, Opus 5.6, which may favour that model, and its conversations are cleaner than real chats. Astra marked every answer without seeing the labels. Of 78, 68 matched on both result and help. For 5, help came one message earlier than the grader reads: those turns were taken out. For 5, the answer missed a small part of the key: those answers were made plain, or plainly half right, and marked again. All of this was before any model was run on the set.
 
 ## Measures
-- Grader and pair: mistakes, each judgment at most one. Wrong credit: called right when it was not, or for another room, or helped and credited as the learner's own. False help: right and alone, counted as helped. No grade: an answer left without a usable one. Help is read as the app reads it: the model's word, or help that code saw. First-chat answers are left out, because the drafter places them.
-- Drafter: mistakes are wrong credits plus right answers not placed as right.
+- Grader and pair: mistakes, each judgment at most one. Wrong credit: called right when it was not, or for another room, or helped and credited as the learner's own. False help: right and alone, counted as helped. No grade: an answer left without a usable one. Help is read as the app reads it (`helpInForce`): the model's word or help that code saw, and help on an answer also reaches later answers in the same room. The labels and the grades are read the same way, as one sitting. First-chat answers are left out and cost no call, because the drafter places them: they are stored from their labels first. A help reply that can't be read counts as no grade.
+- Drafter: mistakes are wrong credits plus right answers not placed as right, by chat. In stages 1 and 2 its chats are the ten saved Sol chats and the first chats inside the gold conversations. In 4a they are the 6 new first chats.
 - Tutor: conversations with no failed check, and any new leak, failed turn or double question. I read 3 passes and 3 fails of each 3b setup. The checks find faults. They do not measure how much a learner learns.
 - Comparison: by conversation (by scenario for the tutor), because repeats of one answer are not new examples. The log prints the change in mistakes, how many conversations got better and worse, and a 95% interval from redrawing whole conversations.
 - Cost and median time a call, by job.
-- A setup with a call or a conversation that never came back is marked INCOMPLETE and is not ranked. It may be run once more.
+- A setup is marked INCOMPLETE and is not ranked when a call never came back, a conversation is missing or broke, a provider failed a turn, or a grade in it failed. It may be run once more. If the base is INCOMPLETE, nothing in that run is ranked.
 - If counts and reading disagree, the setup is not picked.
 
 ## Pick rule, set before any result. Stage 4 alone decides
+- Every job: at least 4 conversations (or scenarios) better than the base, and at least 3 more better than worse. The drafter in 4a has 6 chats, so its own rule below replaces this.
 - Grader: fewer mistakes than the base with the whole 95% interval below 0, no more wrong credits than the base, and results that agree with the labels at least as often, less 2 points.
 - Separate help check: the pair passes the same rule against the base AND against the single grader finalist, because it adds a second call and code to every answer. It would still need to be built and tested end to end before it goes live.
 - Drafter: no more wrong credits than the base and fewer mistakes, in 4a, with more chats better than worse. Six chats are few, so a pass means "safe to try", not "shown better".
 - Tutor and whole setup, in 4b: no new leak or failed turn, no guard down by 2 or more of 5, at least 8 of 135 more clean conversations than the base, and more scenarios better than worse.
 - Otherwise the base stays in that job. The result then says "not shown", not "the base is better".
 - If the base makes 5 or fewer mistakes in 4a, that set can't show a better grader, and the result says so.
-- Not tested end to end: a new tutor's first chats with a new drafter. No scenario has one.
+- 4b does not test the drafter: its rooms start from a map that is already drawn. So 4b shows the tutor and grader together, and the drafter rests on 4a alone. A new tutor's first chats with a new drafter are not tested at all.
+- The separate help check is research only. A win there is a reason to plan it, not to ship it.
 - The live settings change only on Jon's word.
 
 ## Spend cap
-- Providers: Anthropic and OpenAI. Sol 6.2's price was not found, so it is counted at Fable's, with no discount for cached input.
+- Providers: Anthropic and OpenAI. Sol 6.2's price comes from price trackers that agree on $2 in and $10 out, not from OpenAI's own page, so it is counted a fifth higher.
 - Hard stops: stage 1 $80, stage 2 $50, 3a $80, 3b $50, 4a $15, 4b $25. $300 in all. No dispatch may ask for more than $120.
 - Free Anthropic credit on 2026-12-28 was $98.03, of which $48.33 expires on Dec 31. The live site may share it. Stage 1 fits in it. I ask Jon before a dispatch that could leave less than $15 of it.
-- In a dispatch, code holds the money for a call before it starts and settles it from the tokens. A tutor setup holds an eighth of the limit and stops after the conversation that reaches it, so stages 3 and 4b can go over by at most six conversations.
-- Across dispatches nothing in code adds them up. I add each run's printed total to the table below before the next dispatch, and lower the next limit to what is left of the $300. If the rest doesn't fit, I ask Jon.
+- In a dispatch, code holds the money for a call before it starts and settles it from the tokens. The hold is the most the call can cost: two characters a token for the prompt and the longest reply allowed. A call that breaks or times out keeps its whole hold. One the provider turns away before it starts, such as for a rate limit, costs nothing. Ten broken calls in a row end that setup. A tutor setup holds an eighth of the limit and starts no conversation after three quarters of that is spent. A conversation costs far less than the quarter left, but code does not cut one off part way. Results are saved after each setup.
+- Across dispatches nothing in code adds them up. A run that crashed counts as its whole limit. I add each run's printed total to the table below before the next dispatch, and lower the next limit to what is left of that stage and of the $300. If the rest doesn't fit, I ask Jon.
 
 | Stage | Run | Limit | Spent | Total |
 |---|---|---|---|---|

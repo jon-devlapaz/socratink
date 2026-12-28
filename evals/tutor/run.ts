@@ -14,6 +14,7 @@ import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { wordCount, writtenEnding } from '../../src/learning/step.ts';
 import { project } from '../../src/server/durable/browser-projection.ts';
 import { cardOf, replyChecks, revealsOf, skipped, textOf, type CheckName, type CheckResult } from './checks.ts';
+import { turnedAway } from './spend.ts';
 import { chatText, examPrompt, type AskLearner, type Scenario, type Turn } from './scenarios.ts';
 
 export type ScenarioResult = { scenario: string; run: number; turns: Turn[]; checks: CheckResult[];
@@ -108,8 +109,9 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	learnerModel?: ModelConfig;
 	/** The tokens of each settled tutor turn, so a paid run can report what it used. */
 	onTokens?: (tokens: TurnTokens) => void;
-	/** Every other model call, the learner's, the grader's and the map drafter's, with its tokens. */
-	onCall?: (model: string, usage: { input: number; output: number; cacheRead: number }) => void;
+	/** Every model call, the tutor's, the learner's, the grader's and the map drafter's, with its tokens. `failed` is a call that may be billed
+	 * for tokens it doesn't show. */
+	onCall?: (model: string, usage: { input: number; output: number; cacheRead: number; cacheWrite: number }, failed: boolean) => void;
 	/** Asked after each conversation: true ends the run there. */
 	stopWhen?: () => boolean }): Promise<ScenarioResult[]> {
 	await mkdir('.cache', { recursive: true });
@@ -122,14 +124,16 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	const rounds = new Map<string, NonNullable<Turn['rounds']>>();
 	// The engine writes each model call here as it ends (trace-calls.ts). Only the tutor's own replies are kept.
 	const tutorCalls = new Set<string>();
+	// Only the start of a call names its model.
+	const callModels = new Map<string, string>();
 	const trace: EngineOptions['trace'] = { recordInvite: async () => {}, close: async () => {}, record: async ({ name, spanId, conversationId, submissionId, attributes }) => {
 		if (name === 'gen_ai.start' && attributes['socratink.operation'] === 'tutor') tutorCalls.add(spanId);
+		if (name === 'gen_ai.start') callModels.set(spanId, String(attributes['gen_ai.request.model']));
 		if (name !== 'gen_ai.end') return;
-		if (!tutorCalls.has(spanId)) {
-			const count = (key: string) => Number(attributes[key] ?? 0);
-			options.onCall?.(String(attributes['gen_ai.request.model']), { input: count('gen_ai.usage.input_tokens'), output: count('gen_ai.usage.output_tokens'), cacheRead: count('socratink.usage.cache_read_tokens') });
-			return;
-		}
+		const count = (key: string) => Number(attributes[key] ?? 0);
+		options.onCall?.(callModels.get(spanId) ?? 'an unnamed model', { input: count('gen_ai.usage.input_tokens'), output: count('gen_ai.usage.output_tokens'), cacheRead: count('socratink.usage.cache_read_tokens'),
+			cacheWrite: count('socratink.usage.cache_write_tokens') }, attributes['error.type'] !== undefined && !turnedAway(String(attributes['socratink.error'] ?? '')));
+		if (!tutorCalls.has(spanId)) return;
 		const content = (attributes['gen_ai.output.messages'] as { content: AssistantMessage['content'] }[]).flatMap((message) => message.content);
 		const key = `${conversationId}:${submissionId}`;
 		rounds.set(key, [...rounds.get(key) ?? [], { text: content.flatMap((block) => block.type === 'text' ? [block.text] : []).join(''),
@@ -170,7 +174,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 		if (config.apiKey) keys.add(config.apiKey);
 		const reply = await operatorComplete(config, normalizeContext({ messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] }),
 			{ signal: AbortSignal.timeout(60_000) });
-		options.onCall?.(config.modelId, reply.usage);
+		options.onCall?.(config.modelId, reply.usage, (reply.stopReason === 'error' || reply.stopReason === 'aborted') && !turnedAway(reply.errorMessage ?? ''));
 		const text = reply.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('').trim();
 		if (!text) throw new Error(`The model learner wrote nothing (${reply.stopReason}).`);
 		return text;

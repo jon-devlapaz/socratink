@@ -35,7 +35,7 @@ export async function startCall(scope: CallScope, config: ModelConfig, context: 
 			...(message.responseModel ? { 'gen_ai.response.model': message.responseModel } : {}),
 			...(message.responseId ? { 'gen_ai.response.id': message.responseId } : {}),
 			'gen_ai.usage.input_tokens': message.usage.input, 'gen_ai.usage.output_tokens': message.usage.output,
-			'socratink.usage.cache_read_tokens': message.usage.cacheRead, 'socratink.usage.reasoning_tokens': message.usage.reasoning ?? 0,
+			'socratink.usage.cache_read_tokens': message.usage.cacheRead, 'socratink.usage.cache_write_tokens': message.usage.cacheWrite, 'socratink.usage.reasoning_tokens': message.usage.reasoning ?? 0,
 			'gen_ai.output.messages': [{ role: 'assistant', content: message.content }],
 			...(failed ? { 'error.type': message.stopReason, ...(message.errorMessage ? { 'socratink.error': message.errorMessage } : {}) } : {}),
 		} });

@@ -9,7 +9,8 @@
 //
 // Only the tutor-eval workflow runs this with --live. Money is held before each call starts and settled from the reply's tokens
 // (spend.ts), so no call starts past the limit. A tutor setup holds an eighth of the limit and stops after the conversation that
-// reaches it, so six at once can pass the limit by at most six conversations. Everything needed to read the result goes to the log, because the result file can't be downloaded from the cloud.
+// reaches three quarters of that, so its last conversation still fits. Everything needed to read the result goes to the log,
+// because the result file can't be downloaded from the cloud.
 import { spawn } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
@@ -21,10 +22,11 @@ import { converseWith } from '../../src/server/skill-map-judge.ts';
 import { scenarioRuns } from './ci.ts';
 import { modelRouteProblem } from './credential.ts';
 import { checkPlacements, loadPlacementChats, placementChatsOf } from './draft-placements.ts';
-import { against, againstLine, creditLine, graderItems, markedItems, pairItems, score, type HelpAnswers, type Items, type Score } from './role-score.ts';
+import { againstLine, creditLine, drafterGroups, helpItems, pairItems, practised, score, type Groups, type HelpAnswers, type Items } from './role-score.ts';
+import type { ScenarioResult } from './run.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
 import { gradeGold, loadGold, unseenDirectory, type GoldConversation } from './skill-map-gold.ts';
-import { budget, callEstimate, dollars, LimitReached, prices } from './spend.ts';
+import { budget, LimitReached, paying, prices, probeBound } from './spend.ts';
 
 const efforts = ['low', 'medium', 'high'];
 const roles = ['grader', 'help', 'drafter', 'tutor'] as const;
@@ -47,6 +49,7 @@ export function parseScenarios(text: string): string[] {
 	const guards = allScenarios.filter((scenario) => scenario.guard).map(({ name }) => name);
 	const names = text.trim() === 'pack' ? [...new Set([...guards, ...pack])] : text.trim() === 'guards' ? guards : text.split(',').map((name) => name.trim()).filter(Boolean);
 	const unknown = names.filter((name) => !allScenarios.some((scenario) => scenario.name === name));
+	if (new Set(names).size !== names.length) throw new Error('A tutor scenario is named twice.');
 	if (!names.length || unknown.length) throw new Error(`Name the tutor's scenarios: pack, guards, or names from pnpm eval:tutor --list. Unknown: ${unknown.join(', ') || 'none named'}.`);
 	return names;
 }
@@ -146,15 +149,21 @@ export function scrub(text: string, environment: Record<string, string | undefin
 	}, text);
 }
 
-type TutorRun = { spent: number; results: Parameters<typeof scenarioRuns>[0] };
+type TutorRun = { spent: number; results: Pick<ScenarioResult, 'scenario' | 'run' | 'turns' | 'checks'>[] };
 
-/** The one line a tutor setup is read by. A setup that missed a conversation is not ranked. */
+/** The one line a tutor setup is read by. It is ranked only when every scenario has every run once, and none broke for a reason
+ * that is not the tutor's: a scenario that threw, a provider that failed, or a grade that never came back. */
 export function tutorLine(name: string, { results }: TutorRun, scenarios: readonly string[], runs: number): string {
 	const counted = scenarioRuns(results);
+	const wanted = scenarios.flatMap((scenario) => Array.from({ length: runs }, (_, index) => `${scenario} ${index + 1}`));
+	const got = results.map(({ scenario, run }) => `${scenario} ${run}`);
+	const broken = results.filter(({ checks, turns }) => checks.some(({ check, status }) => check === 'scenario-ran' && status === 'fail')
+		|| turns.some(({ error, judged }) => /provider status|request errors/u.test(error ?? '') || judged?.includes('"error":true')));
+	const whole = got.length === wanted.length && wanted.every((each) => got.includes(each)) && !broken.length;
 	const entries = scenarios.map((scenario) => [scenario, counted[scenario] ?? { clean: 0, runs: 0, skipped: 0 }] as const);
 	const sum = (key: 'clean' | 'runs' | 'skipped') => entries.reduce((total, [, entry]) => total + entry[key], 0);
-	const missing = scenarios.length * runs - sum('runs');
-	return `${name.padEnd(28)} clean ${sum('clean')}/${sum('runs')}, ${sum('skipped')} with a skipped check${missing ? ` | INCOMPLETE, do not rank: ${missing} conversation(s) missing` : ''}`
+	return `${name.padEnd(28)} clean ${sum('clean')}/${sum('runs')}, ${sum('skipped')} with a skipped check`
+		+ `${whole ? '' : ` | INCOMPLETE, do not rank: ${wanted.filter((each) => !got.includes(each)).length} conversation(s) missing, ${broken.length} broken`}`
 		+ ` | ${entries.map(([scenario, entry]) => `${scenario} ${entry.clean}/${entry.runs}`).join(', ')}`;
 }
 
@@ -201,16 +210,25 @@ async function main() {
 	const spend = budget(limit);
 	const conversations = await loadGold(values.set === 'unseen' ? unseenDirectory : undefined);
 	const chats = values.set === 'unseen' ? placementChatsOf(conversations) : await loadPlacementChats(conversations);
-	const marked = markedItems(conversations);
-	const questions = Object.fromEntries(Object.entries(await helpQuestions(conversations)).filter(([id]) => !marked.has(id)));
+	const practice = practised(conversations);
+	const asked = helpItems(practice);
+	const questions = Object.fromEntries(Object.entries(await helpQuestions(practice)).filter(([id]) => asked.has(id)));
 	const graded: Record<string, Items> = {};
 	const helped: Record<string, HelpAnswers> = {};
+	const drafted: Record<string, Groups> = {};
+	const costs: Record<string, number> = {};
+	const tutors: Record<string, TutorRun['results']> = {};
+	// Saved after every setup, so a run that is cut off keeps what it paid for.
+	const save = async () => {
+		await mkdir('.cache/tutor-eval', { recursive: true });
+		await writeFile('.cache/tutor-eval/role-sweep.json', scrub(JSON.stringify({ setups, runs, set: values.set, graded, helped, drafted, costs, tutors, spent: spend.spent() })));
+	};
 	const ready: Setup[] = [];
 	const unusable = new Map<string, string | undefined>();
 	const problemOf = async (job: Job) => {
 		const key = `${job.model}@${job.effort}`;
 		if (!unusable.has(key)) {
-			spend.reserve(0.02)();
+			spend.reserve(probeBound(job.model))();
 			unusable.set(key, await modelRouteProblem(configFor(job, process.env)));
 		}
 		return unusable.get(key);
@@ -223,34 +241,29 @@ async function main() {
 		else ready.push(setup);
 	}
 	for (const setup of ready.filter(() => wanted.some((role) => role !== 'tutor'))) {
-		const converse = converseWith(configFor(setup, process.env));
+		const config = configFor(setup, process.env);
+		const converse = converseWith(config);
 		let times: number[] = [];
 		let before = spend.spent();
-		const complete = pooled(async (prompt) => {
-			const settle = spend.reserve(callEstimate(setup.model, prompt));
+		const ask = paying(spend, setup.model, config.maxTokens ?? 16_000, async (prompt) => {
 			const started = Date.now();
-			try {
-				const reply = await converse({ messages: [{ role: 'user', content: prompt, timestamp: started }] });
-				settle(dollars(setup.model, reply.usage));
-				times.push(Date.now() - started);
-				return reply.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('');
-			} catch (error) {
-				// A failed call may still be billed, so it keeps its whole estimate.
-				settle();
-				throw error;
-			}
-		}, 6);
+			const reply = await converse({ messages: [{ role: 'user', content: prompt, timestamp: started }] });
+			times.push(Date.now() - started);
+			return reply;
+		});
+		const complete = pooled(async (prompt) => (await ask(prompt)).content.flatMap((block) => block.type === 'text' ? [block.text] : []).join(''), 10);
 		const cost = (job: string) => {
 			times.sort((a, b) => a - b);
+			costs[`${job} ${setup.name}`] = spend.spent() - before;
 			say(`  ${job} ${setup.name}: $${(spend.spent() - before).toFixed(2)}, ${times.length} calls, median ${times[Math.floor(times.length / 2)] ?? 0} ms, slowest tenth from ${times[Math.floor(times.length * 0.9)] ?? 0} ms`);
 			times = [];
 			before = spend.spent();
 		};
 		if (wanted.includes('grader')) {
-			const { items } = await gradeGold(complete, conversations, runs);
+			const { items } = await gradeGold(complete, practice, runs, true);
 			graded[setup.name] = items;
-			say(creditLine(`grader ${setup.name}`, score(items)));
-			for (const item of graderItems(items)) print(`  item ${setup.name} ${item.id} ${item.judgments.map(({ outcome, check }) => check ? `${check.result}/${check.roomId}/${check.aided ? 'aided' : check.seenHelp ? 'seen' : 'alone'}` : outcome).join(' ')}`);
+			say(creditLine(`grader ${setup.name}`, score(items, practice)));
+			for (const item of items) print(`  item ${setup.name} ${item.id} ${item.judgments.map(({ outcome, check }) => check ? `${check.result}/${check.roomId}/${check.aided ? 'aided' : check.seenHelp ? 'seen' : 'alone'}` : outcome).join(' ')}`);
 			cost('grader');
 		}
 		if (wanted.includes('help')) {
@@ -258,7 +271,7 @@ async function main() {
 				const reply = await complete(helpPrompt(question)).catch(() => undefined);
 				if (reply === undefined) return 'no reply' as const;
 				const said = parseGrade(reply) as { aided?: unknown } | undefined;
-				return typeof said?.aided === 'boolean' ? said.aided : undefined;
+				return typeof said?.aided === 'boolean' ? said.aided : 'unreadable' as const;
 			}))] as const));
 			const lost = answers.flatMap(([, said]) => said).filter((said) => said === 'no reply').length;
 			if (lost) say(`help ${setup.name}: INCOMPLETE, left out of the pairs: ${lost} call(s) never came back`);
@@ -271,21 +284,30 @@ async function main() {
 			const { counts } = report;
 			say(`drafter ${setup.name.padEnd(50)} drawn ${counts.drawn}/${counts.drafts} | wrong credit ${counts.wrongCredit}, from ${counts.notRight} messages | right placed ${counts.rightPlaced}/${counts.right}${counts.errors ? ` | INCOMPLETE, do not rank: ${counts.errors} call(s) never came back` : ''}`);
 			print(JSON.stringify(report.runs.map(({ chat, repeat, outcome, placed }) => [chat, repeat, outcome, placed.map(({ turn, room, result }) => `${turn} ${result}: ${room}`)])));
+			if (!counts.errors) drafted[setup.name] = drafterGroups(report, chats);
 			cost('drafter');
 		}
+		await save();
 	}
-	const scores: Record<string, Score> = Object.fromEntries(Object.entries(graded).map(([name, items]) => [name, score(items)]));
-	for (const [grader, items] of Object.entries(graded)) for (const [help, answers] of Object.entries(helped)) scores[`${grader} + help ${help}`] = score(pairItems(items, answers, marked));
-	const base = scores['claude-sonnet-5-5@low'];
-	if (base) {
-		say(`\nEvery grader, and every grader with every separate help check, fewest mistakes first. The base makes ${base.mistakes}.`);
-		const ranked = Object.entries(scores).filter(([, each]) => !each.unanswered).sort(([, a], [, b]) => a.mistakes - b.mistakes || a.wrongCredit - b.wrongCredit || b.right - a.right);
-		for (const [name, each] of ranked) {
-			say(creditLine(name, each));
-			if (!base.unanswered) say(againstLine(name, against(base, each)));
+	const baseName = 'claude-sonnet-5-5@low';
+	const singles = Object.fromEntries(Object.entries(graded).map(([name, items]) => [name, { ...score(items, practice), cost: costs[`grader ${name}`]! }]));
+	const pairs = Object.entries(graded).flatMap(([grader, items]) => Object.entries(helped).map(([help, answers]) => ({ name: `${grader} + help ${help}`, single: grader,
+		...score(pairItems(items, answers, asked), practice), cost: costs[`grader ${grader}`]! + costs[`help ${help}`]! })));
+	const base = singles[baseName];
+	if (base?.unanswered) say('\nThe base is INCOMPLETE, so nothing is ranked.');
+	else if (base) {
+		say(`\nEvery grader, and every grader with every separate help check: fewest mistakes first, then fewest wrong credits, then cheapest. The base makes ${base.mistakes}.`);
+		const ranked = [...Object.entries(singles).map(([name, each]) => ({ name, single: undefined, ...each })), ...pairs].filter((each) => !each.unanswered)
+			.sort((a, b) => a.mistakes - b.mistakes || a.wrongCredit - b.wrongCredit || a.cost - b.cost);
+		for (const each of ranked) {
+			say(`${creditLine(each.name, each)} | $${each.cost.toFixed(2)}`);
+			say(againstLine(each.name, 'the base', base.groups, each.groups));
+			if (each.single && pairs.length <= 36) say(againstLine(each.name, 'its grader alone', singles[each.single]!.groups, each.groups));
 		}
 	}
-	const tutors: Record<string, TutorRun['results']> = {};
+	const baseDrafts = drafted[baseName];
+	if (wanted.includes('drafter') && !baseDrafts) say('\nThe base map drafter is INCOMPLETE, so nothing is ranked.');
+	if (baseDrafts) for (const [name, groups] of Object.entries(drafted)) say(againstLine(`drafter ${name}`, 'the base', baseDrafts, groups));
 	if (wanted.includes('tutor')) {
 		const queue = [...ready];
 		await Promise.all(Array.from({ length: 6 }, async () => {
@@ -296,17 +318,22 @@ async function main() {
 					say(`tutor ${setup.name}: not run, the limit was reached.`);
 					continue;
 				}
-				const { run, log } = await runTutor(setup, scenarios, runs, slice);
+				const { run, log } = await runTutor(setup, scenarios, runs, slice * 0.75);
 				// A run that broke may have been billed, so it keeps its whole slice.
 				settle(run?.spent);
 				print(`::group::Tutor ${setup.name}\n${log.replaceAll('::group::', '').replaceAll('::endgroup::', '')}\n::endgroup::`);
 				say(run ? `tutor ${tutorLine(setup.name, run, scenarios, runs)} | $${run.spent.toFixed(2)}` : `tutor ${setup.name}: INCOMPLETE, do not rank: the run broke.`);
 				if (run) tutors[setup.name] = run.results;
+				await save();
 			}
 		}));
+		const failures = (results: TutorRun['results']) => Object.fromEntries(Object.entries(scenarioRuns(results)).map(([scenario, entry]) => [scenario, entry.runs - entry.clean]));
+		const ranked = Object.entries(tutors).filter(([name, results]) => !tutorLine(name, { spent: 0, results }, scenarios, runs).includes('INCOMPLETE'));
+		const own = ranked.find(([name]) => name === baseName);
+		if (!own) say('\nThe base tutor is INCOMPLETE, so nothing is ranked.');
+		else for (const [name, results] of ranked) say(againstLine(`tutor ${name}`, 'the base', failures(own[1]), failures(results)));
 	}
-	await mkdir('.cache/tutor-eval', { recursive: true });
-	await writeFile('.cache/tutor-eval/role-sweep.json', scrub(JSON.stringify({ setups, runs, set: values.set, graded, helped, tutors, spent: spend.spent() })));
+	await save();
 	print(`\nAll setups\n${lines.join('\n')}\n\nSpent about $${spend.spent().toFixed(2)} of $${limit}.${spend.refused() ? ' THE LIMIT STOPPED SOME WORK, so this comparison is incomplete.' : ''}`);
 	print('A score shows agreement with hand labels on written conversations only. The best of many setups on one set is partly luck: confirm it on conversations it has not seen.');
 }
