@@ -141,10 +141,11 @@ function pageKeys(line: string | undefined, goals: readonly string[]): string[] 
 export async function noteRoomHelp(options: TalkOptions): Promise<boolean> {
 	if (!options.roomLab || options.catchUp) return true;
 	const talk = await laterCheckTalk(options) ?? await roomTalk(options);
-	const live = !options.snapshot.submissions.find((entry) => entry.id === options.submissionId)?.outcome;
+	const asked = options.snapshot.submissions.find((entry) => entry.id === options.submissionId);
+	const live = !asked?.outcome;
 	if (!talk?.reply.visible) return true;
 	const { roomLab, now = new Date() } = options;
-	const noted = await Promise.all(talk.mapIds.map((mapId) => noteRoomTalk(roomLab, talk.owner, mapId, talk.roomId, talk.asked, { ...talk.reply, live }, now, `${options.conversationId}/${options.submissionId}`)));
+	const noted = await Promise.all(talk.mapIds.map((mapId) => noteRoomTalk(roomLab, talk.owner, mapId, talk.roomId, talk.asked, { ...talk.reply, live }, now, `${options.conversationId}/${options.submissionId}`, asked?.at)));
 	return noted.every(Boolean);
 }
 

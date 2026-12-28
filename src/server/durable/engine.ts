@@ -229,7 +229,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			// Why the judge decided as it did goes on the trace only: the app log line keeps outcomes alone.
 			const facts: JudgeFacts = {};
 			const log = async (judged: JudgeRecord['judged'], error?: unknown) => {
-				if (catchUp && !('grade' in judged && judged.grade === 'recorded')) return;
+				if (catchUp && !ahead && !('grade' in judged && judged.grade === 'recorded')) return;
 				if (Object.keys(judged).length > 0) bestEffort(() => options.logJudged?.({ conversationId: id, submissionId: target, turn: at, judged: { ...judged, ...(ahead ? { ahead } : {}) } }));
 				if (scope) await recordJudged(scope, { ...judged, ...facts, ...(catchUp ? { 'socratink.grade.caught_up': true } : {}),
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
