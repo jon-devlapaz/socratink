@@ -173,9 +173,7 @@ test('a guest cookie is not renewed while a sign-in is under way, so another tab
 		const { cookies } = await startLogin(app, 'google', guest.cookies);
 		const during = await visit(cookies);
 		assert.equal(during.status, 200);
-		const held = await during.json();
-		assert.equal(held.userId, guest.userId);
-		assert.equal('renewed' in held, false, 'nor does the answer say it was');
+		assert.equal((await during.json()).userId, guest.userId);
 		assert.deepEqual(during.headers.getSetCookie(), []);
 	});
 });

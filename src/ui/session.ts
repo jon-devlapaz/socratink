@@ -13,11 +13,9 @@ export type SessionUser = {
 	fresh?: true;
 };
 
-/** When the server last started this page's guest's time again; 0 when it has not, as while a sign-in is under way. */
+/** When this page last started its guest's time again. */
 let renewedAt = 0;
 const renewEvery = 7 * 24 * 60 * 60 * 1000;
-/** An account has nothing to renew, so it counts as done. */
-const noteRenewal = (answer: { kind?: unknown; renewed?: unknown } | null) => { renewedAt = answer?.renewed === true || answer?.kind === 'registered' ? Date.now() : 0; };
 
 /** The session this browser holds; null when the server says it holds none, undefined when the read failed. `visit` is for
  * opening a page: it starts a guest's time again. An open page asks without it, so a late answer changes nothing. One left
@@ -28,9 +26,8 @@ export async function readSession({ visit = false } = {}): Promise<SessionUser |
 		const response = await fetch(`${appConfig.sessionPath}${renew ? '?visit=1' : ''}`, { credentials: 'same-origin' });
 		if (response.status === 401) return null;
 		if (!response.ok) return undefined;
-		const answer = await response.json();
-		if (renew) noteRenewal(answer);
-		return sessionUserFromUnknown(answer);
+		if (renew) renewedAt = Date.now();
+		return sessionUserFromUnknown(await response.json());
 	} catch {
 		return undefined;
 	}
@@ -68,10 +65,9 @@ async function createSession(): Promise<SessionUser> {
 		credentials: 'same-origin',
 	});
 	if (!response.ok) throw new Error('Unable to start a session.');
-	const answer = await response.json();
-	const session = sessionUserFromUnknown(answer);
+	const session = sessionUserFromUnknown(await response.json());
 	if (!session) throw new Error('Unable to start a session.');
-	noteRenewal(answer);
+	renewedAt = Date.now();
 	return session;
 }
 

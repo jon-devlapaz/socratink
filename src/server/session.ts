@@ -43,21 +43,18 @@ export function mountSessionRoutes(app: Hono, options: { secret: string; authDb:
 		// a week) who is signed in: its late answer must not put a guest back after a sign-in or sign-out. The same cookie goes back, nonce
 		// included, and nothing is stored. A guest cookie from before the lifetime gains it here. Not while a sign-in is under
 		// way: an answer to another tab, landing after the callback's, would put the guest back over the account.
-		// `renewed` tells the page the cookie went, so a renewal held back is asked for again.
-		const renewed = Boolean(context.req.query('visit')) && session.kind === 'guest' && !getCookie(context, oauthStateCookieName);
-		if (renewed) await sendSessionCookie(context, session, options.secret, process.env);
+		if (context.req.query('visit') && session.kind === 'guest' && !getCookie(context, oauthStateCookieName)) await sendSessionCookie(context, session, options.secret, process.env);
 		const aliases = await options.authDb.findAliases(session.userId);
-		return context.json({ userId: session.userId, aliases, kind: session.kind, ...(renewed && { renewed }), ...choice() });
+		return context.json({ userId: session.userId, aliases, kind: session.kind, ...choice() });
 	});
 	app.post(appConfig.sessionPath, async (context) => {
-		const renewed = !await readSession(context, options.secret, options.authDb);
 		const userId = await mintSessionUserId(context, options.secret, process.env, options.authDb);
 		const aliases = await options.authDb.findAliases(userId);
 		const session = sessionFromContext(context);
 		if (!session) {
 			return context.json({ error: unauthorizedSessionError }, 401);
 		}
-		return context.json({ userId, aliases, kind: session.kind, ...(renewed && { renewed }), ...choice() });
+		return context.json({ userId, aliases, kind: session.kind, ...choice() });
 	});
 	app.post(`${appConfig.sessionPath}/invite`, async (context) => {
 		if (!options.invites) return context.json({ error: { type: 'not_found', message: 'API route not found.' } }, 404);

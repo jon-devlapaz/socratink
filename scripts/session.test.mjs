@@ -257,7 +257,6 @@ test('a guest cookie outlives the browser, and each visit starts its time again 
 		const cookie = cookiePairFromResponse(minted);
 		const visit = await app.request(`${appConfig.sessionPath}?visit=1`, { headers: { cookie } });
 		assert.deepEqual(attributes(visit), lasting);
-		assert.equal((await visit.clone().json()).renewed, true);
 		assert.equal(cookiePairFromResponse(visit), cookie, 'same guest, same nonce');
 
 		// An open page that only asks who is signed in sets nothing: its answer can land after another tab signed in or out,
@@ -265,12 +264,6 @@ test('a guest cookie outlives the browser, and each visit starts its time again 
 		const asked = await app.request(appConfig.sessionPath, { headers: { cookie } });
 		assert.equal(asked.status, 200);
 		assert.deepEqual(asked.headers.getSetCookie(), []);
-		assert.equal('renewed' in await asked.json(), false);
-		// The page only counts a renewal the server says it made.
-		const found = await app.request(appConfig.sessionPath, { method: 'POST', headers: { cookie } });
-		assert.deepEqual(found.headers.getSetCookie(), []);
-		assert.equal('renewed' in await found.json(), false);
-		assert.equal((await minted.clone().json()).renewed, true);
 
 		await authDb.createUser((await minted.json()).userId, 'guest@example.com');
 		const revoked = await app.request(`${appConfig.sessionPath}?visit=1`, { headers: { cookie } });
