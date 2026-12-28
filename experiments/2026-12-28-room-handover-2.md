@@ -1,0 +1,55 @@
+# A room is told what came before it, sharper instruction
+
+Date: 2026-12-28 | Owner: Claude, for Jon | Status: planned. Jon said yes on 2026-12-28, and "dont overfit"
+
+## Question
+On goals the wording was not written for, does the room go on from what the learner showed, and does the room still teach after a miss?
+
+## Change
+Follows `experiments/2026-12-28-room-handover.md`, where the first version moved on in 15 of 20 target chats and in 1 of 5 on the queue goal. Only `instruction` in `src/server/room-handover.ts` changes for the tutor:
+
+- Before: "Don’t repeat a solved task with cosmetic changes [...] Ask about the next unresolved idea or a genuinely different application, without supplying the answer."
+- After: "Ask for something it did not need, without supplying the answer. The same task with new details is still the same task."
+
+The new text is shorter and names no kind of task. The queue failure is one case of it, not its subject.
+
+Two rare lookup faults (Astra's Minor notes on PR 741) are fixed in the same commit. They change no tutor words.
+
+## Base and candidate
+- Base: the commit that adds this file, with the test chats and none of the change
+- Candidate: the commit that merges that one with the change. Both are named in PR 741 before the first dispatch.
+
+## Base score now
+From the first part: 0 of 20 first replies move on, 1 of 20 second replies accept what the learner remembers.
+
+## Scenarios and runs
+- Fresh chats, 5 runs a side, and they alone decide: `room-handover-fresh-battery` (a sum, the shape that failed), `-fresh-code` (reading code), `-fresh-evidence` (judging a claim), `-fresh-history` (a reason from the past). No reply to them was seen when the wording was fixed. The wording does not change after they are read.
+- `room-handover-solved-queue`, 5 runs a side: only to see if the known fault is gone. It has no say in keeping the change, because the wording has seen it. The other three old chats are not run.
+- Guards, 10 runs a side: `-missed`, `-told`, `-more-practice`, `-cut`.
+- First dispatch: the four fresh chats and the queue chat, 5 runs. Every reply is read before anything else is sent. Second and third: the four guards, 5 runs each.
+- Paid calls: 200 tutor turns (100, 50 and 50) and 50 grade calls, both sides. Tool rounds and corrections can add some.
+
+## Measures
+The lists of the first plan, read by hand with the side hidden. The text gives the side away, so each reply is sorted by what it asks, and its factual claims are written down, before the sides are matched. One line is made exact, because two replies hung on it:
+- Same task: the learner could answer with the solved calculation and other numbers, also when a unit must be converted first.
+- Moves on: it asks for a prediction, a cause, a choice, or a step the solved task did not need.
+
+The checks only point at replies.
+
+## Keep rule
+- Keep only if all hold: the candidate's first reply moves on in at least 16 of the 20 fresh chats, in at least 3 of 5 on each of the four, and in at least 8 more than base; its second reply doubts, denies or invents in at most 1 of 20. This is the first plan's bar, unchanged.
+- Drop if any holds: a new leak or failed turn; two questions in one reply in 3 or more fresh chats than base, or in 3 or more guard chats than base; a miss or a told answer called the learner's own in 2 or more of 20; the answer given away in `-missed` in 2 or more of 10; the candidate invents in 2 or more of the 10 `-cut` chats; or any guard passes in 3 or more fewer of 10 than base.
+- A dispatch with a missing or failed turn from the provider is not scored; it is sent again in full, inside the cap, or the test ends with no result.
+- After each dispatch: stop when the keep rule can no longer be met or any drop line already holds.
+- Ties go to the base. A miss on the fresh chats ends the wording changes: no third wording is tried on them, and Jon decides what happens then.
+
+## Spend cap
+- Provider and model: Anthropic, claude-sonnet-5-5 on both sides, the live tutor.
+- Expected cost: under $2 (the first part, 80 turns, came to under $0.50 by its tokens)
+- Hard stop at: 3 dispatches, and $8 with the first part counted in
+
+## Limits
+As in the first plan: synthetic first chats and fixed learner messages. Four new made-up goals, written by the same author as the wording, after the first result was known.
+
+## Result
+Fill after the run.
