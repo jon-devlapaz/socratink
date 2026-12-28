@@ -17,7 +17,8 @@ name: Tutor eval
 # every grade and the per-question verdicts to the log; `compare`, `only`, `runs` and `tutor` are not used.
 # With suite role-sweep it runs evals/tutor/role-sweep.ts: each job in `roles` on each model@effort in `setups`, `runs` times,
 # until `max_dollars` is spent (held before each call, settled from its tokens). `only` names the tutor job's scenarios: pack,
-# guards or names. It holds the Anthropic and OpenAI keys together, because one run covers models from both.
+# guards or names. It holds the Anthropic and OpenAI keys together, because one run covers models from both. Its help job can also
+# try Jev (evals/tutor/jev.ts): name a setup such as jev-1.16.0@new:50 and it gets the TYPESAFE_API_KEY secret too.
 # The Jev suites (help-jev, key-idea-jev, key-idea-grader) were removed from this
 # workflow after the #550 STOP verdict. help-jev was deleted on 2026-12-17; key-idea-jev, key-idea-grader and the labelled dev set stay
 # (the grader check measures the production grader), runnable by hand.
@@ -86,7 +87,7 @@ on:
         required: false
         default: grader,drafter
       setups:
-        description: For role-sweep, all or a comma-separated list of model@effort, for example claude-opus-5-6@low
+        description: For role-sweep, all or a comma-separated list of model@effort, for example claude-opus-5-6@low. The help job also takes Jev, for example jev-1.16.0@new:50. No spaces
         type: string
         required: false
         default: all
@@ -321,6 +322,8 @@ jobs:
           SWEEP_SET: ${{ inputs.conversations }}
           JON_LOCAL_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Only for the help job with a setup whose name starts with jev-, such as jev-1.16.0@new:50. Write the list without spaces.
+          TYPESAFE_API_KEY: ${{ contains(inputs.roles, 'help') && contains(format(',{0}', inputs.setups), ',jev-') && secrets.TYPESAFE_API_KEY || '' }}
         run: |
           set -euo pipefail
           node evals/tutor/role-sweep.ts --live --roles "$SWEEP_ROLES" --setups "$SWEEP_SETUPS" --runs "$EVAL_RUNS" --only "$EVAL_ONLY" --max-dollars "$SWEEP_MAX_DOLLARS" --set "$SWEEP_SET"

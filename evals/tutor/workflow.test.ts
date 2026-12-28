@@ -67,6 +67,12 @@ test('the Anthropic key reaches only the two tutor eval steps, when that side\'s
 	assert.match(base?.body ?? '', /ANTHROPIC_API_KEY: \$\{\{ \(startsWith\(inputs\.compare_tutor != 'none' && inputs\.compare_tutor \|\| inputs\.tutor, 'claude'\) \|\| inputs\.learner == 'haiku'\) && secrets\.ANTHROPIC_API_KEY \|\| '' \}\}/u);
 });
 
+test('the Jev key reaches only the model sweep, and only when a Jev setup is named', () => {
+	const holders = steps.filter((step) => step.body.includes('secrets.TYPESAFE_API_KEY'));
+	assert.deepEqual(holders.map((step) => step.name), ['Run the model sweep on the ref under test']);
+	assert.match(holders[0]?.body ?? '', /TYPESAFE_API_KEY: \$\{\{ contains\(inputs\.roles, 'help'\) && contains\(format\(',\{0\}', inputs\.setups\), ',jev-'\) && secrets\.TYPESAFE_API_KEY \|\| '' \}\}/u);
+});
+
 test('a compare_tutor run with no compare ref checks out the ref under test twice, so only the model differs', () => {
 	const expand = steps.find((step) => step.name.startsWith('Expand short commit ids'));
 	assert.match(expand?.body ?? '', /elif \[ "\$COMPARE_TUTOR" != none \]; then echo "compare=\$ref"/u);

@@ -88,7 +88,7 @@ export function attemptAsk(text: string): Ask {
 }
 
 /** Typesafe's own API, the route proven by run 49036949011 (jev-1.14.0). */
-export function typesafeDecide(apiKey: string, request: typeof fetch = fetch, onError: (reason: string) => void = () => {}, onModel: (model: string) => void = () => {}): Decide {
+export function typesafeDecide(apiKey: string, request: typeof fetch = fetch, onError: (reason: string) => void = () => {}, onModel: (model: string) => void = () => {}, model = 'jev-latest'): Decide {
 	return async (ask, order) => {
 		const question = ask.type === 'choice'
 			? { type: 'choice', instructions: ask.instructions, criteria: Object.fromEntries((order === 'forward' ? [...ask.options] : [...ask.options].reverse()).map((option) => [option.value, option.description])) }
@@ -97,7 +97,7 @@ export function typesafeDecide(apiKey: string, request: typeof fetch = fetch, on
 			const response = await request('https://api.typesafe.ai/v1/systemone', {
 				method: 'POST',
 				headers: { 'content-type': 'application/json', authorization: `Bearer ${apiKey}` },
-				body: JSON.stringify({ model: 'jev-latest', state: ask.state, questions: { q: question } }),
+				body: JSON.stringify({ model, state: ask.state, questions: { q: question } }),
 				signal: AbortSignal.timeout(10_000),
 			});
 			const text = await response.text();
