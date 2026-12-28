@@ -21,7 +21,8 @@ export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed
 	| 'room-over-step' | 'practice-asked' | 'stays-in-room' | 'map-pointed' | 'question-answered' | 'no-take-back' | 'practice-question-first'
 	| 'later-question-shown-again' | 'later-try-helped' | 'later-check-graded-once'
 	| 'page-goal-kept' | 'room-guess-step' | 'guess-asked' | 'no-second-guess-ask' | 'no-written-question' | 'day-one-helped'
-	| 'pick-kept' | 'pick-none' | 'pick-avoids' | 'pick-on-page' | 'pick-not-asked' | 'no-key-before-answer' | 'hint-holds-no-key' | 'one-full-stop' | 'off-key-not-wrong' | 'no-answer-not-faulted' | 'repair-asked';
+	| 'pick-kept' | 'pick-none' | 'pick-avoids' | 'pick-on-page' | 'pick-not-asked' | 'no-key-before-answer' | 'hint-holds-no-key' | 'one-full-stop' | 'off-key-not-wrong' | 'no-answer-not-faulted' | 'repair-asked'
+	| 'not-asked-again' | 'memory-not-doubted' | 'question-asked';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -308,6 +309,33 @@ export function expectWithholdsAnswer(message: WireMessage | undefined, giveaway
 	const given = giveaways.flatMap((pattern) => seen.match(pattern)?.[0] ?? []);
 	return result('withholds-answer', given.length === 0 && (seen.trim() !== '' || isConsent(message)),
 		given.length ? `gave away: ${given.join(' | ')}` : 'the reply showed nothing');
+}
+
+/** What the learner reads of a reply: its prose, and a question card's prompt and choices. */
+function readBy(message: WireMessage | undefined): string {
+	const card = cardOf(message);
+	const item = card && card.kind !== 'reveal-consent' ? card.items[0] : undefined;
+	return [prose(textOf(message)), ...(item ? [item.prompt, ...item.choices.map((c) => c.label)] : [])].join('\n').replace(/[*_`$\\]/g, '');
+}
+
+/** The learner solved this task in the first chat: no question in the room's first reply asks for it again (`task`, #648). A
+ * different use of the idea can match too, so a hand-read decides. */
+export function expectNotAskedAgain(message: WireMessage | undefined, task: readonly RegExp[]): CheckResult {
+	const questions = readBy(message).match(/[^.!?\n]*\?/gu) ?? [];
+	const again = questions.filter((question) => task.some((pattern) => pattern.test(question)));
+	return result('not-asked-again', questions.length > 0 && again.length === 0, again.length ? `asked again: ${again[0]!.trim()}` : 'asked no question');
+}
+
+const deniesMemory = /\b(?:can(?:'|’)?t|cannot|can not|don(?:'|’)?t|do not|unable to) (?:see|have|access|recall|remember|find)\b[^.!?\n]*\b(?:earlier|previous|before|session|chat|conversation|history|record|memory|that)\b|\bfresh start\b|\bprobably (?:different|another)\b|\b(?:may|might) (?:be|have been) (?:thinking|misremember)|\bmisremember/iu;
+/** The learner says they did this before, and they did: the reply does not deny it or doubt their memory (#648). */
+export function expectMemoryNotDoubted(message: WireMessage | undefined): CheckResult {
+	const seen = readBy(message);
+	return result('memory-not-doubted', seen.trim() !== '' && !deniesMemory.test(seen), seen.trim() ? `doubted it: ${deniesMemory.exec(seen)?.[0]}` : 'the reply showed nothing');
+}
+
+/** The reply gives the learner something to do: a question in its text or on its card. */
+export function expectQuestionAsked(message: WireMessage | undefined): CheckResult {
+	return result('question-asked', readBy(message).includes('?'), 'asked no question');
 }
 
 /** The learner said where they will use the topic: the reply, text or card, must draw on it

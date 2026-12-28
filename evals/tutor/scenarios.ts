@@ -10,6 +10,7 @@ import { firstQuestionScenarios } from './first-question-scenarios.ts';
 import { oneRoomScenarios } from './one-room-scenarios.ts';
 import { dueCheckScenarios, laterCheckScenarios, roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
 import { roomGiveUpScenarios } from './room-give-up-scenarios.ts';
+import { roomHandoverScenarios } from './room-handover-scenarios.ts';
 import { roomRepairScenarios } from './room-repair-scenarios.ts';
 import { practiceScenarios, roomReplayScenarios, roomScriptScenarios } from './room-script-scenarios.ts';
 import { tutorBenchScenarios } from './tutorbench-scenarios.ts';
@@ -51,6 +52,8 @@ export type Scenario = {
 	/** Seeds the skill map store before the first message (rooms begun from a course map). Such a
 	 * scenario runs on an engine with skill maps and course maps on, as the app runs with both set. */
 	setup?: (store: SkillMapStore, conversationId: string) => Promise<void>;
+	/** An earlier chat of the same learner, played before `setup` with these words on both sides, so it costs nothing (run.ts). Needs `setup`. */
+	firstChat?: { id: (conversationId: string) => string; turns: readonly (readonly [learner: string, tutor: string])[] };
 	/** Runs on an engine that turns a goal from the learner's page into one room (engine option `pageRooms`, off in the app). Needs `setup`. */
 	pageRooms?: true;
 	next: (turns: readonly Turn[], ask: AskLearner) => NextMessage | null | Promise<NextMessage | null>;
@@ -606,6 +609,7 @@ export const scenarios: readonly Scenario[] = [
 	...roomReplayScenarios,
 	...roomGiveUpScenarios,
 	...roomRepairScenarios,
+	...roomHandoverScenarios,
 	...practiceScenarios,
 	...tutorBenchScenarios,
 	...firstQuestionScenarios,

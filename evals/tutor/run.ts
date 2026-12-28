@@ -14,6 +14,7 @@ import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { wordCount, writtenEnding } from '../../src/learning/step.ts';
 import { project } from '../../src/server/durable/browser-projection.ts';
 import { cardOf, replyChecks, revealsOf, skipped, textOf, type CheckName, type CheckResult } from './checks.ts';
+import { openScriptedTutor } from './scripted-tutor.ts';
 import { chatText, examPrompt, type AskLearner, type Scenario, type Turn } from './scenarios.ts';
 
 export type ScenarioResult = { scenario: string; run: number; turns: Turn[]; checks: CheckResult[];
@@ -128,8 +129,12 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	} };
 	const keys = new Set<string>();
 	const watch = watchRequestFailures(keys);
+	// Chats played with a scenario's own words (firstChat) never reach the model under test, and their tokens are not its tokens.
+	const played = new Set<string>();
+	const scripted = options.scenarios.some((scenario) => scenario.firstChat) ? await openScriptedTutor() : undefined;
 	const open = (file: string, maps?: Pick<EngineOptions, 'skillMap' | 'curatedMaps' | 'pageRooms'>) => openEngine({ target: { kind: 'sqlite', filename: join(directory, file) },
 		resolveModel: async (...args) => {
+			if (scripted && played.has(args[0])) return scripted.config;
 			const config = await options.resolveModel(...args);
 			if (config.apiKey) keys.add(config.apiKey);
 			return config;
@@ -138,7 +143,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 		logPick: ({ conversationId, submissionId, outcome, latencyMs }) => { picks.set(`${conversationId}:${submissionId}`, { outcome, ms: latencyMs }); },
 		logTurn: (turn) => {
 			if (turn.providerStatus) statuses.set(`${turn.conversationId}:${turn.submissionId}`, turn.providerStatus);
-			if (turn.tokens) options.onTokens?.(turn.tokens);
+			if (turn.tokens && !played.has(turn.conversationId)) options.onTokens?.(turn.tokens);
 		} });
 	const engine = await open('pi.sqlite');
 	// Scenarios with a setup run on their own engine with skill maps and course maps on.
@@ -174,8 +179,20 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 				try {
 					// A seeded scenario gets its own learner, so each run starts on a fresh copy of the course map.
 					const conversationId = scenario.setup ? `eval-${scenario.name}-${run}:room` : `learner:tutor-eval-${scenario.name}-${run}`;
+					const scenarioEngine = (scenario.setup && (scenario.pageRooms ? pageEngine : mapEngine)) || engine;
+					if (scenario.firstChat && scripted) {
+						const first = scenario.firstChat.id(conversationId);
+						played.add(first);
+						for (const [learner, tutor] of scenario.firstChat.turns) {
+							scripted.say(tutor);
+							const state = await settled(scenarioEngine, first, await scenarioEngine.submit(first, learner), 20_000);
+							await drain();
+							const shown = state.messages.at(-1);
+							if (shown?.role !== 'assistant' || shown.text !== tutor) throw new Error(`The first chat did not play as written: ${JSON.stringify(shown?.text ?? '')}`);
+						}
+					}
 					if (scenario.setup && mapStore) await scenario.setup(mapStore, conversationId);
-					outcome = await runScenario((scenario.setup && (scenario.pageRooms ? pageEngine : mapEngine)) || engine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask, drain,
+					outcome = await runScenario(scenarioEngine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask, drain,
 						(conversation, submission) => judgedTurns.get(`${conversation}:${submission}`), (conversation, submission) => picks.get(`${conversation}:${submission}`),
 						(conversation, submission) => rounds.get(`${conversation}:${submission}`));
 				} catch (error) {
@@ -197,6 +214,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 		await mapEngine?.close();
 		await pageEngine?.close();
 		await mapStore?.close();
+		await scripted?.close();
 		watch.restore();
 		await rm(directory, { recursive: true, force: true });
 	}
