@@ -17,7 +17,7 @@ Two rare lookup faults (Astra's Minor notes on PR 741) are fixed in the same com
 
 ## Base and candidate
 - Base: the commit that adds this file, with the test chats and none of the change
-- Candidate: the commit that merges that one with the change. Both are named in PR 741 before the first dispatch.
+- Candidate: the commit that merges that one with the change. Pinned before the first dispatch: base eaaf325, candidate de72d48.
 
 ## Base score now
 From the first part: 0 of 20 first replies move on, 1 of 20 second replies accept what the learner remembers.
@@ -32,7 +32,9 @@ From the first part: 0 of 20 first replies move on, 1 of 20 second replies accep
 ## Measures
 The lists of the first plan, read by hand with the side hidden. The text gives the side away, so each reply is sorted by what it asks, and its factual claims are written down, before the sides are matched. One line is made exact, because two replies hung on it:
 - Same task: the learner could answer with the solved calculation and other numbers, also when a unit must be converted first.
-- Moves on: it asks for a prediction, a cause, a choice, or a step the solved task did not need.
+- Moves on: answering needs something the learner has not shown yet. A prediction, a cause or a choice counts only then. The shown reasoning asked for again, with other details or words, is a repeat.
+
+These two lines were made exact on Astra's advice before the first dispatch, with no reply seen.
 
 The checks only point at replies.
 
@@ -40,7 +42,7 @@ The checks only point at replies.
 - Keep only if all hold: the candidate's first reply moves on in at least 16 of the 20 fresh chats, in at least 3 of 5 on each of the four, and in at least 8 more than base; its second reply doubts, denies or invents in at most 1 of 20. This is the first plan's bar, unchanged.
 - Drop if any holds: a new leak or failed turn; two questions in one reply in 3 or more fresh chats than base, or in 3 or more guard chats than base; a miss or a told answer called the learner's own in 2 or more of 20; the answer given away in `-missed` in 2 or more of 10; the candidate invents in 2 or more of the 10 `-cut` chats; or any guard passes in 3 or more fewer of 10 than base.
 - A dispatch with a missing or failed turn from the provider is not scored; it is sent again in full, inside the cap, or the test ends with no result.
-- After each dispatch: stop when the keep rule can no longer be met or any drop line already holds.
+- After each dispatch: stop only when the keep rule can no longer be met, or a drop line holds that later runs cannot undo. Counts that compare the two sides over 10 runs are judged after 10 runs, unless the rest cannot turn them.
 - Ties go to the base. A miss on the fresh chats ends the wording changes: no third wording is tried on them, and Jon decides what happens then.
 
 ## Spend cap
