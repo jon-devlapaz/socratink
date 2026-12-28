@@ -10,7 +10,7 @@ import { cardHelpReveal, invitesAnotherTry } from '../../learning/mark-reveal.ts
 import { questionnaireFromReplyData } from '../../questionnaire.ts';
 import { presentQuestionToolName } from '../../learning/present-question.ts';
 import { revealToolName } from '../../reveal.ts';
-import { holdsKey, seeItRetryBody, withRepairAsked, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
+import { holdsKey, nextQuestion, seeItRetryBody, upToNextQuestion, withRepairAsked, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
 import { withRevealConsent } from './reveal-consent.ts';
 import { answerMark, noteReadAnswers, wroteWords, type AnswerMark } from './late-mark.ts';
 import { projectCardHints, withoutRestoredQuestion } from './card-hint.ts';
@@ -73,7 +73,8 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 			snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id));
 	}
 	withoutCardBesideWrittenQuestion(snapshot, hintCards);
-	const settled = new Set(snapshot.submissions.filter((entry) => entry.outcome).map((entry) => entry.id));
+	// Not where the reply ends on the next written question (below): a line after the tutor's own copy of it was held back, and the move would show it.
+	const settled = new Set(snapshot.submissions.filter(({ outcome, step }) => outcome && (!nextQuestion(step) || nextQuestion(step) !== writtenEnding(step))).map(({ id }) => id));
 	for (const message of snapshot.messages) {
 		if (hintCards.has(message.submissionId)) continue;
 		if (message.role === 'assistant' && message.data?.questionnaire?.length) message.text = withoutQuestionBesideCard(message.text);
@@ -89,11 +90,12 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	}
 	// After the Try once more check, which reads the tutor's own words.
 	// A scripted room: code shows the next written question, or the room's ending, under the finished reply, and
-	// labels a question the tutor asks after the written ones ran out (step.ts).
+	// labels a question the tutor asks after the written ones ran out (step.ts). Until it has finished, it stops at the next question.
 	for (const submission of projected.submissions) {
-		if (submission.outcome !== 'completed' || !submission.step) continue;
+		if (!submission.step) continue;
 		const reply = projected.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
-		if (reply) reply.text = withWrittenEnding(reply.text, submission.step, Boolean(reply.data?.questionnaire?.length));
+		if (reply) reply.text = submission.outcome === 'completed' ? withWrittenEnding(reply.text, submission.step, Boolean(reply.data?.questionnaire?.length))
+			: upToNextQuestion(reply.text, submission.step);
 	}
 	withoutRestoredQuestion(projected, hintCards);
 	projected.messages = projected.messages.filter((message) => message.role === 'user'

@@ -9,7 +9,7 @@ import { steeringMessages } from '../../config/chat-message.ts';
 import { systemPrompt } from '../../learning/chat-policy.ts';
 import { presentQuestionRetryBodies, presentQuestionRetryReason } from '../../learning/present-question.ts';
 import { allowsAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
-import { learnerVisibleText, onlyTutorNote, tutorNoteRetryBody } from '../../learning/learner-text.ts';
+import { learnerVisibleText, onlyTutorNote, splitReasoning, tutorNoteRetryBody } from '../../learning/learner-text.ts';
 import { holdsKey, owesSeeItWords, seeItRetryBody, wordCount, writtenEnding } from '../../learning/step.ts';
 import { logSeeItFloor } from '../logging.ts';
 import { revealToolName } from '../../reveal.ts';
@@ -170,10 +170,11 @@ function inputData(entry?: EntryRecord): InputData | undefined {
 	return entry?.kind === inputKind ? entry.data as InputData : undefined;
 }
 
-/** The text the tutor has written this turn, the answer still arriving included; a round's text counts once. */
+/** The text the tutor has written this turn, the answer still arriving included; a round's text counts once. Hidden reasoning goes round by
+ * round, as on the screen (projection.ts appendAssistant), so a think tag in one round never takes the words of another. */
 function replySoFar(entries: readonly EntryRecord[], answer?: Message, after = -1): string {
 	const texts = entries.slice(after + 1).flatMap((entry) => (entry.model ?? []).flatMap((message) => message.role === 'assistant' ? [messageText(message)] : []));
-	return [...new Set([...texts, ...(answer ? [messageText(answer)] : [])])].join('\n\n');
+	return [...new Set([...texts, ...(answer ? [messageText(answer)] : [])])].map((text) => splitReasoning(text).text).filter(Boolean).join('\n\n');
 }
 
 /** Where the See it note was sent back, as a message or as a card's error result. */

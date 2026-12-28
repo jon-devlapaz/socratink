@@ -354,3 +354,70 @@ test('only a start that no reply completed is given again, and one stored before
 		assert.equal(chat(sent('failed', legacy)), undefined);
 	} finally { await store.close(); }
 });
+
+// Failure case (review of PR 716, 2026-12-27): code drops the tutor's own copy of the next written question, with what followed it, once the reply ends, and the grade
+// reads the finished reply. But the running reply showed all of it. So an explanation of the next answer was read in full, and that answer was stored as the learner's own work.
+const tokens = { says: 'I want to learn how a language model writes.', room: 'tokens', right: 'It makes the tokens The, cat and sat, and the full stop is a token too.' };
+const baseCase = { says: 'I want to learn recursion.', room: 'base-case', right: 'It must check for zero and stop there, or it calls itself forever.' };
+const written = ({ says, room }) => curatedFor(says).checks.get(room)[1].prompt;
+const [scene, asks] = written(tokens).split(/(?<=\.) /u);
+const answersIt = 'It reads the word as a row of smaller pieces that it does know. For replaying that is re, then play, then ing, three tokens in a row. '
+	+ 'The same trick works for every word, because the list of tokens also holds single letters, so a word it has never met is spelled out from short pieces. '
+	+ 'A rare word just costs more tokens than a common one, which is the reason no word is ever unreadable to the model.';
+const shortHint = 'Remember that an empty list adds up to zero.';
+for (const [where, topic, told, pieces, shows] of [
+	['after its own copy of the next written question', tokens, answersIt, [`**${scene} ${asks}**`, `\n\n${answersIt}`], false],
+	['inside its own copy of it', tokens, answersIt, [scene, `\n\n${answersIt}\n\n`, asks], false],
+	['after its own copy of it, in one short line that reads as an instruction', baseCase, shortHint, [written(baseCase), ` ${shortHint}`], false],
+	['above its own copy of it', tokens, answersIt, [`${answersIt}\n\n`, `${scene} ${asks}`], true],
+]) {
+	const script = ['Yes, that is right.\n\n', ...pieces];
+	test(`what a room reply explains ${where} ${shows ? 'shows and stays, and in a finished reply it counts as help' : 'never shows: not while it runs, not once it ended, not after Stop'}`, () => engineFixture({
+		script: ['Let us start.', { holds: script }, { streams: script }, 'Yes.'],
+		judge: () => JSON.stringify({ roomId: topic.room, kind: 'recall', unprompted: true, aided: false, result: 'correct' }),
+	}, async ({ options, settle, prompts }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true });
+		const chat = `${owner}:tail`;
+		const reply = async (id) => (await engine.snapshot(chat)).messages.find((message) => message.role === 'assistant' && message.submissionId === String(id))?.text ?? '';
+		/** Every text the reply had on the screen: until it ended, or until its last piece had come and Stop was pressed. */
+		const read = async (id, stop) => {
+			const seen = new Set();
+			for (const until = Date.now() + script.length * 300 + 600; stop ? Date.now() < until : !(await engine.snapshot(chat)).submissions.find((entry) => entry.id === String(id))?.outcome; await delay(20)) seen.add(await reply(id));
+			if (stop) await engine.abort(chat, id);
+			await settle();
+			return [...seen, await reply(id)];
+		};
+		try {
+			await engine.submit(chat, topic.says);
+			await settle();
+			const stopped = await read(await engine.submit(chat, topic.right), true);
+			const ended = await read(await engine.submit(chat, topic.right), false);
+			for (const seen of [stopped, ended]) {
+				assert.ok(seen.slice(0, -1).some((text) => text.includes(written(topic).slice(0, 40))), 'the test read the reply while it wrote its copy of the question');
+				assert.equal(seen.some((text) => text.includes(told)), shows);
+			}
+			assert.equal(stopped.at(-1), stopped.at(-2), 'Stop changes nothing on the screen');
+			assert.equal(ended.at(-1), `Yes, that is right.\n\n${shows ? `${told}\n\n` : ''}${written(topic)}`, 'once it ended, the question shows once and last');
+			await engine.submit(chat, 'My own answer to the next question.');
+			await settle();
+			assert.equal((await store.mapChecks(chat, [owner])).at(-1).seenHelp, shows, 'the next answer is stored with help only when the explanation showed');
+			assert.equal(prompts.at(-1).includes(told), shows, 'and the grader reads what the learner read');
+		} finally { await engine.close(); await store.close(); }
+	}));
+}
+
+test('a short hint that follows the tutor\'s own copy of the question that stays open is still there once the reply ended', () => engineFixture({
+	script: ['Let us start.', 'Yes.', { calls: 'mark_reveal', input: { kind: 'hint' } }, `Look at your empty list again. ${written(baseCase)} ${shortHint}`],
+	judge: () => JSON.stringify({ roomId: baseCase.room, kind: 'recall', unprompted: true, aided: false, result: 'partial' }),
+}, async ({ options, settle }) => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true });
+	const chat = `${owner}:hint`;
+	try {
+		for (const text of [baseCase.says, baseCase.right, 'The empty list, and it returns 1.']) { await engine.submit(chat, text); await settle(); }
+		const { messages, submissions } = await engine.snapshot(chat);
+		assert.equal(submissions.at(-1).step.repair, 'asked', 'the hint leaves the answered question open');
+		assert.equal(messages.at(-1).text, `Look at your empty list again. ${shortHint}\n\n${written(baseCase)}`);
+	} finally { await engine.close(); await store.close(); }
+}));

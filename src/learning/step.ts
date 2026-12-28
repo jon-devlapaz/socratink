@@ -1,7 +1,7 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { parseQuestionnaireDefinition } from '../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../reveal.ts';
-import { laterHelpLine, practiceLabel, roomDoneLine, typedStartLead } from './learner-text.ts';
+import { laterHelpLine, learnerVisibleText, practiceLabel, roomDoneLine, typedStartLead, withoutTutorNote } from './learner-text.ts';
 import { asksForAnswer, asksForHint, saysNoIdea } from './mark-reveal.ts';
 import type { Reading } from './curated-maps.ts';
 
@@ -146,9 +146,10 @@ export const seeItRetryBody = 'The learner cannot see any earlier reply of yours
 
 /** After a press of See it the reply must hold the explanation. In runs 50395792518 and 50408118848 the tutor wrote only
  * "I've written out the full explanation above", about the reply the learner never saw. A sentence on the miss and a
- * few on the idea take far more than 40 words, and a pointer to another message takes far fewer. */
+ * few on the idea take far more than 40 words, and a pointer to another message takes far fewer. Words after a copy of the next question never show, and
+ * neither do the tutor's notes to itself, which may quote that question. */
 export function owesSeeItWords(step: Step | undefined, replyText: string): boolean {
-	return step?.kind === 'room-next' && step.seeIt === true && wordCount(replyText) < 40;
+	return step?.kind === 'room-next' && step.seeIt === true && wordCount(aboveCopy(learnerVisibleText(withoutTutorNote(replyText)), nextQuestion(step), answeredQuestion(step))) < 40;
 }
 
 export const wordCount = (text: string): number => (text.match(/[\p{L}\p{N}]+/gu) ?? []).length;
@@ -247,21 +248,65 @@ const lastQuestion = 'That was the last written question of this room for today.
 /** The same words in any quote marks, emphasis or spacing. */
 const loosely = (words: string) => new RegExp((words.match(/[\p{L}\p{N}]+/gu) ?? []).join('[^\\p{L}\\p{N}]+'), 'iu');
 
+const sentencesOf = (question: string) => question.match(/[^.?!]+[.?!]+/gu)?.map((sentence) => sentence.trim()).filter(Boolean) ?? [];
+
+/** The sentences that tell a question from feedback, or all of it: five words or more ("Why?" and "Explain." stand in any feedback), and not in the
+ * question just answered, which feedback may quote (two questions of the call-stack room open with the same sentence). */
+function longSentencesOf(question: string, answeredOne = ''): string[] {
+	const long = sentencesOf(question).filter((sentence) => sentence.split(' ').length > 4 && !loosely(sentence).test(answeredOne));
+	return long.length ? long : [question];
+}
+
 /** Where the tutor's own copy of the written question starts in its reply, or -1. The copy may hold the question's
  * sentences in another order (prod practice walk, 2026-12-18: "Next question:" and the two sentences swapped, so the
  * learner read the question twice). One sentence alone is not a copy: feedback may quote it. */
-function ownCopy(text: string, ending: string): number {
+function ownCopy(text: string, ending: string, answeredOne?: string): number {
 	const whole = text.search(loosely(ending));
 	if (whole >= 0) return whole;
-	const sentences = ending.match(/[^.?!]+[.?!]+/gu)?.map((sentence) => sentence.trim()).filter(Boolean) ?? [];
-	if (sentences.length < 2) return -1;
-	const starts = sentences.map((sentence) => text.search(loosely(sentence)));
-	return starts.some((start) => start < 0) ? -1 : Math.min(...starts);
+	const sentences = sentencesOf(ending);
+	if (sentences.length < 2 || sentences.some((sentence) => text.search(loosely(sentence)) < 0)) return -1;
+	const start = Math.min(...longSentencesOf(ending, answeredOne).map((sentence) => text.search(loosely(sentence))));
+	// A short sentence of the question right before that ("Explain.") opens the copy, when it stands as a sentence of its own.
+	const short = sentences.filter((sentence) => sentence.split(' ').length <= 4).map((sentence) => loosely(sentence).source).join('|');
+	const before = short ? new RegExp(`(?<=^|[.?!:\\n][^\\p{L}\\p{N}]*)(?:(?:${short})[^\\p{L}\\p{N}]+)+$`, 'iu').exec(text.slice(0, start)) : null;
+	return before ? before.index : start;
+}
+
+/** The room's next written question, which the learner answers after the reply to this step. */
+export const nextQuestion = (step: Step | undefined): string | undefined => step?.kind === 'room-ask' ? step.ask.question
+	: step?.kind === 'room-start' || step?.kind === 'room-next' ? step.next?.question : undefined;
+
+const answeredQuestion = (step: Step | undefined): string | undefined => step?.kind === 'room-start' || step?.kind === 'room-next' ? answered(step).question : undefined;
+
+/** What a reply says above the tutor's own copy of a question: all of it when there is no copy. The marks that open the copy go, and so does a
+ * label over it ("Next question:"). Any other line above it stays, because the learner read it. */
+function aboveCopy(text: string, question: string | undefined, answeredOne?: string): string {
+	const start = question ? ownCopy(text, question, answeredOne) : -1;
+	if (start < 0) return text.trimEnd();
+	const opening = /(?:(?<!\S)[*_"“>]+|\s)+$/u;
+	return text.slice(0, start).replace(opening, '').replace(/(?:^|\n)[^\n.?!]{0,20}(?:next|question)[^\n.?!]{0,12}:[*_]*$/iu, '').replace(opening, '');
+}
+
+/** What shows of a room reply that runs, failed or was stopped: nothing after the first long sentence of the next question. A finished reply loses the
+ * tutor's own copy of that question with all that followed it (withWrittenEnding). When a reply confirmed an answer, wrote the next question itself and
+ * explained it, the explanation showed until then, and the next answer was stored as the learner's own work (review of PR 716, 2026-12-27). The text
+ * only grows while the reply runs. */
+export function upToNextQuestion(text: string, step: Step | undefined): string {
+	const next = nextQuestion(step);
+	if (!next) return text;
+	const ends = longSentencesOf(next, answeredQuestion(step)).flatMap((sentence) => {
+		const found = loosely(sentence).exec(text);
+		return found ? [found.index + found[0].length] : [];
+	});
+	if (!ends.length) return text;
+	const end = Math.min(...ends);
+	// With the marks that close the sentence.
+	return text.slice(0, end) + /^[^\s\p{L}\p{N}]*/u.exec(text.slice(end))![0];
 }
 
 /** A room reply as the learner reads it: the tutor's feedback, then the room's next written question, word for word,
  * or the room's fixed ending. Code adds it, so no reply can change it or put words after it (runs 49613693899 and
- * 49622620089: 1 reply in 20 did). A copy the tutor wrote anyway is dropped, with what followed it. */
+ * 49622620089: 1 reply in 20 did). A copy the tutor wrote anyway is dropped, with what followed it (upToNextQuestion holds that back). */
 export function withWrittenEnding(text: string, step: Step | undefined, card = false): string {
 	if (step?.kind === 'room-over') return withPracticeLabel(text, card);
 	const ending = writtenEnding(step);
@@ -275,10 +320,16 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
 	// A reply that asked only on a card, which goes (projection.ts), still shows the written question. A reply kept behind
 	// the See it card shows that card alone.
 	if (!text.trim()) return card ? text : shown;
-	const own = ownCopy(text, ending);
-	// A label the tutor put over its copy ("Next question:") goes with the copy.
-	const feedback = (own < 0 ? text : text.slice(0, own).replace(/\n[^\n.?!]{0,40}:[\s*_"“>]*$/u, '')).replace(/[\s*_"“>]+$/u, '');
-	return feedback ? `${feedback}\n\n${shown}` : shown;
+	// Where a marked hint leaves this answer's own question open, what was held back at the next one while the reply ran goes too.
+	const next = nextQuestion(step);
+	const above = aboveCopy(text, next, answeredQuestion(step));
+	const feedback = next === ending ? above : aboveCopy(above, ending);
+	const reply = feedback ? `${feedback}\n\n${shown}` : shown;
+	if (learnerVisibleText(reply).endsWith(ending)) return reply;
+	// The tutor wrote its copy inside something the learner never sees (a question card as JSON text, a note to itself). Its opening is
+	// still there without its end, and would hide the written question too (review of PR 732, 2026-12-28).
+	const visible = learnerVisibleText(feedback).trimEnd();
+	return visible ? `${visible}\n\n${shown}` : shown;
 }
 
 /** Whether a reveal in the reply to this step is kept behind the See it card until the learner chooses. After a room's
