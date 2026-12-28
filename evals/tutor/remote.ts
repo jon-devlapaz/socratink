@@ -1,4 +1,4 @@
-// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early|gauntlet-questions|open-set-grader|role-sweep] [--ref <ref>] [--compare <ref>] [--only a,b|all|guards] [--runs 3] [--tutor sol|gateway|claude|claude-5-6] [--compare-tutor sol|gateway|claude|claude-5-6] [--learner tutor|haiku] [--grader gateway|sol|claude|claude-5-6] [--roles grader,help,drafter,tutor] [--setups all|model@effort,…] [--max-dollars 25] [--set gold|unseen] [--no-wait]`
+// `pnpm eval:tutor:ci [--suite tutor|skill-map-gold|skill-map-early|gauntlet-questions|open-set-grader|role-sweep] [--ref <ref>] [--compare <ref>] [--only a,b|all|guards] [--runs 3] [--tutor sol|gateway|claude|claude-5-6] [--compare-tutor sol|gateway|claude|claude-5-6] [--learner tutor|haiku] [--grader gateway|sol|claude|claude-5-6] [--roles grader,drafter] [--setups all|model@effort,…] [--max-dollars 25] [--set gold|unseen] [--no-wait]`
 //
 // Starts the `Tutor eval` GitHub workflow, which runs the paid eval on the production
 // model route with a budgeted key that never leaves GitHub. The run waits for approval
@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { parseRuns } from './ci.ts';
-import { mostDollars, parseRoles, parseScenarios, parseSetups } from './role-sweep.ts';
+import { mostDollars, runnableRoles, parseScenarios, parseSetups } from './role-sweep.ts';
 
 export const workflowFile = 'tutor-eval.yml';
 /** The workflow's `suite` choices: the tutor behaviour eval, the skill map gold set, or the early map test
@@ -47,8 +47,8 @@ export function dispatchArgs(options: RemoteOptions): string[] {
 }
 
 /** Checked here as the sweep checks them, so a wrong name fails before Jon is asked to approve. */
-function sweepArgs({ roles = 'grader,help,drafter', setups = 'all', maxDollars = '25', set = 'gold', only, compare }: RemoteOptions): string[] {
-	if (parseRoles(roles).includes('tutor')) parseScenarios(only);
+function sweepArgs({ roles = 'grader,drafter', setups = 'all', maxDollars = '25', set = 'gold', only, compare }: RemoteOptions): string[] {
+	if (runnableRoles(roles).includes('tutor')) parseScenarios(only);
 	if (compare.trim()) throw new Error('role-sweep compares setups, not refs: leave --compare out.');
 	parseSetups(setups);
 	if (!(Number(maxDollars) > 0 && Number(maxDollars) <= mostDollars)) throw new Error(`--max-dollars must be above 0 and at most ${mostDollars}.`);
@@ -125,7 +125,7 @@ async function main() {
 		+ ({ tutor: `scenarios: ${options.only}, runs: ${options.runs}.`, 'skill-map-gold': `the skill map gold set, 3 repeats, graded on ${options.grader}.`,
 			'gauntlet-questions': 'the gauntlet question test, about 350 calls.',
 			'open-set-grader': 'the open-set grader test, at most 240 calls.',
-			'role-sweep': `the model sweep: ${options.roles ?? 'grader,help,drafter'} on ${options.setups ?? 'all'}, at most $${options.maxDollars ?? '25'}.` }[options.suite]
+			'role-sweep': `the model sweep: ${options.roles ?? 'grader,drafter'} on ${options.setups ?? 'all'}, at most $${options.maxDollars ?? '25'}.` }[options.suite]
 			?? 'the early map test, about 64 calls.'));
 	console.log('It waits for approval in the tutor-eval environment: open the link and choose "Review deployments", then "Approve and deploy".');
 	if (values['no-wait']) return;

@@ -19,6 +19,8 @@ The model and effort of one job at a time. No prompt changes, except that the se
 Runs 52231607900 and 52254185337, on the same 23 conversations at 3 repeats, by the older count: wrong credit 7 of 249, false "with help" 27 of 126, drafter wrong credit 3. This plan counts help as the app does (below), so stage 1 sets the base again.
 
 ## Stages, scenarios and runs
+Order: the grader and the drafter go first, alone. Code refuses the help check and the tutor until three faults Astra found are fixed in a later change: a pair with an unreadable help reply is scored as if the answer before still had its grade, a tutor run with a failed grade is still ranked, and a tutor's last conversation can pass its share of the limit. Until then, read every line below about help checks, pairs and tutors as planned, not running.
+
 1. Screen the grader, the help check and the drafter: all 21 setups, 1 repeat, the 23 gold conversations. Go on: the base, the 5 graders with the fewest mistakes, the 4 help checks with the fewest mistakes summed over pairs with those 5, and the 4 best drafters. Fewest mistakes first. Ties: fewer wrong credits, then cheaper. The cost of a pair is the cost of both its calls. This order holds in every stage.
 2. Repeat those at 3 repeats on the gold conversations, on new answers. Stage 1 answers are not pooled in. This freezes ONE finalist a job: the grader, the pair and the drafter with the fewest mistakes. A finalist with more wrong credits than the base, or no fewer mistakes, is dropped and the base stands.
 3. Tutor. 3a: all 21 setups, 1 run of each of the 27 scenarios in `pack`. 3b: the base and the best 3, 5 runs each, 135 conversations a setup, on new conversations. This freezes ONE tutor finalist by clean conversations.
@@ -32,7 +34,7 @@ The unseen set has 20 rooms with 55 answers, and 6 first chats with 18. No room 
 - Tutor: conversations with no failed check, and any new leak, failed turn or double question. I read 3 passes and 3 fails of each 3b setup. The checks find faults. They do not measure how much a learner learns.
 - Comparison: by conversation (by scenario for the tutor), because repeats of one answer are not new examples. The log prints the change in mistakes, how many conversations got better and worse, and a 95% interval from redrawing whole conversations.
 - Cost and median time a call, by job.
-- A setup is marked INCOMPLETE and is not ranked when a call never came back, a conversation is missing or broke, a provider failed a turn, or a grade in it failed. It may be run once more. If the base is INCOMPLETE, nothing in that run is ranked.
+- A setup is marked INCOMPLETE and is not ranked when a call never came back, a conversation is missing or broke, a provider failed a turn, or a grade in it failed. It may be run once more. If the base is INCOMPLETE in a job, nothing in that job is ranked.
 - If counts and reading disagree, the setup is not picked.
 
 ## Pick rule, set before any result. Stage 4 alone decides
@@ -51,7 +53,7 @@ The unseen set has 20 rooms with 55 answers, and 6 first chats with 18. No room 
 - Providers: Anthropic and OpenAI. Sol 6.2's price comes from price trackers that agree on $2 in and $10 out, not from OpenAI's own page, so it is counted a fifth higher.
 - Hard stops: stage 1 $80, stage 2 $50, 3a $80, 3b $50, 4a $15, 4b $25. $300 in all. No dispatch may ask for more than $120.
 - Free Anthropic credit on 2026-12-28 was $98.03, of which $48.33 expires on Dec 31. The live site may share it. Stage 1 fits in it. I ask Jon before a dispatch that could leave less than $15 of it.
-- In a dispatch, code holds the money for a call before it starts and settles it from the tokens. The hold is the most the call can cost: two characters a token for the prompt and the longest reply allowed. A call that breaks or times out keeps its whole hold. One the provider turns away before it starts, such as for a rate limit, costs nothing. Ten broken calls in a row end that setup. A tutor setup holds an eighth of the limit and starts no conversation after three quarters of that is spent. A conversation costs far less than the quarter left, but code does not cut one off part way. Results are saved after each setup.
+- In a dispatch, code holds the money for a call before it starts and settles it from the tokens. The hold is the most the call can cost: two characters a token for the prompt and the longest reply allowed. A call that breaks or times out keeps its whole hold. A reply that reports no tokens counts as broken. One the provider turns away before it starts, such as for a rate limit, costs nothing. Ten broken calls in a row end that setup. A tutor setup holds an eighth of the limit and starts no conversation after three quarters of that is spent. A conversation costs far less than the quarter left, but code does not cut one off part way. Results are saved after each setup.
 - Across dispatches nothing in code adds them up. A run that crashed counts as its whole limit. I add each run's printed total to the table below before the next dispatch, and lower the next limit to what is left of that stage and of the $300. If the rest doesn't fit, I ask Jon.
 
 | Stage | Run | Limit | Spent | Total |

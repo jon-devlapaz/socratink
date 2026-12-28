@@ -3,7 +3,7 @@ import test from 'node:test';
 import { placementChatsOf } from './draft-placements.ts';
 import { against, creditLine, drafterGroups, helpItems, pairItems, practised, score, type HelpAnswers, type Items } from './role-score.ts';
 import { gradeGold, loadGold, unseenDirectory } from './skill-map-gold.ts';
-import { helpPrompt, helpQuestions, parseRoles, parseScenarios, parseSetups, pooled, scrub, tutorLine } from './role-sweep.ts';
+import { helpPrompt, helpQuestions, parseRoles, parseScenarios, parseSetups, pooled, runnableRoles, scrub, tutorLine } from './role-sweep.ts';
 import { budget, callBound, dollars, LimitReached, paying, probeBound, turnedAway } from './spend.ts';
 
 test('all means every model at every effort, the live setup always runs, and an unknown setup or role is refused', () => {
@@ -13,6 +13,8 @@ test('all means every model at every effort, the live setup always runs, and an 
 	assert.deepEqual(parseSetups('claude-opus-5-6@high').map(({ name }) => name), ['claude-sonnet-5-5@low', 'claude-opus-5-6@high']);
 	for (const bad of ['claude-opus-5-6', 'claude-opus-5-6@max', 'other@low', 'claude-opus-5-6@low@low']) assert.throws(() => parseSetups(bad), /Unknown setup/u);
 	assert.deepEqual(parseRoles('help,grader'), ['grader', 'help']);
+	assert.deepEqual(runnableRoles('drafter,grader'), ['grader', 'drafter']);
+	for (const held of ['help', 'tutor', 'grader,tutor']) assert.throws(() => runnableRoles(held), /can't run yet/u);
 	for (const bad of ['', 'grader,judge']) assert.throws(() => parseRoles(bad), /Name the roles/u);
 });
 
@@ -57,6 +59,9 @@ test('a call the provider turned away costs nothing, one that broke keeps its ho
 	assert.equal(spend.spent(), 0);
 	await paying(spend, 'claude-sonnet-5-5', 16_000, async () => ({ usage }))('x');
 	assert.equal(spend.spent(), dollars('claude-sonnet-5-5', usage));
+	const silent = budget(100);
+	for (const none of [{ input: 0, output: 0 }, { input: 1000, output: 0 }, { input: 0, output: 100 }]) await assert.rejects(paying(silent, 'claude-sonnet-5-5', 16_000, async () => ({ usage: none }))('x'), /no usable token count/u);
+	assert.ok(Math.abs(silent.spent() - 3 * most) < 1e-9, 'a reply that reports no tokens is not free');
 	let calls = 0;
 	const broken = paying(spend, 'claude-sonnet-5-5', 16_000, async () => { calls += 1; throw new Error('timed out'); });
 	for (let call = 0; call < 12; call += 1) await assert.rejects(broken('x'));

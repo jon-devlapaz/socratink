@@ -3,7 +3,7 @@
 // drafter are each scored alone, and a tutor is run with the grader, the drafter and the learner held fixed.
 // Every grader and help check pair is then worked out from the saved answers, with no further calls.
 //
-//   node evals/tutor/role-sweep.ts --live --roles grader,help,drafter --setups all --runs 1 --max-dollars 100
+//   node evals/tutor/role-sweep.ts --live --roles grader,drafter --setups all --runs 1 --max-dollars 100
 //
 // A tutor setup may also be a whole one, tutor/grader/drafter, such as claude-opus-5-6@low/claude-sonnet-5-5@low/claude-opus-5-6@low.
 //
@@ -74,6 +74,15 @@ export function parseRoles(text: string): Role[] {
 	const known = roles.filter((role) => named.includes(role));
 	if (!named.length || known.length !== new Set(named).size) throw new Error(`Name the roles from: ${roles.join(', ')}.`);
 	return known;
+}
+
+/** The roles a run may be started for. The help check and the tutor wait: pairs with an unreadable help reply, tutor runs with a
+ * failed grade, and the limit inside a tutor's last conversation are not right yet (Astra's third read of PR 743). */
+export function runnableRoles(text: string): Role[] {
+	const wanted = parseRoles(text);
+	const held = wanted.filter((role) => role === 'help' || role === 'tutor');
+	if (held.length) throw new Error(`${held.join(' and ')} can't run yet: see the experiment plan. Use grader and drafter.`);
+	return wanted;
 }
 
 /** At most `size` calls at once. A call the provider fails is tried up to three more times, with a longer wait each time. */
@@ -187,9 +196,9 @@ async function runTutor(setup: Setup, scenarios: readonly string[], runs: number
 }
 
 async function main() {
-	const { values } = parseArgs({ options: { live: { type: 'boolean', default: false }, roles: { type: 'string', default: 'grader,help,drafter' },
+	const { values } = parseArgs({ options: { live: { type: 'boolean', default: false }, roles: { type: 'string', default: 'grader,drafter' },
 		setups: { type: 'string', default: 'all' }, runs: { type: 'string', default: '1' }, set: { type: 'string', default: 'gold' }, only: { type: 'string', default: 'pack' }, 'max-dollars': { type: 'string', default: '25' } } });
-	const wanted = parseRoles(values.roles);
+	const wanted = runnableRoles(values.roles);
 	const setups = parseSetups(values.setups);
 	const scenarios = wanted.includes('tutor') ? parseScenarios(values.only) : [];
 	const runs = Number(values.runs);

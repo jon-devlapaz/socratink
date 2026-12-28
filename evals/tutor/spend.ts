@@ -67,8 +67,11 @@ export function paying<Reply>(spend: ReturnType<typeof budget>, model: string, m
 		const settle = spend.reserve(callBound(model, prompt, maxTokens));
 		try {
 			const reply = await ask(prompt);
+			// An adapter starts every count at zero, so a reply with none is a cost nobody knows, not a free call.
+			const { input, output, cacheRead = 0, cacheWrite = 0 } = reply.usage;
+			if (!(input + cacheRead + cacheWrite > 0 && output > 0)) throw new Error(`${model} reported no usable token count.`);
 			settle(dollars(model, reply.usage));
-			failing = 0;
+			if (failing < 10) failing = 0;
 			return reply;
 		} catch (error) {
 			const free = turnedAway((error as Error).message);
