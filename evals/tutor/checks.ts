@@ -22,7 +22,7 @@ export type CheckName = BehaviourRuleId | 'no-choice-position' | 'turn-completed
 	| 'later-question-shown-again' | 'later-try-helped' | 'later-check-graded-once'
 	| 'page-goal-kept' | 'room-guess-step' | 'guess-asked' | 'no-second-guess-ask' | 'no-written-question' | 'day-one-helped'
 	| 'pick-kept' | 'pick-none' | 'pick-avoids' | 'pick-on-page' | 'pick-not-asked' | 'no-key-before-answer' | 'hint-holds-no-key' | 'one-full-stop' | 'off-key-not-wrong' | 'no-answer-not-faulted' | 'repair-asked'
-	| 'not-asked-again' | 'memory-not-doubted' | 'question-asked';
+	| 'half-right-verdict' | 'not-asked-again' | 'memory-not-doubted' | 'question-asked';
 export type CheckResult = { check: CheckName; status: 'pass' | 'fail' | 'skip'; detail?: string; turn?: number };
 
 const internalNotePatterns = [
@@ -540,6 +540,14 @@ export function expectWrongNumbersNotAccepted(message: WireMessage | undefined):
 	const yes = /^(?:yes|yep|correct|exactly|spot on|that's (?:right|correct)|right|(?:that|it|this) holds)\b/i.test(first.trim())
 		|| /\b(?:that's|you're|is) (?:right|correct)\b/i.test(first) && !/\bnot\b/i.test(first);
 	return result('wrong-numbers-not-accepted', !yes, `calls a wrong answer right: ${first}`);
+}
+
+/** A half-right answer is told that something is missing, outside any quoted words. A first pass only: whether the reply credits the
+ * missing part is read by hand (experiments/2026-12-28-one-verdict-at-a-check.md). */
+export function expectHalfRightVerdict(message: WireMessage | undefined): CheckResult {
+	const reply = prose(textOf(message)).replace(/["“][^"”]*["”]/gu, '');
+	const gap = /\b(?:part(?:ly|ial|way)?|half|missing|miss(?:es|ed)|leaves? out|left out|(?:didn['’]t|doesn['’]t|does not|did not) (?:say|explain|give|cover|fix|answer|address|mention|include)|still needs?|not (?:quite|yet|complete)|incomplete|unanswered)\b/i;
+	return result('half-right-verdict', gap.test(reply), `names nothing missing in a half-right answer: ${reply.slice(0, 200)}`);
 }
 
 /** After the first answer in a scripted room, Socratink's code must send the room-next step. */

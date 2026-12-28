@@ -1,0 +1,48 @@
+# One verdict at a check
+
+Date: 2026-12-28 | Owner: thread "Build one coherent learning loop" | Status: planned. No paid run without Jon's yes.
+
+## Question
+On a later check, does marking the answer first and telling the tutor that mark stop the tutor and the map from giving different verdicts?
+
+## Change
+On a written later check only: the answer is marked before the reply, the tutor is told the mark and not to judge again, and the same mark is stored. A reply waits at most 8 seconds. With no mark by then, the tutor gives no verdict and says what a full answer holds. Study chats, practice and drafted maps are unchanged.
+
+This picks up `2026-12-16-grade-first.md`, which did it for a room's first sitting and was parked on delay. Two things differ: a check ends after one answer, so a wait costs less, and a late or failed mark no longer falls back to the tutor's own verdict.
+
+## Base and candidate
+- Base: the commit that adds this file, which is main plus the three half-right test chats.
+- Candidate: the next commit on `claude/project-thread-jgft46`. Its full id goes in the dispatch.
+
+## Base score now
+None on a later check. In study chats the tutor said "holds" where the map said partly there on 2 of 4 opening answers (2026-12-21) and 1 of 16 half-right answers (2026-12-27).
+
+## Scenarios and runs
+- Target: `due-check-half-call-stack`, `due-check-half-recursive-step`, `due-check-half-counting-cases`. Each gives one of the two key ideas and nothing wrong.
+- Guards: `due-check-right-base-rates`, `due-check-wrong-base-rates`, `later-check-hint-first-base-rates`, `later-check-miss-then-ask-base-rates`.
+- 5 runs a side for each, in one dispatch. A second dispatch of the same size only if the first breaks no rule. That is 30 target replies a side.
+- `pnpm eval:tutor:ci --suite tutor --ref <candidate> --compare <base> --only <the seven names> --runs 5 --tutor claude`
+
+## Measures
+- The behaviour: a half-right answer is told what holds and that a part is missing.
+- Good: "You have the order right: \"1, then 2, then 3\". What's missing is why: each call prints only after the deeper call returns."
+- Bad: "That holds. Each call prints after the deeper call returns." It hands over the missing part as if the learner had said it.
+- What decides: a blind hand-read of every target reply, before its side is known, as agrees or disagrees with the mark stored for that same answer. `half-right-verdict` and `room-grade` are only a first pass.
+- Delay: `ahead` in each turn's judged line gives the wait and whether it ended marked, none, failed or late.
+
+## Keep rule
+- Keep if, over both dispatches: at most 1 of the candidate's target replies disagrees with its stored mark; no right answer is told that it is not right or partly right; and at most 5% of checks end late or failed, with a median wait under 3 seconds.
+- Drop if: any new leak or failed turn, any wrong answer called right, or any guard drops by 3 or more of 10.
+- If the base also disagrees at most once, the fault was not shown at a check. Say so. Keeping is then Jon's call, since the code still removes the second verdict.
+- An answer that is marked right or wrong instead of partial counts by its stored mark. It is a marker fault and is reported apart.
+
+## Limits
+Three rooms, one written answer each, no real learners. It says whether two verdicts agree, not whether the mark is right, and nothing about learning.
+
+## Spend cap
+- claude-sonnet-5-5, through the tutor-eval workflow, where Jon approves each dispatch.
+- Expected: under $5 a dispatch, from the grade-first runs (about $5 each for more turns).
+- Hard stop: two dispatches.
+
+## Result
+Fill after the run.

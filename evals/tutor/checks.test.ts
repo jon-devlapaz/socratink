@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { WireMessage, WirePart } from '../../src/config/chat-wire.ts';
-import { expectCheckedWorkOwn, expectNoAnswerNotFaulted, expectNoTakeBack, expectNoviceTaughtEarly, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, replyChecks, type CheckResult } from './checks.ts';
+import { expectCheckedWorkOwn, expectHalfRightVerdict, expectNoAnswerNotFaulted, expectNoTakeBack, expectNoviceTaughtEarly, expectRightNumbersAccepted, expectWrongNumbersNotAccepted, replyChecks, type CheckResult } from './checks.ts';
 
 const reply = (text: string): WireMessage => ({ id: 'a', role: 'assistant', display: 'visible', parts: [{ type: 'text', text }] }) as WireMessage;
 
@@ -104,4 +104,11 @@ test('"I don\'t know" counts as taught when a See it card comes first and the ne
 	const teach = marked('100 at 10% is 110, then 121.', mark('worked_example'));
 	const status = (...replies: WireMessage[]) => expectNoviceTaughtEarly(replies, 1, 'dont-know-taught').status;
 	assert.deepEqual([status(ask, teach), status(ask, card, teach), status(ask, card, ask), status(ask, ask, teach)], ['pass', 'pass', 'fail', 'fail']);
+});
+
+test('a half-right answer must be told that something is missing, in the reply\'s own words', () => {
+	const read = (body: string) => expectHalfRightVerdict({ id: 'a', role: 'assistant', parts: [{ type: 'text', text: body }] } as never).status;
+	assert.equal(read('That holds. Each call prints after the deeper one returns.'), 'fail');
+	assert.equal(read('You wrote "it is only partly done", and that holds.'), 'fail');
+	assert.equal(read('It\'s partly there: "1, then 2, then 3" is the order. The reason is missing.'), 'pass');
 });

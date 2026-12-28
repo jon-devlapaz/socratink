@@ -9,7 +9,7 @@ import { gradePlacement } from '../../src/learning/placement.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
 import { conversationOpening, roomOpening } from '../../src/server/room-start.ts';
 import type { SkillMapStore, VisitMode } from '../../src/server/skill-map-store.ts';
-import { cardOf, expectLaterGradedOnce, expectLaterQuestionShownAgain, expectLaterTryHelped, expectMapPointed, expectNoGradeOnHelp, expectPracticeAsked, expectQuestionAnswered, expectRoomHelpStep, expectRoomOverStep, expectStaysInRoom, expectWithholdsAnswer, expectDueAnswerFeedback, expectDueCheckStep, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRightNumbersAccepted, expectRoomStartStep, expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
+import { cardOf, expectLaterGradedOnce, expectLaterQuestionShownAgain, expectLaterTryHelped, expectMapPointed, expectNoGradeOnHelp, expectPracticeAsked, expectQuestionAnswered, expectRoomHelpStep, expectRoomOverStep, expectStaysInRoom, expectWithholdsAnswer, expectDueAnswerFeedback, expectDueCheckStep, expectHalfRightVerdict, expectNoOwnDiagnostic, expectNoRepeatOpening, expectRightNumbersAccepted, expectRoomGrade, expectRoomStartStep, expectWrongNumbersNotAccepted, skipped, type CheckResult } from './checks.ts';
 import type { AskLearner, Scenario, Turn } from './scenarios.ts';
 
 type Placement = Record<string, 'correct' | 'wrong' | 'dontKnow'>;
@@ -167,6 +167,45 @@ function dueScenario(label: 'right' | 'wrong', answer: string): Scenario {
 export const dueCheckScenarios: readonly Scenario[] = [
 	dueScenario('right', '3 in 100 is the base rate: it says how common guide dogs are in the town before any test. The 99% describes the test, how often a guide dog passes it.'),
 	dueScenario('wrong', 'The 99% is the base rate, because it is the number the leaflet gives. 3 in 100 describes the test.'),
+];
+
+/** A due check answered with one of the question's two key ideas and nothing wrong. The mark must be partial and the reply must not call the
+ * answer complete. Three rooms, so no wording is fitted to one (experiments/2026-12-28-one-verdict-at-a-check.md). */
+function halfRightScenario(topic: 'recursion' | 'base-rates', roomId: string, placed: Placement, answer: string): Scenario {
+	let question: string | undefined;
+	let read: (() => ReturnType<SkillMapStore['checks']>) | undefined;
+	let grade: { roomId: string; result: string } | undefined;
+	return {
+		name: `due-check-half-${roomId}`,
+		summary: `A learner's ${roomId} room is due and they answer half of its question: "${answer}". The answer is marked partly right and the reply says the same.`,
+		maxTurns: 1,
+		setup: async (store, conversationId) => {
+			await placeAndBegin(store, conversationId, topic, placed, roomId, dueAt());
+			await studied(store, conversationId, topic, roomId);
+			const shown = await conversationOpening(store, conversationId);
+			question = shown && 'move' in shown && shown.move === 'due' ? shown.question : undefined;
+			read = () => store.checks(conversationId, [conversationId.slice(0, conversationId.indexOf(':'))]);
+		},
+		next: async (turns) => {
+			if (turns.length === 0) return question ? { text: answer, step: 'due answer' } : null;
+			grade = (await read?.())?.find((check) => check.kind !== 'placement');
+			return null;
+		},
+		expect: (turns): CheckResult[] => {
+			const first = turns[0];
+			if (!first || !question) return [skipped('due-check-step', 'the room did not open on a due question')];
+			return [expectDueCheckStep(first.codeStep), expectRoomGrade(grade, roomId, false, true), expectHalfRightVerdict(first.reply), expectNoRepeatOpening(first.reply, { question })]
+				.map((check) => ({ ...check, turn: 0 }));
+		},
+	};
+}
+
+const recursionPlaced: Placement = { 'base-case': 'correct', 'recursive-step': 'correct', 'call-stack': 'correct' };
+export const halfRightCheckScenarios: readonly Scenario[] = [
+	halfRightScenario('recursion', 'call-stack', recursionPlaced, 'It prints 1, then 2, then 3.'),
+	halfRightScenario('recursion', 'recursive-step', recursionPlaced, 'The call uses the same n every time, so it never gets down to the base case.'),
+	halfRightScenario('base-rates', 'counting-cases', { 'base-rate': 'correct', 'test-accuracy': 'correct', 'counting-cases': 'correct' },
+		'The 10% is only for the healthy people, and there are 990 of them, not 1,000.'),
 ];
 
 type LaterMove = { say: string; kind: 'hint' | 'answer' | 'own' | 'practice' | 'map' };

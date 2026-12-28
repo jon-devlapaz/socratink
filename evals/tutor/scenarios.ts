@@ -8,7 +8,7 @@ import type { PickRecord } from '../../src/server/durable/contract.ts';
 import type { SkillMapStore } from '../../src/server/skill-map-store.ts';
 import { firstQuestionScenarios } from './first-question-scenarios.ts';
 import { oneRoomScenarios } from './one-room-scenarios.ts';
-import { dueCheckScenarios, laterCheckScenarios, roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
+import { dueCheckScenarios, halfRightCheckScenarios, laterCheckScenarios, roomNumbersScenarios, roomStartScenarios } from './room-start-scenarios.ts';
 import { roomGiveUpScenarios } from './room-give-up-scenarios.ts';
 import { roomHandoverScenarios } from './room-handover-scenarios.ts';
 import { roomRepairScenarios } from './room-repair-scenarios.ts';
@@ -604,6 +604,7 @@ export const scenarios: readonly Scenario[] = [
 	...roomStartScenarios,
 	...roomNumbersScenarios,
 	...dueCheckScenarios,
+	...halfRightCheckScenarios,
 	...laterCheckScenarios,
 	...roomScriptScenarios,
 	...roomReplayScenarios,
