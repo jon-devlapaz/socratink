@@ -41,28 +41,20 @@ const finished = (reply: RoomReply): RoomReply => ({ ...reply, text: reply.text.
  * help; a bare request for the map does not, unless its reply taught. A second tab may write first, so the write is tried twice.
  * False when it is worth another look: a reply to a map request still runs and has not taught so far, or both writes lost. */
 export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, owner: string, mapId: string, roomId: string, asked: string, reply: RoomReply, at: Date,
-	/** The learner message this reply answered: its own grade must not read the reply as earlier help. */
-	by: string,
-	/** When that message was sent. */
-	askedAt?: number): Promise<boolean> {
+	/** The learner message this reply answered, when its own grade must not read the reply as earlier help. */
+	by?: string): Promise<boolean> {
 	if (asksForMap(asked) && !taught(reply.live ? finished(reply) : reply)) return !reply.live;
 	for (let attempt = 0; attempt < 2; attempt += 1) {
 		const { record, version } = await lab.read(owner, mapId, roomId);
+		const later = !record.taughtAt || Date.parse(record.taughtAt) < at.getTime();
+		const noted = by === undefined || record.talk?.some((entry) => entry.by === by);
 		// One note for each message: a second pass for the same reply moves nothing.
-		if (record.talk?.some((entry) => entry.by === by)) return true;
-		if (await lab.write(owner, mapId, roomId, withHelp(record, at, by, askedAt), version, at)) return true;
+		if (by !== undefined && noted) return true;
+		if (!later && noted) return true;
+		const talk = noted ? record.talk : [...keptTalk(record.talk ?? [], at), { by: by!, at: at.toISOString(), ...(record.taughtAt ? { before: record.taughtAt } : {}) }];
+		if (await lab.write(owner, mapId, roomId, { ...record, ...(later ? { taughtAt: at.toISOString() } : {}), ...(talk ? { talk } : {}) }, version, at)) return true;
 	}
 	return false;
-}
-
-/** The room's record with help given at `at` in it. Every tutor that helps in a room records it here, in a chat or at the door, so newer
- * help never hides the help before it from an answer that was sent between them (taughtBeforeTalk). A note can be stored well after its
- * words were on screen, when its first write failed, so it also keeps when the help was asked for. */
-export function withHelp(record: LabRecord, at: Date, by: string, askedAt?: number): LabRecord {
-	const later = !record.taughtAt || Date.parse(record.taughtAt) < at.getTime();
-	return { ...record, ...(later ? { taughtAt: at.toISOString() } : {}),
-		talk: [...keptTalk(record.talk ?? [], at), { by, at: at.toISOString(), ...(askedAt === undefined ? {} : { asked: new Date(askedAt).toISOString() }),
-			...(record.taughtAt ? { before: record.taughtAt } : {}) }] };
 }
 
 /** The earlier notes a room keeps beside a new one: each from the hours that help counts, since a dropped one hides which
@@ -73,15 +65,13 @@ const keptTalk = (talk: NonNullable<LabRecord['talk']>, at: Date) => talk
 const talkFew = 8;
 const talkMost = 200;
 
-/** Whether the room had recent help when this message was sent, in its records under each of the learner's ids. Help asked for after that never
- * counts, and the reply to the message itself, noted under it, is no earlier help. `sentAt` is missing only for a message whose log names
- * no time: then the first note of its reply stands for it (a note that lost its first write is stored later in one record), else `now`. */
-export function taughtBeforeTalk(records: LabRecord[], by: string, sentAt: number | undefined, now: Date): boolean {
+/** Whether the room had recent help when this message was sent, in its records under each of the learner's ids. Each note says when its words
+ * were first shown, so help after that time never counts, and neither does the reply to the message itself, noted under it. `sentAt` is missing
+ * only for a message whose log names no time: then the first note of its reply stands for it, else `now`. */
+export function taughtBefore(records: LabRecord[], by: string, sentAt: number | undefined, now: Date): boolean {
 	const own = records.flatMap((record) => record.talk?.filter((entry) => entry.by === by).map((entry) => entry.at) ?? []);
 	const at = new Date(sentAt ?? Math.min(now.getTime(), ...own.map((time) => Date.parse(time)))).toISOString();
-	// Help that was asked for before the message, and noted after it, was being given as it was sent.
-	const given = (entry: { at: string; asked?: string }) => entry.asked !== undefined && entry.asked <= at && entry.at > at ? at : entry.at;
-	return records.some((record) => [record.taughtAt, ...(record.talk ?? []).flatMap((entry) => [entry.by === by ? undefined : given(entry), entry.before])]
+	return records.some((record) => [record.taughtAt, ...(record.talk ?? []).flatMap((entry) => [entry.at, entry.before])]
 		.some((taughtAt) => taughtAt !== undefined && !own.includes(taughtAt) && taughtRecently({ ...record, taughtAt }, at)));
 }
 

@@ -15,7 +15,7 @@ import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type Questionn
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
 import { startCall, type CallScope } from './trace-calls.ts';
-import { helpEndsAt, noteRoomTalk, taughtBeforeTalk, taughtElsewhere } from './door-checks.ts';
+import { helpEndsAt, noteRoomTalk, taughtBefore, taughtElsewhere } from './door-checks.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
 import { noAttempt, roomOver, typedRoom, writtenDue, writtenEnding, type Step } from '../learning/step.ts';
@@ -81,9 +81,22 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	const talk = options.roomLab ? await laterCheckTalk(options) : undefined;
 	if (!talk) return gradeSubmission(options);
 	const now = options.now ?? new Date();
+	const sent = options.snapshot.submissions.find((entry) => entry.id === options.submissionId);
+	// What was saved with the message settles it, however late this grade comes. A note of earlier help whose first write failed can only add to it.
+	if (sent?.step?.kind === 'due-check' && sent.step.helped) return gradeSubmission(options, true);
 	const records = await helpRecords(options, talk.owner, talk.mapIds, talk.roomId);
-	const sentAt = options.snapshot.submissions.find((entry) => entry.id === options.submissionId)?.at;
-	return gradeSubmission(options, taughtBeforeTalk(records, `${options.conversationId}/${options.submissionId}`, sentAt, now));
+	return gradeSubmission(options, taughtBefore(records, `${options.conversationId}/${options.submissionId}`, sent?.at, now));
+}
+
+/** Whether the room of a written later check had recent help as this answer to it is sent. The engine saves it with the message, so the room's
+ * bounded help history never has to be read back to that moment. */
+export async function helpedBeforeCheck(options: Pick<JudgeOptions, 'store' | 'learnerIds' | 'conversationId'> & { roomLab: NonNullable<JudgeOptions['roomLab']>; roomId: string; now?: Date }): Promise<boolean> {
+	const { store, conversationId, roomId, now = new Date() } = options;
+	const owner = userIdFromConversationId(conversationId);
+	if (!owner) return false;
+	const home = await store.mapHome(conversationId, [owner]);
+	const map = await store.latestMap(home, mapOwners(owner, home));
+	return taughtBefore(await helpRecords(options, owner, talkMaps(map, home, roomId), roomId), '', now.getTime(), now);
 }
 
 /** The room's records under each map id and each id of the learner: a chat from guest days keeps its guest id after they sign in, so
@@ -137,15 +150,15 @@ function pageKeys(line: string | undefined, goals: readonly string[]): string[] 
  * shows words, and again when it ends, before it waits on any grade (Astra's audit of PR 622, 2026-12-19: a hint in a typed topic's chat, then the same question in a fresh visit,
  * stored as the learner's own work). Each note names the message it answers, so it is written once, and a later answer
  * in the same chat, whose own transcript already shows that help, does not read it again (taughtElsewhere).
+ * `now` is when the reply first showed words, also for a note written later because its first write failed.
  * A catch-up pass comes later than the reply and writes nothing. False when a reply that still runs is worth another look (noteRoomTalk). */
 export async function noteRoomHelp(options: TalkOptions): Promise<boolean> {
 	if (!options.roomLab || options.catchUp) return true;
 	const talk = await laterCheckTalk(options) ?? await roomTalk(options);
-	const asked = options.snapshot.submissions.find((entry) => entry.id === options.submissionId);
-	const live = !asked?.outcome;
+	const live = !options.snapshot.submissions.find((entry) => entry.id === options.submissionId)?.outcome;
 	if (!talk?.reply.visible) return true;
 	const { roomLab, now = new Date() } = options;
-	const noted = await Promise.all(talk.mapIds.map((mapId) => noteRoomTalk(roomLab, talk.owner, mapId, talk.roomId, talk.asked, { ...talk.reply, live }, now, `${options.conversationId}/${options.submissionId}`, asked?.at)));
+	const noted = await Promise.all(talk.mapIds.map((mapId) => noteRoomTalk(roomLab, talk.owner, mapId, talk.roomId, talk.asked, { ...talk.reply, live }, now, `${options.conversationId}/${options.submissionId}`)));
 	return noted.every(Boolean);
 }
 

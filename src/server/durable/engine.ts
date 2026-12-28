@@ -22,7 +22,7 @@ import { dueCheckStep } from '../due-check.ts';
 import { userIdFromConversationId } from '../../config/session.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
 import { storedMark, waitForMark, type MarkAhead } from './mark-ahead.ts';
-import { completeWith, judgeSubmission, noteRoomHelp, type JudgeFacts } from '../skill-map-judge.ts';
+import { completeWith, helpedBeforeCheck, judgeSubmission, noteRoomHelp, type JudgeFacts } from '../skill-map-judge.ts';
 import { recordJudged } from '../trace-calls.ts';
 import { learnerOfConversation, storeForConversation } from '../learner-ids.ts';
 import { mapOwners, mapUseFor, type SkillMapStore } from '../skill-map-store.ts';
@@ -156,6 +156,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		// end tries again and writes only if this one did not.
 		let settled = false;
 		let looking = false;
+		/** When the reply first showed words: its note says so however late a failed write lets it be stored. */
+		let shownAt: Date | undefined;
 		const noteLiveHelp = () => {
 			const { skillMap: store, roomLab } = options;
 			if (!store || !roomLab || settled || looking || owner.interrupted) return;
@@ -163,7 +165,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			void readSnapshot(owner.storage).then(async (turn) => {
 				const reply = turn.messages.findLast((message) => message.role === 'assistant' && message.submissionId === String(submissionId));
 				if (!reply || !learnerVisibleText(reply.text).trim()) return;
-				const noted = noteRoomHelp({ store, roomLab, conversationId: id, snapshot: turn, submissionId: String(submissionId) })
+				shownAt ??= new Date();
+				const noted = noteRoomHelp({ store, roomLab, conversationId: id, snapshot: turn, submissionId: String(submissionId), now: shownAt })
 					.then((enough) => { settled = enough; }, () => { settled = true; });
 				bestEffort(() => options.keepAlive?.(noted));
 				await noted;
@@ -185,7 +188,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 					// a written later check was marked before the reply, whatever became of it (markAhead).
 					const opened = turn.submissions[0]?.step;
 					const laterCheck = opened?.kind === 'due-check' || (opened?.kind === 'room-help' && opened.due !== undefined);
-					if (submission?.outcome && options.skillMap) judge(id, turn, submission.id, options.skillMap, submission.outcome === 'completed' || laterCheck, owner.marking);
+					if (submission?.outcome && options.skillMap) judge(id, turn, submission.id, options.skillMap, submission.outcome === 'completed' || laterCheck, owner.marking, shownAt);
 					// The learner never sees a tool input written as text, so count it: the eval cannot.
 					if (submission?.outcome === 'completed' && reply && hidesToolCallJson(reply.text)) {
 						report('tool_text_hidden', { conversationId: id, submissionId: submission.id, model: ended.model });
@@ -229,8 +232,10 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			// Why the judge decided as it did goes on the trace only: the app log line keeps outcomes alone.
 			const facts: JudgeFacts = {};
 			const log = async (judged: JudgeRecord['judged'], error?: unknown) => {
-				if (catchUp && !ahead && !('grade' in judged && judged.grade === 'recorded')) return;
-				if (Object.keys(judged).length > 0) bestEffort(() => options.logJudged?.({ conversationId: id, submissionId: target, turn: at, judged: { ...judged, ...(ahead ? { ahead } : {}) } }));
+				// The wait belongs to the answer just sent, the grade to the one that counts.
+				if (catchUp && ahead) bestEffort(() => options.logJudged?.({ conversationId: id, submissionId: snapshot.submissions[turn]!.id, turn, judged: { ahead } }));
+				if (catchUp && !('grade' in judged && judged.grade === 'recorded')) return;
+				if (Object.keys(judged).length > 0) bestEffort(() => options.logJudged?.({ conversationId: id, submissionId: target, turn: at, judged: { ...judged, ...(ahead && !catchUp ? { ahead } : {}) } }));
 				if (scope) await recordJudged(scope, { ...judged, ...facts, ...(catchUp ? { 'socratink.grade.caught_up': true } : {}),
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
 			};
@@ -248,13 +253,13 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 	}
 	/** What follows a reply: the help it gave its room, then the grades still owed. A later check's own mark was made before the reply, so
 	 * only one that failed is made here, and the tutor was told of none. */
-	function judge(id: string, snapshot: Snapshot, submissionId: string, base: SkillMapStore, grades: boolean, marked: Owner['marking']) {
+	function judge(id: string, snapshot: Snapshot, submissionId: string, base: SkillMapStore, grades: boolean, marked: Owner['marking'], shownAt?: Date) {
 		const grade = grading(id, snapshot, base);
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 		// Help this reply gave its room is noted first, so a slow grade before it leaves no gap for a fresh chat to answer in.
 		// It reads only this conversation's own link and map, so it never waits on the learner lookup: a failed lookup must
 		// not lose help the learner saw, or their next answer in a fresh chat would count as their own (Astra re-audit of PR 627).
-		const noted = noteRoomHelp({ store: base, roomLab: options.roomLab, conversationId: id, snapshot, submissionId }).then(() => {}, () => {});
+		const noted = noteRoomHelp({ store: base, roomLab: options.roomLab, conversationId: id, snapshot, submissionId, ...(shownAt ? { now: shownAt } : {}) }).then(() => {}, () => {});
 		const earlier = turn > 0 && firstSent(snapshot.submissions, turn) === turn;
 		const judging = !grades ? noted : noted.then(() => earlier ? grade(turn - 1, true).catch(() => {}) : undefined).then(async () => {
 			const made = await marked;
@@ -308,8 +313,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const cardAnswer = answer && resolveCardAnswer(state, text, answer);
 				// The map as this conversation's learner has it now, resolved once for this send. Without it a first message
 				// could be graded as a lesson answer when a check is due, so that is refused like a failed due lookup.
-				const learnersMap = options.skillMap && await bounded(storeForConversation(options.skillMap, id, options.learnerIds));
-				const skillMap = learnersMap?.ok ? learnersMap.value : undefined;
+				const learnersMap = options.skillMap && await bounded(learnerOfConversation(options.skillMap, id, options.learnerIds));
+				const skillMap = learnersMap?.ok ? learnersMap.value.store : undefined;
 				// A written question or later check is on the learner's screen. Stored with no step, this message would leave it open,
 				// and the next one would be graded against it (#658). So a map that could not be read refuses the message.
 				const writtenOpen = options.curatedMaps === true && (openDueCheck(state) ?? openFixedQuestion(state)) !== undefined;
@@ -317,13 +322,20 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const inRoom = state.submissions.length > 0 && skillMap && options.curatedMaps === true
 					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, seeIt: choseSeeIt(state, text), ownPage: sentPage !== undefined })) : undefined;
 				if (inRoom && !inRoom.ok && writtenOpen) throw new DueLookupError();
-				const step = state.submissions.length === 0 && skillMap
+				const nextStep = state.submissions.length === 0 && skillMap
 					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading, sentPage !== undefined)
 					// No written question is open and the map could not be read. The chat goes on, and a room that ended is still ended:
 					// stored with no step, a message after it was graded, where the page had said that replies there are not.
 					// A typed topic that no reply has opened still opens its room when the message names it again and brings no page.
 					: (inRoom?.ok ? inRoom.value : options.curatedMaps === true ? stepWithoutMap(state, { text, tryOnceMore, seeIt: choseSeeIt(state, text), ownPage: sentPage !== undefined }) : undefined)
 						?? await recheckStep(options.pageRooms === true ? skillMap : undefined, id, state, { text, cardHelp, tryOnceMore });
+				// Whether the room had help before this answer to a later check is settled now and saved with it. A check whose help cannot be
+				// read is refused, as one whose schedule cannot.
+				const due = writtenDue(nextStep);
+				const helped = due && learnersMap?.ok && options.roomLab
+					? await bounded(helpedBeforeCheck({ ...learnersMap.value, roomLab: options.roomLab, conversationId: id, roomId: due.roomId })) : undefined;
+				if (helped && !helped.ok) throw new DueLookupError();
+				const step: Step | undefined = due && helped?.value ? { ...due, helped: true } : nextStep;
 				const line = options.pageRooms === true && !step ? keptGoalLine({ pageText: page?.text, goalLine, text, last,
 					begun: state.submissions.some(({ outcome }) => outcome === 'completed') }) : undefined;
 				// A goal in the learner's own words: its page line is looked for before the message is stored, and both are stored in one

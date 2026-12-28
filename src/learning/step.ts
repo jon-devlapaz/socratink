@@ -31,7 +31,9 @@ type Repair = 'offer' | 'asked' | 'used';
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
 export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string; question?: string;
 		/** A curated room: `question` is a written question held back for a later day, these are its key ideas, and `later` says which later check of the room this is (curated-maps.ts laterQuestion). */
-		keyIdeas?: string[]; later?: number }
+		keyIdeas?: string[]; later?: number;
+		/** On an answer to a written later check: the room had recent help when it was sent (skill-map-judge.ts helpedBeforeCheck). */
+		helped?: true }
 	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string;
 		/** The first room and the key of `question`: the chat then walks that room's written questions (room-start.ts roomNextStep). */
 		roomId?: string; keyIdeas?: string[] }

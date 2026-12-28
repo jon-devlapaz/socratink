@@ -5,7 +5,7 @@ import { userIdFromConversationId } from '../config/session.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
 import { doorOpen, doorResult, doorSet, gradeDoorAnswer, labRoom, labView, noAttempt, sessionTurn, teachReply, type Converse, type LabRecord } from '../learning/room-lab.ts';
 import { acceptedDay, serverDay } from '../learning/room-lab-day.ts';
-import { doorMap, saveDoorChecks, taughtRecently, withHelp } from './door-checks.ts';
+import { doorMap, saveDoorChecks, taughtRecently } from './door-checks.ts';
 import type { SkillMapStore } from './skill-map-store.ts';
 import { copiesQuestion, saysDontKnow, type Complete } from '../learning/skill-map-grader.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
@@ -163,7 +163,7 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 			const session = teach;
 			const reply = await within((async () => teachReply((await model()).converse, room, last.gaps, session.turns.map(sessionTurn), session.worked))(), options.teachWithinMs ?? teachWithinMs);
 			if (!reply) return c.json({ unchecked: true });
-			return commit({ ...(standIn ? record : withHelp(record, new Date(), 'door')), teach: { turns: [...session.turns, { who: 'tutor', text: reply.text, cards: reply.cards }], worked: reply.worked } }, from);
+			return commit({ ...record, ...(!standIn && { taughtAt: new Date().toISOString() }), teach: { turns: [...session.turns, { who: 'tutor', text: reply.text, cards: reply.cards }], worked: reply.worked } }, from);
 		}
 		return invalid(c, 'Unknown action.');
 	});
