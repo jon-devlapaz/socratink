@@ -2,6 +2,8 @@
 
 **Can the learner think, explain and defend an idea later, without AI?**
 
+AI makes answers easy to get. An answer can solve today's problem and leave you no better at the next one.
+
 An explanation can feel clear while it is on screen. Take it away. Days later, can the learner:
 
 - **Recall** the idea without a hint?
