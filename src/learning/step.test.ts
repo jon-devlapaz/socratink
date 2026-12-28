@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { formatQuestionnaireAnswers, questionnaireFromPresentQuestion } from '../questionnaire.ts';
-import { keepsRevealBack, nextStep, stepNote, withWrittenEnding, type Step, type StepState } from './step.ts';
+import { curatedById, curatedLibrary } from './curated-maps.ts';
+import { keepsRevealBack, nextStep, owesSeeItWords, stepNote, upToNextQuestion, withWrittenEnding, type Step, type StepState } from './step.ts';
 import { laterHelpLine } from './learner-text.ts';
 
 // Failure cases: a re-check never comes due, comes due too early, interrupts the
@@ -164,6 +165,47 @@ describe('withWrittenEnding', () => {
 			`Yes, that holds. You didn't mention a stopping point, but the question didn't ask for one.\n\n${counting.question}`);
 		const partly = 'Close. Say what the smaller problem is and how you use its answer, as you did for the string.';
 		assert.equal(withWrittenEnding(partly, step), `${partly}\n\n${counting.question}`, 'feedback that quotes one sentence of the question is kept whole');
+	});
+
+	// Failure case (review of PR 716, 2026-12-27): a reply confirmed an answer, wrote the next question itself and explained it. The explanation showed
+	// while the reply ran, went with the copy once it ended, and the learner's next answer was stored as their own work.
+	it('shows nothing that follows the first long sentence of the next question, and keeps every other word that showed', () => {
+		const told = 'Alpha bravo charlie.';
+		// One library question in four: the first look at each costs about 10 ms.
+		const written = curatedLibrary().flatMap(({ id }) => [...curatedById(id)!.checks.values()].flat()).filter((_, index) => index % 4 === 0);
+		for (const [index, { prompt: question, keyIdeas }] of written.entries()) {
+			const ask = { question, keyIdeas };
+			const steps: Step[] = [{ ...asking, next: ask, repair: 'offer' }, { kind: 'room-ask', roomId: 'page-1', roomTitle: 'Room', ask },
+				{ kind: 'room-start', roomTitle: 'Room', canDo: 'Do it.', move: 'ask', ...open, placed: [], next: ask }];
+			const step = steps[index % 3]!;
+			const inside = question.replace(/(?<=[.?!]["”’)]*)\s/u, ` ${told} `);
+			for (const [where, reply, own] of [['after it', `Good. **${question}** ${told}`, 'Good.'], ['inside it', `Good.\n\n${inside} ${told}`, 'Good.'],
+				['above it', `Good. ${told}\n\n${question} ${told}`, `Good. ${told}`]] as const) {
+				let shown = '';
+				for (const { 0: word, index: at } of reply.matchAll(/\S+/gu)) {
+					const now = upToNextQuestion(reply.slice(0, at + word.length), step);
+					assert.ok(now.startsWith(shown), `the text on the screen only grows: ${question}`);
+					shown = now;
+				}
+				assert.equal(shown.split('Alpha').length - 1, where === 'above it' ? 1 : 0, `while it runs, ${where}: ${question}`);
+				assert.equal(withWrittenEnding(reply, step), `${own}\n\n${question}`, `once it ended, ${where}`);
+			}
+		}
+		const hint = `Close. Look again.\n\n${next.question} ${told}`;
+		assert.equal(withWrittenEnding(hint, { ...asking, repair: 'asked' }), `Close. Look again.\n\n${open.question}`, 'nor where the reply marked a hint, so its own question stays open');
+		const quoting = `Close. ${next.question.slice(0, next.question.indexOf(' What'))} ${told}`;
+		assert.equal(withWrittenEnding(quoting, asking), `${quoting}\n\n${next.question}`, 'one sentence of it is no copy, so the rest shows once the reply has ended');
+		assert.equal(owesSeeItWords({ ...asking, seeIt: true }, `${next.question} ${told.repeat(20)}`), true, 'an explanation after See it that would not show is asked for again');
+	});
+
+	it('keeps the tutor\'s words above its copy: a clue on a line that ends on a colon, the mark that closes a word, and "why" when the question ends on "Why?"', () => {
+		for (const own of ['Hint: cut it into re, play and ing:', 'It ends on **ing.**', 'You wrote "the rest"']) {
+			for (const copy of ['', `\n\nNext question:\n\n**${next.question}**`, `\n\n> ${next.question}`]) assert.equal(withWrittenEnding(`Good.\n\n${own}${copy}`, asking), `Good.\n\n${own}\n\n${next.question}`);
+		}
+		const who = { question: 'Would he pull the lever here? Does it matter who pulls it? Why?', keyIdeas: ['fewer die'] };
+		const own = 'Yes. That is why he counts the deaths.';
+		assert.equal(upToNextQuestion(`${own} He asks who dies.`, { ...asking, next: who }), `${own} He asks who dies.`);
+		assert.equal(withWrittenEnding(`${own}\n\nDoes it matter who pulls it? Would he pull the lever here? Why?`, { ...asking, next: who }), `${own}\n\n${who.question}`);
 	});
 
 	it('ends the room in fixed words after the last written question', () => {
