@@ -4,8 +4,9 @@ name: Tutor eval
 # With suite skill-map-gold it runs the skill map gold set (evals/tutor/skill-map-gold.ts)
 # instead: 3 repeats of every gold item, and `only` and `runs` are not used. With no `compare`,
 # a gold run is compared against the baseline committed at evals/skill-map/baseline/gold.json
-# in this workflow's own checkout, when that file exists. Set `grader` to sol (gpt-6.2-sol, OPENAI_API_KEY)
-# or claude (claude-sonnet-5-5, ANTHROPIC_API_KEY, the production grader since 2026-12-15); the default,
+# in this workflow's own checkout, when that file exists. Set `grader` to sol (gpt-6.2-sol, OPENAI_API_KEY),
+# claude (claude-sonnet-5-5, ANTHROPIC_API_KEY, the production grader since 2026-12-15) or claude-5-6
+# (claude-sonnet-5-6, the same key), to compare the two before production moves; the default,
 # gateway, keeps runs comparable with the committed baseline. With suite
 # skill-map-early it runs evals/tutor/skill-map-early.ts on Sol through the gateway (about
 # 64 calls) and prints the results JSON to the log; `compare`, `only` and `runs` are not used. With suite
@@ -18,8 +19,8 @@ name: Tutor eval
 # workflow after the #550 STOP verdict. help-jev was deleted on 2026-12-17; key-idea-jev, key-idea-grader and the labelled dev set stay
 # (the grader check measures the production grader), runnable by hand.
 # The tutor suite runs the production tutor, Sol (gpt-6.2-sol, Responses API, low effort), with the
-# OPENAI_API_KEY secret, unless `tutor` is gateway or claude (claude-sonnet-5-5 at low effort, with
-# the ANTHROPIC_API_KEY secret). The AI Gateway free tier refuses Sol. Set `compare_tutor` to run the
+# OPENAI_API_KEY secret, unless `tutor` is gateway, claude or claude-5-6 (claude-sonnet-5-5 or
+# claude-sonnet-5-6 at low effort, with the ANTHROPIC_API_KEY secret). The AI Gateway free tier refuses Sol. Set `compare_tutor` to run the
 # comparison side on another tutor model; with no `compare`, both sides run the same ref. Set `learner`
 # to haiku to have claude-haiku-5-5 play the learner in model-learner scenarios on both sides.
 # With suite tutor and `only` set to guards it runs the guard pack, the scenarios tagged `guard` in
@@ -59,12 +60,12 @@ on:
       tutor:
         description: Tutor model for the tutor suite. sol is the production tutor (gpt-6.2-sol through the Responses API at low effort, with the OPENAI_API_KEY secret); gateway is the default AI Gateway model
         type: choice
-        options: [sol, gateway, claude]
+        options: [sol, gateway, claude, claude-5-6]
         default: sol
       compare_tutor:
         description: Optional tutor model for the comparison side (none means the same as tutor). With no compare ref, both sides run the ref under test, so only the model differs
         type: choice
-        options: [none, sol, gateway, claude]
+        options: [none, sol, gateway, claude, claude-5-6]
         default: none
       learner:
         description: Model that plays the learner in model-learner scenarios. tutor is the tutor's own model; haiku is claude-haiku-5-5 with the ANTHROPIC_API_KEY secret, so student and teacher differ
@@ -74,7 +75,7 @@ on:
       grader:
         description: Grader model for the skill-map-gold suite. gateway is the default AI Gateway model, which graded the committed baseline; sol is gpt-6.2-sol with the OPENAI_API_KEY secret; claude is claude-sonnet-5-5 with the ANTHROPIC_API_KEY secret, which grades room answers in production since 2026-12-15
         type: choice
-        options: [gateway, sol, claude]
+        options: [gateway, sol, claude, claude-5-6]
         default: gateway
       runs:
         description: Runs per scenario, 1 to 5
@@ -187,9 +188,9 @@ jobs:
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
           EVAL_ONLY: ${{ steps.plan.outputs.only }}
           EVAL_RUNS: ${{ steps.plan.outputs.runs }}
-          SOCRATINK_TUTOR_MODEL: ${{ inputs.tutor == 'sol' && 'gpt-6.2-sol' || inputs.tutor == 'claude' && 'claude-sonnet-5-5' || '' }}
+          SOCRATINK_TUTOR_MODEL: ${{ inputs.tutor == 'sol' && 'gpt-6.2-sol' || inputs.tutor == 'claude' && 'claude-sonnet-5-5' || inputs.tutor == 'claude-5-6' && 'claude-sonnet-5-6' || '' }}
           JON_LOCAL_API_KEY: ${{ inputs.tutor == 'sol' && secrets.OPENAI_API_KEY || '' }}
-          ANTHROPIC_API_KEY: ${{ (inputs.tutor == 'claude' || inputs.learner == 'haiku') && secrets.ANTHROPIC_API_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ (startsWith(inputs.tutor, 'claude') || inputs.learner == 'haiku') && secrets.ANTHROPIC_API_KEY || '' }}
           SOCRATINK_LEARNER_MODEL: ${{ inputs.learner == 'haiku' && 'claude-haiku-5-5' || '' }}
         run: |
           set +e
@@ -208,9 +209,9 @@ jobs:
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
           EVAL_ONLY: ${{ steps.plan.outputs.only }}
           EVAL_RUNS: ${{ steps.plan.outputs.runs }}
-          SOCRATINK_TUTOR_MODEL: ${{ (inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'sol' && 'gpt-6.2-sol' || (inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'claude' && 'claude-sonnet-5-5' || '' }}
+          SOCRATINK_TUTOR_MODEL: ${{ (inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'sol' && 'gpt-6.2-sol' || (inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'claude' && 'claude-sonnet-5-5' || (inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'claude-5-6' && 'claude-sonnet-5-6' || '' }}
           JON_LOCAL_API_KEY: ${{ (inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'sol' && secrets.OPENAI_API_KEY || '' }}
-          ANTHROPIC_API_KEY: ${{ ((inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) == 'claude' || inputs.learner == 'haiku') && secrets.ANTHROPIC_API_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ (startsWith(inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor, 'claude') || inputs.learner == 'haiku') && secrets.ANTHROPIC_API_KEY || '' }}
           SOCRATINK_LEARNER_MODEL: ${{ inputs.learner == 'haiku' && 'claude-haiku-5-5' || '' }}
         run: |
           set +e
@@ -225,9 +226,9 @@ jobs:
         env:
           VERCEL: '1'
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
-          SOCRATINK_TUTOR_MODEL: ${{ inputs.grader == 'sol' && 'gpt-6.2-sol' || inputs.grader == 'claude' && 'claude-sonnet-5-5' || '' }}
+          SOCRATINK_TUTOR_MODEL: ${{ inputs.grader == 'sol' && 'gpt-6.2-sol' || inputs.grader == 'claude' && 'claude-sonnet-5-5' || inputs.grader == 'claude-5-6' && 'claude-sonnet-5-6' || '' }}
           JON_LOCAL_API_KEY: ${{ inputs.grader == 'sol' && secrets.OPENAI_API_KEY || '' }}
-          ANTHROPIC_API_KEY: ${{ inputs.grader == 'claude' && secrets.ANTHROPIC_API_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ startsWith(inputs.grader, 'claude') && secrets.ANTHROPIC_API_KEY || '' }}
         run: node evals/tutor/skill-map-gold.ts --live
 
       - name: Run the gold set on the comparison ref
@@ -236,9 +237,9 @@ jobs:
         env:
           VERCEL: '1'
           AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
-          SOCRATINK_TUTOR_MODEL: ${{ inputs.grader == 'sol' && 'gpt-6.2-sol' || inputs.grader == 'claude' && 'claude-sonnet-5-5' || '' }}
+          SOCRATINK_TUTOR_MODEL: ${{ inputs.grader == 'sol' && 'gpt-6.2-sol' || inputs.grader == 'claude' && 'claude-sonnet-5-5' || inputs.grader == 'claude-5-6' && 'claude-sonnet-5-6' || '' }}
           JON_LOCAL_API_KEY: ${{ inputs.grader == 'sol' && secrets.OPENAI_API_KEY || '' }}
-          ANTHROPIC_API_KEY: ${{ inputs.grader == 'claude' && secrets.ANTHROPIC_API_KEY || '' }}
+          ANTHROPIC_API_KEY: ${{ startsWith(inputs.grader, 'claude') && secrets.ANTHROPIC_API_KEY || '' }}
         run: node evals/tutor/skill-map-gold.ts --live
 
       - name: Run the early map test on the ref under test
