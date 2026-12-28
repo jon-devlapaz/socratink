@@ -30,7 +30,7 @@ export function productRegistry(readState: () => Promise<Snapshot>, earlierWork:
 	/** What came before the room goes ahead of the visit's first message, in the request alone: no entry holds a copy. */
 	const withEarlierWork = async (messages: readonly Message[], api: HookApi, context: Context) => {
 		const first = messages.findIndex((message) => message.role === 'user');
-		const lead = first >= 0 && await startsFromEarlierWork(api, context) ? await earlierWork() : undefined;
+		const lead = first >= 0 && await startsFromEarlierWork(messages[first]!, api, context) ? await earlierWork() : undefined;
 		return lead ? messages.map((message, index) => index !== first || message.role !== 'user' ? message
 			: { ...message, content: typeof message.content === 'string' ? lead + message.content : [{ type: 'text' as const, text: lead }, ...message.content] }) : undefined;
 	};
@@ -237,21 +237,18 @@ function learnerText(entries: readonly EntryRecord[]): string {
 	return splitPage(input?.model?.map(messageText).join('') ?? '', inputData(input)?.page).words;
 }
 
-/** Whether this chat's first message that still stands was sent into a room that starts from earlier work (engine.ts submit). */
-async function startsFromEarlierWork(api: HookApi, context: Context): Promise<boolean> {
-	let marked = false;
+/** Whether `first`, the oldest message the tutor still reads, was sent into a room that starts from earlier work (engine.ts submit).
+ * A stopped message keeps its entry but leaves the tutor's context, so its own mark says nothing about the one that replaced it. */
+async function startsFromEarlierWork(first: Message, api: HookApi, context: Context): Promise<boolean> {
 	let cursor;
 	do {
 		const page = await api.entries({ order: 'ascending' }, 100, cursor, context);
-		for (const entry of page.items) {
-			if (entry.kind !== inputKind) continue;
-			// Stopped messages come first, each marked or not on its own; the first one after them that is not marked ends the search.
-			if (!inputData(entry)?.handover) return marked;
-			marked = true;
-		}
+		const sent = page.items.find((entry) => entry.kind === inputKind && entry.model?.some((message) => message.role === 'user'
+			&& message.timestamp === first.timestamp && messageText(message) === messageText(first)));
+		if (sent) return inputData(sent)?.handover === true;
 		cursor = page.next;
 	} while (cursor);
-	return marked;
+	return false;
 }
 
 async function currentInputEntries(api: HookApi, context: Context, includeConsentInput = false): Promise<EntryRecord[]> {

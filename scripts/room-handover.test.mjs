@@ -213,4 +213,36 @@ describe('the handover through the engine', () => {
 			} finally { await engine.close(); await store.close(); }
 		});
 	});
+
+	it('a lookup that fails at the opening is logged, and the message that replaces a stopped one decides for itself', async () => {
+		for (const failing of [1, 2]) await engineFixture({ script: ['What load does it see?', { holds: 'Let me' }, 'What is next?', 'And then?'] }, async ({ options, requests, settle }) => {
+			const store = createSqliteSkillMapStore(':memory:');
+			const reports = [];
+			let sending = 0;
+			let failed = false;
+			// The opening asks for the visit's mode more than once: only the handover's own look at the room fails, once.
+			const flaky = { ...store, linkMode: async (...args) => {
+				if (sending === failing && !failed && new Error().stack.includes('ownRoom')) { failed = true; throw new Error('Unreadable.'); }
+				return store.linkMode(...args);
+			} };
+			const engine = await openEngine({ ...options, skillMap: flaky, curatedMaps: true, pageRooms: true, report: (category) => reports.push(category) });
+			const ended = async (id, sent) => { for (let tries = 0; tries < 500 && !(await engine.snapshot(id)).submissions.find((entry) => entry.id === sent)?.outcome; tries += 1) await delay(20); await delay(50); };
+			try {
+				await ended(home, await engine.submit(home, answer));
+				await store.saveMap(home, drawn.value);
+				await store.linkMap(visit, home, 'load', new Date(), 'study');
+				sending = 1;
+				const stopped = await engine.submit(visit, 'I want to practice this.');
+				await delay(500);
+				await engine.abort(visit, stopped);
+				await ended(visit, stopped);
+				sending = 2;
+				await ended(visit, await engine.submit(visit, 'I want to practice this.'));
+				await ended(visit, await engine.submit(visit, 'And now?'));
+				await settle();
+				assert.ok(failed && reports.includes('room_handover_failed'));
+				for (const request of requests.slice(-2)) assert.equal(times(request, answer), failing === 1 ? 1 : 0, `lookup ${failing} failed`);
+			} finally { await engine.close(); await store.close(); }
+		});
+	});
 });

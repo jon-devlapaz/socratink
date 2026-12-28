@@ -296,6 +296,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				// carries it again. Never into a check from memory: neither a visit that opened as one nor a study visit that came due.
 				const fresh = !step && state.submissions.every((entry) => entry.outcome === 'aborted' && !entry.step);
 				const told = fresh && skillMap ? await bounded(opensOnEarlierWork(skillMap, id)) : undefined;
+				if (told && !told.ok) report('room_handover_failed', { conversationId: id });
 				const input = { type: 'input', content: `${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
 										entry: { kind: inputKind, data: { requestId, ...(keepsRevealBack(step) ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use?.ok && use.value ? { use: use.value } : {}),

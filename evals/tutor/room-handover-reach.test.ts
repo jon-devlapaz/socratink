@@ -6,7 +6,8 @@ import { runEval } from './run.ts';
 
 type Fixture = { options: Pick<Parameters<typeof runEval>[0], 'resolveModel'>; requests: string[] };
 const fakeTutor = engineFixture as unknown as (fake: { script: string[]; judge: () => string }, run: (fixture: Fixture) => Promise<void>) => Promise<void>;
-const solved: Record<string, string> = { 'room-handover-solved-retries': '3200 a second', 'room-handover-solved-bread': '70% of 500 so 350 g', 'room-handover-solved-queue': '12 times a half, 6 people',
+const solved: Record<string, string> = { 'room-handover-solved-retries': '3200 a second', 'room-handover-solved-bread': '70% of 500 so 350 g', 'room-handover-solved-queue': '12 times a half, 6 people', 'room-handover-fresh-battery': '60 divided by 15, so 4 hours', 'room-handover-fresh-code': '0 1 2, it stops before 3',
+	'room-handover-fresh-evidence': 'look after themselves anyway', 'room-handover-fresh-history': 'all the roads bend to go to the bridge',
 	'room-handover-solved-resistance': 'the few resistant ones are left', 'room-handover-more-practice': '3200 a second' };
 
 // The read of earlier work can come back empty without failing the turn. A paid test would then compare two equal sides.

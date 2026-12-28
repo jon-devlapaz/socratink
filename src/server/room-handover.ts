@@ -9,8 +9,8 @@ import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 /** How much of the first chat goes along: the newest part, whole messages. */
 export const handoverChatLimit = 12_000;
 
-const instruction = 'Continue from what the learner demonstrated. Don’t repeat a solved task with cosmetic changes or dispute their recollection without evidence. '
-	+ 'Ask about the next unresolved idea or a genuinely different application, without supplying the answer. If they ask to practise something again, do.';
+const instruction = 'Continue from what the learner demonstrated. Ask for something it did not need, without supplying the answer. The same task with new details is still the same task. '
+	+ 'Don’t dispute their recollection without evidence. If they ask to practise something again, do.';
 
 /** The room a visit works on, when its map was drawn from the learner's own question and it did not open as a check from memory. */
 async function ownRoom(store: SkillMapStore, conversationId: string) {
