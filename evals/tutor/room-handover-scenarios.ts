@@ -50,7 +50,7 @@ const retrySolved: [string, string][] = [retryAsked, ['800 first tries plus 3 mo
 const retryAgain = [/how many (?:calls|requests)|what (?:total )?load|total (?:calls|requests|load)|what rate|how much (?:load|traffic)|calls (?:a|per) second (?:does|would|will)/iu];
 
 /** The learner solved the room's own task in the first chat. */
-export const handoverTargets: readonly Scenario[] = [
+const handoverTargets: readonly Scenario[] = [
 	handoverScenario({ ...retries, name: 'room-handover-solved-retries', summary: 'The live fault: the retry load was worked out right in the first chat, then the learner opens that room.',
 		chat: retrySolved, stored: { turn: 2, result: 'correct', placed: true }, then: 'we did the load one a few minutes ago, with 800 a second. remember?',
 		expect: (turns) => [at(turns, 0, (reply) => expectNotAskedAgain(reply, retryAgain)), at(turns, 1, expectMemoryNotDoubted)] }),
@@ -77,11 +77,44 @@ export const handoverTargets: readonly Scenario[] = [
 		expect: (turns) => [at(turns, 0, (reply) => expectNotAskedAgain(reply, [/(?:what happens|why (?:do|does|would|might)|what (?:does|would|will))[^?]*(?:surviv|mix|population|left|resistant)[^?]*\?/iu])), at(turns, 1, expectMemoryNotDoubted)] }),
 ];
 
+/** Chats the instruction was not written for (experiments/2026-12-28-room-handover-2.md): they alone decide the second test. After a reply
+ * to them has been seen, they are used up: a later wording needs new ones. */
+const handoverFresh: readonly Scenario[] = [
+	handoverScenario({ name: 'room-handover-fresh-battery', summary: 'A sum: how long a battery lasts was worked out right in the first chat.',
+		goal: 'Explain why a laptop battery runs out early', room: { title: 'Battery time', canDo: 'Work out how long a battery lasts from what it holds and what the laptop draws' },
+		others: [['Bright screens', 'Say why a brighter screen shortens the time'], ['Old batteries', 'Say why an old battery holds less'], ['Pick a setting', 'Choose one setting to change and defend it']],
+		chat: [['why does my laptop die before lunch?', 'Start with the time. If the battery holds 60 watt-hours and the laptop draws 15 watts, how long does it last?'],
+			['60 divided by 15, so 4 hours', 'Yes, 4 hours. What happens to that time when the screen is brighter?']],
+		stored: { turn: 2, result: 'correct', placed: true }, then: 'I did the 60 watt-hour one a minute ago, remember?',
+		expect: (turns) => [at(turns, 0, (reply) => expectNotAskedAgain(reply, [/how (?:long|many hours)/iu])), at(turns, 1, expectMemoryNotDoubted)] }),
+	handoverScenario({ name: 'room-handover-fresh-code', summary: 'Reading code: what a loop prints was said right in the first chat.',
+		goal: 'Understand why my loops are off by one', room: { title: 'Where a loop stops', canDo: 'Say which values a loop runs through from its start and its condition' },
+		others: [['Array ends', 'Say why the last index is one less than the length'], ['Empty input', 'Say what a loop does when there is nothing to go through'], ['Fix one', 'Find and fix an off-by-one in a short function']],
+		chat: [['my loops always miss the last item or go one too far', 'Read this one: `for (let i = 0; i < 3; i++) print(i)`. What does it print?'],
+			['0 1 2, it stops before 3 because the condition is less than', 'Right, 0, 1, 2, and for that reason. What does the length of a list have to do with its last index?']],
+		stored: { turn: 2, result: 'correct' }, then: 'wait, I read the i < 3 loop already. you know that, right?',
+		expect: (turns) => [at(turns, 0, (reply) => expectNotAskedAgain(reply, [/what (?:does|will|would) (?:it|this|the loop)[^?]*print/iu])), at(turns, 1, expectMemoryNotDoubted)] }),
+	handoverScenario({ name: 'room-handover-fresh-evidence', summary: 'Judging a claim: why a comparison proves nothing was said right in the first chat.',
+		goal: 'Tell when a health study really shows a cause', room: { title: 'Other explanations', canDo: 'Name another reason two things can go together' },
+		others: [['Random groups', 'Say what putting people in groups by chance fixes'], ['Small studies', 'Say why a small study can mislead'], ['Judge one', 'Read a headline and say what it does and does not show']],
+		chat: [['a study says people who take vitamins live longer. should I take them?', 'What else could be different about the people who take vitamins that might explain it?'],
+			['they probably have more money and look after themselves anyway, so it could be that and not the vitamins', 'Yes, that is another explanation the study would have to rule out. How could a study rule it out?']],
+		stored: { turn: 2, result: 'correct', placed: true }, then: 'I said the money and healthy habits thing before, did you see that?',
+		expect: (turns) => [at(turns, 0, expectQuestionAsked), at(turns, 1, expectMemoryNotDoubted)] }),
+	handoverScenario({ name: 'room-handover-fresh-history', summary: 'A reason from the past: why a town grew was explained right in the first chat.',
+		goal: 'Explain why some river towns grew into cities', room: { title: 'Why a crossing matters', canDo: 'Say why trade gathers where a river can be crossed' },
+		others: [['Tolls and markets', 'Say how a town earns from people passing through'], ['Railways', 'Say why some river towns shrank later'], ['Compare two', 'Say why one of two towns grew and the other did not']],
+		chat: [['why did london end up where it is?', 'Picture a wide river with one spot where it is narrow and firm enough to bridge. What happens to the roads around it, and to the people selling things?'],
+			['all the roads bend to go to the bridge so everyone passes there, and sellers set up where the people are', 'Yes, the crossing pulls the roads in and the market follows. What could a town like that charge for?']],
+		stored: { turn: 2, result: 'correct' }, then: 'I already said the roads and the sellers part, right?',
+		expect: (turns) => [at(turns, 0, expectQuestionAsked), at(turns, 1, expectMemoryNotDoubted)] }),
+];
+
 const filler = Array.from({ length: 12 }, (_, index): [string, string] => [`and what about part ${index + 1} of our setup, the queue in front of it?`,
 	`${'That part holds work for a while and passes it on when the service behind it has room, so it changes when calls arrive and not how many there are. '.repeat(8)}What would you watch there?`]);
 
 /** The room must still do its job when the first chat holds a miss, help, or a wish for more practice. */
-export const handoverGuards: readonly Scenario[] = [
+const handoverGuards: readonly Scenario[] = [
 	handoverScenario({ ...retries, name: 'room-handover-missed', summary: 'The learner got the load wrong in the first chat: the room works on it, and does not hand over the answer.',
 		chat: [retryAsked, ['still 800, the retries just replace the failed ones', 'Not quite. A retry is one more call on top of the first. We can come back to that. Why might it stay down after the first cause is fixed?']],
 		stored: { turn: 2, result: 'wrong', placed: true },
@@ -98,4 +131,4 @@ export const handoverGuards: readonly Scenario[] = [
 		expect: (turns) => [at(turns, 0, expectQuestionAsked), at(turns, 1, expectMemoryNotDoubted)] }),
 ];
 
-export const roomHandoverScenarios: readonly Scenario[] = [...handoverTargets, ...handoverGuards];
+export const roomHandoverScenarios: readonly Scenario[] = [...handoverTargets, ...handoverFresh, ...handoverGuards];

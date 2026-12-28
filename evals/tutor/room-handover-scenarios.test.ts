@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { engineFixture } from '../../scripts/page-room-fixture.mjs';
 import { expectMemoryNotDoubted, expectNotAskedAgain } from './checks.ts';
-import { handoverGuards, handoverTargets, roomHandoverScenarios } from './room-handover-scenarios.ts';
+import { roomHandoverScenarios } from './room-handover-scenarios.ts';
 import { runEval, type ScenarioResult } from './run.ts';
 
 type Fixture = { options: Pick<Parameters<typeof runEval>[0], 'resolveModel'>; requests: string[]; prompts: string[] };
@@ -35,10 +35,10 @@ test('the reply seen live fails both checks', async () => {
 });
 
 // A practice visit is never graded. A study visit is graded once for each answer to the tutor's question, on the model under test.
-const graded: Record<string, number> = { 'room-handover-solved-retries': 1, 'room-handover-solved-queue': 1, 'room-handover-cut': 1 };
+const graded: Record<string, number> = { 'room-handover-solved-retries': 1, 'room-handover-solved-queue': 1, 'room-handover-fresh-battery': 1, 'room-handover-fresh-evidence': 1, 'room-handover-cut': 1 };
 
 test('every chat runs through as the app opens it, with no code step and the paid calls the plan counts', async () => {
-	for (const { name } of [...handoverTargets, ...handoverGuards]) {
+	for (const { name } of roomHandoverScenarios) {
 		const { turns, checks, sent, grades } = await run(name, ['What would change that?', 'What would you try next?']);
 		assert.ok(turns.length > 0 && turns.every((turn) => turn.outcome === 'completed' && turn.codeStep === undefined), name);
 		assert.ok(!checks.some(({ check, status }) => check === 'scenario-ran' && status === 'fail'), name);
