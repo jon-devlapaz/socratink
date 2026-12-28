@@ -1,5 +1,6 @@
 import type { EntryRecord } from '@earendil-works/pi-durable';
 import { holdsBackAnswer, markRevealRetryReason } from '../../learning/mark-reveal.ts';
+import { everShownText } from '../../learning/learner-text.ts';
 import { parseQuestionnaireDefinition } from '../../questionnaire.ts';
 import { parseRevealDefinition, revealToolName } from '../../reveal.ts';
 import type { ProductMessage, Snapshot } from './contract.ts';
@@ -39,8 +40,23 @@ export function noteReadAnswers(projected: Snapshot, marks: ReadonlyMap<string, 
 		const mark = marks.get(submission.id);
 		const reply = projected.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
 		if (!mark?.wrote || parseQuestionnaireDefinition(reply?.data?.questionnaire?.at(-1))?.kind !== 'reveal-consent') continue;
-		const held = holdsBackAnswer(submission.text) || markRevealRetryReason({ revealed: mark.marked, learnerText: submission.text,
-			cardHelp: submission.cardHelp?.kind, assistantText: '', alreadyRetried: false }) !== undefined;
-		if (!held) submission.readBeforeCard = true;
+		if (!heldUntilItEnds(submission, mark.marked)) submission.readBeforeCard = true;
+	}
+}
+
+/** The learner's own message kept the reply off the page until it ended (live-reply.ts). `marked`: a mark came before its words. */
+const heldUntilItEnds = (submission: Snapshot['submissions'][number], marked: boolean) => holdsBackAnswer(submission.text)
+	|| markRevealRetryReason({ revealed: marked, learnerText: submission.text, cardHelp: submission.cardHelp?.kind, assistantText: '', alreadyRetried: false }) !== undefined;
+
+/** Notes what the page may have shown of each reply while it ran, for the grade of an answer in another chat (skill-map-judge.ts
+ * taughtInOtherChat). A reply that was stopped or still runs has no See it card, and the finished text can have lost words that
+ * showed, so neither is asked (Astra's read of PR 739). `said` is each reply's words, one item a round. */
+export function noteShown(projected: Snapshot, marks: ReadonlyMap<string, AnswerMark>, said: ReadonlyMap<string, string[]>, anyMark: ReadonlySet<string>) {
+	for (const submission of projected.submissions) {
+		// A reply to Try once more shows only as its one finished question (reveal-consent.ts).
+		if (submission.tryOnceMore) continue;
+		const mark = marks.get(submission.id);
+		submission.shown = { held: heldUntilItEnds(submission, mark ? mark.marked : anyMark.has(submission.id)), beforeMark: mark?.wrote === true,
+			text: (said.get(submission.id) ?? []).map(everShownText).filter(Boolean).join('\n\n') };
 	}
 }

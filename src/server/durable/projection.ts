@@ -12,12 +12,12 @@ import { presentQuestionToolName } from '../../learning/present-question.ts';
 import { revealToolName } from '../../reveal.ts';
 import { holdsKey, nextQuestion, seeItRetryBody, upToNextQuestion, withRepairAsked, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
 import { withRevealConsent } from './reveal-consent.ts';
-import { answerMark, noteReadAnswers, wroteWords, type AnswerMark } from './late-mark.ts';
+import { answerMark, noteReadAnswers, noteShown, wroteWords, type AnswerMark } from './late-mark.ts';
 import { projectCardHints, withoutRestoredQuestion } from './card-hint.ts';
 import { splitPage } from './learner-page.ts';
 import type { CommittedStorage } from './storage.ts';
 
-export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNotice = true } = {}): Promise<Snapshot> {
+export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNotice = true, forCredit = false } = {}): Promise<Snapshot> {
 	const snapshot: Snapshot = { revision: storage.revision, messages: [], submissions: [] };
 	if (!await storage.conversation(ROOT_CONVERSATION_ID, context)) return snapshot;
 	let cursor: Cursor | undefined;
@@ -28,6 +28,9 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	const consentRequired = new Set<string>();
 	const marks = new Map<string, AnswerMark>();
 	let wrote = false;
+	const said = new Map<string, string[]>();
+	const anyMark = new Set<string>();
+	const says = (id: string, message: Message) => { if (message.role === 'assistant') said.set(id, [...(said.get(id) ?? []), messageText(message)]); };
 	do {
 		const page = await storage.scanEntries({ conversationId: ROOT_CONVERSATION_ID, order: 'ascending' }, 100, cursor, context);
 		for (const entry of page.items) {
@@ -43,6 +46,9 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 				const mark = marks.has(assistant.submissionId) ? undefined : answerMark(entry, wrote, assistant);
 				if (mark) marks.set(assistant.submissionId, mark);
 				wrote ||= wroteWords(entry);
+				if (!forCredit) continue;
+				if (!silenced) for (const message of entry.model ?? []) says(assistant.submissionId, message);
+				if (assistant.tools?.some((tool) => tool.name === revealToolName)) anyMark.add(assistant.submissionId);
 			}
 		}
 		cursor = page.next;
@@ -50,7 +56,10 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	const record = await storage.findDocument({ kind: LiveDoc.definition.kind,
 		scope: { kind: 'conversation', conversationId: ROOT_CONVERSATION_ID } }, 'current', context);
 	const live = record ? (await storage.document(record.id, 'current', context))?.value as LiveState | undefined : undefined;
-	if (assistant && live?.generation?.message) appendAssistant(assistant, live.generation.message, silenced);
+	if (assistant && live?.generation?.message) {
+		appendAssistant(assistant, live.generation.message, silenced);
+		if (forCredit && !silenced) says(assistant.submissionId, live.generation.message);
+	}
 	for (const slot of live?.tools ?? []) {
 		const tool = tools.get(slot.callId);
 		if (tool && slot.output) tool.output = slot.output;
@@ -83,6 +92,7 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	}
 	const projected = withRevealConsent(snapshot, consentRequired);
 	noteReadAnswers(projected, marks);
+	if (forCredit) noteShown(projected, marks, said, anyMark);
 	// Only for a reply that was shown: one behind a See it card is another message by now, and was no help.
 	for (const message of projected.messages) {
 		const submission = opened.has(message) && projected.submissions.find(({ id }) => id === message.submissionId);

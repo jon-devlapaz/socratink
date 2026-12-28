@@ -60,6 +60,12 @@ export function splitReasoning(raw: string): { text: string; reasoning: string }
 	return { text, reasoning: reasoning.replaceAll(thinkOpen, '').replaceAll(thinkClose, '').trim() };
 }
 
+/** What the page may have shown of raw model text at any moment while it arrived. A closing tag with no opening one turns the words
+ * before it into reasoning, but they had shown by then, so here they stay. Credit reads this; the learner never does. */
+export function everShownText(raw: string): string {
+	return learnerVisibleText(raw.replace(/<think>[\s\S]*?(?:<\/think>|$)/gu, '').replaceAll(thinkClose, '\n\n'));
+}
+
 /** A reply to an answer that the tutor held against a written key (step.ts holdsKey), without the tutor's notes to itself
  * (prod, 2026-12-27: one held the missing idea). There the tutor speaks to the learner as "you", so a paragraph as written that
  * says "The learner" anywhere is about them, and goes whole. The caller's step decides that this is such a reply. No judging word

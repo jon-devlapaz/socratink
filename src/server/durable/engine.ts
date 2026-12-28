@@ -56,12 +56,12 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 	const report: NonNullable<EngineOptions['report']> = (category, detail) => {
 		bestEffort(() => options.report?.(category, detail));
 	};
-	async function snapshot(id: string): Promise<Snapshot> {
+	async function snapshot(id: string, forCredit = false): Promise<Snapshot> {
 		const reader = await manager.read(id);
-		try { return await readSnapshot(reader); } finally { await reader.close(context); }
+		try { return await readSnapshot(reader, { forCredit }); } finally { await reader.close(context); }
 	}
-	/** The same read under a name that a grade's own `snapshot` does not hide. */
-	const readChat = snapshot;
+	/** Another chat of the learner's, as a grade reads it. It only looks, so an unfinished reply there is not started again. */
+	const readChat = (id: string) => snapshot(id, true);
 	function follow(id: string) {
 		let reader: Promise<ReadStorage> | undefined;
 		return {
@@ -318,7 +318,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			const follower = follow(id);
 			try { return await follower.snapshot(); } finally { await follower.close(); }
 		},
-		peek: snapshot,
+		peek: (id) => snapshot(id),
 		follow,
 		async abort(id, submissionId) {
 			// Cancel through this submission only: a later one, such as a reply another

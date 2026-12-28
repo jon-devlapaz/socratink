@@ -33,7 +33,7 @@ const check = (submissionId, roomId, hour, more = {}) => ({ roomId, kind: 'recal
 	submissionId, callId: `grade-${submissionId}`, turn: Number(submissionId) - 1, at: at(hour).toISOString(), ...more });
 
 /** The learner answers one question about `roomId` in a fresh chat opened from `linked`, and gives the check that was stored. */
-async function answerIn({ first, checks = [], roomId = 'load', linked = roomId, hour = 1, others = {} }) {
+async function answerIn({ first, checks = [], roomId = 'load', linked = roomId, hour = 1, gradedAt = hour, others = {}, readChat }) {
 	const store = createSqliteSkillMapStore(':memory:');
 	try {
 		await store.saveMap(home, map(), at(0));
@@ -43,8 +43,8 @@ async function answerIn({ first, checks = [], roomId = 'load', linked = roomId, 
 		const chats = { [home]: first, ...Object.fromEntries(Object.entries(others).map(([id, { snapshot }]) => [id, snapshot])) };
 		const snapshot = chat({ text: 'I want to practice this.', reply: 'What load does it see?', hour }, { text: 'Four times the load.', reply: 'Yes.', hour });
 		const complete = async () => JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct' });
-		assert.deepEqual(await judgeSubmission({ store, complete, conversationId: visit, snapshot, submissionId: '2', now: at(hour),
-			readChat: async (id) => chats[id] }), { grade: 'recorded' });
+		assert.deepEqual(await judgeSubmission({ store, complete, conversationId: visit, snapshot, submissionId: '2', now: at(gradedAt),
+			readChat: readChat ?? (async (id) => chats[id]) }), { grade: 'recorded' });
 		const [stored] = await store.checks(visit, [owner]);
 		const all = await store.mapChecks(home, [owner]);
 		return { ...stored, counted: helpInForce(all)(all.find((entry) => entry.submissionId.startsWith(visit))) ? 'helped' : 'own' };
@@ -96,35 +96,78 @@ describe('help in another chat of a map drawn from the learner\'s own question',
 		assert.equal((await answerIn({ first: chat(asked, explained), hour: 11 })).counted, 'helped');
 		assert.equal((await answerIn({ first: chat(asked, explained), hour: 13 })).counted, 'own');
 	});
+
+	it('a late grade goes by when the answer was sent, not when it was graded', async () => {
+		assert.equal((await answerIn({ first: chat(asked, { ...explained, hour: 3 }), hour: 1, gradedAt: 4 })).counted, 'own');
+		assert.equal((await answerIn({ first: chat(asked, explained), hour: 11, gradedAt: 20 })).counted, 'helped');
+	});
+
+	it('a chat that cannot be read counts as help, and one that can be read the second time is read', async () => {
+		const failing = (times) => async () => { if (times-- > 0) throw new Error('Unreadable.'); return chat(asked); };
+		assert.equal((await answerIn({ first: chat(asked), readChat: failing(Infinity) })).counted, 'helped');
+		assert.equal((await answerIn({ first: chat(asked), readChat: failing(1) })).counted, 'own');
+	});
+
+	it('an explanation to an answer placed in two rooms is help on both', async () => {
+		const first = chat(asked, { text: 'Twice the load.', reply: `${lesson}\n\nWhat does a budget cap?`, hour: 0 }, { text: 'The retries.', reply: 'Yes.', hour: 0 });
+		const placed = (submissionId, roomId) => check(submissionId, roomId, 0, { kind: 'placement', unprompted: false, callId: `place-${roomId}-${submissionId}` });
+		const checks = [placed('2', 'loop'), placed('2', 'load'), placed('3', 'budget')];
+		for (const roomId of ['load', 'loop', 'budget']) assert.equal((await answerIn({ first, checks, roomId })).counted, 'helped', roomId);
+		assert.equal((await answerIn({ first, checks, roomId: 'fix' })).counted, 'own');
+	});
 });
 
-/** Two chats through the real engine: the first ends on `reply`, then the learner answers in a fresh room. */
-async function throughEngine(reply) {
+/** Two chats through the real engine: the learner sends `words` in the first, the tutor answers with `replies`, and the learner answers in
+ * a fresh room when that reply has ended, was stopped (`stop`), or still runs (`running`). */
+async function throughEngine(replies, { words = 'Go on.', stop = false, running = false } = {}) {
 	let stored;
 	const grade = JSON.stringify({ roomId: 'load', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
-	await engineFixture({ script: [asked.reply, reply, 'What load does it see?', 'Yes.'], judge: (prompt) => prompt.startsWith('You grade') ? grade : '{"skip": true}' }, async ({ options, settle }) => {
+	const script = [asked.reply, ...replies, 'What load does it see?', 'Yes.'];
+	await engineFixture({ script, judge: (prompt) => prompt.startsWith('You grade') ? grade : '{"skip": true}' }, async ({ options }) => {
 		const store = createSqliteSkillMapStore(':memory:');
 		const engine = await openEngine({ ...options, skillMap: store });
-		const send = async (id, text) => {
-			const sent = await engine.submit(id, text);
-			for (let tries = 0; tries < 500 && !(await engine.snapshot(id)).submissions.find((entry) => entry.id === sent)?.outcome; tries += 1) await delay(20);
-			await delay(50);
-			await settle();
-		};
+		const until = async (done) => { for (let tries = 0; tries < 500 && !await done(); tries += 1) await delay(20); };
+		const ended = (id, sent) => until(async () => (await engine.snapshot(id)).submissions.find((entry) => entry.id === sent)?.outcome);
+		const send = async (id, text) => { await ended(id, await engine.submit(id, text)); await delay(100); };
 		try {
 			await send(home, asked.text);
 			await store.saveMap(home, map());
-			await send(home, 'Just tell me.');
+			const sent = await engine.submit(home, words);
+			if (stop || running) { await until(() => script.length === 2); await delay(500); }
+			if (stop) await engine.abort(home, sent);
+			if (!running) await ended(home, sent);
 			await store.linkMap(visit, home, 'load');
 			await send(visit, 'I want to practice this.');
 			await send(visit, 'Four times the load.');
-			stored = (await store.checks(visit, [owner])).at(-1);
+			await until(async () => { stored = (await store.checks(visit, [owner])).at(-1); return stored; });
+			if (running) await engine.abort(home, sent);
 		} finally { await engine.close(); await store.close(); }
 	});
-	return stored;
+	assert.ok(stored);
+	return stored.aided ? 'helped' : 'own';
 }
 
-it('the engine gives the grader the first chat', async () => {
-	assert.equal((await throughEngine(explained.reply)).aided, true);
-	assert.equal((await throughEngine('What makes you say that?')).aided, false);
+const marksLate = { says: 'Count the first try too.', calls: 'mark_reveal', input: { kind: 'full_answer' } };
+describe('the engine gives the grader what the first chat showed', () => {
+	it('a finished reply', async () => {
+		assert.equal(await throughEngine([explained.reply], { words: 'Just tell me.' }), 'helped');
+		assert.equal(await throughEngine(['What makes you say that?']), 'own');
+	});
+
+	it('an answer that showed before its mark, in a reply that was stopped or still runs', async () => {
+		assert.equal(await throughEngine([marksLate, { holds: ' ' }], { stop: true }), 'helped');
+		assert.equal(await throughEngine([marksLate, { holds: ' ' }], { running: true }), 'helped');
+	});
+
+	it('an explanation that a later closing tag took off the page', async () => {
+		assert.equal(await throughEngine([{ streams: [lesson, '</think>What load does it see?'] }]), 'helped');
+	});
+
+	it('reasoning the learner never saw is not help', async () => {
+		assert.equal(await throughEngine([`<think>${lesson}</think>What load does it see?`]), 'own');
+	});
+
+	it('a reply the page still holds back is not help', async () => {
+		assert.equal(await throughEngine([{ holds: lesson }], { words: 'Just tell me.', running: true }), 'own');
+	});
 });
