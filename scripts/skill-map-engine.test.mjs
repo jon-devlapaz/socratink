@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { DatabaseSync } from 'node:sqlite';
+import { drawMap } from '../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { createSqliteTraceStore, traceRow } from '../src/server/trace-store.ts';
 
@@ -142,6 +143,27 @@ test('the tutor, the grader and the map drafter each run on the model set for th
 			assert.deepEqual([...new Set(asked)].sort(), ['drafter', 'grader', 'tutor']);
 		} finally { await engine.close(); await store.close(); }
 	}));
+
+test('a job whose model has no key fails alone: the grader still grades with no drafter, and the drafter still draws with no grader', async () => {
+	for (const missing of ['drafter', 'grader']) await fixture(
+		(prompt) => prompt.startsWith('You plan') ? mapReply : JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
+		async ({ options, settle }) => {
+			const store = createSqliteSkillMapStore(':memory:');
+			if (missing === 'drafter') await store.saveMap(id, drawMap(JSON.parse(mapReply)).value);
+			const logged = [];
+			const resolveModel = async (_id, _selection, role) => { if (role === missing) throw new Error('no key'); return options.resolveModel(); };
+			const engine = await openEngine({ ...options, resolveModel, skillMap: store, logJudged: ({ judged }) => logged.push(judged) });
+			try {
+				for (const text of ['I want to learn recursion.', 'It stops at some point.', 'It just stops after enough runs.']) await turn(engine, settle, text);
+				if (missing === 'drafter') assert.ok((await store.checks(id, owners)).length > 0, 'graded with no drafter');
+				else {
+					assert.ok(await store.latestMap(id, owners), 'drawn with no grader');
+					assert.deepEqual(await store.checks(id, owners), []);
+					assert.ok(logged.some((judged) => judged.error), 'and the missing grade is logged');
+				}
+			} finally { await engine.close(); await store.close(); }
+		});
+});
 
 test('with a store, the tutor\'s first skill map draws a map and later answers are graded beside the tutor', async () => fixture(
 	(prompt) => prompt.startsWith('You plan') ? mapReply
