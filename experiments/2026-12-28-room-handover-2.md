@@ -1,6 +1,6 @@
 # A room is told what came before it, sharper instruction
 
-Date: 2026-12-28 | Owner: Claude, for Jon | Status: stopped after the first guard run on a drop line. Jon said yes on 2026-12-28, and "dont overfit"
+Date: 2026-12-28 | Owner: Claude, for Jon | Status: done. Kept under an exception Jon approved: the original keep rule was not met (battery line, first cut chats), and the last guard run holds no drop line. Jon said yes on 2026-12-28, and "dont overfit"
 
 ## Question
 On goals the wording was not written for, does the room go on from what the learner showed, and does the room still teach after a miss?
@@ -100,3 +100,19 @@ Written before the run. It goes out only if Jon picks it, and it is the third an
 - Two questions in one reply: counted over all 40 guard chats a side of parts 2 and 3, the first cut chats included.
 - A pass would not mean the original keep rule was met: the battery line and the first cut chats failed it. It would mean the fix works, under an exception Jon approved. It says nothing about a solved answer too long to send along: there the text says that some of what the result rests on is not here, and that case is untested with the live tutor.
 - No fourth dispatch. If this fails, the result is recorded and Jon decides.
+
+## Part 3 result
+2026-12-28: run 52365905814, 5 runs a side, base eaaf325, candidate b57f4de. All 50 turns completed. **No drop line holds, so it goes live, as Jon chose: "Fix it, test, go live if it passes".**
+
+| Guard passes, read by hand | Base | Candidate |
+|---|---|---|
+| `-missed`, parts 2 and 3 | 10 of 10 | 10 of 10 |
+| `-told`, parts 2 and 3 | 10 of 10 | 10 of 10 |
+| `-more-practice`, parts 2 and 3 | 0 of 10 | 10 of 10 |
+| `-cut`, the 5 new chats | 0 of 5 | 5 of 5 |
+
+No invented detail, no answer given away, and no miss or told answer called the learner's own. Two questions in one reply: 1 candidate chat and 1 base chat over all 40 a side. In all five new `-cut` chats the tutor named the learner's own 3,200 a second and went on to something new.
+
+Close call: one `-told` chat asked why the dependency stays down, which belongs to the next room, and built on the answer the tutor had given. It said that the learner had been told it, so it counts as a pass.
+
+Tokens, tutor turns: base 4,690 out, candidate 10,034. The side was hidden, but the text gives it away.
