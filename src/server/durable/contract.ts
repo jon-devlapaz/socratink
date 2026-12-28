@@ -22,6 +22,8 @@ export type InputData = { requestId: string; selection?: ModelSelection; revealC
 	use?: string;
 	/** A page from Home's tray leads this message (learner-page.ts). */
 	page?: SentPage;
+	/** How many characters at the very start of this message tell the tutor what came before the room (room-handover.ts). */
+	handover?: number;
 	/** The line of that page the goal in this message rests on (page-goals.ts lineOnPage). It is the answer key, so it is never sent back to the browser. */
 	goalLine?: string;
 	/** The engine looked for that line itself, for a goal the learner typed (goal-pick.ts), whether or not it found one. */

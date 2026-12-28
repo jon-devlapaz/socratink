@@ -14,7 +14,7 @@ import { holdsKey, nextQuestion, seeItRetryBody, upToNextQuestion, withRepairAsk
 import { withRevealConsent } from './reveal-consent.ts';
 import { answerMark, noteReadAnswers, noteShown, wroteWords, type AnswerMark } from './late-mark.ts';
 import { projectCardHints, withoutRestoredQuestion } from './card-hint.ts';
-import { splitPage } from './learner-page.ts';
+import { splitLeads } from './learner-page.ts';
 import type { CommittedStorage } from './storage.ts';
 
 export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNotice = true, forCredit = false } = {}): Promise<Snapshot> {
@@ -179,7 +179,7 @@ async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, en
 	const record = await storage.submissionByRequest(ROOT_CONVERSATION_ID, data.requestId, context);
 	if (!record) throw new Error('Input has no durable submission.');
 	const submissionId = String(record.id);
-	const { lead, words: text } = splitPage(entry.model?.map(messageText).join('') ?? '', data.page);
+	const { lead, words: text } = splitLeads(entry.model?.map(messageText).join('') ?? '', data);
 	const at = entry.model?.[0]?.timestamp;
 	snapshot.submissions.push({ id: submissionId, text, ...settlement(record), ...(at === undefined ? {} : { at }),
 		...(data.cardHelp ? { cardHelp: data.cardHelp } : {}),

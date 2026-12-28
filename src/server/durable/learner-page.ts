@@ -15,7 +15,9 @@ export function pageLead({ id, name, text }: LearnerPage): { id: string; name: s
 /** The page's text, read back out of its lead. */
 export const pageTextOf = (lead: string): string => /^<page name="[^"]*">\n([\s\S]*)\n<\/page>\n\n/u.exec(lead)?.[1] ?? '';
 
-/** The message as sent, split into the page's lead and the learner's own words. */
-export function splitPage(content: string, page?: SentPage) {
-	return { lead: content.slice(0, page?.length ?? 0), words: content.slice(page?.length ?? 0) };
+/** The message as sent, split into what code put ahead of it and the learner's own words: what a room is told of the first chat
+ * (room-handover.ts), which nothing outside the tutor's request reads, then the page's lead. */
+export function splitLeads(content: string, { page, handover = 0 }: { page?: SentPage; handover?: number } = {}) {
+	const words = handover + (page?.length ?? 0);
+	return { lead: content.slice(handover, words), words: content.slice(words) };
 }

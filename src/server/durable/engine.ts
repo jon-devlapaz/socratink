@@ -6,6 +6,7 @@ import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { findGoalLine, typedGoal } from './goal-pick.ts';
 import { pageLead } from './learner-page.ts';
+import { roomHandover } from '../room-handover.ts';
 import { feedbackExtension } from './feedback-extension.ts';
 import { hiddenQuestionRounds, readSnapshot, tutorNoteEdits } from './projection.ts';
 import { conversationModels, modelRef, providerErrorType, providerHttpStatus } from './provider.ts';
@@ -282,9 +283,15 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const keyLine = line ?? found?.line;
 				// Only the world the tutor draws examples from: a failed read leaves it out of this message.
 				const use = skillMap ? await bounded(mapUseFor(skillMap, id)) : undefined;
-				const input = { type: 'input', content: `${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
+				// A room of the learner's own map starts from what came before it. A stopped message leaves the tutor's context, so the next one
+				// carries it again. Never into a check from memory: neither a visit that opened as one nor a study visit that came due.
+				const fresh = !step && state.submissions.every((entry) => entry.outcome === 'aborted' && !entry.step);
+				const told = fresh && skillMap ? await bounded(roomHandover(skillMap, id, (chat) => snapshot(chat))) : undefined;
+				const handover = told?.ok ? told.value : undefined;
+				const input = { type: 'input', content: `${handover ?? ''}${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
 										entry: { kind: inputKind, data: { requestId, ...(keepsRevealBack(step) ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use?.ok && use.value ? { use: use.value } : {}),
+						...(handover ? { handover: handover.length } : {}),
 						...(sentPage ? { page: { id: sentPage.id, name: sentPage.name, length: sentPage.lead.length } } : {}), ...(keyLine ? { goalLine: keyLine } : {}), ...(found ? { pick: true as const } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const previous = state.submissions.at(-1);
