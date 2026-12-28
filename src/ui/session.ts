@@ -13,12 +13,20 @@ export type SessionUser = {
 	fresh?: true;
 };
 
-/** The session this browser holds; null when the server says it holds none, undefined when the read failed. */
-export async function readSession(): Promise<SessionUser | null | undefined> {
+/** When this page last started its guest's time again. */
+let renewedAt = 0;
+const renewEvery = 7 * 24 * 60 * 60 * 1000;
+
+/** The session this browser holds; null when the server says it holds none, undefined when the read failed. `visit` is for
+ * opening a page: it starts a guest's time again. An open page asks without it, so a late answer changes nothing. One left
+ * open counts as a visit once a week, or its guest would run out (guestSessionMaxAge). */
+export async function readSession({ visit = false } = {}): Promise<SessionUser | null | undefined> {
+	const renew = visit || Date.now() - renewedAt > renewEvery;
 	try {
-		const response = await fetch(appConfig.sessionPath, { credentials: 'same-origin' });
+		const response = await fetch(`${appConfig.sessionPath}${renew ? '?visit=1' : ''}`, { credentials: 'same-origin' });
 		if (response.status === 401) return null;
 		if (!response.ok) return undefined;
+		if (renew) renewedAt = Date.now();
 		return sessionUserFromUnknown(await response.json());
 	} catch {
 		return undefined;
@@ -27,7 +35,7 @@ export async function readSession(): Promise<SessionUser | null | undefined> {
 
 export async function readOrCreateSession(): Promise<SessionUser | undefined> {
 	try {
-		const held = await readSession();
+		const held = await readSession({ visit: true });
 		const session = held ?? { ...(await createSession()), ...(held === null ? { fresh: true as const } : {}) };
 		// Home does not wait for the claim: pilot learners arrive on invite links (slow-4G audit, 2026-12-14).
 		if (typeof window !== 'undefined') void claimInvite().catch(() => {});
@@ -59,6 +67,7 @@ async function createSession(): Promise<SessionUser> {
 	if (!response.ok) throw new Error('Unable to start a session.');
 	const session = sessionUserFromUnknown(await response.json());
 	if (!session) throw new Error('Unable to start a session.');
+	renewedAt = Date.now();
 	return session;
 }
 

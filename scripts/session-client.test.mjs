@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadAuthProviders, loginErrorCopy, readOrCreateSession } from '../src/ui/session.ts';
+import { loadAuthProviders, loginErrorCopy, readOrCreateSession, readSession } from '../src/ui/session.ts';
 
 async function withFetch(handler, run) {
 	const original = globalThis.fetch;
@@ -71,4 +71,35 @@ test('loginErrorCopy explains known OAuth failures and ignores unknown codes', (
 	assert.equal(loginErrorCopy('<script>'), undefined);
 	assert.equal(loginErrorCopy(''), undefined);
 	assert.equal(loginErrorCopy(null), undefined);
+});
+
+test('only opening a page counts as a visit; asking again who is signed in does not', async () => {
+	const asked = [];
+	await withFetch(async (url) => { asked.push(String(url)); return Response.json({ userId: 'guest-a', aliases: [], kind: 'guest' }); }, async () => {
+		await readOrCreateSession();
+		await readSession();
+	});
+	assert.deepEqual(asked, ['/api/session?visit=1', '/api/session']);
+});
+
+test('a page left open keeps its guest: once a week, asking who is signed in counts as a visit', async (t) => {
+	const day = 24 * 60 * 60 * 1000;
+	t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+	const asked = [];
+	let up = true;
+	await withFetch(async (url) => {
+		asked.push(String(url).includes('visit=1'));
+		return up ? Response.json({ userId: 'guest-a', aliases: [], kind: 'guest' }) : new Response('down', { status: 503 });
+	}, async () => {
+		await readOrCreateSession();
+		t.mock.timers.tick(6 * day);
+		await readSession();
+		t.mock.timers.tick(2 * day);
+		up = false;
+		await readSession();
+		up = true;
+		await readSession();
+		await readSession();
+	});
+	assert.deepEqual(asked, [true, false, true, true, false], 'a visit that failed is tried again');
 });

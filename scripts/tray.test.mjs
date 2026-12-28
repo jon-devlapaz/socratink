@@ -117,7 +117,7 @@ test('a message never leaves without the page beside it: while who is here is un
 	await layWords(page);
 	await page.locator('#message').fill('Why 42?');
 	await expect(send(page)).toBeEnabled();
-	await page.route('**/api/session', (route) => route.fulfill({ status: 503, json: {} }));
+	await page.route('**/api/session*', (route) => route.fulfill({ status: 503, json: {} }));
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await expect(send(page)).toBeDisabled();
 	await page.locator('#message').press('Control+Enter');
@@ -135,7 +135,7 @@ test('a message sent before the page knows who is here waits for the answer, and
 	await page.locator('#message').fill('Why 42?');
 	let answer;
 	const slow = new Promise((resolve) => { answer = resolve; });
-	await page.route('**/api/session', async (route) => { await slow; await route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId: 'someone-else' } }); });
+	await page.route('**/api/session*', async (route) => { await slow; await route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId: 'someone-else' } }); });
 	// The press lands in the first moment, before a slow check covers the tray.
 	await page.evaluate(() => { window.dispatchEvent(new Event('focus')); document.querySelector('#chat').requestSubmit(); });
 	await page.waitForTimeout(400);
@@ -181,7 +181,7 @@ test('a press of Send is for the page that lay there: one swapped while who is h
 	await page.locator('#message').fill('Why 42?');
 	let answer;
 	const slow = new Promise((resolve) => { answer = resolve; });
-	await page.route('**/api/session', async (route) => { await slow; await route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId } }); });
+	await page.route('**/api/session*', async (route) => { await slow; await route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId } }); });
 	await page.evaluate(() => { window.dispatchEvent(new Event('focus')); document.querySelector('#chat').requestSubmit(); document.querySelector('.tray-actions .tray-key').click(); });
 	await drag(page, 'drop');
 	answer();
@@ -232,7 +232,7 @@ test('a message never leaves without a file still being read, not even from the 
 	await page.getByRole('button', { name: 'Reading broken.pdf' }).waitFor();
 	let answer;
 	const known = new Promise((resolve) => { answer = resolve; });
-	await page.route('**/api/session', async (route) => { await known; await route.fallback(); });
+	await page.route('**/api/session*', async (route) => { await known; await route.fallback(); });
 	await page.locator('#message').press('Control+Enter');
 	read();
 	await expect(folder(page)).toBeHidden();
@@ -255,7 +255,7 @@ test('words edited while Send again waits to know who is here are not sent as th
 	refuse = false;
 	let answer;
 	const known = new Promise((resolve) => { answer = resolve; });
-	await page.route('**/api/session', async (route) => { await known; await route.fallback(); });
+	await page.route('**/api/session*', async (route) => { await known; await route.fallback(); });
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await page.getByRole('button', { name: /again/i }).click();
 	await page.locator('#message').fill('Why 43?');
@@ -427,7 +427,7 @@ test('words in the tray outlast a reload exactly as pasted, and once taken out a
 });
 
 /** The session answers as `user` from now on, as it does once another tab signs in. */
-const signedInAs = (page, user) => page.route('**/api/session', (route) => route.fulfill({ json: { kind: 'registered', library: true, aliases: [], ...user } }));
+const signedInAs = (page, user) => page.route('**/api/session*', (route) => route.fulfill({ json: { kind: 'registered', library: true, aliases: [], ...user } }));
 
 /** What the tray's key says it holds; the key is on the page on every Home, in view or not. */
 const holds = (page) => page.locator('.tray-open');
@@ -469,7 +469,7 @@ test('while a slow page finds out who is here, the tray covers what is in it and
 	const { page } = await openApp(t, { fresh: true });
 	await begin(page).waitFor();
 	let slow;
-	await page.route('**/api/session', async (route) => {
+	await page.route('**/api/session*', async (route) => {
 		await slow;
 		await route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId } });
 	});
@@ -506,7 +506,7 @@ test('a slow check that a newer one has overtaken neither covers the tray nor em
 	let answer;
 	const slow = new Promise((resolve) => { answer = resolve; });
 	let asked = 0;
-	await page.route('**/api/session', async (route) => {
+	await page.route('**/api/session*', async (route) => {
 		const first = !asked++;
 		if (first) await slow;
 		await route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId: first ? 'someone-before' : userId } });
@@ -526,7 +526,7 @@ test('a check that fails keeps the tray covered until Try again finds the same l
 	await begin(page).waitFor();
 	await layWords(page);
 	let fails = true;
-	await page.route('**/api/session', (route) => fails ? route.fulfill({ status: 503, json: {} })
+	await page.route('**/api/session*', (route) => fails ? route.fulfill({ status: 503, json: {} })
 		: route.fulfill({ json: { kind: 'registered', library: true, aliases: [], userId } }));
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await folder(page).click();
@@ -834,7 +834,7 @@ test('goals of a page taken out never come back for the next one', async (t) => 
 test('a covered tray shows no goal of what is in it, and sends none', async (t) => {
 	const { page, posts } = await withGoals(t);
 	await expect(page.locator('#message')).toHaveAttribute('placeholder', offered[0]);
-	await page.route('**/api/session', (route) => route.fulfill({ status: 503, json: {} }));
+	await page.route('**/api/session*', (route) => route.fulfill({ status: 503, json: {} }));
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await expect(page.locator('#message')).not.toHaveAttribute('placeholder', offered[0]);
 	await expect(page.locator('.tray-goal')).toBeEmpty();
@@ -954,7 +954,7 @@ test('a page laid in while who is here is being checked is not read for goals un
 	await begin(page).waitFor();
 	const reads = () => asked.filter((each) => each.endsWith('/goals')).length;
 	let answer;
-	await page.route('**/api/session', (route) => new Promise((resolve) => { answer = (reply) => resolve(route.fulfill(reply)); }));
+	await page.route('**/api/session*', (route) => new Promise((resolve) => { answer = (reply) => resolve(route.fulfill(reply)); }));
 	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
 	await page.locator('.tray input[type=file]').setInputFiles(chapter);
 	await page.waitForTimeout(400);
