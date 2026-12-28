@@ -180,18 +180,21 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 					// A seeded scenario gets its own learner, so each run starts on a fresh copy of the course map.
 					const conversationId = scenario.setup ? `eval-${scenario.name}-${run}:room` : `learner:tutor-eval-${scenario.name}-${run}`;
 					const scenarioEngine = (scenario.setup && (scenario.pageRooms ? pageEngine : mapEngine)) || engine;
+					const firstChatIds: string[] = [];
 					if (scenario.firstChat && scripted) {
 						const first = scenario.firstChat.id(conversationId);
 						played.add(first);
 						for (const [learner, tutor] of scenario.firstChat.turns) {
 							scripted.say(tutor);
-							const state = await settled(scenarioEngine, first, await scenarioEngine.submit(first, learner), 20_000);
+							const sent = await scenarioEngine.submit(first, learner);
+							firstChatIds.push(sent);
+							const state = await settled(scenarioEngine, first, sent, 20_000);
 							await drain();
 							const shown = state.messages.at(-1);
 							if (shown?.role !== 'assistant' || shown.text !== tutor) throw new Error(`The first chat did not play as written: ${JSON.stringify(shown?.text ?? '')}`);
 						}
 					}
-					if (scenario.setup && mapStore) await scenario.setup(mapStore, conversationId);
+					if (scenario.setup && mapStore) await scenario.setup(mapStore, conversationId, firstChatIds);
 					outcome = await runScenario(scenarioEngine, scenario, conversationId, options.turnTimeoutMs ?? 300_000, providerStatus, watch.take, ask, drain,
 						(conversation, submission) => judgedTurns.get(`${conversation}:${submission}`), (conversation, submission) => picks.get(`${conversation}:${submission}`),
 						(conversation, submission) => rounds.get(`${conversation}:${submission}`));

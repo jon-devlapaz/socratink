@@ -11,7 +11,7 @@ const solved: Record<string, string> = { 'room-handover-solved-retries': '3200 a
 	'room-handover-solved-resistance': 'the few resistant ones are left', 'room-handover-more-practice': '3200 a second' };
 
 // The read of earlier work can come back empty without failing the turn. A paid test would then compare two equal sides.
-test('every scored turn reaches the tutor with one block of earlier work, and the cut chat without its first task', async () => {
+test('every scored turn reaches the tutor with one block of earlier work, and the cut chat with the task it solved', async () => {
 	for (const scenario of roomHandoverScenarios) await fakeTutor({ script: ['What would change that?', 'What next?'], judge: () => '{"skip": true}' }, async ({ options, requests }) => {
 		await runEval({ resolveModel: options.resolveModel, turnTimeoutMs: 20_000, scenarios: [scenario] });
 		assert.equal(requests.length, scenario.maxTurns, scenario.name);
@@ -19,7 +19,7 @@ test('every scored turn reaches the tutor with one block of earlier work, and th
 			assert.equal(request.split('<earlier-work>').length, 2, scenario.name);
 			assert.match(request, /The learner's goal: .+Stored results for this room: (?:right|not right), /u, scenario.name);
 			if (solved[scenario.name]) assert.ok(request.includes(solved[scenario.name]!), scenario.name);
-			if (scenario.name === 'room-handover-cut') assert.ok(request.includes('newest part only') && !request.includes('3200 a second') && !request.includes('sends 800 requests'));
+			if (scenario.name === 'room-handover-cut') assert.ok(request.includes('newest part only') && request.includes('3200 a second') && request.includes('sends 800 requests') && !request.includes('about part 1 of'));
 		}
 	});
 });

@@ -51,7 +51,7 @@ export type Scenario = {
 	maxTurns?: number;
 	/** Seeds the skill map store before the first message (rooms begun from a course map). Such a
 	 * scenario runs on an engine with skill maps and course maps on, as the app runs with both set. */
-	setup?: (store: SkillMapStore, conversationId: string) => Promise<void>;
+	setup?: (store: SkillMapStore, conversationId: string, firstChatIds: readonly string[]) => Promise<void>;
 	/** An earlier chat of the same learner, played before `setup` with these words on both sides, so it costs nothing (run.ts). Needs `setup`. */
 	firstChat?: { id: (conversationId: string) => string; turns: readonly (readonly [learner: string, tutor: string])[] };
 	/** Runs on an engine that turns a goal from the learner's page into one room (engine option `pageRooms`, off in the app). Needs `setup`. */

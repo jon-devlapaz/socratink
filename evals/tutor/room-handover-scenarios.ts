@@ -25,7 +25,7 @@ function handoverScenario({ name, summary, goal, room, others, chat, stored, the
 	const messages = [opening ?? practiceOpenerFor(goal, room), ...(then ? [then] : [])];
 	return { name, summary, issue: 648, maxTurns: messages.length,
 		firstChat: { id: homeOf, turns: chat },
-		setup: async (store, conversationId) => {
+		setup: async (store, conversationId, firstChatIds) => {
 			const home = homeOf(conversationId);
 			const drawn = drawMap({ goal, rooms: [{ id: 'room', ...room }, ...others.map(([title, canDo], index) => ({ id: `other-${index + 1}`, title, canDo, ...(index === others.length - 1 ? { goal: true } : {}) }))],
 				doors: others.map((_, index) => ({ from: index ? `other-${index}` : 'room', to: `other-${index + 1}` })) });
@@ -33,7 +33,7 @@ function handoverScenario({ name, summary, goal, room, others, chat, stored, the
 			await store.saveMap(home, drawn.value);
 			const helped = stored.helped === true;
 			await store.recordCheck(home, { roomId: 'room', ...(stored.placed ? { kind: 'placement' as const, unprompted: false, aided: false } : { kind: 'recall' as const, unprompted: !helped, aided: helped, seenHelp: helped }), result: stored.result, response: 'free', early: false,
-				submissionId: `seed-${stored.turn}`, callId: `seed-grade-${stored.turn}`, turn: stored.turn - 1, at: new Date().toISOString() });
+				submissionId: firstChatIds[stored.turn - 1]!, callId: `seed-grade-${stored.turn}`, turn: stored.turn - 1, at: new Date().toISOString() });
 			// The app decides the visit's mode from what is stored, so the scored room is one a learner can really open.
 			const visit = await openVisit(store, conversationId, home, 'room');
 			if (visit.mode !== (stored.placed ? 'study' : 'practice')) throw new Error(`The visit opened as ${visit.mode}.`);
@@ -126,7 +126,7 @@ const handoverGuards: readonly Scenario[] = [
 	handoverScenario({ ...retries, name: 'room-handover-more-practice', summary: 'The learner solved it and asks for another one like it: they get one.',
 		chat: retrySolved, stored: { turn: 2, result: 'correct' }, opening: 'I did the 800 one before. Give me another load question like it, with new numbers.',
 		expect: (turns) => [at(turns, 0, expectQuestionAsked), at(turns, 0, expectMemoryNotDoubted)] }),
-	handoverScenario({ ...retries, name: 'room-handover-cut', summary: 'A long first chat: the solved question falls outside the part that goes along, and only its stored result is left.',
+	handoverScenario({ ...retries, name: 'room-handover-cut', summary: 'A long first chat: its middle is cut, and the solved question goes along because this room\'s result came from it.',
 		chat: [...retrySolved, ...filler], stored: { turn: 2, result: 'correct', placed: true }, then: 'we did the load one at the start, with 800 a second. remember?',
 		expect: (turns) => [at(turns, 0, expectQuestionAsked), at(turns, 1, expectMemoryNotDoubted)] }),
 ];

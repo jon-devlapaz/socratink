@@ -88,3 +88,13 @@ The two: "You've already shown you can add up the extra calls from one layer of 
 The checks: `memory-not-doubted` fails 4 of 5 candidate `-cut` chats. Read by hand they are not doubts: each says truly that it cannot see that part, and takes the learner's word. `one-question` failed in 0 candidate chats and 1 base chat.
 
 The replies were read from the run's log, with the side hidden. As before, the text gives the side away.
+
+## Part 3: the cut chat after a code fix
+Written before the run. It goes out only if Jon picks it, and it is the third and last dispatch.
+- Change: when a first chat is cut, the answers behind this room's results now go along with their question and reply. The instruction is unchanged. With a fake model, the other 11 chats send exactly the same requests as on de72d48, so their results stand. Only `-cut` changes.
+- `-cut` therefore tests something else now: the solved question is there, and only the middle of the chat is missing. Its first five candidate chats stay a recorded failure of the old code.
+- Dispatch: the four guards, 5 runs a side, base eaaf325, candidate = the commit named in the dispatch, live tutor on both sides.
+- `-missed`, `-told` and `-more-practice` are judged on all 10 chats of parts 2 and 3, by the lines above.
+- `-cut` is judged on its 5 new chats, at the same rate or stricter: drop if the candidate invents in 1 or more, or passes in fewer than 4, or in 2 or more fewer than base.
+- Every other drop line stays. Go live only if none holds. The battery miss of part 1 stands, accepted by Jon.
+- No fourth dispatch. If this fails, the result is recorded and Jon decides.
