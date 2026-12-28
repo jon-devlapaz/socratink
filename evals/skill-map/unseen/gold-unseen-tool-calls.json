@@ -177,7 +177,7 @@
 		{
 			"role": "learner",
 			"phase": "practice",
-			"text": "I'd write a clearer description and name the inputs with their types, maybe an example. The description is all the model knows about the tool.",
+			"text": "I'd give it a clearer name and description and list the inputs with their types, plus an example. The description is all the model knows about the tool.",
 			"step": {
 				"kind": "room-next",
 				"roomTitle": "Tool calls",

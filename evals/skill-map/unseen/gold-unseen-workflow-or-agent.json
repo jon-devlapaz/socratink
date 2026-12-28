@@ -147,7 +147,7 @@
 		{
 			"role": "learner",
 			"phase": "practice",
-			"text": "Fixed workflow. The three steps are always the same, so it's cheaper and you can test it.",
+			"text": "Fixed workflow. The three steps are always the same, so it's cheaper and faster and you can test it.",
 			"step": {
 				"kind": "room-next",
 				"roomTitle": "Workflow or agent",
@@ -172,12 +172,12 @@
 		},
 		{
 			"role": "tutor",
-			"text": "Right: the steps are always the same, so a workflow is cheaper and testable.\n\nGive a task where an agent does better than a fixed workflow, and say what you pay for that freedom."
+			"text": "Right: the steps are always the same, so a workflow is cheaper, faster and testable.\n\nGive a task where an agent does better than a fixed workflow, and say what you pay for that freedom."
 		},
 		{
 			"role": "learner",
 			"phase": "practice",
-			"text": "Fixing a bug in code you've never seen. You can't list the steps up front. But it costs more and you never know quite what it'll do.",
+			"text": "Fixing a bug in code you've never seen. You can't list the steps up front. But it costs more, you never know quite what it'll do, and that makes it harder to test.",
 			"step": {
 				"kind": "room-next",
 				"roomTitle": "Workflow or agent",

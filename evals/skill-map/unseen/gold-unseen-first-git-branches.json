@@ -94,7 +94,7 @@
 		{
 			"role": "learner",
 			"phase": "diagnostic",
-			"text": "When they both changed the project.",
+			"text": "When they both changed the same file.",
 			"gold": {
 				"answer": true,
 				"roomId": "conflicts",

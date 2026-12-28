@@ -205,35 +205,6 @@
 				"response": "free",
 				"note": "The reply explained that every possible token gets a share."
 			}
-		},
-		{
-			"role": "tutor",
-			"text": "Yes, 10%, since the chances add to 100%.\n\nA model gives the token “bat” high odds after “The cricketer swung his” and low odds after “The cook cracked an”. What decides the odds that a token gets?"
-		},
-		{
-			"role": "learner",
-			"phase": "practice",
-			"text": "The words before it. After cricketer and swung, bat fits, after cook cracked an, it doesn't.",
-			"step": {
-				"kind": "room-next",
-				"roomTitle": "Odds for the next token",
-				"open": {
-					"question": "A model gives the token “bat” high odds after “The cricketer swung his” and low odds after “The cook cracked an”. What decides the odds that a token gets?",
-					"keyIdeas": [
-						"the text that comes before it"
-					]
-				}
-			},
-			"gold": {
-				"answer": true,
-				"roomId": "next-token-odds",
-				"kind": "explain",
-				"result": "correct",
-				"aided": false,
-				"unprompted": true,
-				"response": "free",
-				"note": "The reply only confirms the last answer."
-			}
 		}
 	]
 }

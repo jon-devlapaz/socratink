@@ -137,7 +137,7 @@ test('a gold run names the grader beside Approve, not the tutor choice it never 
 });
 
 test('the sweep names its jobs, setups, runs and spending limit beside Approve, and passes the limit on', () => {
-	assert.match(workflow, /^ {4}name: Tutor eval on .*inputs\.suite == 'role-sweep' && format\('sweep of \{0\} on \{1\}, \{2\} run\(s\) on the \{4\} set, at most \$\{3\}', inputs\.roles, inputs\.setups, inputs\.runs, inputs\.max_dollars, inputs\.conversations\)/mu);
+	assert.match(workflow, /^ {4}name: Tutor eval on .*inputs\.suite == 'role-sweep' && format\('sweep of \{0\} on \{1\}, \{2\} run\(s\) on the \{4\} set, tutor scenarios \{5\}, at most \$\{3\}', inputs\.roles, inputs\.setups, inputs\.runs, inputs\.max_dollars, inputs\.conversations, inputs\.only\)/mu);
 	const sweep = steps.find((step) => step.name.startsWith('Run the model sweep'));
 	assert.match(sweep?.body ?? '', /SWEEP_MAX_DOLLARS: \$\{\{ inputs\.max_dollars \}\}/u);
 	assert.match(sweep?.body ?? '', /--max-dollars "\$SWEEP_MAX_DOLLARS"/u);

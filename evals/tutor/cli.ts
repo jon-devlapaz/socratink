@@ -12,6 +12,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { modelConfig } from '../../src/inference/index.ts';
 import { resolveChatModel, resolveRoleModel } from '../../src/inference/operator.ts';
+import { dollars } from './spend.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
 import { runEval, summarize, transcriptLines } from './run.ts';
 import { gatewayCredentialProblem, modelRouteProblem } from './credential.ts';
@@ -27,6 +28,7 @@ const { values } = parseArgs({ options: {
 	list: { type: 'boolean', default: false },
 	guards: { type: 'boolean', default: false },
 	out: { type: 'string', default: '.cache/tutor-eval' },
+	'max-dollars': { type: 'string' },
 } });
 
 const guardPack = values.guards || values.only?.trim().toLowerCase() === 'guards';
@@ -34,6 +36,11 @@ const only = guardPack ? allScenarios.filter((s) => s.guard).map((s) => s.name)
 	: values.only?.split(',').map((name) => name.trim()).filter(Boolean);
 const scenarios = only ? allScenarios.filter((s) => only.includes(s.name)) : allScenarios;
 const runs = Number.parseInt(values.runs ?? '1', 10);
+const limit = values['max-dollars'] === undefined ? Infinity : Number(values['max-dollars']);
+if (!(limit > 0)) {
+	console.error('--max-dollars must be above 0.');
+	process.exit(2);
+}
 if (only && scenarios.length !== only.length) {
 	console.error(`Unknown scenario. Known: ${allScenarios.map((s) => s.name).join(', ')}`);
 	process.exit(2);
@@ -84,8 +91,11 @@ if (routeProblem) {
 console.log(`Scenarios: ${scenarios.length} x ${runs} run(s)\n`);
 
 const started = new Date();
+let spent = 0;
 const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 };
-const results = await runEval({ scenarios, runs, resolveModel: async (_id, _selection, role) => role ? roles[role] : config, learnerModel: learner.config, onTokens: (turn) => {
+const results = await runEval({ scenarios, runs, resolveModel: async (_id, _selection, role) => role ? roles[role] : config, learnerModel: learner.config,
+	onCall: (model, usage) => { spent += dollars(model, usage); }, stopWhen: () => spent >= limit, onTokens: (turn) => {
+	spent += dollars(config.modelId, turn);
 	for (const key of Object.keys(tokens) as (keyof typeof tokens)[]) tokens[key] += turn[key];
 }, onResult: (entry) => {
 	const failed = entry.checks.filter((c) => c.status === 'fail');
@@ -115,9 +125,10 @@ for (const [name, { clean, runs: total }] of Object.entries(byScenario)) console
 await mkdir(values.out, { recursive: true });
 const file = `${values.out}/${started.toISOString().replace(/[:.]/g, '-')}.json`;
 await writeFile(file, JSON.stringify({ model: config.modelId, learnerModel: learner.config?.modelId ?? config.modelId, fallbackModelIds: config.fallbackModelIds ?? [], ...provenance(), startedAt: started.toISOString(),
-	runs, tokens, summary, results }, null, 2));
+	runs, tokens, spent, summary, results }, null, 2));
 // Tutor turns only: the model learner and skill map grader calls are not counted.
 console.log(`Tutor tokens: ${tokens.input} in (${tokens.cacheRead} cached), ${tokens.output} out (${tokens.reasoning} reasoning)`);
+console.log(`All calls: about $${spent.toFixed(2)}${spent >= limit ? `, past the limit of $${limit}: the run stopped there` : ''}.`);
 console.log(`\nTranscripts and results: ${file}`);
 console.log('A pass shows the rule held in these synthetic runs only. It does not establish learning effectiveness.');
 process.exit(Object.values(summary).some((counts) => counts.fail > 0) ? 1 : 0);

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { parseRuns } from './ci.ts';
-import { parseRoles, parseSetups } from './role-sweep.ts';
+import { mostDollars, parseRoles, parseScenarios, parseSetups } from './role-sweep.ts';
 
 export const workflowFile = 'tutor-eval.yml';
 /** The workflow's `suite` choices: the tutor behaviour eval, the skill map gold set, or the early map test
@@ -47,10 +47,11 @@ export function dispatchArgs(options: RemoteOptions): string[] {
 }
 
 /** Checked here as the sweep checks them, so a wrong name fails before Jon is asked to approve. */
-function sweepArgs({ roles = 'grader,help,drafter', setups = 'all', maxDollars = '25', set = 'gold' }: RemoteOptions): string[] {
-	parseRoles(roles);
+function sweepArgs({ roles = 'grader,help,drafter', setups = 'all', maxDollars = '25', set = 'gold', only, compare }: RemoteOptions): string[] {
+	if (parseRoles(roles).includes('tutor')) parseScenarios(only);
+	if (compare.trim()) throw new Error('role-sweep compares setups, not refs: leave --compare out.');
 	parseSetups(setups);
-	if (!(Number(maxDollars) > 0 && Number(maxDollars) <= 300)) throw new Error('--max-dollars must be above 0 and at most 300.');
+	if (!(Number(maxDollars) > 0 && Number(maxDollars) <= mostDollars)) throw new Error(`--max-dollars must be above 0 and at most ${mostDollars}.`);
 	if (set !== 'gold' && set !== 'unseen') throw new Error('--set must be gold or unseen.');
 	return ['-f', `conversations=${set}`, '-f', `roles=${roles}`, '-f', `setups=${setups}`, '-f', `max_dollars=${maxDollars}`];
 }

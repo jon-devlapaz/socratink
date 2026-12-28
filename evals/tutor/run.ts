@@ -107,7 +107,11 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	/** The model that plays the learner, when it is not the tutor's own (SOCRATINK_LEARNER_MODEL). */
 	learnerModel?: ModelConfig;
 	/** The tokens of each settled tutor turn, so a paid run can report what it used. */
-	onTokens?: (tokens: TurnTokens) => void }): Promise<ScenarioResult[]> {
+	onTokens?: (tokens: TurnTokens) => void;
+	/** Every other model call, the learner's, the grader's and the map drafter's, with its tokens. */
+	onCall?: (model: string, usage: { input: number; output: number; cacheRead: number }) => void;
+	/** Asked after each conversation: true ends the run there. */
+	stopWhen?: () => boolean }): Promise<ScenarioResult[]> {
 	await mkdir('.cache', { recursive: true });
 	const directory = await mkdtemp(resolve('.cache/tutor-eval-db-'));
 	const work: Promise<void>[] = [];
@@ -120,7 +124,12 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 	const tutorCalls = new Set<string>();
 	const trace: EngineOptions['trace'] = { recordInvite: async () => {}, close: async () => {}, record: async ({ name, spanId, conversationId, submissionId, attributes }) => {
 		if (name === 'gen_ai.start' && attributes['socratink.operation'] === 'tutor') tutorCalls.add(spanId);
-		if (name !== 'gen_ai.end' || !tutorCalls.has(spanId)) return;
+		if (name !== 'gen_ai.end') return;
+		if (!tutorCalls.has(spanId)) {
+			const count = (key: string) => Number(attributes[key] ?? 0);
+			options.onCall?.(String(attributes['gen_ai.request.model']), { input: count('gen_ai.usage.input_tokens'), output: count('gen_ai.usage.output_tokens'), cacheRead: count('socratink.usage.cache_read_tokens') });
+			return;
+		}
 		const content = (attributes['gen_ai.output.messages'] as { content: AssistantMessage['content'] }[]).flatMap((message) => message.content);
 		const key = `${conversationId}:${submissionId}`;
 		rounds.set(key, [...rounds.get(key) ?? [], { text: content.flatMap((block) => block.type === 'text' ? [block.text] : []).join(''),
@@ -161,6 +170,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 		if (config.apiKey) keys.add(config.apiKey);
 		const reply = await operatorComplete(config, normalizeContext({ messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] }),
 			{ signal: AbortSignal.timeout(60_000) });
+		options.onCall?.(config.modelId, reply.usage);
 		const text = reply.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('').trim();
 		if (!text) throw new Error(`The model learner wrote nothing (${reply.stopReason}).`);
 		return text;
@@ -189,6 +199,7 @@ export async function runEval(options: { scenarios: readonly Scenario[]; runs?: 
 					options.onStop?.(stop);
 					break runs;
 				}
+				if (options.stopWhen?.()) break runs;
 			}
 		}
 	} finally {

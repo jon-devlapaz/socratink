@@ -16,8 +16,8 @@ name: Tutor eval
 # (claude-sonnet-5-5, ANTHROPIC_API_KEY) on 40 fixed answers x 3 repeats, at most 240 calls, and prints
 # every grade and the per-question verdicts to the log; `compare`, `only`, `runs` and `tutor` are not used.
 # With suite role-sweep it runs evals/tutor/role-sweep.ts: each job in `roles` on each model@effort in `setups`, `runs` times,
-# until `max_dollars` is spent (counted from each reply's tokens; no call starts past it). `only` names the tutor job's
-# scenarios. It holds the Anthropic and OpenAI keys together, because one run covers models from both.
+# until `max_dollars` is spent (held before each call, settled from its tokens). `only` names the tutor job's scenarios: pack,
+# guards or names. It holds the Anthropic and OpenAI keys together, because one run covers models from both.
 # The Jev suites (help-jev, key-idea-jev, key-idea-grader) were removed from this
 # workflow after the #550 STOP verdict. help-jev was deleted on 2026-12-17; key-idea-jev, key-idea-grader and the labelled dev set stay
 # (the grader check measures the production grader), runnable by hand.
@@ -97,7 +97,7 @@ on:
         required: false
         default: gold
       max_dollars:
-        description: For role-sweep, the most to spend, in dollars, at most 300
+        description: For role-sweep, the most to spend, in dollars, at most 120
         type: string
         required: false
         default: '25'
@@ -118,7 +118,7 @@ concurrency:
 jobs:
   eval:
     # What Jon reads beside Approve: a gold run calls the grader's model, whatever the tutor choice says.
-    name: Tutor eval on ${{ inputs.ref }} (${{ inputs.suite == 'skill-map-gold' && format('grader {0}', inputs.grader) || inputs.suite == 'role-sweep' && format('sweep of {0} on {1}, {2} run(s) on the {4} set, at most ${3}', inputs.roles, inputs.setups, inputs.runs, inputs.max_dollars, inputs.conversations) || inputs.tutor }})${{ (inputs.compare != '' || inputs.compare_tutor != 'none') && format(' vs {0} ({1})', inputs.compare || inputs.ref, inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) || '' }}
+    name: Tutor eval on ${{ inputs.ref }} (${{ inputs.suite == 'skill-map-gold' && format('grader {0}', inputs.grader) || inputs.suite == 'role-sweep' && format('sweep of {0} on {1}, {2} run(s) on the {4} set, tutor scenarios {5}, at most ${3}', inputs.roles, inputs.setups, inputs.runs, inputs.max_dollars, inputs.conversations, inputs.only) || inputs.tutor }})${{ (inputs.compare != '' || inputs.compare_tutor != 'none') && format(' vs {0} ({1})', inputs.compare || inputs.ref, inputs.compare_tutor != 'none' && inputs.compare_tutor || inputs.tutor) || '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 240
     environment: tutor-eval

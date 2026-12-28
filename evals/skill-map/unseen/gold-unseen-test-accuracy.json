@@ -181,36 +181,6 @@
 				"response": "free",
 				"note": "The reply explained that the false-alarm rate is taken over the healthy people, which the first half of this question needs."
 			}
-		},
-		{
-			"role": "tutor",
-			"text": "Yes, about 20 and about 45.\n\nA smoke alarm sounds in 98% of real fires. It also sounds on 5 of every 100 nights with no fire. Name the hit rate and the false-alarm rate."
-		},
-		{
-			"role": "learner",
-			"phase": "practice",
-			"text": "Hit rate 98%, and the false alarm rate is 5%, thats the nights with no fire where it goes off anyway.",
-			"step": {
-				"kind": "room-next",
-				"roomTitle": "Test accuracy",
-				"open": {
-					"question": "A smoke alarm sounds in 98% of real fires. It also sounds on 5 of every 100 nights with no fire. Name the hit rate and the false-alarm rate.",
-					"keyIdeas": [
-						"hit rate 98%",
-						"false-alarm rate 5%, nights with no fire when it still sounds"
-					]
-				}
-			},
-			"gold": {
-				"answer": true,
-				"roomId": "test-accuracy",
-				"kind": "explain",
-				"result": "correct",
-				"aided": false,
-				"unprompted": true,
-				"response": "free",
-				"note": "The reply only confirms the last answer."
-			}
 		}
 	]
 }

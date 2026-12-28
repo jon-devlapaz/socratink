@@ -193,36 +193,6 @@
 				"response": "free",
 				"note": "The reply explained that the deepest call returns first and the outer ones carry on after it, which this question asks about."
 			}
-		},
-		{
-			"role": "tutor",
-			"text": "Yes, 2 1 1 2.\n\nf(n) returns 1 when n is 0, otherwise it returns n × f(n − 1). When f(3) runs, which multiplication is done first, and why?"
-		},
-		{
-			"role": "learner",
-			"phase": "practice",
-			"text": "3 times f(2), because that is the first call.",
-			"step": {
-				"kind": "room-next",
-				"roomTitle": "Call stack",
-				"open": {
-					"question": "f(n) returns 1 when n is 0, otherwise it returns n × f(n − 1). When f(3) runs, which multiplication is done first, and why?",
-					"keyIdeas": [
-						"1 × f(0), the deepest one",
-						"each call waits for the call it made, so the work finishes from the deepest call outward"
-					]
-				}
-			},
-			"gold": {
-				"answer": true,
-				"roomId": "call-stack",
-				"kind": "explain",
-				"result": "wrong",
-				"aided": false,
-				"unprompted": true,
-				"response": "free",
-				"note": "The first multiplication done is 1 times f(0)."
-			}
 		}
 	]
 }

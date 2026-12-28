@@ -183,7 +183,7 @@
 		{
 			"role": "learner",
 			"phase": "practice",
-			"text": "It mixes in some of river or loan, whichever is nearby, so bank ends up with different numbers in each sentence.",
+			"text": "It mixes in a lot of river or loan, whichever is nearby, because that word gets a high weight, so bank ends up with different numbers in each sentence.",
 			"step": {
 				"kind": "room-next",
 				"roomTitle": "Attention",

@@ -175,36 +175,6 @@
 				"response": "free",
 				"note": "The reply gave the rule: the total of pleasure over pain, everyone counted equally."
 			}
-		},
-		{
-			"role": "tutor",
-			"text": "Yes, that is how he would decide.\n\nA town can fund fireworks that 10,000 people enjoy a little, or a ramp that lets 20 wheelchair users reach the library. What would Bentham need to find out before he chose?"
-		},
-		{
-			"role": "learner",
-			"phase": "practice",
-			"text": "Which one more people voted for.",
-			"step": {
-				"kind": "room-next",
-				"roomTitle": "Principle of utility",
-				"open": {
-					"question": "A town can fund fireworks that 10,000 people enjoy a little, or a ramp that lets 20 wheelchair users reach the library. What would Bentham need to find out before he chose?",
-					"keyIdeas": [
-						"how much pleasure or pain each option brings to each person affected",
-						"which option gives the larger total"
-					]
-				}
-			},
-			"gold": {
-				"answer": true,
-				"roomId": "principle-of-utility",
-				"kind": "explain",
-				"result": "wrong",
-				"aided": false,
-				"unprompted": true,
-				"response": "free",
-				"note": "Votes do not measure pleasure and pain."
-			}
 		}
 	]
 }

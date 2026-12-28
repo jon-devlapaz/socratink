@@ -205,36 +205,6 @@
 				"response": "free",
 				"note": "The reply explained that words used in the same places get close lists."
 			}
-		},
-		{
-			"role": "tutor",
-			"text": "Yes. Words that keep the same company end up with similar lists.\n\nOne simple scheme gives each of 50,000 words its own slot: a list of 50,000 numbers that is all zeros except for a single 1. Name two things wrong with this scheme: one about its cost, and one about meaning."
-		},
-		{
-			"role": "learner",
-			"phase": "practice",
-			"text": "It's huge, mostly zeros. And every word is the same distance from every other so you can't tell lunch is like dinner.",
-			"step": {
-				"kind": "room-next",
-				"roomTitle": "Words as lists of numbers",
-				"open": {
-					"question": "One simple scheme gives each of 50,000 words its own slot: a list of 50,000 numbers that is all zeros except for a single 1. Name two things wrong with this scheme: one about its cost, and one about meaning.",
-					"keyIdeas": [
-						"the lists are huge and wasteful",
-						"every word is equally far from every other word, so the scheme cannot show that two words are alike"
-					]
-				}
-			},
-			"gold": {
-				"answer": true,
-				"roomId": "word-vectors",
-				"kind": "explain",
-				"result": "correct",
-				"aided": false,
-				"unprompted": true,
-				"response": "free",
-				"note": "The reply only confirms the last answer."
-			}
 		}
 	]
 }

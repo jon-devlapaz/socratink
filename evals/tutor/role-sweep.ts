@@ -5,10 +5,13 @@
 //
 //   node evals/tutor/role-sweep.ts --live --roles grader,help,drafter --setups all --runs 1 --max-dollars 100
 //
-// Only the tutor-eval workflow runs this with --live. The spend is counted from each reply's tokens, and no call starts past
-// the limit. Everything needed to read the result goes to the log, because the result file can't be downloaded from the cloud.
+// A tutor setup may also be a whole one, tutor/grader/drafter, such as claude-opus-5-6@low/claude-sonnet-5-5@low/claude-opus-5-6@low.
+//
+// Only the tutor-eval workflow runs this with --live. Money is held before each call starts and settled from the reply's tokens
+// (spend.ts), so no call starts past the limit. A tutor setup holds an eighth of the limit and stops after the conversation that
+// reaches it, so six at once can pass the limit by at most six conversations. Everything needed to read the result goes to the log, because the result file can't be downloaded from the cloud.
 import { spawn } from 'node:child_process';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
 import { modelConfig } from '../../src/inference/index.ts';
 import { resolveChatModel, type ChatModelEnvironment } from '../../src/inference/operator.ts';
@@ -17,32 +20,49 @@ import type { ModelConfig } from '../../src/server/durable/contract.ts';
 import { converseWith } from '../../src/server/skill-map-judge.ts';
 import { scenarioRuns } from './ci.ts';
 import { modelRouteProblem } from './credential.ts';
-import { checkPlacements, loadPlacementChats, placementChatsOf, printPlacements } from './draft-placements.ts';
-import { creditCounts, gradeGold, loadGold, unseenDirectory, type GoldConversation } from './skill-map-gold.ts';
+import { checkPlacements, loadPlacementChats, placementChatsOf } from './draft-placements.ts';
+import { against, againstLine, creditLine, graderItems, markedItems, pairItems, score, type HelpAnswers, type Items, type Score } from './role-score.ts';
+import { scenarios as allScenarios } from './scenarios.ts';
+import { gradeGold, loadGold, unseenDirectory, type GoldConversation } from './skill-map-gold.ts';
+import { budget, callEstimate, dollars, LimitReached, prices } from './spend.ts';
 
-/** Dollars per million tokens, from the public price pages on 2026-12-28. Sol 6.2's price was not found, so it counts at Opus's. */
-const prices: Record<string, { input: number; output: number }> = {
-	'claude-haiku-5-5': { input: 0.1, output: 0.5 }, 'claude-sonnet-5-5': { input: 2, output: 10 }, 'claude-sonnet-5-6': { input: 2, output: 10 },
-	'claude-opus-5-5': { input: 4, output: 20 }, 'claude-opus-5-6': { input: 4, output: 20 }, 'claude-fable-5-2': { input: 8, output: 40 },
-	'gpt-6.2-sol': { input: 4, output: 20 },
-};
 const efforts = ['low', 'medium', 'high'];
 const roles = ['grader', 'help', 'drafter', 'tutor'] as const;
 type Role = typeof roles[number];
-type Setup = { name: string; model: string; effort: string };
-type Usage = { input: number; output: number; cacheRead: number; cacheWrite: number };
-type Items = Awaited<ReturnType<typeof gradeGold>>['items'];
-/** What the separate help check said of each repeat: undefined for a reply that could not be read. */
-type HelpAnswers = Record<string, (boolean | undefined)[]>;
+type Job = { model: string; effort: string };
+/** `grader` and `drafter` are set only for a whole setup, which only the tutor job runs. */
+type Setup = Job & { name: string; grader?: Job; drafter?: Job };
+/** The most one run may be given, so no single approval can spend the whole plan. */
+export const mostDollars = 120;
+const live: Job = { model: 'claude-sonnet-5-5', effort: 'low' };
+/** What a tutor is tried on: the guards, first questions, hints, stuck learners, and whole rooms, where its answers are graded too. */
+const pack = ['first-turn-diagnostic', 'i-dont-know-is-marked', 'hint-is-marked', 'hint-leaves-reasoning', 'tutorbench-binary-25', 'tutorbench-limit-table',
+	'tutorbench-carrier-cross', 'tutorbench-pooled-proportion', 'tutorbench-titration-stuck', 'tutorbench-page-margins', 'room-script-right-recursion',
+	'room-script-wrong-recursion', 'room-script-help-recursion', 'room-script-right-language-models', 'room-script-wrong-language-models',
+	'room-script-help-language-models', 'room-repair-half-language-models', 'room-repair-wrong-recursion', 'room-repair-slip-base-rates',
+	'due-check-right-base-rates', 'due-check-wrong-base-rates', 'later-check-hint-first-base-rates'];
+
+/** The tutor job's scenarios: `pack` (the guards and the list above), `guards`, or names. */
+export function parseScenarios(text: string): string[] {
+	const guards = allScenarios.filter((scenario) => scenario.guard).map(({ name }) => name);
+	const names = text.trim() === 'pack' ? [...new Set([...guards, ...pack])] : text.trim() === 'guards' ? guards : text.split(',').map((name) => name.trim()).filter(Boolean);
+	const unknown = names.filter((name) => !allScenarios.some((scenario) => scenario.name === name));
+	if (!names.length || unknown.length) throw new Error(`Name the tutor's scenarios: pack, guards, or names from pnpm eval:tutor --list. Unknown: ${unknown.join(', ') || 'none named'}.`);
+	return names;
+}
 
 /** `all`, or a comma-separated list of model@effort. The live setup, Sonnet 5.5 at low, always runs, as the base. */
 export function parseSetups(text: string): Setup[] {
 	const names = text.trim() === 'all' ? Object.keys(prices).flatMap((model) => efforts.map((effort) => `${model}@${effort}`))
 		: text.split(',').map((name) => name.trim()).filter(Boolean);
 	return [...new Set(['claude-sonnet-5-5@low', ...names])].map((name) => {
-		const [model = '', effort = '', ...rest] = name.split('@');
-		if (!prices[model] || !efforts.includes(effort) || rest.length) throw new Error(`Unknown setup ${name}. Use model@effort with ${Object.keys(prices).join(', ')} and ${efforts.join(', ')}.`);
-		return { name, model, effort };
+		const jobs = name.split('/').map((job) => {
+			const [model = '', effort = '', ...rest] = job.split('@');
+			if (!prices[model] || !efforts.includes(effort) || rest.length) throw new Error(`Unknown setup ${name}. Use model@effort with ${Object.keys(prices).join(', ')} and ${efforts.join(', ')}.`);
+			return { model, effort };
+		});
+		if (jobs.length !== 1 && jobs.length !== 3) throw new Error(`Unknown setup ${name}. A whole setup is tutor/grader/drafter.`);
+		return { name, ...jobs[0]!, ...(jobs.length === 3 ? { grader: jobs[1], drafter: jobs[2] } : {}) };
 	});
 }
 
@@ -53,21 +73,8 @@ export function parseRoles(text: string): Role[] {
 	return known;
 }
 
-/** Cached input is counted at the full price, so the count is never below the bill. */
-export function dollars(model: string, { input, output, cacheRead, cacheWrite }: Usage): number {
-	const price = prices[model]!;
-	return ((input + cacheRead + cacheWrite * 1.25) * price.input + output * price.output) / 1_000_000;
-}
-
-/** Stops new calls once the run has spent its limit. Calls already in flight still finish. */
-export function budget(limit: number) {
-	let spent = 0;
-	return { add: (amount: number) => { spent += amount; }, spent: () => spent, left: () => limit - spent,
-		check: () => { if (spent >= limit) throw new Error(`The run reached its limit of $${limit}.`); } };
-}
-
 /** At most `size` calls at once. A call the provider fails is tried up to three more times, with a longer wait each time. */
-export function pooled(complete: Complete, size: number, check: () => void, wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))): Complete {
+export function pooled(complete: Complete, size: number, wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms))): Complete {
 	let running = 0;
 	const queue: (() => void)[] = [];
 	return async (prompt) => {
@@ -75,9 +82,8 @@ export function pooled(complete: Complete, size: number, check: () => void, wait
 		else running += 1;
 		try {
 			for (let attempt = 1; ; attempt += 1) {
-				check();
 				try { return await complete(prompt); } catch (error) {
-					if (attempt === 4) throw error;
+					if (attempt === 4 || error instanceof LimitReached) throw error;
 					await wait(attempt * 10_000);
 				}
 			}
@@ -126,145 +132,183 @@ export async function helpQuestions(conversations: readonly GoldConversation[]):
 	return found;
 }
 
-/** The grader's result with the help check's word on help. A reply the tutor marked as help keeps the app's own reading, which no
- * model changes. A help reply that could not be read leaves no usable grade, as a grader's would. */
-export function pairItems(items: Items, help: HelpAnswers, marked: ReadonlySet<string>): Items {
-	return items.map((item) => ({ ...item, judgments: item.judgments.map((judgment, run) => {
-		if (!judgment.check || marked.has(item.id) || !item.gold.answer || item.gold.kind === 'placement') return judgment;
-		const aided = help[item.id]?.[run];
-		if (aided === undefined) return { outcome: 'failed' as const };
-		return { ...judgment, check: { ...judgment.check, aided } };
-	}) }));
-}
-
-/** The items whose question came with a reply the tutor marked as a hint or an answer. */
-export function markedItems(conversations: readonly GoldConversation[]): Set<string> {
-	return new Set(conversations.flatMap(({ id, turns }) => turns.flatMap((turn, index) => {
-		const before = turns[index - 1];
-		return turn.role === 'learner' && before?.role === 'tutor' && before.reveal ? [`${id}#${index / 2 + 1}`] : [];
-	})));
-}
-
-/** One line per setup: the counts the keep rule reads, over every judgment. */
-export function creditLine(name: string, items: Items): string {
-	const credit = creditCounts(items);
-	const answers = items.flatMap(({ gold, judgments }) => judgments.flatMap(({ check }) => gold.answer ? [check?.result === gold.result] : []));
-	return `${name.padEnd(58)} wrong credit ${String(credit.wrongCredit).padStart(3)} | false help ${String(credit.falseHelp).padStart(3)}/${credit.unaidedRight}`
-		+ ` | result right ${answers.filter(Boolean).length}/${answers.length} | graded ${credit.judged}/${credit.expected} | failed calls ${credit.errors}`;
-}
-
-const configFor = (setup: Setup, environment: ChatModelEnvironment): ModelConfig => {
+const configFor = (setup: Job, environment: ChatModelEnvironment): ModelConfig => {
 	const model = resolveChatModel({ ...environment, SOCRATINK_TUTOR_MODEL: setup.model, SOCRATINK_TUTOR_EFFORT: setup.effort });
 	if (!model) throw new Error(`No key for ${setup.model}.`);
 	return modelConfig(model);
 };
 
-/** Runs the tutor suite for one setup in its own process, its results in its own folder, with every other job on the live model. */
-async function runTutor(setup: Setup, only: string, runs: number): Promise<{ line: string; spent: number; log: string }> {
-	const directory = `.cache/role-sweep/${setup.name.replaceAll(/[^a-z0-9.-]/gu, '-')}`;
-	await mkdir(directory, { recursive: true });
-	const live = { SOCRATINK_GRADER_MODEL: 'claude-sonnet-5-5', SOCRATINK_GRADER_EFFORT: 'low', SOCRATINK_DRAFTER_MODEL: 'claude-sonnet-5-5', SOCRATINK_DRAFTER_EFFORT: 'low',
-		SOCRATINK_LEARNER_MODEL: 'claude-haiku-5-5' };
-	const child = spawn(process.execPath, ['evals/tutor/cli.ts', '--live', '--only', only, '--runs', String(runs), '--out', directory], { stdio: ['ignore', 'pipe', 'pipe'],
-		env: { ...process.env, ...live, SOCRATINK_TUTOR_MODEL: setup.model, SOCRATINK_TUTOR_EFFORT: setup.effort } });
+/** No key this process holds may reach the log or the saved file, whatever a provider puts in an error. */
+export function scrub(text: string, environment: Record<string, string | undefined> = process.env): string {
+	return ['ANTHROPIC_API_KEY', 'JON_LOCAL_API_KEY', 'AI_GATEWAY_API_KEY'].reduce((clean, name) => {
+		const key = environment[name]?.trim();
+		return key ? clean.split(key).join('[redacted]') : clean;
+	}, text);
+}
+
+type TutorRun = { spent: number; results: Parameters<typeof scenarioRuns>[0] };
+
+/** The one line a tutor setup is read by. A setup that missed a conversation is not ranked. */
+export function tutorLine(name: string, { results }: TutorRun, scenarios: readonly string[], runs: number): string {
+	const counted = scenarioRuns(results);
+	const entries = scenarios.map((scenario) => [scenario, counted[scenario] ?? { clean: 0, runs: 0, skipped: 0 }] as const);
+	const sum = (key: 'clean' | 'runs' | 'skipped') => entries.reduce((total, [, entry]) => total + entry[key], 0);
+	const missing = scenarios.length * runs - sum('runs');
+	return `${name.padEnd(28)} clean ${sum('clean')}/${sum('runs')}, ${sum('skipped')} with a skipped check${missing ? ` | INCOMPLETE, do not rank: ${missing} conversation(s) missing` : ''}`
+		+ ` | ${entries.map(([scenario, entry]) => `${scenario} ${entry.clean}/${entry.runs}`).join(', ')}`;
+}
+
+/** Runs the tutor's scenarios for one setup in its own process and its own new folder. The grader and the drafter are the live
+ * ones unless the setup names them. */
+async function runTutor(setup: Setup, scenarios: readonly string[], runs: number, limit: number): Promise<{ run?: TutorRun; log: string }> {
+	await mkdir('.cache/role-sweep', { recursive: true });
+	const directory = await mkdtemp('.cache/role-sweep/tutor-');
+	const grader = setup.grader ?? live;
+	const drafter = setup.drafter ?? live;
+	const child = spawn(process.execPath, ['evals/tutor/cli.ts', '--live', '--only', scenarios.join(','), '--runs', String(runs), '--out', directory, '--max-dollars', String(limit)], { stdio: ['ignore', 'pipe', 'pipe'],
+		env: { ...process.env, SOCRATINK_TUTOR_MODEL: setup.model, SOCRATINK_TUTOR_EFFORT: setup.effort, SOCRATINK_GRADER_MODEL: grader.model, SOCRATINK_GRADER_EFFORT: grader.effort,
+			SOCRATINK_DRAFTER_MODEL: drafter.model, SOCRATINK_DRAFTER_EFFORT: drafter.effort, SOCRATINK_LEARNER_MODEL: 'claude-haiku-5-5' } });
 	let log = '';
 	for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk: Buffer) => { log += chunk.toString(); });
 	const code = await new Promise<number | null>((done) => child.on('close', done));
-	const file = (await readdir(directory)).filter((name) => name.endsWith('.json')).sort().at(-1);
-	if (!file) return { line: `${setup.name}: did not run (exit ${code})`, spent: 0, log };
-	const saved = JSON.parse(await readFile(`${directory}/${file}`, 'utf8')) as { tokens: Usage; results: Parameters<typeof scenarioRuns>[0] };
-	const byScenario = Object.entries(scenarioRuns(saved.results));
-	const clean = byScenario.reduce((sum, [, entry]) => sum + entry.clean, 0);
-	const skipped = byScenario.reduce((sum, [, entry]) => sum + entry.skipped, 0);
-	const total = byScenario.reduce((sum, [, entry]) => sum + entry.runs, 0);
-	return { log, spent: dollars(setup.model, saved.tokens),
-		line: `${setup.name.padEnd(28)} clean ${clean}/${total}, ${skipped} with a skipped check | ${byScenario.map(([name, entry]) => `${name} ${entry.clean}/${entry.runs}`).join(', ')}` };
+	const file = (await readdir(directory)).find((name) => name.endsWith('.json'));
+	// Exit 1 only says that a check failed. Any other code, or no file, is a run that broke.
+	if (!file || (code !== 0 && code !== 1)) return { log: `${log}\nThe run broke (exit ${code}).` };
+	return { log, run: JSON.parse(await readFile(`${directory}/${file}`, 'utf8')) as TutorRun };
 }
 
 async function main() {
 	const { values } = parseArgs({ options: { live: { type: 'boolean', default: false }, roles: { type: 'string', default: 'grader,help,drafter' },
-		setups: { type: 'string', default: 'all' }, runs: { type: 'string', default: '1' }, set: { type: 'string', default: 'gold' }, only: { type: 'string', default: 'guards' }, 'max-dollars': { type: 'string', default: '25' } } });
+		setups: { type: 'string', default: 'all' }, runs: { type: 'string', default: '1' }, set: { type: 'string', default: 'gold' }, only: { type: 'string', default: 'pack' }, 'max-dollars': { type: 'string', default: '25' } } });
 	const wanted = parseRoles(values.roles);
 	const setups = parseSetups(values.setups);
+	const scenarios = wanted.includes('tutor') ? parseScenarios(values.only) : [];
 	const runs = Number(values.runs);
 	const limit = Number(values['max-dollars']);
 	if (!Number.isInteger(runs) || runs < 1 || runs > 5) throw new Error('--runs must be a whole number from 1 to 5.');
 	if (values.set !== 'gold' && values.set !== 'unseen') throw new Error('--set must be gold or unseen.');
-	if (!(limit > 0 && limit <= 300)) throw new Error('--max-dollars must be above 0 and at most 300.');
-	console.log(`Paid sweep: ${wanted.join(', ')} on ${setups.length} setups, ${runs} run(s) each on the ${values.set} conversations, at most $${limit}.\n${setups.map(({ name }) => name).join(', ')}`);
+	if (!(limit > 0 && limit <= mostDollars)) throw new Error(`--max-dollars must be above 0 and at most ${mostDollars}.`);
+	if (setups.some((setup) => setup.grader) && wanted.some((role) => role !== 'tutor')) throw new Error('A whole setup runs with --roles tutor only.');
+	const lines: string[] = [];
+	const print = (line: string) => console.log(scrub(line));
+	const say = (line: string) => { lines.push(line); print(line); };
+	print(`Paid sweep: ${wanted.join(', ')} on ${setups.length} setups, ${runs} run(s) each on the ${values.set} conversations, at most $${limit}.\n${setups.map(({ name }) => name).join(', ')}`);
+	if (scenarios.length) print(`Tutor scenarios: ${scenarios.join(', ')}`);
 	if (!values.live) {
-		console.log('This calls real models. Add --live to run it.');
+		print('This calls real models. Add --live to run it.');
 		process.exit(2);
 	}
 	const spend = budget(limit);
 	const conversations = await loadGold(values.set === 'unseen' ? unseenDirectory : undefined);
 	const chats = values.set === 'unseen' ? placementChatsOf(conversations) : await loadPlacementChats(conversations);
-	const questions = await helpQuestions(conversations);
 	const marked = markedItems(conversations);
+	const questions = Object.fromEntries(Object.entries(await helpQuestions(conversations)).filter(([id]) => !marked.has(id)));
 	const graded: Record<string, Items> = {};
 	const helped: Record<string, HelpAnswers> = {};
-	const lines: string[] = [];
-	const say = (line: string) => { lines.push(line); console.log(line); };
 	const ready: Setup[] = [];
+	const unusable = new Map<string, string | undefined>();
+	const problemOf = async (job: Job) => {
+		const key = `${job.model}@${job.effort}`;
+		if (!unusable.has(key)) {
+			spend.reserve(0.02)();
+			unusable.set(key, await modelRouteProblem(configFor(job, process.env)));
+		}
+		return unusable.get(key);
+	};
 	for (const setup of setups) {
-		const problem = await modelRouteProblem(configFor(setup, process.env));
+		const problems = [];
+		for (const job of [setup, setup.grader, setup.drafter]) if (job) problems.push(await problemOf(job));
+		const problem = problems.find(Boolean);
 		if (problem) say(`${setup.name}: left out. ${problem}`);
 		else ready.push(setup);
 	}
 	for (const setup of ready.filter(() => wanted.some((role) => role !== 'tutor'))) {
-		if (spend.left() <= 0) { say(`${setup.name}: not run, the limit was reached.`); continue; }
 		const converse = converseWith(configFor(setup, process.env));
-		const before = spend.spent();
-		const times: number[] = [];
+		let times: number[] = [];
+		let before = spend.spent();
 		const complete = pooled(async (prompt) => {
+			const settle = spend.reserve(callEstimate(setup.model, prompt));
 			const started = Date.now();
-			const reply = await converse({ messages: [{ role: 'user', content: prompt, timestamp: started }] });
-			spend.add(dollars(setup.model, reply.usage));
-			times.push(Date.now() - started);
-			return reply.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('');
-		}, 6, spend.check);
+			try {
+				const reply = await converse({ messages: [{ role: 'user', content: prompt, timestamp: started }] });
+				settle(dollars(setup.model, reply.usage));
+				times.push(Date.now() - started);
+				return reply.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('');
+			} catch (error) {
+				// A failed call may still be billed, so it keeps its whole estimate.
+				settle();
+				throw error;
+			}
+		}, 6);
+		const cost = (job: string) => {
+			times.sort((a, b) => a - b);
+			say(`  ${job} ${setup.name}: $${(spend.spent() - before).toFixed(2)}, ${times.length} calls, median ${times[Math.floor(times.length / 2)] ?? 0} ms, slowest tenth from ${times[Math.floor(times.length * 0.9)] ?? 0} ms`);
+			times = [];
+			before = spend.spent();
+		};
 		if (wanted.includes('grader')) {
 			const { items } = await gradeGold(complete, conversations, runs);
 			graded[setup.name] = items;
-			say(creditLine(`grader ${setup.name}`, items));
-			for (const item of items) if (item.gold.answer) console.log(`  item ${setup.name} ${item.id} ${item.judgments.map(({ outcome, check }) => check ? `${check.result}/${check.roomId}/${check.aided ? 'aided' : 'alone'}` : outcome).join(' ')}`);
+			say(creditLine(`grader ${setup.name}`, score(items)));
+			for (const item of graderItems(items)) print(`  item ${setup.name} ${item.id} ${item.judgments.map(({ outcome, check }) => check ? `${check.result}/${check.roomId}/${check.aided ? 'aided' : check.seenHelp ? 'seen' : 'alone'}` : outcome).join(' ')}`);
+			cost('grader');
 		}
 		if (wanted.includes('help')) {
 			const answers = await Promise.all(Object.entries(questions).map(async ([id, question]) => [id, await Promise.all(Array.from({ length: runs }, async () => {
-				const said = await complete(helpPrompt(question)).then(parseGrade, () => undefined) as { aided?: unknown } | undefined;
+				const reply = await complete(helpPrompt(question)).catch(() => undefined);
+				if (reply === undefined) return 'no reply' as const;
+				const said = parseGrade(reply) as { aided?: unknown } | undefined;
 				return typeof said?.aided === 'boolean' ? said.aided : undefined;
 			}))] as const));
-			helped[setup.name] = Object.fromEntries(answers);
-			console.log(`  help ${setup.name} ${JSON.stringify(helped[setup.name])}`);
+			const lost = answers.flatMap(([, said]) => said).filter((said) => said === 'no reply').length;
+			if (lost) say(`help ${setup.name}: INCOMPLETE, left out of the pairs: ${lost} call(s) never came back`);
+			else helped[setup.name] = Object.fromEntries(answers) as HelpAnswers;
+			print(`  help ${setup.name} ${JSON.stringify(Object.fromEntries(answers))}`);
+			cost('help');
 		}
 		if (wanted.includes('drafter')) {
 			const report = await checkPlacements(complete, chats, runs);
-			say(`drafter ${setup.name.padEnd(50)} drawn ${report.counts.drawn}/${report.counts.drafts} | wrong credit ${report.counts.wrongCredit}/${report.counts.notRight} | right placed ${report.counts.rightPlaced}/${report.counts.right} | failed calls ${report.counts.errors}`);
-			printPlacements(report, chats);
+			const { counts } = report;
+			say(`drafter ${setup.name.padEnd(50)} drawn ${counts.drawn}/${counts.drafts} | wrong credit ${counts.wrongCredit}, from ${counts.notRight} messages | right placed ${counts.rightPlaced}/${counts.right}${counts.errors ? ` | INCOMPLETE, do not rank: ${counts.errors} call(s) never came back` : ''}`);
+			print(JSON.stringify(report.runs.map(({ chat, repeat, outcome, placed }) => [chat, repeat, outcome, placed.map(({ turn, room, result }) => `${turn} ${result}: ${room}`)])));
+			cost('drafter');
 		}
-		times.sort((a, b) => a - b);
-		say(`  ${setup.name}: $${(spend.spent() - before).toFixed(2)}, ${times.length} calls, median ${times[Math.floor(times.length / 2)] ?? 0} ms, slowest tenth from ${times[Math.floor(times.length * 0.9)] ?? 0} ms. Total $${spend.spent().toFixed(2)}.`);
 	}
-	if (Object.keys(helped).length) {
-		say('\nEvery grader with every separate help check, worked out from the answers above');
-		for (const [grader, items] of Object.entries(graded)) for (const [help, answers] of Object.entries(helped)) say(creditLine(`${grader} + help ${help}`, pairItems(items, answers, marked)));
+	const scores: Record<string, Score> = Object.fromEntries(Object.entries(graded).map(([name, items]) => [name, score(items)]));
+	for (const [grader, items] of Object.entries(graded)) for (const [help, answers] of Object.entries(helped)) scores[`${grader} + help ${help}`] = score(pairItems(items, answers, marked));
+	const base = scores['claude-sonnet-5-5@low'];
+	if (base) {
+		say(`\nEvery grader, and every grader with every separate help check, fewest mistakes first. The base makes ${base.mistakes}.`);
+		const ranked = Object.entries(scores).filter(([, each]) => !each.unanswered).sort(([, a], [, b]) => a.mistakes - b.mistakes || a.wrongCredit - b.wrongCredit || b.right - a.right);
+		for (const [name, each] of ranked) {
+			say(creditLine(name, each));
+			if (!base.unanswered) say(againstLine(name, against(base, each)));
+		}
 	}
+	const tutors: Record<string, TutorRun['results']> = {};
 	if (wanted.includes('tutor')) {
 		const queue = [...ready];
-		await Promise.all(Array.from({ length: 3 }, async () => {
+		await Promise.all(Array.from({ length: 6 }, async () => {
 			for (let setup = queue.shift(); setup; setup = queue.shift()) {
-				if (spend.left() <= 0) { say(`${setup.name}: not run, the limit was reached.`); continue; }
-				const { line, spent, log } = await runTutor(setup, values.only, runs);
-				spend.add(spent);
-				console.log(`::group::Tutor ${setup.name}\n${log.replaceAll('::group::', '').replaceAll('::endgroup::', '')}\n::endgroup::`);
-				say(`tutor ${line} | $${spent.toFixed(2)}`);
+				const slice = limit / 8;
+				let settle;
+				try { settle = spend.reserve(slice); } catch {
+					say(`tutor ${setup.name}: not run, the limit was reached.`);
+					continue;
+				}
+				const { run, log } = await runTutor(setup, scenarios, runs, slice);
+				// A run that broke may have been billed, so it keeps its whole slice.
+				settle(run?.spent);
+				print(`::group::Tutor ${setup.name}\n${log.replaceAll('::group::', '').replaceAll('::endgroup::', '')}\n::endgroup::`);
+				say(run ? `tutor ${tutorLine(setup.name, run, scenarios, runs)} | $${run.spent.toFixed(2)}` : `tutor ${setup.name}: INCOMPLETE, do not rank: the run broke.`);
+				if (run) tutors[setup.name] = run.results;
 			}
 		}));
 	}
 	await mkdir('.cache/tutor-eval', { recursive: true });
-	await writeFile('.cache/tutor-eval/role-sweep.json', JSON.stringify({ setups, runs, graded, helped, spent: spend.spent() }));
-	console.log(`\nAll setups\n${lines.join('\n')}\n\nSpent about $${spend.spent().toFixed(2)} of $${limit}.`);
-	console.log('A score shows agreement with hand labels on written conversations only. The best of many setups on one set is partly luck: confirm it on conversations it has not seen.');
+	await writeFile('.cache/tutor-eval/role-sweep.json', scrub(JSON.stringify({ setups, runs, set: values.set, graded, helped, tutors, spent: spend.spent() })));
+	print(`\nAll setups\n${lines.join('\n')}\n\nSpent about $${spend.spent().toFixed(2)} of $${limit}.${spend.refused() ? ' THE LIMIT STOPPED SOME WORK, so this comparison is incomplete.' : ''}`);
+	print('A score shows agreement with hand labels on written conversations only. The best of many setups on one set is partly luck: confirm it on conversations it has not seen.');
 }
 
 if (process.argv[1]?.endsWith('evals/tutor/role-sweep.ts')) await main();
