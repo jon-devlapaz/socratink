@@ -82,7 +82,9 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	if (!talk) return gradeSubmission(options);
 	const now = options.now ?? new Date();
 	const records = await helpRecords(options, talk.owner, talk.mapIds, talk.roomId);
-	return gradeSubmission(options, taughtBeforeTalk(records, `${options.conversationId}/${options.submissionId}`, now.toISOString()));
+	// A mark can come long after its answer, when a reply failed: the help that counts is what the learner had when they sent it.
+	const sentAt = options.snapshot.submissions.find((entry) => entry.id === options.submissionId)?.at ?? now.getTime();
+	return gradeSubmission(options, taughtBeforeTalk(records, `${options.conversationId}/${options.submissionId}`, new Date(sentAt).toISOString()));
 }
 
 /** The room's records under each map id and each id of the learner: a chat from guest days keeps its guest id after they sign in, so
@@ -398,7 +400,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A press of See it or Try once more chooses how to go on: it answers no question on the subject, and code knows it.
 	if (replied && submission.text.startsWith(questionnaireAnswerPrefix) && asksConsent(replied)) return { grade: 'skipped' };
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
-	// An earlier answer to the same later check has its mark, so this one earns nothing (step.ts sentToCheck).
+	// An earlier answer to the same later check has its mark, so this one earns nothing (step.ts firstSent).
 	if (dueAsked?.later !== undefined && own.some((check) => check.roomId === dueAsked.roomId && check.later === dueAsked.later)) return { grade: 'already' };
 	// Each answer is graded in its own pass, so the right answer before may not have stored its grade yet: a learner who
 	// answered within seconds of a confirmation had it counted as a correction (prod swarm, 2026-12-19). When that grade

@@ -64,12 +64,12 @@ export function writtenDue(step: Step | undefined): WrittenDue | undefined {
 	return step?.kind === 'due-check' && step.question !== undefined && step.keyIdeas !== undefined ? step as WrittenDue : undefined;
 }
 
-/** Where the messages sent to the later check that the one at `at` answers are, in the order they were sent, up to that one; any other
- * message stands alone. The first of them that is an answer counts, whatever became of its reply. The chat's log settles that when it
- * is sent, so no later answer can take its place while it has no mark. */
-export function sentToCheck(submissions: readonly { step?: Step }[], at: number): number[] {
+/** Where the message that counts for the one at `at` is: for a written later check, the first one sent to it, whatever became of its reply
+ * and whatever a grader makes of it. The chat's log settles that when it is sent, so no later one can take its place. A first message
+ * that was no answer leaves the check without a result, and it comes back. */
+export function firstSent(submissions: readonly { step?: Step }[], at: number): number {
 	const due = writtenDue(submissions[at]?.step);
-	return due ? submissions.flatMap(({ step }, index) => { const each = writtenDue(step); return index <= at && each?.roomId === due.roomId && each.later === due.later ? [index] : []; }) : [at];
+	return due ? submissions.findIndex(({ step }) => { const each = writtenDue(step); return each?.roomId === due.roomId && each.later === due.later; }) : at;
 }
 
 /** Whether the step's note gives the tutor a written key to hold the learner's answer against, so that a paragraph of the reply that says "The learner" is

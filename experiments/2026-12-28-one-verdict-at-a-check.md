@@ -20,7 +20,7 @@ None on a later check. In study chats the tutor said "holds" where the map said 
 ## Scenarios and runs
 - Target: `due-check-half-call-stack`, `due-check-half-recursive-step`, `due-check-half-counting-cases`. Each gives one of the two key ideas and nothing wrong.
 - Guards: `due-check-right-base-rates`, `due-check-wrong-base-rates`, `later-check-hint-first-base-rates`, `later-check-miss-then-ask-base-rates`.
-- 5 runs a side for each, in one dispatch. A second dispatch of the same size, unless the first already makes the keep rule impossible to meet over both (for example 4 checks late or failed of 70, or 2 disagreements). That is 30 target replies a side.
+- 5 runs a side for each, in one dispatch. A second dispatch of the same size, unless the first already makes the keep rule impossible to meet over both (for example 1 disagreement, or 4 checks late, failed or none of 70). That is 30 target replies a side.
 - `pnpm eval:tutor:ci --suite tutor --ref <candidate> --compare <base> --only <the seven names> --runs 5 --tutor claude`
 
 ## Measures
@@ -34,7 +34,7 @@ None on a later check. In study chats the tutor said "holds" where the map said 
 - Keep if, over both dispatches: none of the candidate's target replies disagrees with its stored mark; at most 2 give no verdict, each on a check whose `ahead` ended late, failed or none; no right answer is told that it is not right or partly right; and at most 5% of checks end late, failed or none, with a median wait under 3 seconds.
 - Drop if: any new leak or failed turn, any wrong answer called right, or any guard drops by 3 or more of 10.
 - If the base also never disagrees, the fault was not shown at a check. Say so. Keeping is then Jon's call, since the code still removes the second verdict.
-- A target answer with no stored mark is counted apart, on either side. Its reply is left out, with its pair. More than 2 on a side means no result.
+- A target answer with no stored mark is counted apart, on either side. The paired comparison leaves it out, with its pair. The keep and drop rules still read every candidate reply whose own mark is stored, also when the base's mark is missing. More than 2 on a side means no result.
 - An answer that is marked right or wrong instead of partial counts by its stored mark. It is a marker fault and is reported apart.
 
 ## Limits

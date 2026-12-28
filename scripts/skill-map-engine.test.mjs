@@ -631,8 +631,10 @@ test('a first answer left with no mark by a reply that failed is still the one t
 	}
 });
 
-test('an answer sent while the cancelled one before it is still being marked does not take its place', async () => {
-	await dueRoom(() => partlyRight, async ({ engine, requests, post, say, graded, settle }) => {
+test('an answer sent while the cancelled one before it is still being marked does not take its place, whatever a second grader makes of the first', async () => {
+	// Astra on PR 747. `judge` is asked once a call may answer, so the second grader comes first here.
+	let calls = 0;
+	await dueRoom(() => (calls += 1) === 1 ? '{"skip": true}' : partlyRight, async ({ engine, requests, post, say, graded, settle }) => {
 		let release;
 		judgeWaits = new Promise((resolve) => { release = resolve; });
 		const { submissionId } = await (await post(id, { kind: 'user', body: 'It stops at the end.' })).json();

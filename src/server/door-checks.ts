@@ -68,11 +68,14 @@ const talkMost = 200;
 /** Whether the room had recent help before the reply to this message, in its records under each of the learner's ids. A
  * reply noted for the message says what came before it in each record that holds the note; in another record, any help up
  * to that reply counts and later help does not. A note that lost its first write is stored later in one record than in
- * another, so the earliest one says when the reply came. With no such note, each record's help time is read as it stands. */
+ * another, so the earliest one says when the reply came. With no such note, any help up to `at`, when the message was sent, counts. */
 export function taughtBeforeTalk(records: LabRecord[], by: string, at: string): boolean {
 	const isOwn = (entry: { by: string }) => entry.by === by;
 	const [own] = records.flatMap((record) => record.talk?.find(isOwn) ?? []).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-	if (!own) return records.some((record) => taughtRecently(record, at));
+	if (!own) {
+		return records.some((record) => [record.taughtAt, ...(record.talk ?? []).flatMap((entry) => [entry.at, entry.before])]
+			.some((taughtAt) => taughtRecently({ ...record, taughtAt }, at)));
+	}
 	return records.some((record) => {
 		const talk = record.talk ?? [];
 		const index = talk.findIndex(isOwn);
