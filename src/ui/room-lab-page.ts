@@ -173,14 +173,17 @@ async function start() {
 	 * would cover the question before it is read, so the question gets the focus there. */
 	const settle = () => {
 		if (mode === 'paper' && !matchMedia('(pointer: fine)').matches) stage.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
-		// At the tutor the reply above is read first, so the box takes the focus without pulling the page down to itself.
-		else writing().input.focus({ preventScroll: mode === 'desk' });
+		else writing().input.focus();
 	};
+	const onScreen = (node: HTMLElement) => { const { top, bottom } = node.getBoundingClientRect(); return top >= 0 && bottom <= innerHeight; };
 	const next = (...buttons: HTMLElement[]) => {
 		$('next').replaceChildren(...buttons);
 		$('next').hidden = buttons.length === 0;
-		// What the page says is read from its start: a key under a long result takes the focus and leaves the page where it is.
-		buttons.at(-1)?.focus({ preventScroll: true });
+		const key = buttons.at(-1);
+		if (!key || mode === 'desk') return key?.focus();
+		// A result is read from its start. A key below the screen waits its turn, so Enter never presses what is not seen.
+		scrollTo(0, 0);
+		(onScreen(key) ? key : stage.querySelector<HTMLElement>('h1') ?? key).focus({ preventScroll: true });
 	};
 	const button = (label: string, primary: boolean, onClick: () => void) => {
 		const node = el('button', `gauntlet-button${primary ? ' is-primary' : ''}`, label);
@@ -385,16 +388,29 @@ async function start() {
 			const lastTutor = all.at(-1)?.who === 'tutor' ? all.length - 1 : -1;
 			const active = el('div', '');
 			active.id = 'active-turn';
+			active.tabIndex = -1;
 			if (lastTutor >= 0) active.append(turnNode(all[lastTutor]!, true, lastTutor >= painted));
 			log.replaceChildren(...all.filter((_, at) => at !== lastTutor).map((turn) => turnNode(turn, false, false)), ...(lastTutor >= 0 ? [active] : []));
 			if (worked.length > shownWorked) { gaps.removeAttribute('data-bump'); void gaps.offsetWidth; gaps.dataset.bump = ''; }
 			// A tutor reply is read from its first line, so it scrolls to its start; the learner's own words to their end.
-			log.lastElementChild?.scrollIntoView({ block: lastTutor >= painted ? 'start' : 'end' });
+			log.lastElementChild?.scrollIntoView({ block: lastTutor >= 0 ? 'start' : 'end' });
 			painted = all.length;
 			shownWorked = worked.length;
 		};
+		/** The learner's turn: the page rests at the start of the tutor's reply, and the focus on the box or key under it, or on
+		 * the reply itself while those are below the screen. */
+		const yourTurn = () => {
+			compose(true, { placeholder: 'Your reply', words: unsent()?.text });
+			const done = held().worked.length >= last.gaps.length ? button('Done for today', false, home) : undefined;
+			if (done) next(done);
+			paint();
+			const rest = done ?? desk.input;
+			(onScreen(rest) ? rest : $('active-turn')).focus({ preventScroll: true });
+		};
 		show(gaps, log);
 		paint();
+		// A session that is only starting has no words waiting, also when a preview was started over.
+		if (held().turns.length === 0) keepWords(undefined);
 		const ask = async () => {
 			lock(true);
 			const waiting = el('div', 'turn pending gauntlet-checking');
@@ -417,9 +433,7 @@ async function start() {
 				waiting.className = 'turn error';
 				waiting.replaceChildren(el('p', '', 'This session has ended, so your last message can’t be answered here.'));
 				compose(false);
-				const back = button('Back to the room', true, home);
-				next(back);
-				return back.scrollIntoView({ block: 'nearest' });
+				return next(button('Back to the room', true, home));
 			}
 			if (refused) {
 				const words = sending?.text;
@@ -437,15 +451,11 @@ async function start() {
 				compose(false);
 				again = button('Try again', true, () => { again = undefined; next(); void ask(); });
 				next(again);
-				again.scrollIntoView({ block: 'nearest' });
 				return lock(false);
 			}
 			if (sending) keepWords(undefined);
 			sending = undefined;
-			compose(true, { placeholder: 'Your reply', words: unsent()?.text });
-			if (held().worked.length >= last.gaps.length) next(button('Done for today', false, home));
-			// Last, so the page rests at the start of the reply and not at the box or the key under it.
-			paint();
+			yourTurn();
 		};
 		onSend = async (text) => {
 			if (text === undefined) return;
@@ -456,7 +466,7 @@ async function start() {
 			desk.input.value = '';
 			await ask();
 		};
-		if (held().turns.at(-1)?.who === 'tutor') compose(true, { placeholder: 'Your reply', words: unsent()?.text });
+		if (held().turns.at(-1)?.who === 'tutor') yourTurn();
 		else await ask();
 	}
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { expect } from 'playwright/test';
 import { appConfig } from '../src/config/app.config.ts';
-import { alices, answer, atTheDesk, net, room, store } from './room-lab-browser.mjs';
+import { alices, answer, atTheDesk, lab, missBoth, net, origin, room, store } from './room-lab-browser.mjs';
 
 // The tutor behind the gate, in a real browser: what the learner writes there is never lost, doubled or hidden.
 test('the same words sent again while another tab waits for its reply are not lost', async (t) => {
@@ -105,16 +105,27 @@ test('unsent words stay in their own session, and a copied tab can finish them i
 test('a long reply, and a long result, open at their first line', async (t) => {
 	const { page } = await atTheDesk(t, 390);
 	const top = (locator) => locator.evaluate((node) => node.getBoundingClientRect().top);
+	const focusSeen = (on) => on.evaluate(() => {
+		const { top: from, height } = document.activeElement.getBoundingClientRect();
+		return document.activeElement !== document.body && from > -1 && from + Math.min(height, 40) <= innerHeight;
+	});
 	net.long = true;
 	await answer(page, 'The consequences');
 	await expect(page.locator('#stage')).toContainText('Paragraph 8');
 	const first = page.locator('#stage p').filter({ hasText: 'Paragraph 0' });
 	await expect.poll(() => top(first)).toBeGreaterThanOrEqual(0);
 	assert.ok(await top(first) < 300, 'and near the top');
+	assert.ok(await focusSeen(page), 'a key press never lands on something below the screen');
+	await page.reload();
+	await page.getByRole('button', { name: 'Back to the tutor' }).click();
+	await expect(first).toBeVisible();
+	assert.ok(await top(first) > -1 && await top(first) < 300, 'also when the room is opened again');
+	assert.ok(await focusSeen(page));
 	const { page: door } = await alices(t, 391);
 	for (const words of ['one', 'two']) await answer(door, `${words} `.repeat(400));
 	await expect(door.locator('#stage')).toContainText('to work on');
 	assert.ok(await top(door.locator('#stage h1')) >= 0, 'the result starts on the screen');
+	assert.ok(await focusSeen(door), 'Enter does not leave a result that is still being read');
 });
 
 test('the gate follows the text size chosen in Settings', async (t) => {
@@ -136,4 +147,20 @@ test('Back never brings a page whose words this tab has sent since', async (t) =
 	});
 	await page.getByRole('button', { name: 'Back to the tutor' }).click();
 	await expect(box).toHaveValue('');
+});
+
+test('a room started over in a preview does not bring back words from the session before', async (t) => {
+	const { page } = await lab(t, { width: 425, height: 844 });
+	const toTheTutor = async () => {
+		await page.getByRole('button', { name: 'Start', exact: true }).click();
+		await missBoth(page);
+		await page.getByRole('button', { name: 'Go to the tutor' }).click();
+		await expect(page.locator('#message')).toBeVisible();
+	};
+	await page.goto(`${origin}/room-lab.html`);
+	await toTheTutor();
+	await page.locator('#message').fill('For the first session');
+	await page.locator('#reset').click();
+	await toTheTutor();
+	await expect(page.locator('#message')).toHaveValue('');
 });
