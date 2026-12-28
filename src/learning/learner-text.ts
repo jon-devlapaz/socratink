@@ -296,3 +296,6 @@ export const endsOnExplain = (text: string) => {
 	const last = text.trimEnd().split(/\n\s*\n/u).at(-1)!;
 	return last.startsWith(bestTry) || last.startsWith(fromMemory);
 };
+
+/** Whether two messages are the same words sent twice: only their spacing may differ. */
+export const sameWords = (one: string, other: string): boolean => one.replace(/\s+/gu, ' ').trim() === other.replace(/\s+/gu, ' ').trim();

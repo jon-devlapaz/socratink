@@ -250,17 +250,17 @@ describe('the later check of a room from the learner\'s page', () => {
 		}
 	});
 
-	it('a skipped message that is no give-up stores nothing, and neither does a give-up whose reply was lost', async () => {
+	it('a skipped message that is no give-up stores nothing, and a give-up counts once sent, also when its reply was lost', async () => {
 		const store = await answered();
 		const visit = `${owner}:later`;
 		const step = await visitStep(store, visit);
 		for (const text of ['tell me more', 'don\'t tell me yet', 'give me a second', 'Salt pulls it, tell me if I\'m right']) {
 			assert.deepEqual(await judge(store, skips(), visit, pageSnapshot(answerTurn(step, text)), '1'), { grade: 'skipped' }, text);
 		}
-		for (const outcome of ['failed', 'aborted']) {
-			assert.deepEqual(await judge(store, skips(), visit, pageSnapshot({ ...answerTurn(step, 'just tell me'), outcome }), '1'), {}, outcome);
-		}
 		assert.deepEqual(await store.checks(visit, [owner]), []);
+		for (const [outcome, grade] of [['failed', 'recorded'], ['aborted', 'already']]) {
+			assert.deepEqual(await judge(store, skips(), visit, pageSnapshot({ ...answerTurn(step, 'just tell me'), outcome }), '1'), { grade }, outcome);
+		}
 	});
 
 	it('a give-up and a wrong answer get the same next check, a day on, even after a month\'s gap', async () => {

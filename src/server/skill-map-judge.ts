@@ -230,7 +230,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const owner = userIdFromConversationId(conversationId);
 	const index = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 	const submission = snapshot.submissions[index];
-	if (!owner || submission?.outcome !== 'completed') return {};
+	// An answer to a written later check counts once sent, whatever became of its reply.
+	if (!owner || !submission?.outcome || (submission.outcome !== 'completed' && !writtenDue(submission.step))) return {};
 	// A due check stored before the room showed its question starts with a request, not an answer. A later check with a
 	// written question can also be answered after help turns that left it open (step.ts openDueCheck): the step
 	// still carries the room, the question, its key and which later check this is.
@@ -397,7 +398,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A press of See it or Try once more chooses how to go on: it answers no question on the subject, and code knows it.
 	if (replied && submission.text.startsWith(questionnaireAnswerPrefix) && asksConsent(replied)) return { grade: 'skipped' };
 	if (own.some((check) => check.submissionId === submissionId && check.kind !== 'placement')) return { grade: 'already' };
-	// The first answer sent to a later check is the one that counts, also when its reply failed and the learner sent it again.
+	// An earlier answer to the same later check has its mark, so this one earns nothing (step.ts sentToCheck).
 	if (dueAsked?.later !== undefined && own.some((check) => check.roomId === dueAsked.roomId && check.later === dueAsked.later)) return { grade: 'already' };
 	// Each answer is graded in its own pass, so the right answer before may not have stored its grade yet: a learner who
 	// answered within seconds of a confirmation had it counted as a correction (prod swarm, 2026-12-19). When that grade

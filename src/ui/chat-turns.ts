@@ -2,7 +2,7 @@ import { revealFromParts, type RevealDefinition } from '../reveal.ts';
 import type { WireSnapshot } from '../config/chat-wire.ts';
 import { modelRouteLabel } from '../config/model-route.ts';
 import { assistantTurnHasVisibleContent } from './assistant-text.ts';
-import { endsOnExplain, endsRoom, learnerVisibleText } from '../learning/learner-text.ts';
+import { endsOnExplain, endsRoom, learnerVisibleText, sameWords } from '../learning/learner-text.ts';
 import {
 	cardReasoningLead,
 	questionnaireAnswerPrefix,
@@ -367,7 +367,7 @@ function supersededFailedSubmissionIds(
 		if (!group?.submissionId || !failed.has(group.submissionId) || !nextGroup) continue;
 		const learner = group.messages.find((message) => message.role === 'user');
 		const retry = nextGroup.messages[0];
-		if (learner && retry?.role === 'user' && visibleText(learner) === visibleText(retry)
+		if (learner && retry?.role === 'user' && sameWords(visibleText(learner), visibleText(retry))
 			&& learner.metadata?.cardHelp?.kind === retry.metadata?.cardHelp?.kind
 			&& learner.metadata?.cardHelp?.sourceId === retry.metadata?.cardHelp?.sourceId) {
 			superseded.add(group.submissionId);

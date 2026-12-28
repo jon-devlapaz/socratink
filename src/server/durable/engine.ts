@@ -14,7 +14,7 @@ import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { beforeExplain, keptGoalLine } from '../../learning/page-room.ts';
-import { keepsRevealBack, nextStep, openDueCheck, openFixedQuestion, writtenDue, type Mark, type Step, type StepInput } from '../../learning/step.ts';
+import { keepsRevealBack, nextStep, openDueCheck, openFixedQuestion, sentToCheck, writtenDue, type Mark, type Step, type StepInput } from '../../learning/step.ts';
 import { hidesToolCallJson, learnerVisibleText } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
 import { dueAnswerOrHelp, roomNextStep, roomOpeningStep, shownQuestion, stepWithoutMap } from '../room-start.ts';
@@ -25,7 +25,7 @@ import { storedMark, waitForMark, type MarkAhead } from './mark-ahead.ts';
 import { completeWith, judgeSubmission, noteRoomHelp, type JudgeFacts } from '../skill-map-judge.ts';
 import { recordJudged } from '../trace-calls.ts';
 import { learnerOfConversation, storeForConversation } from '../learner-ids.ts';
-import { mapUseFor, type SkillMapStore } from '../skill-map-store.ts';
+import { mapOwners, mapUseFor, type SkillMapStore } from '../skill-map-store.ts';
 
 const steeringTexts = new Set<string>(Object.values(steeringMessages));
 
@@ -83,11 +83,15 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		if (!base || at < 0) return Promise.resolve(undefined);
 		owner.marking ??= (async () => {
 			const answered = { ...state, submissions: state.submissions.map((entry, index) => index === at ? { ...entry, outcome: 'completed' as const } : entry) };
-			const marking = grading(id, answered, base)(state.submissions[at]!.id, at, false);
+			const marking = grading(id, answered, base)(at, false);
 			bestEffort(() => options.keepAlive?.(marking));
 			const { mark, ahead } = await waitForMark(marking, async () => {
 				const store = await storeForConversation(base, id, options.learnerIds);
-				return storedMark(state, await store.checks(id, [userIdFromConversationId(id)!]));
+				const learner = userIdFromConversationId(id)!;
+				const home = await store.mapHome(id, [learner]);
+				// A mark is told only while the learner's map can show it: a guest's map can move to another account during the wait.
+				if (!await store.latestMap(home, mapOwners(learner, home))) return undefined;
+				return storedMark(state, await store.checks(id, [learner]));
 			}, options.markAheadMs);
 			return { mark, ahead, marking };
 		})();
@@ -215,7 +219,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 	function grading(id: string, snapshot: Snapshot, base: SkillMapStore) {
 		// One learner for the whole grade, catch-up included, resolved once and only when a grade call is made.
 		let learner: ReturnType<typeof learnerOfConversation> | undefined;
-		return async (target: string, at: number, catchUp: boolean, ahead?: MarkAhead): Promise<void> => {
+		const one = async (at: number, catchUp: boolean, ahead?: MarkAhead) => {
+			const target = snapshot.submissions[at]!.id;
 			// A turn with nothing to judge, such as a diagnostic answer before the map, logs nothing.
 			const scope = options.trace && { store: options.trace, conversationId: id, submissionId: target };
 			// Why the judge decided as it did goes on the trace only: the app log line keeps outcomes alone.
@@ -235,23 +240,29 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			const { store, learnerIds } = await (learner ??= learnerOfConversation(base, id, options.learnerIds));
 			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, ...grader, drafter,
 				conversationId: id, snapshot, submissionId: target, catchUp, readChat, why: (found) => { Object.assign(facts, found); } });
-			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
+			return attempt().catch(attempt).then(async (judged) => { await log(judged); return judged.grade; }, async (error: unknown) => { await log({ error: true }, error); return undefined; });
+		};
+		// The messages sent to one later check are graded in the order they were sent, and the first that is an answer ends it.
+		return async (at: number, catchUp: boolean, ahead?: MarkAhead): Promise<void> => {
+			for (const sent of sentToCheck(snapshot.submissions, at)) {
+				if (await (sent === at ? one(at, catchUp, ahead) : one(sent, true)) !== 'skipped') return;
+			}
 		};
 	}
 	/** What follows a reply: the help it gave its room, then the grades still owed. A later check's own mark was made before the reply, so
 	 * only one that failed is made here, and the tutor was told of none. */
 	function judge(id: string, snapshot: Snapshot, submissionId: string, base: SkillMapStore, grades: boolean, marked: Owner['marking']) {
-		const one = grading(id, snapshot, base);
+		const grade = grading(id, snapshot, base);
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 		// Help this reply gave its room is noted first, so a slow grade before it leaves no gap for a fresh chat to answer in.
 		// It reads only this conversation's own link and map, so it never waits on the learner lookup: a failed lookup must
 		// not lose help the learner saw, or their next answer in a fresh chat would count as their own (Astra re-audit of PR 627).
 		const noted = noteRoomHelp({ store: base, roomLab: options.roomLab, conversationId: id, snapshot, submissionId }).then(() => {}, () => {});
-		const earlier = snapshot.submissions[turn - 1];
-		const judging = !grades ? noted : noted.then(() => earlier ? one(earlier.id, turn - 1, true).catch(() => {}) : undefined).then(async () => {
+		const earlier = turn > 0 && sentToCheck(snapshot.submissions, turn).length === 1;
+		const judging = !grades ? noted : noted.then(() => earlier ? grade(turn - 1, true).catch(() => {}) : undefined).then(async () => {
 			const made = await marked;
 			await made?.marking;
-			await one(submissionId, turn, false, made?.ahead);
+			await grade(turn, false, made?.ahead);
 		})
 			.catch(() => { bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged: { error: true } })); });
 		bestEffort(() => options.keepAlive?.(judging));

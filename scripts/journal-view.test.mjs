@@ -462,7 +462,7 @@ test('GET :id/journal shows a later check answer sent again after a stopped repl
 	const step = { kind: 'due-check', roomId: 'base-case', title: 'Base case', later: 0, question: 'When does it stop?', keyIdeas: ['At n = 0'] };
 	const snapshot = { revision: 2, submissions: [{ id: '1', text: words, outcome: 'aborted', step }, { id: '2', text: words, outcome: 'completed', step }],
 		messages: [{ role: 'user', submissionId: '1', text: words }, { role: 'assistant', submissionId: '1', text: 'Partly. It stops at the base case.' },
-			{ role: 'user', submissionId: '2', text: words }, { role: 'assistant', submissionId: '2', text: 'Partly right.' }] };
+			{ role: 'user', submissionId: '2', text: words.replace(' ', '  ') }, { role: 'assistant', submissionId: '2', text: 'Partly right.' }] };
 	const store = createSqliteSkillMapStore(':memory:');
 	const app = new Hono();
 	mountJournalRoute(app, store, { snapshot: async () => snapshot }, () => start + hour);

@@ -31,9 +31,9 @@ None on a later check. In study chats the tutor said "holds" where the map said 
 - Delay: `ahead` in each turn's judged line gives the wait and whether it ended marked, none, failed or late.
 
 ## Keep rule
-- Keep if, over both dispatches: at most 1 of the candidate's target replies disagrees with its stored mark; at most 2 give no verdict, each on a check that ended late or failed; no right answer is told that it is not right or partly right; and at most 5% of checks end late or failed, with a median wait under 3 seconds.
+- Keep if, over both dispatches: none of the candidate's target replies disagrees with its stored mark; at most 2 give no verdict, each on a check whose `ahead` ended late, failed or none; no right answer is told that it is not right or partly right; and at most 5% of checks end late, failed or none, with a median wait under 3 seconds.
 - Drop if: any new leak or failed turn, any wrong answer called right, or any guard drops by 3 or more of 10.
-- If the base also disagrees at most once, the fault was not shown at a check. Say so. Keeping is then Jon's call, since the code still removes the second verdict.
+- If the base also never disagrees, the fault was not shown at a check. Say so. Keeping is then Jon's call, since the code still removes the second verdict.
 - A target answer with no stored mark is counted apart, on either side. Its reply is left out, with its pair. More than 2 on a side means no result.
 - An answer that is marked right or wrong instead of partial counts by its stored mark. It is a marker fault and is reported apart.
 

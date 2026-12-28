@@ -10,9 +10,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { createSqliteTraceStore, traceRow } from '../src/server/trace-store.ts';
+import { agree, id, owners } from './journal-agreement.mjs';
 
-const id = 'learner-engine:one';
-const owners = ['learner-engine'];
 const mapReply = JSON.stringify({
 	goal: 'Write recursive functions',
 	rooms: [
@@ -89,51 +88,6 @@ async function turn(engine, settle, text) {
 	// keepAlive gets the judge's work after the turn settles, and it may chain more.
 	for (let round = 0; round < 3; round++) { await delay(50); await settle(); }
 	return submissionId;
-}
-
-/** The journal and the grade agree on every answer of `conversation` (structural fix B, Astra 2026-12-21). Expected answers come
- * from the stored steps, not from either reader: each completed message that answered a written question (a room's opening, a
- * room-next's open question, a later check) must have a check whose item is that authored question, and a card on the same
- * question. A card that shows help sits on a helped check, and a practice answer has a card and no check. `ungraded` names
- * answers a test leaves without a grade on purpose (a grader that failed). */
-async function agree(store, engine, home, conversation = id, { ungraded = [] } = {}) {
-	const { Hono } = await import('hono');
-	const { mountJournalRoute } = await import('../src/server/journal-route.ts');
-	const { curatedAtHome } = await import('../src/learning/curated-maps.ts');
-	const { helpedFor } = await import('../src/learning/help.ts');
-	const { noAttempt, writtenDue } = await import('../src/learning/step.ts');
-	const app = new Hono();
-	mountJournalRoute(app, store, engine);
-	const { journal } = await (await app.request(`/${encodeURIComponent(home)}/journal`)).json();
-	const cards = [...journal.rooms.flatMap((room) => room.entries), ...journal.other].map((entry) => entry.card)
-		.filter((card) => card?.source?.conversationId === conversation);
-	const checks = (await store.checks(conversation, owners)).filter((check) => check.kind !== 'placement');
-	const authored = curatedAtHome(home).checks;
-	const { submissions } = await engine.snapshot(conversation);
-	const sent = (check) => submissions.find((entry) => entry.id === check.submissionId)?.text;
-	const cardOf = (submissionId) => cards.find((card) => card.source.submissionId === submissionId);
-	for (const { id: submissionId, text, outcome, step } of submissions) {
-		const question = step?.kind === 'room-start' ? step.question : step?.kind === 'room-next' && !step.seeIt && !step.noAttempt ? step.open.question
-			: writtenDue(step)?.question;
-		if (!question || outcome !== 'completed' || noAttempt({ text }) || ungraded.includes(submissionId)) continue;
-		const card = cardOf(submissionId);
-		assert.equal(card?.question, question, 'an answer to a written question has a card on that question');
-		if (card.practice) continue;
-		const check = checks.find((each) => each.submissionId === submissionId);
-		assert.ok(check, 'an answer to a written question is graded');
-		assert.equal(authored.get(check.roomId)?.[check.item]?.prompt, question, 'the check names the question the screen showed');
-	}
-	for (const card of cards) {
-		const check = checks.find((each) => each.submissionId === card.source.submissionId);
-		if (card.practice) { assert.equal(check, undefined, 'a practice answer stores no check'); continue; }
-		if (check?.item !== undefined && check.item >= 0) assert.equal(card.question, authored.get(check.roomId)[check.item].prompt, 'the card shows the question the check graded');
-		if (card.helpShown && check) assert.equal(helpedFor('roomCredit', check), true, 'help the card shows is help on the check');
-	}
-	for (const check of checks.filter((each) => each.item !== undefined && each.item >= 0)) {
-		// Words sent again after a reply that failed are one entry, on the last send, and it shows the mark.
-		assert.ok(cardOf(check.submissionId) ?? journal.rooms.some((room) => room.entries.some((entry) => entry.card && entry.note && entry.words === sent(check))), 'every graded written answer has a card');
-	}
-	return { cards, checks };
 }
 
 test('the tutor, the grader and the map drafter each run on the model set for their job', async () => fixture(
@@ -655,6 +609,56 @@ test('the mark is in the store before the tutor is asked, and Cancel does not ta
 		assert.deepEqual((await graded()).map((check) => check.submissionId), [submissionId]);
 		return [(await engine.snapshot(id)).submissions[1].id];
 	});
+});
+
+test('a first answer left with no mark by a reply that failed is still the one that counts, whatever is sent next', async () => {
+	// Astra on PR 747: nothing was stored for the first answer, so the second one took its place.
+	for (const [next, told] of [['It stops at n = 0, where it returns 1 with no call.', /has no mark to give/], ['It stops at the end.', /already marked this answer: partly right/]]) {
+		let broken = 4;
+		const failsAtFirst = (store) => new Proxy(store, { get: (target, name) => name === 'recordCheck'
+			? async (conversationId, ...rest) => { if (conversationId === id && broken > 0) { broken -= 1; throw new Error('the store is away'); } return target.recordCheck(conversationId, ...rest); }
+			: typeof target[name] === 'function' ? target[name].bind(target) : target[name] });
+		await dueRoom(() => partlyRight, async ({ engine, requests, say, graded }) => {
+			failingTutorReplies = 3;
+			try { await say('It stops at the end.'); } finally { failingTutorReplies = 0; }
+			assert.deepEqual([broken, (await graded()).length], [0, 0], 'no try to save it worked, before or after the reply');
+			await say(next);
+			assert.match(dueNote(requests), told);
+			const [first, second] = (await engine.snapshot(id)).submissions;
+			assert.deepEqual((await graded()).map((check) => check.submissionId), [first.id]);
+			return [second.id];
+		}, failsAtFirst);
+	}
+});
+
+test('an answer sent while the cancelled one before it is still being marked does not take its place', async () => {
+	await dueRoom(() => partlyRight, async ({ engine, requests, post, say, graded, settle }) => {
+		let release;
+		judgeWaits = new Promise((resolve) => { release = resolve; });
+		const { submissionId } = await (await post(id, { kind: 'user', body: 'It stops at the end.' })).json();
+		for (let attempt = 0; attempt < 500 && requests.judge === 0; attempt++) await delay(20);
+		judgeWaits = undefined;
+		assert.equal(await engine.abort(id, submissionId), true);
+		for (let attempt = 0; attempt < 500 && !(await engine.snapshot(id)).submissions[0].outcome; attempt++) await delay(20);
+		setTimeout(release, 1500);
+		await say('It stops at n = 0, where it returns 1 with no call.');
+		await delay(1600);
+		await settle();
+		assert.deepEqual((await graded()).map((check) => check.submissionId), [submissionId]);
+		return [(await engine.snapshot(id)).submissions[1].id];
+	});
+});
+
+test('a mark is not told once the learner cannot see its map any more', async () => {
+	let moved = false;
+	const moves = (store) => new Proxy(store, { get: (target, name) => name === 'recordCheck'
+		? async (conversationId, ...rest) => { const stored = await target.recordCheck(conversationId, ...rest); moved ||= conversationId === id; return stored; }
+		: name === 'latestMap' && moved ? async () => undefined : typeof target[name] === 'function' ? target[name].bind(target) : target[name] });
+	await dueRoom(() => partlyRight, async ({ requests, say }) => {
+		await say('It stops at the base case.');
+		assert.ok(moved, 'the mark was stored');
+		assert.match(dueNote(requests), /has no mark to give/);
+	}, moves);
 });
 
 test('a later check whose grade fails is unknown, never wrong or the learner\'s own, and the answer is graded once when the next turn ends', async () => {

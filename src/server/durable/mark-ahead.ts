@@ -1,3 +1,4 @@
+import { sameWords } from '../../learning/learner-text.ts';
 import { writtenDue, type Mark } from '../../learning/step.ts';
 import type { Check } from '../../learning/skill-map.ts';
 import type { Snapshot } from './contract.ts';
@@ -7,8 +8,6 @@ const markAheadMs = 8_000;
 
 /** How the wait for a mark ended. `none`: no mark was stored. `late`: it was not stored in time. `failed`: it could not be read back. */
 export type MarkAhead = { status: 'marked' | 'none' | 'late' | 'failed'; ms: number };
-
-const sameWords = (one: string, other: string) => one.replace(/\s+/gu, ' ').trim() === other.replace(/\s+/gu, ' ').trim();
 
 /** The stored mark of the later check that the running message answers. The first answer sent is the one that counts, so a message sent
  * again after a reply that failed or was stopped has that mark only when its words are the same. */
