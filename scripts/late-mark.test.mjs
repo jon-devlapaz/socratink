@@ -17,7 +17,7 @@ const card = (reply) => questionnaireFromParts(reply.parts);
 
 /** Plays a chat of `rounds` from the tutor, up to its card. Then the learner goes on as `then` says and gives the answer.
  * Each round is [words, mark]: the words come first, then the mark. Returns whether that answer was stored as seen-help. */
-const seenHelp = (learner, rounds, then = 'try', ok = false) => {
+const seenHelp = (learner, rounds, then = 'try', filler = '') => {
 	let found;
 	return fixture(async ({ requests, responses, options }) => {
 		const store = createSqliteSkillMapStore(':memory:');
@@ -47,8 +47,8 @@ const seenHelp = (learner, rounds, then = 'try', ok = false) => {
 				await settled(1);
 				last = 1;
 			}
-			if (ok) {
-				await engine.submit(id, 'ok');
+			if (filler) {
+				await engine.submit(id, filler);
 				finish(await tutor(), 'What stops a recursion?');
 				await settled(last += 1);
 			}
@@ -74,14 +74,42 @@ test('an answer that showed before its card counts as help for the answer after 
 		assert.equal(await seenHelp('It checks if n is 0.', [[answer, 'full_answer'], [after, undefined]]), true, after);
 	}
 	assert.equal(await seenHelp('It checks if n is 0.', [['`if n == 0: return`', 'full_answer'], ['', undefined]]), true, 'an answer that is only code');
-	assert.equal(await seenHelp('It checks if n is 0.', [[answer, 'full_answer'], ['', undefined]], 'try', true), true, 'past an "ok"');
+	assert.equal(await seenHelp('It checks if n is 0.', [[answer, 'full_answer'], ['', undefined]], 'try', 'ok'), true, 'past an "ok"');
+	// The second read: words after the mark can't tell feedback from an answer, so any words that showed before it count as help.
+	for (const after of ['What does `arr.length` return?', 'What does this return?\n\n```js\narr.length\n```', 'What is 3.5 times 2?', "Now it's your turn. What stops a recursion?", 'That is the whole idea.', answer]) {
+		assert.equal(await seenHelp('It checks if n is 0.', [[answer, 'full_answer'], [after, undefined]]), true, after);
+	}
+	assert.equal(await seenHelp('It checks if n is 0.', [['You saw the check.', 'full_answer'], [answer, undefined]]), true, 'feedback, the mark, then the answer');
 });
 
 test('an answer the learner never read is no help', async () => {
 	assert.equal(await seenHelp('It checks if n is 0.', [['', 'full_answer'], [answer, undefined]]), false, 'marked first');
-	assert.equal(await seenHelp('It checks if n is 0.', [['You saw the check.', 'full_answer'], [answer, undefined]]), false, 'feedback, the mark, then the answer');
 	assert.equal(await seenHelp('It checks if n is 0.', [['What do we know?', 'full_answer'], [answer, undefined]]), false, 'a question first');
 	assert.equal(await seenHelp('Show me the answer because my exam is today.', [[answer, 'full_answer'], ['', undefined]]), false, 'held back by the page');
-	assert.equal(await seenHelp('It checks if n is 0.', [['Good, you saw the check.', 'full_answer'], ['```python\nif n == 0:\n    return\n```', undefined]]), false, 'feedback, the mark, then an answer that is only code');
-	assert.equal(await seenHelp('It checks if n is 0.', [['You saw the check.', 'full_answer'], ['Zero.', undefined]]), false, 'feedback, the mark, then a one-word answer');
+	assert.equal(await seenHelp('It checks if n is 0.', [['Reveal recorded.', 'full_answer'], [answer, undefined]]), false, 'only a line that the page hides');
+	assert.equal(await seenHelp('It checks if n is 0.', [[answer, 'full_answer'], ['', undefined]], 'try', 'next question'), false, 'another question since');
 });
+
+test('a typed topic\'s opening is code\'s own words, so what the tutor wrote and marked there was never read', () => fixture(async ({ requests, responses, options }) => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const id = 'learner-late:typed';
+	const correct = JSON.stringify({ roomId: map.rooms[0].id, kind: 'recall', unprompted: true, aided: false, result: 'correct' });
+	const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true, keepAlive: () => {} });
+	const reply = async (count) => responses[(await until(async () => requests, (all) => all.length >= count)).length - 1];
+	const settled = (index) => until(() => engine.snapshot(id), (state) => state.submissions[index]?.outcome);
+	try {
+		await engine.submit(id, 'I want to learn recursion.');
+		const opening = await reply(1);
+		chunk(opening, { content: answer });
+		finishTool(opening, 'mark_reveal', { kind: 'full_answer' }, 'mark-1');
+		finish(await reply(2), '');
+		const shown = project(id, await settled(0)).messages.at(-1);
+		assert.equal(card(shown), undefined);
+		assert.doesNotMatch(JSON.stringify(shown), /base case/, 'the page never showed it');
+		await engine.submit(id, 'It must check whether n is zero first, or the calls never end.');
+		finish(await reply(3), 'Yes, that holds.');
+		const snapshot = await settled(1);
+		await judgeSubmission({ store, conversationId: id, snapshot, submissionId: snapshot.submissions[1].id, complete: async () => correct });
+		assert.equal((await store.checks(id, ['learner-late'])).at(-1).seenHelp, false);
+	} finally { await engine.close(); await store.close(); }
+}));

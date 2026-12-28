@@ -37,10 +37,10 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 				tools.clear();
 				silenced = false;
 			} else if (assistant) {
+				const before = assistant.text;
 				silenced = appendEntry(assistant, entry, tools, tryOnceMore, silenced);
-				const earlier = marks.get(assistant.submissionId);
-				const mark = earlier ?? answerMark(entry, assistant);
-				if (mark) marks.set(assistant.submissionId, { ...mark, after: assistant.text.slice(mark.words.length) });
+				const mark = marks.has(assistant.submissionId) ? undefined : answerMark(entry, before, assistant);
+				if (mark) marks.set(assistant.submissionId, mark);
 			}
 		}
 		cursor = page.next;
