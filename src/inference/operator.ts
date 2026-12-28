@@ -1,5 +1,6 @@
 import { appConfig } from '../config/app.config.ts';
 import { chatProviderId, reasoningEfforts, type ChatModel, type ReasoningEffort } from '../config/chat-model.ts';
+import type { ModelRole } from '../server/durable/contract.ts';
 
 export type ChatModelEnvironment = {
 	readonly VERCEL?: string;
@@ -10,6 +11,10 @@ export type ChatModelEnvironment = {
 	readonly VERCEL_OIDC_TOKEN?: string;
 	readonly SOCRATINK_TUTOR_MODEL?: string;
 	readonly SOCRATINK_TUTOR_EFFORT?: string;
+	readonly SOCRATINK_GRADER_MODEL?: string;
+	readonly SOCRATINK_GRADER_EFFORT?: string;
+	readonly SOCRATINK_DRAFTER_MODEL?: string;
+	readonly SOCRATINK_DRAFTER_EFFORT?: string;
 	readonly SOCRATINK_TUTOR_MODEL_B?: string;
 	readonly ANTHROPIC_API_KEY?: string;
 };
@@ -75,6 +80,16 @@ export function resolveChatModel(environment: ChatModelEnvironment): ChatModel |
 		apiKey: environment.JON_LOCAL_API_KEY,
 		...localChatModelLimits,
 	};
+}
+
+/** Whether a job has a model or effort of its own, and that model. With only one of the two set, the other is the tutor's.
+ * `model` is undefined when its key is missing: the job then has no model, and never quietly runs on the tutor's. */
+export function resolveRoleModel(environment: ChatModelEnvironment, role: ModelRole): { model: ChatModel | undefined } | undefined {
+	const [model, effort] = role === 'grader' ? [environment.SOCRATINK_GRADER_MODEL?.trim(), environment.SOCRATINK_GRADER_EFFORT?.trim()]
+		: [environment.SOCRATINK_DRAFTER_MODEL?.trim(), environment.SOCRATINK_DRAFTER_EFFORT?.trim()];
+	if (!model && !effort) return undefined;
+	return { model: resolveChatModel({ ...environment, SOCRATINK_TUTOR_MODEL: model || environment.SOCRATINK_TUTOR_MODEL,
+		SOCRATINK_TUTOR_EFFORT: effort || environment.SOCRATINK_TUTOR_EFFORT }) };
 }
 
 /** The model the tutor model setting replaced, for comparing the two side by side.

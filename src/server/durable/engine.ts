@@ -196,9 +196,12 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				if (scope) await recordJudged(scope, { ...judged, ...facts, ...(catchUp ? { 'socratink.grade.caught_up': true } : {}),
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
 			};
-			const config = await options.resolveModel(id);
+			const config = await options.resolveModel(id, undefined, 'grader');
+			const drafter = await options.resolveModel(id, undefined, 'drafter');
+			const judgeScope = scope && { ...scope, operation: 'skill_map' as const };
 			const { store, learnerIds } = await (learner ??= learnerOfConversation(base, id, options.learnerIds));
-			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, complete: completeWith(config, scope && { ...scope, operation: 'skill_map' }),
+			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, complete: completeWith(config, judgeScope),
+				drafter: { complete: completeWith(drafter, judgeScope), model: drafter.modelId },
 				conversationId: id, snapshot, submissionId: target, model: config.modelId, catchUp, readChat, why: (found) => { Object.assign(facts, found); } });
 			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};

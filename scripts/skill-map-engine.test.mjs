@@ -129,6 +129,20 @@ async function agree(store, engine, home, conversation = id, { ungraded = [] } =
 	return { cards, checks };
 }
 
+test('the tutor, the grader and the map drafter each run on the model set for their job', async () => fixture(
+	(prompt) => prompt.startsWith('You plan') ? mapReply : JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
+	async ({ options, settle }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		const asked = [];
+		const resolveModel = async (conversationId, selection, role) => { asked.push(role ?? 'tutor'); return { ...await options.resolveModel(), modelId: `the-${role ?? 'tutor'}` }; };
+		const engine = await openEngine({ ...options, resolveModel, skillMap: store });
+		try {
+			for (const text of ['I want to learn recursion.', 'It stops at some point.', 'It just stops after enough runs.']) await turn(engine, settle, text);
+			assert.deepEqual((await store.checks(id, owners)).map(({ by }) => by.model), ['the-grader']);
+			assert.deepEqual([...new Set(asked)].sort(), ['drafter', 'grader', 'tutor']);
+		} finally { await engine.close(); await store.close(); }
+	}));
+
 test('with a store, the tutor\'s first skill map draws a map and later answers are graded beside the tutor', async () => fixture(
 	(prompt) => prompt.startsWith('You plan') ? mapReply
 		: JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),

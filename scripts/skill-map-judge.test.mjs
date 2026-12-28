@@ -78,6 +78,19 @@ test('the tutor\'s first skill map draws the map, from both sides of the diagnos
 	await store.close();
 });
 
+test('with a map drafter of its own, the drafter draws the map and the grader grades the answers, each under its own name', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	const drafter = fakeModel(placed);
+	const grader = fakeModel('not a map');
+	const run = (state, submissionId) => judgeSubmission({ store, complete: grader.complete, model: 'the-grader', drafter: { complete: drafter.complete, model: 'the-drafter' },
+		conversationId: id, snapshot: state, submissionId });
+	assert.deepEqual(await run(snapshot(opener, diagnostic), '2'), { map: 'drawn' });
+	assert.deepEqual(await run(snapshot(opener, diagnostic, goOn, practice), '3'), { grade: 'recorded' });
+	assert.deepEqual([drafter.prompts.length, grader.prompts.length], [1, 1]);
+	assert.deepEqual((await store.checks(id, owners)).map(({ by }) => by.model), ['the-drafter', 'the-grader']);
+	await store.close();
+});
+
 test('a diagnostic answer right after the tutor explained the idea is placed as aided', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
 	const right = JSON.stringify({ ...JSON.parse(mapReply), placements: [{ turn: 2, roomId: 'base-case', result: 'correct' }] });

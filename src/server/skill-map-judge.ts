@@ -65,7 +65,10 @@ type TalkOptions = Pick<JudgeOptions, 'store' | 'roomLab' | 'conversationId' | '
 type JudgeOptions = { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' | 'write'>;
 	/** Every id this learner has now (learner-ids.ts). Help is noted under the chat's own id and read under all of them. */
 	learnerIds?: readonly string[]; complete: Complete; conversationId: string;
-	snapshot: Snapshot; submissionId: string; now?: Date; model?: string; why?: (facts: JudgeFacts) => void;
+	snapshot: Snapshot; submissionId: string; now?: Date; model?: string;
+	/** The call that draws maps, and its model's name, when it is not the grader's. */
+	drafter?: { complete: Complete; model?: string };
+	why?: (facts: JudgeFacts) => void;
 	/** Grade an earlier answer that has no grade yet. Only in a room on a saved map, where every answer is graded and no map is drawn. */
 	catchUp?: boolean;
 	/** Reads another chat of this learner's map, so help there reaches an answer here. Without it, only this chat is read. */
@@ -222,6 +225,7 @@ async function laterCheckTalk(options: TalkOptions) {
 
 async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): Promise<Judged> {
 	const { store, complete, conversationId, snapshot, submissionId, model } = options;
+	const drafter = options.drafter ?? { complete, model };
 	const now = options.now ?? new Date();
 	const owner = userIdFromConversationId(conversationId);
 	const index = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
@@ -280,7 +284,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const fixed = previousMap !== undefined && (isCurated(previousMap) || pageRoomOf(previousMap) !== undefined);
 	if (!linked && !fixed && proposal && index >= 1 && (overdue || replanned)) {
 		const exchanges = snapshot.submissions.slice(0, index + 1).map((entry) => ({ learner: entry.text, tutor: replyTo(entry.id)?.text }));
-		const drafted = await draftMap(complete, exchanges, previousMap);
+		const drafted = await draftMap(drafter.complete, exchanges, previousMap);
 		if (!drafted.ok) return { map: 'failed' };
 		// A skip, or a re-draw that changes nothing, keeps the map as it is.
 		if ('skipped' in drafted || drafted.map.version === previousMap?.version) return { map: 'skipped' };
@@ -292,7 +296,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 			const check = recordCheck({ roomId: placement.roomId, kind: 'placement', unprompted: false, aided: false,
 				result: placement.result, response: 'free' }, { map, checks, reveals: revealsBefore(snapshot, placement.turn - 1, replyTo), submissionId: placed.id,
 				callId: `place-${map.version}-${placed.id}`, turn: placement.turn - 1, at: now.toISOString(),
-				...(model ? { by: { grader: drafterVersion, model } } : {}) });
+				...(drafter.model ? { by: { grader: drafterVersion, model: drafter.model } } : {}) });
 			if (check.ok) await store.recordCheck(conversationId, check.value);
 		}
 		return { map: previousMap ? 'redrawn' : 'drawn' };

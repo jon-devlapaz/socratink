@@ -174,3 +174,31 @@ describe('the second tutor in Settings (Jon, 2026-12-15)', () => {
 		assert.equal(appInference({ ...environment, SOCRATINK_TUTOR_MODEL_B: 'claude-sonnet-5-5' }).tutorModels(), undefined, 'the same model twice is one tutor');
 	});
 });
+
+describe('a model of its own for the grader and the map drafter', () => {
+	const environment = { VERCEL: '1', SOCRATINK_TUTOR_MODEL: 'claude-sonnet-5-5', SOCRATINK_TUTOR_MODEL_B: 'claude-opus-5-6', ANTHROPIC_API_KEY: 'anthropic-synthetic' };
+	const ask = async (extra: object, role?: 'grader' | 'drafter', tutor?: 'b') => {
+		const app = appInference({ ...environment, ...extra });
+		const { modelId, reasoningEffort } = await app.resolveModel('learner:one', await app.selection(tutor), role);
+		return `${modelId}@${reasoningEffort}`;
+	};
+	it('with nothing set, every job runs on the conversation\'s model, as before', async () => {
+		for (const role of [undefined, 'grader', 'drafter'] as const) {
+			assert.equal(await ask({}, role), 'claude-sonnet-5-5@low');
+			assert.equal(await ask({}, role, 'b'), 'claude-opus-5-6@low');
+		}
+	});
+	it('a grader model moves the grader alone, whichever tutor the learner picked', async () => {
+		const own = { SOCRATINK_GRADER_MODEL: 'claude-opus-5-5', SOCRATINK_GRADER_EFFORT: 'high' };
+		assert.equal(await ask(own, 'grader'), 'claude-opus-5-5@high');
+		assert.equal(await ask(own, 'grader', 'b'), 'claude-opus-5-5@high');
+		assert.equal(await ask(own), 'claude-sonnet-5-5@low');
+		assert.equal(await ask(own, 'drafter'), 'claude-sonnet-5-5@low');
+	});
+	it('an effort alone keeps the tutor\'s model', async () => {
+		assert.equal(await ask({ SOCRATINK_DRAFTER_EFFORT: 'medium' }, 'drafter'), 'claude-sonnet-5-5@medium');
+	});
+	it('a job whose model has no key stops, and never quietly runs on the tutor\'s', async () => {
+		await assert.rejects(ask({ SOCRATINK_GRADER_MODEL: 'gpt-6.2-sol' }, 'grader'), InferenceUnavailableError);
+	});
+});
