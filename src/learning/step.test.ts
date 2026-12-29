@@ -108,7 +108,10 @@ describe('stepNote', () => {
 			assert.doesNotMatch(note, /\bmap\b/);
 			assert.match(note, /Ask no new question/);
 		}
-		assert.match(stepNote(step, { result: 'correct' }), /marked this answer: right\..*Name no gap/);
+		// The paid test of 2026-12-29: told only to say what holds, the tutor praised right answers and never called them right.
+		assert.match(stepNote(step, { result: 'correct' }), /marked this answer: right\..*first sentence that the answer is right.*Name no gap/);
+		// There too: told only to name the missing part, it left about half of those answers without the explanation, and the check ends there.
+		assert.match(stepNote(step, { result: 'partial' }), /explain that part/);
 		assert.match(stepNote(step, { result: 'partial', misconception: 'It "skips"\nthe stop.' }), /partly right\..*"It 'skips' the stop\."/);
 		assert.match(stepNote(step, { result: 'partial' }), /only a part that a key idea asks for and their words truly lack/);
 		assert.match(stepNote(step, { result: 'wrong' }), /marked this answer: not right\./);
