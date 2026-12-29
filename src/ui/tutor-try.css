@@ -1,0 +1,122 @@
+/* Jon's blind try of the short tutor: this branch's preview only. The room lab's paper and keys, and two replies to pick from. */
+.tutor-try-page .room-lab {
+	gap: var(--space-5);
+}
+
+.try-log:empty,
+.try-status:empty,
+.try-keys:empty {
+	display: none;
+}
+
+.try-log {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-5);
+}
+
+.try-turn {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+}
+
+.try-turn p,
+.try-reply {
+	margin: 0;
+	font-size: calc(var(--text-reading) * var(--type-scale));
+	line-height: var(--leading-reading);
+	white-space: pre-line;
+	overflow-wrap: anywhere;
+}
+
+.try-turn .try-asked,
+.try-turn .try-said {
+	color: var(--muted);
+}
+
+.try-turn .try-said {
+	padding-left: var(--space-5);
+}
+
+.try-turn .try-asked {
+	font-size: var(--text-sm);
+}
+
+.try-pair {
+	display: grid;
+	gap: var(--space-4);
+}
+
+.try-choice {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-4);
+	padding: var(--space-4);
+	border: var(--line-hair) solid var(--card-line);
+	border-radius: var(--radius-card);
+	background: var(--paper);
+}
+
+.try-choice .gauntlet-button {
+	align-self: flex-start;
+	margin-top: auto;
+}
+
+.try-status {
+	margin: 0;
+	color: var(--muted);
+	font-size: var(--text-sm);
+}
+
+.try-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+
+.try-group {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-3);
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.try-group legend,
+.try-group h2 {
+	margin: 0 0 var(--space-2);
+	padding: 0;
+	font: 500 var(--text-base) / var(--leading-normal) var(--font-sans);
+}
+
+.try-group label {
+	display: flex;
+	min-height: var(--tap);
+	align-items: center;
+	gap: var(--space-3);
+}
+
+.try-keys {
+	flex-wrap: wrap;
+}
+
+.tutor-try-page button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+@media (min-width: 60rem) {
+	.tutor-try-page .room-lab:has(.try-pair) {
+		max-width: 64rem; /* off-scale: two replies side by side, each at a reading width. */
+	}
+
+	.try-pair {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+}
+
+.room-lab-lead a {
+	color: var(--ink);
+}

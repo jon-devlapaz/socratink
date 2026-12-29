@@ -171,7 +171,7 @@ export async function roomStartStep(store: SkillMapStore, conversationId: string
  * (a bare "ok", a short request, a question of the learner's own, an argument about the last grade, another topic).
  * "I don't know" and "just tell me" give the question up instead. `page`: the one written question of a room from the
  * learner's own page, where a message in the form of a question leaves it open (mayAskOwnQuestion says what that gets wrong). */
-function leavesOpen(input: StepInput, page = false): boolean {
+export function leavesOpen(input: StepInput, page = false): boolean {
 	return asksHelp(input) || (!noAttempt(input) && (isNonAnswer(input.text) || (page ? mayAskOwnQuestion : asksOwnQuestion)(input.text) || offQuestion(input.text)));
 }
 
