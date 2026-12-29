@@ -527,7 +527,7 @@ export async function mapUseFor(store: SkillMapStore, conversationId: string): P
 }
 
 /** The library map at a map home: a library copy (curatedAtHome), or a library map a typed topic started in its own
- * conversation (curated-start.ts). Room engine lookups go through here, so both get the same rooms, written questions,
+ * conversation. Room engine lookups go through here, so both get the same rooms, written questions,
  * practice and later checks (swarm finding L08, prod 2026-12-19: typed-topic rooms had none of them). */
 export async function libraryAt(store: SkillMapStore, home: string, owners: readonly string[]): Promise<Curated | undefined> {
 	const copy = curatedAtHome(home);

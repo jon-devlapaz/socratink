@@ -1,10 +1,6 @@
 {
   "topic": "Recursion",
   "hook": "How can a function solve a problem by calling itself?",
-  "aliases": [
-    "recursion",
-    "recursive"
-  ],
   "field": "computer science",
   "source": {
     "course": "Harvard CS50x, Week 3: Algorithms",

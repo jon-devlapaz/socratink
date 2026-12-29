@@ -115,7 +115,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		const title = name?.title ?? library?.topic;
 		const view = mapView(map, checks, here);
 		const lastAnswer = lastAnswerOf(checks, id, home);
-		// A typed topic can also start a curated map. The signed-in learner owns the door tries,
+		// A chat stored before 2026-12-29 can hold a curated map that typed words opened. The signed-in learner owns the door tries,
 		// even when the map belongs to a guest alias. Only the state goes on the map.
 		const source = library ?? curatedForMap(map);
 		const learner = source && await lab?.learner(c);

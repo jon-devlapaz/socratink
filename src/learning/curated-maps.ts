@@ -6,14 +6,13 @@ import utilitarianism from './curated-maps/utilitarianism.json' with { type: 'js
 import { curatedHomeTopic } from './placement-view.ts';
 import { drawMap, type Check, type SkillMap } from './skill-map.ts';
 
-/** Hand-made maps aligned to open courses (src/learning/curated-maps/*.json). A conversation whose first
- * message names one starts on it, so placement uses fixed questions instead of a model-drafted map.
- * With the library on, Home lists them and code asks the placement questions (placement.ts). */
+/** Hand-made maps aligned to open courses (src/learning/curated-maps/*.json). Home lists
+ * them, the learner picks one, and code asks its fixed placement questions (placement.ts). Typed words open none. */
 export type CuratedCheck = { prompt: string; keyIdeas: string[] };
 /** A real text by a person in the field, assigned to a room: read once, alone, before answering from
  * memory. Socratink never writes one; a person checked the link and the section against the room. */
 export type Reading = { title: string; author: string; section: string; minutes: number; url: string };
-export type Curated = { id: string; topic: string; hook: string; course: string; source: string; aliases: string[];
+export type Curated = { id: string; topic: string; hook: string; course: string; source: string;
 	/** The broad field Home names over the question, such as "Computer science". */
 	field: string;
 	map: SkillMap; checks: Map<string, CuratedCheck[]>;
@@ -48,7 +47,7 @@ const curated: Curated[] = Object.entries({ recursion, 'base-rates': baseRates, 
 	const drawn = drawMap(entry.map);
 	if (!drawn.ok) throw new Error(`Curated map ${entry.topic} does not draw.`);
 	return { id, topic: entry.topic, hook: entry.hook, course: entry.source.short, source: entry.source.course, field: fieldName(entry.field),
-		aliases: entry.aliases, map: drawn.value, checks: new Map(entry.rooms.map((room) => [room.room, room.checks])),
+		map: drawn.value, checks: new Map(entry.rooms.map((room) => [room.room, room.checks])),
 		lessons: new Map(entry.rooms.flatMap((room) => 'lesson' in room && room.lesson ? [[room.room, room.lesson] as const] : [])),
 		readings: new Map(entry.rooms.flatMap((room) => 'reading' in room && room.reading ? [[room.room, room.reading as Reading] as const] : [])) };
 });
@@ -72,12 +71,6 @@ export const curatedById = (id: string): Curated | undefined => curated.find((en
 export function curatedAtHome(conversationId: string): Curated | undefined {
 	const topic = curatedHomeTopic(conversationId);
 	return curated.find((entry) => entry.id === topic);
-}
-
-/** The curated map a learner's first message asks for, by a whole-word alias. */
-export function curatedFor(text: string): Curated | undefined {
-	const words = ` ${text.toLowerCase().replace(/[^\p{L}\p{N}-]+/gu, ' ')} `;
-	return curated.find((entry) => entry.aliases.some((alias) => words.includes(` ${alias} `) || words.includes(` ${alias}s `)));
 }
 
 /** A stored map that came from a curated map: the tutor's own text maps never re-draw it. */

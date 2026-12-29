@@ -178,7 +178,7 @@ test('route: a room visit is listed by its kind and a library map by its topic, 
 
 test('route: a map started from a typed topic is listed by its topic even when its first message was never indexed', async () => {
 	// Astra audit of PR 628: a typed curated start has no link, and a missed index write makes the next message, an answer, the title.
-	const { curatedFor } = await import('../src/learning/curated-maps.ts');
+	const { curatedById } = await import('../src/learning/curated-maps.ts');
 	const sqlite = createSqliteConversationIndex(':memory:');
 	let failNext = false;
 	const index = { ...sqlite, recordAdmitted: async (...args) => { if (failNext) { failNext = false; throw new Error('index down'); } return sqlite.recordAdmitted(...args); } };
@@ -191,7 +191,7 @@ test('route: a map started from a typed topic is listed by its topic even when i
 	try {
 		failNext = true;
 		assert.equal((await send(app, learner, 'typed', 'I want to learn recursion')).status, 202);
-		await skillMap.saveMap(`${learner.userId}:typed`, curatedFor('I want to learn recursion').map);
+		await skillMap.saveMap(`${learner.userId}:typed`, curatedById('recursion').map);
 		assert.equal((await send(app, learner, 'typed', 'Stop at zero or recursion never ends')).status, 202);
 		failNext = true;
 		assert.equal((await send(app, learner, 'free', 'What is a monad?')).status, 202);

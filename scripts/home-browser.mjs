@@ -3,14 +3,14 @@ import { chromium } from 'playwright';
 import { expect as baseExpect } from 'playwright/test';
 import { appConfig } from '../src/config/app.config.ts';
 import { guestTurnLimit, guestTurnsHeader } from '../src/config/guest-turns.ts';
-import { curatedFor, curatedLibrary } from '../src/learning/curated-maps.ts';
+import { curatedById, curatedLibrary } from '../src/learning/curated-maps.ts';
 import { startStaticServer } from './static-test-server.mjs';
 
 // Home in a real browser with the server's routes scripted, shared by discovery.test.mjs and begin.test.mjs.
 export const expect = baseExpect.configure({ timeout: 15_000 });
 export const userId = 'discovery-test';
 export const home = `${userId}:curated-recursion`;
-export const recursion = curatedFor('recursion');
+export const recursion = curatedById('recursion');
 
 /** `library`: true, false (off) or 'hangs'. `session`: true or 'hangs'. `remembered`: the learner saw the library last time.
  * `late`: how long the page's script, the session, the library, the map list or a conversation takes to arrive, as on a slow phone.

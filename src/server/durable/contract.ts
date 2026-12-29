@@ -105,7 +105,7 @@ export type EngineOptions = {
 	learnerIds?: LearnerIds;
 	/** Live only: tutor replies after a missed door are help on that room. */
 	roomLab?: Pick<RoomLabStore, 'read' | 'write'>;
-	/** On in the app: a first message that names a curated topic starts on its map (curated-start.ts). */
+	/** On in the app: a visit to a library room the learner picked opens on its written questions (room-start.ts). */
 	curatedMaps?: boolean;
 	/** A goal read from the learner's own page keeps its page line and becomes a one-room map (page-room.ts). Needs `curatedMaps`. Off when absent. */
 	pageRooms?: boolean;

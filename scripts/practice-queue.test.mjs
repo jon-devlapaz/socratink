@@ -11,6 +11,7 @@ import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
+import { storedTypedStart } from './typed-start-fixture.mjs';
 
 // Failure case (Jon's prod dogfood, 2026-12-18): "Practice now" before a room's check opened the same lesson and the
 // same question the learner had just done. Rule Jon agreed to (practice rule 1, Astra's review): practice opens on a
@@ -144,12 +145,11 @@ test('a study visit and a due check open as before', async () => {
 // no lesson or written question, practice opened a fresh intake that never ended, and later checks asked the room's goal
 // instead of its held-back written question. A typed-topic library map is the same library map: it gets all of these.
 test('a library map started by typing its topic opens its rooms, practice and later checks on its written questions', async () => {
-	const { curatedStartStep } = await import('../src/server/curated-start.ts');
 	const { dueCheckStep } = await import('../src/server/due-check.ts');
 	const made = createSqliteSkillMapStore(':memory:');
 	try {
 		const typed = `${owner}:typed-topic`;
-		const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+		const opened = await storedTypedStart(made, typed, day(1, 8));
 		assert.equal(opened?.kind, 'curated-start');
 		assert.equal(opened.question, written[0].prompt);
 		// The typed chat's answer to that first question says which question it was, like a room's answer.
@@ -166,7 +166,7 @@ test('a library map started by typing its topic opens its rooms, practice and la
 		const other = createSqliteSkillMapStore(':memory:');
 		try {
 			// A room whose first question the typed chat did not ask opens on it, with no placement in the tutor's note.
-			await curatedStartStep(other, fresh, 'I want to learn recursion', day(1, 8));
+			await storedTypedStart(other, fresh, day(1, 8));
 			const visit = `${owner}:typed-room`;
 			assert.equal((await openVisit(other, visit, fresh, roomId, day(1))).mode, 'study');
 			const start = await roomStartStep(other, visit);
@@ -207,11 +207,10 @@ test('a library map started by typing its topic opens its rooms, practice and la
 // flow as a Home card: its first room's written questions, each graded on its own key, then the room's ending, with the
 // tutor still there. Before, the typed chat asked the first question and then talked freely (swarm finding L08).
 test('a typed topic that names a library map walks its first room\'s written questions, then ends the room', async () => {
-	const { curatedStartStep } = await import('../src/server/curated-start.ts');
 	const made = createSqliteSkillMapStore(':memory:');
 	try {
 		const typed = `${owner}:typed-room-flow`;
-		const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+		const opened = await storedTypedStart(made, typed, day(1, 8));
 		const turns = [sent('t0', 'I want to learn recursion', opened)];
 		const messages = [{ role: 'user', submissionId: 't0', text: 'I want to learn recursion' }, { role: 'assistant', submissionId: 't0', text: written[0].prompt }];
 		const sitting = sittingChecks(written);
@@ -245,11 +244,10 @@ test('a typed topic that names a library map walks its first room\'s written que
 });
 
 test('a typed topic\'s room catches up a written answer whose grade was lost', async () => {
-	const { curatedStartStep } = await import('../src/server/curated-start.ts');
 	const made = createSqliteSkillMapStore(':memory:');
 	try {
 		const typed = `${owner}:typed-catch-up`;
-		const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+		const opened = await storedTypedStart(made, typed, day(1, 8));
 		const turns = [sent('t0', 'I want to learn recursion', opened)];
 		const step = await roomNextStep(made, typed, { submissions: turns, messages: [] }, { text: 'An answer.' });
 		turns.push(sent('a0', 'An answer.', step));
@@ -265,12 +263,11 @@ test('a typed topic\'s room catches up a written answer whose grade was lost', a
 // fresh visit stored the answer as their own work. Help a reply gave a room is noted on the room, as talk after a room
 // ends already is, so a fresh visit reads it. A later answer in the same chat already reads it from its own transcript.
 test('a hint in a typed topic\'s room is help in a fresh visit of that room, and not on the next question in the same chat', async () => {
-	const { curatedStartStep } = await import('../src/server/curated-start.ts');
 	const made = createSqliteSkillMapStore(':memory:');
 	const roomLab = createSqliteRoomLabStore(':memory:');
 	try {
 		const typed = `${owner}:typed-hint`;
-		const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+		const opened = await storedTypedStart(made, typed, day(1, 8));
 		const turns = [sent('t0', 'I want to learn recursion', opened)];
 		const messages = [{ role: 'user', submissionId: 't0', text: 'I want to learn recursion' }, { role: 'assistant', submissionId: 't0', text: written[0].prompt }];
 		const say = async (id, text, reply, at, grade = { result: 'correct' }) => {
@@ -291,7 +288,7 @@ test('a hint in a typed topic\'s room is help in a fresh visit of that room, and
 		const fresh = createSqliteSkillMapStore(':memory:');
 		try {
 			const chat = `${owner}:typed-hint-2`;
-			const again = await curatedStartStep(fresh, chat, 'I want to learn recursion', day(1, 8));
+			const again = await storedTypedStart(fresh, chat, day(1, 8));
 			const step = await roomNextStep(fresh, chat, { submissions: [sent('t0', 'I want to learn recursion', again)], messages: [] }, { text: 'Can I get a hint?' });
 			const helped = { submissions: [sent('t0', 'I want to learn recursion', again), sent('h1', 'Can I get a hint?', step)],
 				messages: [{ role: 'assistant', submissionId: 't0', text: written[0].prompt }, { role: 'assistant', submissionId: 'h1', text: 'Think about the smallest list there is.' }] };
@@ -311,13 +308,12 @@ test('a hint in a typed topic\'s room is help in a fresh visit of that room, and
 // Astra's audit of PR 622, finding 3: a reply that Cancel stopped after it showed words was help the learner read, but
 // only a later check's chat noted it. A stop before any words showed nothing.
 test('a stopped reply that showed words in a room is help for that room; one stopped before any words is not', async () => {
-	const { curatedStartStep } = await import('../src/server/curated-start.ts');
 	for (const [text, helps] of [['Think about the smallest list there is.', true], ['', false]]) {
 		const made = createSqliteSkillMapStore(':memory:');
 		const roomLab = createSqliteRoomLabStore(':memory:');
 		try {
 			const typed = `${owner}:typed-stopped`;
-			const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+			const opened = await storedTypedStart(made, typed, day(1, 8));
 			const step = await roomNextStep(made, typed, { submissions: [sent('t0', 'I want to learn recursion', opened)], messages: [] }, { text: 'Can I get a hint?' });
 			const snapshot = { submissions: [sent('t0', 'I want to learn recursion', opened), { ...sent('h1', 'Can I get a hint?', step), outcome: 'aborted' }],
 				messages: [{ role: 'assistant', submissionId: 't0', text: written[0].prompt }, { role: 'assistant', submissionId: 'h1', text }] };
@@ -330,10 +326,9 @@ test('a stopped reply that showed words in a room is help for that room; one sto
 // Astra's audit of PR 622, finding 2: the typed chat's first question was asked only by the tutor, told to ask it word
 // for word, and its answer is graded on that question's key. Code shows it now, as it shows a room's written questions.
 test('the reply that opens a typed topic\'s room ends on its first written question, word for word', async () => {
-	const { curatedStartStep } = await import('../src/server/curated-start.ts');
 	const made = createSqliteSkillMapStore(':memory:');
 	try {
-		const opened = await curatedStartStep(made, `${owner}:typed-shown`, 'I want to learn recursion', day(1, 8));
+		const opened = await storedTypedStart(made, `${owner}:typed-shown`, day(1, 8));
 		const lead = "Let's start with one question to see where you stand.";
 		assert.equal(writtenEnding(opened), written[0].prompt);
 		assert.equal(withWrittenEnding(`${lead} ${written[0].prompt}`, opened), `${lead}\n\n${written[0].prompt}`, 'the tutor\'s own copy shows once');
@@ -349,12 +344,11 @@ test('the reply that opens a typed topic\'s room ends on its first written quest
 // the same chat, was stored as the learner's own work. That chat's own note is set aside (its transcript counts), but
 // the transcript only counted a stopped help reply when another turn kept the question open.
 test('an answer after a stopped hint that showed words, in the same chat, is helped', async () => {
-	const { curatedStartStep } = await import('../src/server/curated-start.ts');
 	const made = createSqliteSkillMapStore(':memory:');
 	const roomLab = createSqliteRoomLabStore(':memory:');
 	try {
 		const typed = `${owner}:typed-stopped-hint`;
-		const opened = await curatedStartStep(made, typed, 'I want to learn recursion', day(1, 8));
+		const opened = await storedTypedStart(made, typed, day(1, 8));
 		const turns = [sent('t0', 'I want to learn recursion', opened)];
 		const messages = [{ role: 'user', submissionId: 't0', text: 'I want to learn recursion' }, { role: 'assistant', submissionId: 't0', text: written[0].prompt }];
 		const hint = await roomNextStep(made, typed, { submissions: turns, messages }, { text: 'Can I get a hint?' });
@@ -377,11 +371,10 @@ test('an answer after a stopped hint that showed words, in the same chat, is hel
 // that asked only on a card showed none (the card went, and an empty reply got no written question). The learner sees
 // exactly the one written question its answer is graded on.
 test('the reply that opens a typed topic\'s room shows exactly its one written question, whatever the tutor asked', async () => {
-	const { curatedStartStep } = await import('../src/server/curated-start.ts');
 	const { withoutCardBesideWrittenQuestion } = await import('../src/server/durable/projection.ts');
 	const made = createSqliteSkillMapStore(':memory:');
 	try {
-		const opened = await curatedStartStep(made, `${owner}:typed-one`, 'I want to learn recursion', day(1, 8));
+		const opened = await storedTypedStart(made, `${owner}:typed-one`, day(1, 8));
 		const lead = "Let's start with one question to see where you stand.";
 		const shown = `${lead}\n\n${written[0].prompt}`;
 		assert.equal(withWrittenEnding(`${lead} **Imagine counting down from 10. When should the countdown stop?**`, opened), shown);

@@ -16,7 +16,6 @@ import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { beforeExplain, keptGoalLine } from '../../learning/page-room.ts';
 import { keepsRevealBack, nextStep, openDueCheck, openFixedQuestion, writtenDue, type Step, type StepInput } from '../../learning/step.ts';
 import { hidesToolCallJson, learnerVisibleText } from '../../learning/learner-text.ts';
-import { curatedStartStep } from '../curated-start.ts';
 import { onlyAsksToBeTold } from '../../learning/give-up.ts';
 import { saysDontKnow } from '../../learning/skill-map-grader.ts';
 import { isAnswer, type RoomMark } from '../../learning/short-tutor.ts';
@@ -326,14 +325,13 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const writtenOpen = options.curatedMaps === true && (openDueCheck(state) ?? openFixedQuestion(state)) !== undefined;
 				if (learnersMap && !learnersMap.ok && (state.submissions.length === 0 || writtenOpen)) throw new DueLookupError();
 				const inRoom = state.submissions.length > 0 && skillMap && options.curatedMaps === true
-					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, short: options.roomTutor === true && state.submissions[0]?.short === true, seeIt: choseSeeIt(state, text), ownPage: sentPage !== undefined })) : undefined;
+					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, short: options.roomTutor === true && state.submissions[0]?.short === true, seeIt: choseSeeIt(state, text) })) : undefined;
 				if (inRoom && !inRoom.ok && writtenOpen) throw new DueLookupError();
 				const step = state.submissions.length === 0 && skillMap
-					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading, sentPage !== undefined)
+					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading)
 					// No written question is open and the map could not be read. The chat goes on, and a room that ended is still ended:
 					// stored with no step, a message after it was graded, where the page had said that replies there are not.
-					// A typed topic that no reply has opened still opens its room when the message names it again and brings no page.
-					: (inRoom?.ok ? inRoom.value : options.curatedMaps === true ? stepWithoutMap(state, { text, tryOnceMore, seeIt: choseSeeIt(state, text), ownPage: sentPage !== undefined }) : undefined)
+					: (inRoom?.ok ? inRoom.value : options.curatedMaps === true ? stepWithoutMap(state, { text, tryOnceMore, seeIt: choseSeeIt(state, text) }) : undefined)
 						?? await recheckStep(options.pageRooms === true ? skillMap : undefined, id, state, { text, cardHelp, tryOnceMore });
 				const line = options.pageRooms === true && !step ? keptGoalLine({ pageText: page?.text, goalLine, text, last,
 					begun: state.submissions.some(({ outcome }) => outcome === 'completed') }) : undefined;
@@ -496,7 +494,7 @@ const sameWords = (text: string) => text.replace(/\s+/gu, ' ').trim();
 
 /** A missing due decision is not a decision that nothing is due. Do not admit a request
  * that could be graded as a lesson answer. Keep the optional study lookup best effort. */
-async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean, shown?: string, shownReading?: string, ownPage = false): Promise<Step | undefined> {
+async function openingStep(store: SkillMapStore, id: string, text: string, curated: boolean, shown?: string, shownReading?: string): Promise<Step | undefined> {
 	let checked = false;
 	let unseen = false;
 	const read = await bounded((async () => {
@@ -505,7 +503,7 @@ async function openingStep(store: SkillMapStore, id: string, text: string, curat
 		// question. Left open until the check came due, its first message answers nothing the screen asked.
 		unseen = shown === undefined && writtenDue(due) !== undefined && await store.linkMode(id, [userIdFromConversationId(id)!]) === 'study';
 		checked = true;
-		return due ? dueAnswerOrHelp(due, { text }) : curated ? await roomOpeningStep(store, id, { text }, shownReading) ?? (ownPage ? undefined : await curatedStartStep(store, id, text)) : undefined;
+		return due ? dueAnswerOrHelp(due, { text }) : curated ? await roomOpeningStep(store, id, { text }, shownReading) : undefined;
 	})());
 	if (!checked) throw new DueLookupError();
 	if (unseen) throw new OpeningChangedError();

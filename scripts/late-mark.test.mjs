@@ -135,27 +135,3 @@ test('in a room, the next written question counts as help too, because it can gi
 	assert.equal(await readBeforeCard(next), true, 'the next question alone');
 	assert.equal(await readBeforeCard(`It stops when the job is done.\n\n${next}`), true, 'words above it');
 });
-
-test('a typed topic\'s opening is code\'s own words, so what the tutor wrote and marked there was never read', () => fixture(async ({ requests, responses, options }) => {
-	const store = createSqliteSkillMapStore(':memory:');
-	const id = 'learner-late:typed';
-	const correct = JSON.stringify({ roomId: map.rooms[0].id, kind: 'recall', unprompted: true, aided: false, result: 'correct' });
-	const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true, keepAlive: () => {} });
-	const reply = async (count) => responses[(await until(async () => requests, (all) => all.length >= count)).length - 1];
-	const settled = (index) => until(() => engine.snapshot(id), (state) => state.submissions[index]?.outcome);
-	try {
-		await engine.submit(id, 'I want to learn recursion.');
-		const opening = await reply(1);
-		chunk(opening, { content: answer });
-		finishTool(opening, 'mark_reveal', { kind: 'full_answer' }, 'mark-1');
-		finish(await reply(2), '');
-		const shown = project(id, await settled(0)).messages.at(-1);
-		assert.equal(card(shown), undefined);
-		assert.doesNotMatch(JSON.stringify(shown), /base case/, 'the page never showed it');
-		await engine.submit(id, 'It must check whether n is zero first, or the calls never end.');
-		finish(await reply(3), 'Yes, that holds.');
-		const snapshot = await settled(1);
-		await judgeSubmission({ store, conversationId: id, snapshot, submissionId: snapshot.submissions[1].id, complete: async () => correct });
-		assert.equal((await store.checks(id, ['learner-late'])).at(-1).seenHelp, false);
-	} finally { await engine.close(); await store.close(); }
-}));

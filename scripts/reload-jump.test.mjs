@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
@@ -14,7 +14,7 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 // text never changes shape after the first frame. Here the fonts are held until the conversation has painted,
 // as on a slow phone network. Failure case: anything the learner sees moves after the first frame.
 const userId = 'reload-jump-test';
-const view = { ...mapView(curatedFor('recursion').map, []), id: `${userId}:curated-recursion`, title: 'Recursion' };
+const view = { ...mapView(curatedById('recursion').map, []), id: `${userId}:curated-recursion`, title: 'Recursion' };
 const lastQuestion = 'Which call returns first, and what does it hand back?';
 const say = (text) => [{ type: 'text', text, state: 'done' }];
 const exchange = (n, learner, tutor) => [

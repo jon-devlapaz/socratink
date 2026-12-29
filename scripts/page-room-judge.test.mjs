@@ -7,11 +7,11 @@ import { explainQuestion } from '../src/learning/learner-text.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { mapView, markOf } from '../src/learning/skill-map-view.ts';
-import { curatedStartStep } from '../src/server/curated-start.ts';
 import { roomNextStep } from '../src/server/room-start.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { explainStep, fakeModel, pageGoal, pageLine, pageMap, pageSnapshot, roomAsk } from './page-room-fixture.mjs';
+import { storedTypedStart } from './typed-start-fixture.mjs';
 
 // Failure case: in a chat that works toward a goal from the learner's own page, an answer nobody wrote a question for is
 // graded, the tutor's text map replaces the one room, or the answer the learner gives after talking the idea through
@@ -67,7 +67,7 @@ describe('a chat with no page goal', () => {
 		assert.deepEqual((await checksOf(fourth)).map(facts), placed);
 
 		const topic = await storeOf({ map: false });
-		const start = await curatedStartStep(topic, chat, 'I want to learn recursion.');
+		const start = await storedTypedStart(topic, chat);
 		const open = { question: start.question, keyIdeas: start.keyIdeas };
 		const library = pageSnapshot({ text: 'I want to learn recursion.', step: start },
 			{ text: 'It checks for zero, or it never stops.', step: { kind: 'room-next', roomTitle: start.roomTitle, open }, reply: 'Yes.' });

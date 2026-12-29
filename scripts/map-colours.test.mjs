@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { expect as baseExpect } from 'playwright/test';
 import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 import { recordCheck } from '../src/learning/skill-map.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
@@ -16,7 +16,7 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 const expect = baseExpect.configure({ timeout: 15_000 });
 const userId = 'map-colours-test';
 const home = `${userId}:curated-recursion`;
-const recursion = curatedFor('recursion');
+const recursion = curatedById('recursion');
 const named = (view) => ({ ...view, id: home, title: 'Recursion', course: 'Harvard CS50x' });
 // Base case is open and Recursive step is where the learner is (mapView's third argument, as skill-map-route.ts sends it).
 const fresh = named(mapView(recursion.map, [], 'recursive-step'));

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
-import { curatedAtHome, curatedFor, curatedLibrary, placementRooms } from './curated-maps.ts';
+import { curatedAtHome, curatedById, curatedLibrary, placementRooms } from './curated-maps.ts';
 import { gradePlacement, placementMark, placementPrompt, placementVersion } from './placement.ts';
 import { curatedHomeId, goalLine, placementHeadline, suggestedStart } from './placement-view.ts';
 import { evidenceSentence, mapView } from './skill-map-view.ts';
@@ -9,7 +9,7 @@ import { evidenceSentence, mapView } from './skill-map-view.ts';
 // Failure cases: the model, not code, names the room or the kind of a placement answer; "I don't know yet"
 // costs a model call or reads as a wrong idea; a bad model reply fails the learner's step; the page gets
 // the key ideas (the answers); the result headline or start room disagrees with the marks.
-const recursion = curatedFor('recursion')!;
+const recursion = curatedById('recursion')!;
 const room = recursion.map.rooms[0]!;
 const check = recursion.checks.get(room.id)![0]!;
 const at = '2026-12-05T10:00:00.000Z';
@@ -138,12 +138,4 @@ test('a begun room states what the learner will be able to do, in their own sent
 	assert.equal(goalLine('Name the case where a recursion stops, and say why it must exist.'),
 		'By the end you can name the case where a recursion stops, and say why it must exist.');
 	assert.equal(goalLine('PCA in two steps'), 'By the end you can PCA in two steps.', 'an acronym keeps its capitals');
-});
-
-test('a free topic that only mentions a chatbot, GPT or a transformer does not start the language model map', () => {
-	for (const text of ['Build a chatbot in Python', 'How does a transformer step voltage down?', 'Write GPT prompts for my shop', 'transformers the film'])
-		assert.equal(curatedFor(text), undefined, text);
-	for (const text of ['How does a language model work?', 'large language models', 'What is an LLM?', 'LLMs'])
-		assert.equal(curatedFor(text)?.id, 'language-models', text);
-	assert.equal(curatedFor('How do LLM agents work?')?.id, 'ai-agents', 'the agents map still wins its own words');
 });
