@@ -11,7 +11,7 @@ import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
-import { engineFixture, explainStep, pageGoal, pageLine, pageMap, pageText, roomAsk, sentinel } from './page-room-fixture.mjs';
+import { askedMap, engineFixture, explainStep, pageGoal, pageLine, pageMap, pageText, roomAsk, sentinel } from './page-room-fixture.mjs';
 import { helpFor } from './saved-chats-fixture.mjs';
 
 // Failure case: a learner types a goal in their own words with a page, and the chat has no room; or it gets one whose key is not
@@ -81,7 +81,7 @@ describe('a goal the learner typed, sent with a page', () => {
 		await send(first);
 		const ask = await send(second);
 		assert.ok((await reply(ask)).text.endsWith(question));
-		assert.deepEqual(await store.latestMap(id, [owner]), pageMap());
+		assert.deepEqual(await store.latestMap(id, [owner]), askedMap());
 		const answer = await send(explained);
 		assert.deepEqual((await submissions()).map(({ step }) => step), [undefined, undefined, roomAsk, explainStep]);
 		assert.deepEqual((await store.mapChecks(id, [owner])).map((check) => [check.submissionId, check.result, helpedFor('mark', check)]), [[answer, 'correct', true]]);

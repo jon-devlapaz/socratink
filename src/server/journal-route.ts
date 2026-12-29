@@ -7,7 +7,7 @@ import { mapView } from '../learning/skill-map-view.ts';
 import { learnerWordsFromHistory } from '../ui/chat-turns.ts';
 import { project } from './durable/browser-projection.ts';
 import type { Engine } from './durable/contract.ts';
-import type { Check, SkillMap } from '../learning/skill-map.ts';
+import { unkept, type Check, type SkillMap } from '../learning/skill-map.ts';
 import { sameRevision, type RevisionStore } from './revision-store.ts';
 import { mapSubmissionId, readableOwners, type MapLink, type SkillMapStore } from './skill-map-store.ts';
 
@@ -26,7 +26,7 @@ async function scopeOf(store: SkillMapStore, id: string, people: readonly string
 	const home = await store.mapHome(id, [owner]);
 	const owners = readableOwners(owner, home, people);
 	const map = owners && await store.latestMap(home, owners);
-	if (!owners || !map) return undefined;
+	if (!owners || !map || unkept(map)) return undefined;
 	const [checks, allLinks] = await Promise.all([store.mapChecks(home, owners), store.mapLinks(home, owners)]);
 	// Only this learner's visits: a conversation of anyone else is never read, whatever a link row says.
 	const links = allLinks.filter((link) => owners.includes(userIdFromConversationId(link.conversationId) ?? ''));

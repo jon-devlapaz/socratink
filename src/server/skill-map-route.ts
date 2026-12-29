@@ -6,7 +6,7 @@ import { conversationBelongsToUser, userIdFromConversationId } from '../config/s
 import { cleanMapUse, mapUseLimit } from '../learning/map-use.ts';
 import { doorOpen, labRoom } from '../learning/room-lab.ts';
 import { lastAnswerOf, mapNameLimit, mapView, readyToCheck } from '../learning/skill-map-view.ts';
-import { pageRoomOf } from '../learning/skill-map.ts';
+import { pageRoomOf, unkept } from '../learning/skill-map.ts';
 import { openFixedQuestion } from '../learning/step.ts';
 import type { AuthDb } from './auth-db.ts';
 import { admitSignedSession } from './chat-access.ts';
@@ -15,6 +15,7 @@ import { openGoalSoon, type OpenGoalSource } from './open-goal.ts';
 import { roomDay } from './room-lab-route.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { roomHelpUntil, type HelpSources } from './room-help.ts';
+import { mountKeepRoute } from './keep-route.ts';
 import { openRoomConversation, roomOpening } from './room-start.ts';
 import { reportFailure } from './logging.ts';
 import { againId, type WaitingQuestion } from '../learning/ask-again.ts';
@@ -72,7 +73,7 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
 			return c.json({ error: { type: 'invalid', message: `Give a name up to ${mapNameLimit} characters, or archived true or false.` } }, 400);
 		}
 		// Only a map's own conversation of this learner or a guest alias: never a linked one, never another learner's.
-		if (!conversationBelongsToUser(id, session.userId, owners.slice(1)) || !await store.latestMap(id, owners)) {
+		if (!conversationBelongsToUser(id, session.userId, owners.slice(1)) || !await store.latestMap(id, owners).then((map) => map && !unkept(map))) {
 			return c.json({ error: { type: 'not_found', message: 'No such map.' } }, 404);
 		}
 		const before = await store.mapName(id, owners);
@@ -106,6 +107,8 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		const owners = owner ? readableOwners(owner, home, [...await aliasesOf(owner), ...await sessionPeople(c)]) : undefined;
 		const map = owners && await store.latestMap(home, owners);
 		if (!owner || !owners || !map) return c.json({ map: null });
+		// The learner has not kept it: the chat's own page only learns that it can offer to (keep-route.ts).
+		if (unkept(map)) return c.json({ map: null, ...(home === id && { unkept: true }) });
 		// The page carries the name the shelf shows: the learner's own, else the library topic (My maps dogfood, 2026-12-08),
 		// and the map's own id, so the page can rename or archive it. A library map also carries its Home card's field and
 		// question, so the page is the card the learner picked (map cards build, 2026-12-14).
@@ -140,6 +143,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		}
 		return c.json({ map: { ...view, id: home, ...(title && { title }), ...(library && { course: library.course, field: library.field, hook: library.hook }) }, ...(lastAnswer && { lastAnswer }) });
 	});
+	if (store && chat) mountKeepRoute(app, store, chat);
 	// Practice this room: start the new conversation `:id` on the map of conversation `from`, at a room.
 	// `use`, optional, is where the learner said they will use the map: kept on the map for every room's tutor.
 	// `resume: true` (Home's Continue, Practice) asks for the room's open conversation first: the reply names it
@@ -165,7 +169,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		const home = await store.mapHome(from, mapOwners(owner, from));
 		// The map a link leads to must be this learner's too: a link to a map someone else owns now grants nothing (Astra, PR 630).
 		const map = !isCardHome(home) && conversationBelongsToUser(home, owner, await aliasesOf(owner)) ? await store.latestMap(home, mapOwners(owner, home)) : undefined;
-		if (!map?.rooms.some((room) => room.id === roomId)) {
+		if (!map?.rooms.some((room) => room.id === roomId) || unkept(map)) {
 			return c.json({ error: { type: 'invalid', message: 'Name a room on one of your maps.' } }, 400);
 		}
 		// A page room's question is asked in the map's own chat, which has no link. While it still waits there, that chat is the

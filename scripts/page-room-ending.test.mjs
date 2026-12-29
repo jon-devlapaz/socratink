@@ -16,7 +16,7 @@ const feedback = 'That holds. Fewer water molecules are free to cross back, whic
 
 /** The app on a phone. `messages` is the settled chat it opens on. `grade()` lets the map say when the check opens, as the
  * judge does after the reply. A sent message is answered by `stream(text)`, the reply so far, then `settle(text)`. */
-async function openChat(t, { kind, map = pageMap(), messages, graded = true, held, lastAnswer, marks = ['first'] }) {
+async function openChat(t, { kind, map = pageMap(), messages, graded = true, held, lastAnswer, marks = ['first'], keep }) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -35,8 +35,14 @@ async function openChat(t, { kind, map = pageMap(), messages, graded = true, hel
 		if (url.pathname === appConfig.mapsPath) return route.fulfill({ json: { maps: [] } });
 		if (!url.pathname.startsWith(`${appConfig.chatAgentPath}/`)) return url.pathname.startsWith('/api/') ? route.abort() : route.continue();
 		const [id, ...rest] = url.pathname.slice(appConfig.chatAgentPath.length + 1).split('/').map(decodeURIComponent);
+		if (rest.join('/') === 'map/keep') {
+			const { lost } = keep;
+			if (lost !== 'before') keep.kept = new Date().toISOString();
+			return lost ? route.abort() : route.fulfill({ json: { kept: keep.kept } });
+		}
 		if (rest.join('/') === 'map') {
 			await held;
+			if (keep && !keep.kept) return route.fulfill({ json: { map: null, unkept: true } });
 			const view = mapView(map, []);
 			const rooms = view.rooms.map((room, index) => index ? { ...room, here: false } : { ...room, here: true, ...(graded && { nextCheckAt: at, lastTried: new Date().toISOString().slice(0, 16) }) });
 			return route.fulfill({ json: { map: { ...view, id, rooms: lastAnswer ? rooms.map((room) => ({ ...room, marks, visited: true, helped: marks.at(-1) !== 'own', ...(marks.at(-1) === 'own' && { toClear: { ...room.toClear, answersLeft: 2 } }) })) : rooms }, ...(lastAnswer && { lastAnswer }) } });
@@ -298,3 +304,32 @@ for (const [name, move] of [
 		assert.ok(Math.abs(after.reply - before.reply) <= 1, `the reply went from ${before.reply} to ${after.reply}`);
 	});
 }
+
+// Jon, 2026-12-29: nothing the learner did not agree to. Failure case: the goal is on the map before they press, or the page says that a press
+// worked, or did nothing, without knowing which.
+test('the ending of a goal not on the map offers to keep it, in view, and says when it is there', async (t) => {
+	const { page } = await openChat(t, { kind: 'registered', messages: ended(feedback), keep: {} });
+	const offer = page.getByRole('button', { name: 'Keep this on my map' });
+	await offer.waitFor();
+	await page.waitForTimeout(400);
+	assert.ok((await offer.boundingBox()).y + 44 <= (await measure(page)).view.bottom, 'the offer shows without a scroll');
+	assert.equal(await page.locator('#room-done-map').count(), 0, 'no map yet');
+	await offer.press('Enter');
+	const said = page.getByText('On your map.', { exact: true });
+	await said.waitFor();
+	await page.locator('#room-done-map').waitFor();
+	assert.equal(await said.evaluate((words) => words === document.activeElement), true, 'the focus stays on the line');
+	assert.equal(await offer.count(), 0, 'not asked again');
+});
+
+test('a press whose answer was lost shows what is stored: kept, or still not', async (t) => {
+	const keep = { lost: 'before' };
+	const { page } = await openChat(t, { kind: 'registered', messages: ended(feedback), keep });
+	const offer = page.getByRole('button', { name: 'Keep this on my map' });
+	await offer.click();
+	await page.getByRole('alert').filter({ hasText: 'Couldn’t tell if that went through.' }).waitFor();
+	keep.lost = 'after';
+	await offer.click();
+	await page.getByText('On your map.', { exact: true }).waitFor();
+	assert.equal(await page.getByRole('alert').filter({ hasText: 'Couldn’t tell' }).count(), 0);
+});

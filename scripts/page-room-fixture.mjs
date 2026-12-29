@@ -21,6 +21,9 @@ export function pageMap({ goal = pageGoal, line = pageLine } = {}) {
 	return drawn.value;
 }
 
+/** That map as the app stores it with the explain question: its learner has not put it on their map (keep-route.ts). */
+export const askedMap = (made) => ({ ...pageMap(made), kept: null });
+
 /** The steps code stores on the message whose reply asks the explain question, and on the answer to it (room-start.ts). */
 const ask = { question: explainQuestion(pageGoal), keyIdeas: [pageLine] };
 export const roomAsk = { kind: 'room-ask', roomId: 'page-1', roomTitle: pageGoal, ask };

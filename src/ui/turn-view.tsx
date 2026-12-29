@@ -1,4 +1,5 @@
 import { askAgainUnder } from './ask-again.tsx';
+import { KeepOnMap } from './keep-on-map.tsx';
 import { createContext, Fragment, useContext, useEffect, useState } from 'react';
 import { sheetIcon } from './tray.tsx';
 import { createPortal } from 'react-dom';
@@ -179,6 +180,7 @@ export function RoomFoot({ after, dealt, landed, room, practice }: RoomFootProps
 		{!after && !practice && checkAt?.earned && <p className="turn-room-earned">{checkAt.earned}</p>}
 		{/* Said once: what a pass earned, above, already says how much is left to clear the room. */}
 		{checkAt && <p className="turn-room-check"><span className="turn-room-check-room">{checkAt.title}</span> · {checkAt.uncleared && (after || practice || !checkAt.earned) && 'Not cleared yet. '}Check from memory {checkTimeWords(checkAt.at, Date.now())}, on Home.</p>}
+		<KeepOnMap />
 		{!pageRoom && guestLine}
 		{typeof openMap === 'function' && <p className="turn-map-link">
 			<Button type="button" variant="link" className="turn-map-open" id="room-done-map" onClick={openMap}>Open your map</Button></p>}

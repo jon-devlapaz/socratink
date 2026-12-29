@@ -21,6 +21,8 @@ type SkillMapProps = { open: boolean; conversationId: string; offeredRoomId?: st
 	known?: MapView;
 	/** Opened as itself, from Your maps, Home or the switcher, not as this conversation's map: the learner is where its card says. */
 	whole?: boolean;
+	/** The map was renamed, archived or brought back: Home reads its maps again. */
+	onChanged: () => Promise<void>;
 	/** Opens the list of every map; set only while skill maps are on. */
 	onMaps?: () => void;
 	/** Opens another of the learner's maps on this page, from the title's switcher. */
@@ -32,7 +34,7 @@ type SkillMapProps = { open: boolean; conversationId: string; offeredRoomId?: st
 	/** Opens the learner's own words (the journal, #395): one room's, or every room's with no id. Set only while the journal is on. */
 	onWords?: (roomId?: string) => void };
 
-export function SkillMapDialog({ open, conversationId, offeredRoomId, returnRoomId, known, whole, onClose, onCloseFocus, onMaps, onSwitch, onLibrary, onPractice, onWords }: SkillMapProps) {
+export function SkillMapDialog({ open, conversationId, offeredRoomId, returnRoomId, known, whole, onClose, onCloseFocus, onMaps, onChanged, onSwitch, onLibrary, onPractice, onWords }: SkillMapProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="skill-map-dialog" aria-describedby="skill-map-summary" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}
@@ -45,14 +47,14 @@ export function SkillMapDialog({ open, conversationId, offeredRoomId, returnRoom
 				}}>
 				{/* Keyed by the map, so a map opened from the switcher starts fresh: its own room, no news from the last. */}
 				<SkillMapPage key={`${conversationId}${whole ? ':whole' : ''}`} conversationId={conversationId} offeredRoomId={offeredRoomId} returnRoomId={returnRoomId} known={known} whole={whole}
-					onClose={onClose} onMaps={onMaps} onSwitch={onSwitch}
+					onClose={onClose} onMaps={onMaps} onChanged={onChanged} onSwitch={onSwitch}
 					onLibrary={onLibrary} onPractice={onPractice} onWords={onWords} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whole, onClose, onMaps, onSwitch, onLibrary, onPractice, onWords }: Omit<SkillMapProps, 'open' | 'onCloseFocus'>) {
+function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whole, onClose, onMaps, onChanged, onSwitch, onLibrary, onPractice, onWords }: Omit<SkillMapProps, 'open' | 'onCloseFocus'>) {
 	// Opens drawn on the map the rail already read (map cards build, 2026-12-14): "Loading your map…" showed no drawing
 	// until a second read came back, then pushed the page's foot down. The read below still replaces it.
 	const [state, setState] = useState<MapState>(known ? { kind: 'loaded', map: known } : { kind: 'loading' });
@@ -96,6 +98,7 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 		setBusy(true);
 		try {
 			await work();
+			await onChanged();
 			setNews(done);
 			setUndo(undoable);
 			setFocusTo(focus);

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { feedbackToken } from '../config/feedback-client.ts';
 import { OpenSkillMap } from './chat-markdown.tsx';
+import { Keep } from './keep-on-map.tsx';
 import { PageRoom, RoomCheck } from './turn-view.tsx';
 import { ConversationLayout } from './conversation-layout.tsx';
 import { Discovery } from './discovery.tsx';
@@ -28,7 +29,7 @@ import type { MapsAsked } from './client/home-first.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { useStillWanted } from './still-wanted.ts';
 import { randomId } from './client/random-id.ts';
-import { fetchHomeMaps, fetchSkillMap, linkSkillMap, rememberMapStrip } from './client/skill-map.ts';
+import { fetchHomeMaps, keepOnMap, fetchSkillMap, readChatMap, linkSkillMap, rememberMapStrip } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
 import type { SessionUser } from './session.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
@@ -53,6 +54,10 @@ type ChatPageProps = {
 
 /** Home waits this long for the learner's maps before it shows without their next step. */
 const mapsWithinMs = 2_000;
+type HomeMaps = Awaited<ReturnType<typeof fetchHomeMaps>>;
+/** The map list, or nothing when it fails or takes too long. */
+const withinTime = (list: Promise<HomeMaps>) => Promise.race([list.catch(() => undefined),
+	new Promise<undefined>((done) => setTimeout(() => done(undefined), mapsWithinMs))]);
 
 /** A session that takes longer than this shows the plain Home while it waits. */
 const sessionWithinMs = 5_000;
@@ -73,6 +78,10 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const hasMap = map === 'shown';
 	// The latest read of this conversation's map, for the rail beside the conversation, and what changed since the read before.
 	const [railMap, setRailMap] = useState<RailMap>();
+	/** This chat works on a goal from the learner's own page that is not on their map: its ending offers to keep it. */
+	const [unkept, setUnkept] = useState(false);
+	/** Counts the presses of Keep, so a read of the map that began before one never shows what was there then. */
+	const [keepPress, setKeepPress] = useState(0);
 	// Any answer but 'off' means the server keeps skill maps, so "Your maps" can show.
 	const [mapsOn, setMapsOn] = useState(false);
 	// A map opened from "Your maps"; otherwise the map page shows this conversation's map.
@@ -128,6 +137,23 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			mounted?.dispose();
 		};
 	}, [startChat]);
+	/** Counts the reads of Home's maps, so an older answer never lands over a newer one. */
+	const mapsRead = useRef(0);
+	/** Puts the learner's maps in use, and what else waits for them, on Home. No answer shows Home without them. */
+	const takeHomeMaps = (listed: HomeMaps | undefined) => {
+		const inUse = (listed?.maps ?? []).filter((each) => !each.archived);
+		if (inUse.length) setMapsOn(true);
+		setMyMaps(inUse);
+		setOpenGoal(listed?.open);
+		setWaiting(listed?.waiting?.find(({ back }) => returnsToday(back, Date.now())));
+	};
+	/** A map was archived, brought back or renamed over Home: Home reads its maps again before the dialog says so, so it
+	 * never offers a check on a map the learner just put away. */
+	const rereadHomeMaps = async () => {
+		const read = ++mapsRead.current;
+		const listed = await withinTime(fetchHomeMaps(session!.conversationId));
+		if (read === mapsRead.current) takeHomeMaps(listed);
+	};
 	useEffect(() => {
 		if (!session) return;
 		// A conversation begun at a room opens on the room, never on Home.
@@ -140,16 +166,13 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		let active = true;
 		// The next step and the shelf land together, so the shelf never jumps down when the maps arrive. A slow or
 		// failed map list shows Home without the next step, never a longer wait. A guest minted just now has no maps.
-		const maps = session.user.fresh ? Promise.resolve<Awaited<ReturnType<typeof fetchHomeMaps>>>({ maps: [] })
-			: Promise.race([Promise.resolve(session.maps?.answer).then((known) => known ?? fetchHomeMaps(session.conversationId)).catch(() => undefined), new Promise<undefined>((done) => setTimeout(() => done(undefined), mapsWithinMs))]);
+		const read = ++mapsRead.current;
+		const maps = session.user.fresh ? Promise.resolve<HomeMaps>({ maps: [] })
+			: withinTime(Promise.resolve(session.maps?.answer).then((known) => known ?? fetchHomeMaps(session.conversationId)));
 		const asked = libraryAnswer ?? askForLibrary();
 		void Promise.all([fetchLibrary(asked), maps]).then(([found, listed]) => {
 			if (!active) return;
-			const inUse = (listed?.maps ?? []).filter((each) => !each.archived);
-			if (inUse.length) setMapsOn(true);
-			setMyMaps(inUse);
-			setOpenGoal(listed?.open);
-			setWaiting(listed?.waiting?.find(({ back }) => returnsToday(back, Date.now())));
+			if (read === mapsRead.current) takeHomeMaps(listed);
 			setLibrary(found);
 		});
 		// No answer in time: Home shows without its shelf, and it arrives when a second ask is answered.
@@ -167,17 +190,31 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		if (found && found !== 'off') setRailMap((before) => railAfterRead(before, found, content.endedBy));
 		if (found) setMap(found === 'off' ? 'off' : 'shown');
 	};
+	const takeRead = (id: string, { found, unkept: waits }: Awaited<ReturnType<typeof readChatMap>>) => {
+		setUnkept(waits);
+		takeMap(id, found);
+	};
 	useEffect(() => {
 		if (!session || map === 'off') return;
 		let active = true;
-		const look = () => fetchSkillMap(session.conversationId).then((found) => { if (active) takeMap(session.conversationId, found); }, () => {});
+		const look = () => readChatMap(session.conversationId).then((read) => { if (active) takeRead(session.conversationId, read); }, () => {});
 		void look();
 		const again = mapLookAgainMs.map((ms) => setTimeout(look, ms));
 		return () => {
 			active = false;
 			again.forEach(clearTimeout);
 		};
-	}, [session, content.history, content.endedBy, map]);
+	}, [session, content.history, content.endedBy, map, keepPress]);
+	/** Keeps this chat's goal on the learner's map, then shows what is stored, not what was pressed. */
+	const pressKeep = async () => {
+		if (!session) return;
+		setKeepPress((count) => count + 1);
+		await keepOnMap(session.conversationId).catch(() => undefined); // guard-ok: hidden-failure: the map is read next, and the line under the button says so when it did not change
+		const read = await readChatMap(session.conversationId);
+		takeRead(session.conversationId, read);
+		setKeepPress((count) => count + 1);
+		if (read.unkept) throw new Error('The map did not change.');
+	};
 	// Start over locks once an answer is sent (here, or in another tab and restored here). News belongs to one
 	// answer, so the last answer's news leaves the rail until the new answer's grade lands.
 	useEffect(() => {
@@ -426,13 +463,15 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 				</header>
 				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'none' : 'off'}>
 					<RoomCheck.Provider value={roomCheck}>
-					<PageRoom.Provider value={Boolean(railMap && loneRoom(railMap.view))}>
+					<PageRoom.Provider value={unkept || Boolean(railMap && loneRoom(railMap.view))}>
+					<Keep.Provider value={unkept ? pressKeep : undefined}>
 					<ConversationLayout {...content}
 						mapAnswer={content.mapAsks && session ? <MapAnswer key={content.mapAsks} conversationId={session.conversationId} hasMap={hasMap} onRead={(found) => takeMap(session.conversationId, found)} onOpen={openMap} /> : undefined}
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} owned={ownsAll ? undefined : owned} userId={session.user.userId} onBegin={begin} away={awayFromHome}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
 							next={myMaps.length > 0 || openGoal || waiting ? <HomeNext away={awayFromHome} maps={myMaps} open={openGoal} waiting={waiting} onAgain={openAgain} onDrop={dropAgain} onOpenGoal={goTo} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} /> : undefined}
 							maps={myMaps.length > 0 ? { ready: readyToCheck(myMaps).length, onOpen: (link) => { shelfLink.current = link; openDialog('maps'); } } : undefined} /> : undefined} />
+					</Keep.Provider>
 					</PageRoom.Provider>
 					</RoomCheck.Provider>
 				</OpenSkillMap.Provider>
@@ -522,6 +561,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			{session && mapsOn && (
 				<YourMapsDialog
 					open={layer === 'maps'}
+					onChanged={rereadHomeMaps}
 					onLibrary={toLibrary}
 					onClose={closeDialog}
 					onCloseFocus={() => {
@@ -537,6 +577,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			{session && (hasMap || listedMap) && (
 				<SkillMapDialog
 					open={layer === 'map'}
+					onChanged={rereadHomeMaps}
 					offeredRoomId={listedMap?.offeredRoomId} returnRoomId={listedMap?.returnRoomId}
 					conversationId={listedMap?.id ?? session.conversationId}
 					// The rail's map is this conversation's; a map opened from the list reads its own, as itself.

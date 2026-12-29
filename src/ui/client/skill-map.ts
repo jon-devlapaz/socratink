@@ -7,13 +7,21 @@ import type { MapListing, MapView, OpenGoal } from '../../learning/skill-map-vie
 /** This conversation's skill map, null before one is drawn, or 'off' when the server does not
  * judge skill maps at all. `whole` asks for the map as itself, as Your maps and Home show it, not as one conversation's:
  * "here" is then the room its card names. Throws when it cannot be read. */
-export async function fetchSkillMap(conversationId: string, whole = false): Promise<MapView | null | 'off'> {
+export const fetchSkillMap = async (conversationId: string, whole = false): Promise<MapView | null | 'off'> => (await readChatMap(conversationId, whole)).found;
+
+/** The same read, with `unkept`: the chat works on a goal from the learner's own page that they have not put on their map (keep-route.ts). */
+export async function readChatMap(conversationId: string, whole = false): Promise<{ found: MapView | null | 'off'; unkept: boolean }> {
 	const response = await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/map${whole ? '?whole=1' : ''}`,
 		{ cache: 'no-store', credentials: 'same-origin' });
-	const body = response.ok ? await response.json().catch(() => undefined) as { map?: MapView | null; off?: boolean; lastAnswer?: MapView['lastAnswer'] } | undefined : undefined;
+	const body = response.ok ? await response.json().catch(() => undefined) as { map?: MapView | null; off?: boolean; unkept?: boolean; lastAnswer?: MapView['lastAnswer'] } | undefined : undefined;
 	if (!body || body.map === undefined) throw new Error(`The map could not load (${response.status}).`);
-	if (body.off === true) return 'off';
-	return body.map && body.lastAnswer ? { ...body.map, lastAnswer: body.lastAnswer } : body.map;
+	if (body.off === true) return { found: 'off', unkept: false };
+	return { found: body.map && body.lastAnswer ? { ...body.map, lastAnswer: body.lastAnswer } : body.map, unkept: body.unkept === true };
+}
+
+/** Puts the goal of this chat on the learner's map. It throws when no answer came, and then it may be stored all the same: read the map after it. */
+export async function keepOnMap(conversationId: string): Promise<void> {
+	await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/map/keep`, { method: 'PUT', credentials: 'same-origin', signal: AbortSignal.timeout(10_000) });
 }
 
 /** Starts the new conversation `conversationId` on the map of `from`, at `roomId`, keeping `use` (where the learner

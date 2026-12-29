@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseTarget } from '../config/database.ts';
 import { userIdFromConversationId } from '../config/session.ts';
-import { pageRoomOf, type Check, type SkillMap } from '../learning/skill-map.ts';
+import { pageRoomOf, unkept, type Check, type SkillMap } from '../learning/skill-map.ts';
 import { curatedAtHome, curatedForMap, laterQuestion, placementRooms, type Curated } from '../learning/curated-maps.ts';
 import { curatedHomeTopic, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { listingOf, mapTitle, mapView, startedRoom, type MapListing, type RoomStart } from '../learning/skill-map-view.ts';
@@ -36,7 +36,8 @@ export interface SkillMapStore {
 	linkMode(conversationId: string, ownerIds: readonly string[]): Promise<VisitMode | undefined>;
 	/** Which of these conversations are linked room visits, and what each opened as (undefined for one linked before modes were stored). One read, for History. */
 	linkModes(conversationIds: readonly string[], ownerIds: readonly string[]): Promise<Map<string, VisitMode | undefined>>;
-	/** Which of these conversations drew or saved a map of their own (typed topics and library maps alike). One read, for History. */
+	/** Which of these conversations drew or saved a map of their own (typed topics and library maps alike), leaving out one its learner
+	 * has not kept (`unkept`). One read, for History. */
 	drawnMaps(conversationIds: readonly string[], ownerIds: readonly string[]): Promise<Set<string>>;
 	/** The room a linked conversation was started at, if it was linked. */
 	linkedRoom(conversationId: string, ownerIds: readonly string[]): Promise<string | undefined>;
@@ -129,6 +130,11 @@ CREATE TABLE IF NOT EXISTS socratink_map_uses (
 	updated_at TEXT NOT NULL
 );`;
 
+/** Leaves out a map whose latest version is one its learner has not kept. The stored text is searched: inside a JSON string the quotes are
+ * escaped, so only the map's own field matches. */
+const notUnkept = `NOT EXISTS (SELECT 1 FROM socratink_maps latest WHERE latest.conversation_id = maps.conversation_id AND latest.map LIKE '%"kept":null%'
+	AND latest.version = (SELECT MAX(version) FROM socratink_maps WHERE conversation_id = maps.conversation_id))`;
+
 const POSTGRES = {
 	saveMap: `INSERT INTO socratink_maps (conversation_id, version, owner_user_id, map, created_at)
 VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING RETURNING 1`,
@@ -153,7 +159,7 @@ VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT DO NOTHING RETURNING 1`,
 	mapHome: `SELECT map_conversation_id FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
 	linkedRoom: `SELECT room_id FROM socratink_map_links WHERE conversation_id = $1 AND owner_user_id = ANY($2::text[])`,
 	linkModes: `SELECT conversation_id, mode FROM socratink_map_links WHERE conversation_id = ANY($1::text[]) AND owner_user_id = ANY($2::text[])`,
-	drawnMaps: `SELECT DISTINCT conversation_id FROM socratink_maps WHERE conversation_id = ANY($1::text[]) AND owner_user_id = ANY($2::text[])`,
+	drawnMaps: `SELECT DISTINCT conversation_id FROM socratink_maps maps WHERE conversation_id = ANY($1::text[]) AND owner_user_id = ANY($2::text[]) AND ${notUnkept}`,
 	links: `SELECT conversation_id, room_id, created_at, mode FROM socratink_map_links WHERE map_conversation_id = $1 AND owner_user_id = ANY($2::text[])
 ORDER BY created_at, conversation_id`,
 	homes: `SELECT conversation_id, MAX(created_at) AS drawn_at FROM socratink_maps WHERE owner_user_id = ANY($1::text[])
@@ -378,8 +384,8 @@ export function createSqliteSkillMapStore(filename: string): SkillMapStore {
 		},
 		async drawnMaps(conversationIds, ownerIds) {
 			if (conversationIds.length === 0 || ownerIds.length === 0) return new Set();
-			return new Set((database.prepare(`SELECT DISTINCT conversation_id FROM socratink_maps
-				WHERE conversation_id IN (${owners(conversationIds)}) AND owner_user_id IN (${owners(ownerIds)})`)
+			return new Set((database.prepare(`SELECT DISTINCT conversation_id FROM socratink_maps maps
+				WHERE conversation_id IN (${owners(conversationIds)}) AND owner_user_id IN (${owners(ownerIds)}) AND ${notUnkept}`)
 				.all(...conversationIds, ...ownerIds) as { conversation_id: string }[]).map((row) => row.conversation_id));
 		},
 		async linkedRoom(conversationId, ownerIds) {
@@ -470,7 +476,7 @@ async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: 
 	const rows = await Promise.all(homes.map(async (home): Promise<MapListing | undefined> => {
 		const id = home.conversation_id;
 		const map = await store.latestMap(id, ownerIds);
-		if (!map) return undefined;
+		if (!map || unkept(map)) return undefined;
 		const [checks, name, links] = await Promise.all([store.mapChecks(id, ownerIds), store.mapName(id, ownerIds), store.mapLinks(id, ownerIds)]);
 		const view = mapView(map, checks, wholeMapHere(id, checks, links));
 		const lastActiveAt = checks.reduce((latest, check) => check.at > latest ? check.at : latest, home.drawn_at);

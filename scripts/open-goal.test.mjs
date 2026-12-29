@@ -11,7 +11,7 @@ import { createRateLimiter } from '../src/server/rate-limit.ts';
 import { mintSessionUserId } from '../src/server/session.ts';
 import { mountMapListRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
-import { engineFixture, pageGoal, pageLine, pageMap, pageSnapshot, pageText, sentinel } from './page-room-fixture.mjs';
+import { engineFixture, explainStep, pageGoal, pageLine, pageMap, pageSnapshot, pageText, roomAsk, sentinel } from './page-room-fixture.mjs';
 
 // Failure case: a learner sends a goal from their page, gets a reply or two and goes Home before the written question.
 // No map is written yet, so Home showed nothing and the lesson looked lost. Looking for it must not start the tutor.
@@ -62,7 +62,7 @@ const goalChat = (goal = pageGoal, ...turns) => pageSnapshot({ text: goal, goalL
 const plain = () => pageSnapshot({ text: 'Why do tides happen?', reply: 'What do you think?' });
 
 describe('a goal from the learner\'s page whose question has not come yet', () => {
-	it('is found by its full words, with no map made and no key sent, until its question comes', () => sitting({}, async ({ send, look, store }) => {
+	it('is found by its full words, with no map made and no key sent, until its question is answered', () => sitting({}, async ({ send, look, store }) => {
 		await send(pageGoal, { page, line: pageLine });
 		assert.deepEqual(await look(), { id, goal: pageGoal, at: at(1).toISOString() });
 		await send(first);
@@ -71,8 +71,10 @@ describe('a goal from the learner\'s page whose question has not come yet', () =
 		assert.equal(JSON.stringify(found).includes(sentinel), false);
 		assert.deepEqual(await store.listMaps([owner]), []);
 		await send(second);
-		assert.equal(await look(), undefined, 'its map stands for it now');
-		assert.equal((await store.listMaps([owner])).length, 1);
+		assert.deepEqual(await look(), { id, goal: pageGoal, at: at(3).toISOString() }, 'its question waits for the answer');
+		await send('Water crosses toward the saltier side, which is inside the cell, so it swells.');
+		assert.equal(await look(), undefined, 'answered, and not kept');
+		assert.deepEqual(await store.listMaps([owner]), []);
 	}));
 
 	it('a chat with an interrupted message is looked at, and no model is called and no reply starts', () => sitting({ script: ['What do you think?', { holds: 'Say' }] },
@@ -149,6 +151,11 @@ describe('a goal from the learner\'s page whose question has not come yet', () =
 			await store.saveMap(`${owner}:next`, pageMap({ goal: `${long}salt water` }), at(3));
 			assert.equal((await look()).id, id);
 		});
+	});
+
+	it('a goal answered in a newer chat and not kept is not one to finish in an older chat', () => {
+		const answered = goalChat(pageGoal, { text: first, reply: 'Why?' }, { text: second, step: roomAsk, reply: 'Close.' }, { text: 'It swells.', step: explainStep, reply: 'Yes.' });
+		return stored([[id, 1, goalChat()], [`${owner}:again`, 2, answered]], async ({ look }) => assert.equal(await look(), undefined));
 	});
 
 	it('at most five chats are read', () => stored([[id, 0, goalChat()], ...Array.from({ length: 6 }, (_, each) => [`${owner}:p${each}`, each + 1, plain()])],
