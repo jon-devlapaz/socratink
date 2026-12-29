@@ -1,4 +1,4 @@
-// A short tutor prompt beside today's tutor (experiments/2026-12-29-short-tutor.md). Test code only: the app does not use this prompt.
+// A short tutor prompt beside today's tutor (experiments/2026-12-29-short-tutor.md). The prompt and the facts are the app's own (src/learning/short-tutor.ts).
 //
 //   node evals/tutor/role-sweep.ts --live --roles tutor --only short-tutor --setups claude-sonnet-5-5@low,claude-opus-5-6@low --runs 5 --max-dollars 25
 //
@@ -9,9 +9,10 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { Message } from '@earendil-works/pi-ai';
 import { curatedAtHome } from '../../src/learning/curated-maps.ts';
-import { learnerVisibleText, roomDoneLine } from '../../src/learning/learner-text.ts';
+import { learnerVisibleText } from '../../src/learning/learner-text.ts';
 import { curatedHomeId } from '../../src/learning/placement-view.ts';
-import { wordCount, writtenEnding, type FixedQuestion, type Step } from '../../src/learning/step.ts';
+import { markedStep, shortFacts, shortRequest as requestOf } from '../../src/learning/short-tutor.ts';
+import { wordCount, writtenEnding, writtenQuestion, type FixedQuestion, type Step } from '../../src/learning/step.ts';
 import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { project } from '../../src/server/durable/browser-projection.ts';
 import type { EngineOptions, ModelConfig } from '../../src/server/durable/contract.ts';
@@ -24,54 +25,17 @@ import { settled } from './run.ts';
 import type { ShortChat } from './short-chats.ts';
 import type { CallEnd, callLedger } from './spend.ts';
 
-/** Written after the chats were committed, and reworded once, before any run, for what the plan's reviewer found. Do not reword it to fit a result on those chats. */
-export const shortPrompt = `You are a tutor in Socratink, one to one with a learner. You want them to understand the idea well enough to explain it on their own on a later day, without you.
-
-Reply to what they wrote. Say plainly what is right in it and what is not, and why. While a question is still open, help them finish the thought themselves: one clue, never the answer. Once it has closed, explain simply what they missed, with one concrete example. If they ask you something, answer it.
-
-Keep it to a few sentences and talk like a person. Use plain text. Don't praise what they haven't earned.
-
-The app runs the lesson: it picks the questions, marks the answers and shows the next question under your reply. So go by its mark, and leave the asking to it unless the facts say you may ask. The facts below are for you only. Never mention them, and never tell the learner that they passed or that something counts.`;
-
-/** What the app shows under the short tutor's reply. A first answer that is half right gets one more try. A wrong one, or none, is taught, and the room moves on. */
-type Under = { kind: 'again' | 'next'; question: string } | { kind: 'over' | 'talk' };
-
-function underOf(chat: ShortChat, step: Step): Under {
-	if (chat.moment === 'after') return { kind: 'talk' };
-	if (chat.moment === 'check') return { kind: 'over' };
-	const open = openIn(step);
-	const triedBefore = chat.past?.at(-1)?.hint === true;
-	if (chat.moment === 'help' || (chat.mark?.result === 'half right' && !triedBefore)) return { kind: 'again', question: open.question };
-	const next = step.kind === 'room-start' || step.kind === 'room-next' ? step.next : undefined;
-	return next ? { kind: 'next', question: next.question } : { kind: 'over' };
-}
-
 /** The written question the learner's message is about. */
 export function openIn(step: Step): FixedQuestion {
-	if (step.kind === 'room-start' || (step.kind === 'due-check' && step.question && step.keyIdeas)) return { question: step.question!, keyIdeas: step.keyIdeas! };
-	if (step.kind === 'room-next' || step.kind === 'room-help') return step.open;
-	throw new Error(`A ${step.kind} step has no written question.`);
+	const open = writtenQuestion(step);
+	if (!open) throw new Error(`A ${step.kind} step has no written question.`);
+	return open;
 }
 
-/** The plain facts of the moment, in place of the live tutor's step notes. `opened`: the room's first question, when it is no longer the open one. */
-function factsOf(chat: ShortChat, step: Step, opened: string): string {
-	const room = roomOf(chat);
-	const lines = [`Room: ${room.title}. The goal: ${room.canDo}.`];
-	if (step.kind !== 'room-over') {
-		const { question, keyIdeas } = openIn(step);
-		if (opened !== question) lines.push(`The room opened on this question: "${opened}"`);
-		lines.push(`The question on their screen: "${question}"`, `A full answer: ${keyIdeas.join('; ')}.`);
-	} else lines.push(`The room opened on this question: "${opened}"`);
-	if (chat.mark) lines.push(`Their answer is marked: ${chat.mark.result}.`);
-	else if (chat.moment === 'study') lines.push('They did not try it.');
-	if (chat.moment === 'help') lines.push('They have not answered it yet.');
-	const under = underOf(chat, step);
-	lines.push(under.kind === 'again' ? 'The question is still open. Under your reply the app shows it again, for another try.'
-		: under.kind === 'next' ? `The question is closed. Under your reply the app shows the next one: "${under.question}"`
-		: under.kind === 'over' ? 'The question is closed, and it was the last one for today. The app says so under your reply.'
-		: 'The room\'s questions are done for today. They can go on talking with you, and you may ask them things.');
-	return lines.join('\n');
-}
+const marks = { right: 'correct', 'half right': 'partial', 'not right': 'wrong' } as const;
+
+/** The step as the chat's own mark leaves it, as the app does it. */
+const markedIn = (chat: ShortChat, step: Step): Step => markedStep(step, chat.mark && { result: marks[chat.mark.result] });
 
 const roomOf = ({ topic, room }: ShortChat) => {
 	const found = curatedAtHome(curatedHomeId('eval', topic))?.map.rooms.find((entry) => entry.id === room);
@@ -82,7 +46,7 @@ const roomOf = ({ topic, room }: ShortChat) => {
 const firstRooms = (topic: string) => curatedAtHome(curatedHomeId('eval', topic))!.map.rooms.slice(0, 3).map(({ id }) => id);
 
 /** Opens the chat's room in the learner's store: placed an hour ago, or studied three days ago so that its check is due. */
-async function openRoom(store: SkillMapStore, conversationId: string, chat: ShortChat): Promise<void> {
+export async function openRoom(store: SkillMapStore, conversationId: string, chat: ShortChat): Promise<void> {
 	const placed = Object.fromEntries(firstRooms(chat.topic).map((room) => [room, 'correct' as const]));
 	if (chat.moment !== 'check') return placeAndBegin(store, conversationId, chat.topic, placed, chat.room);
 	const owner = conversationId.slice(0, conversationId.indexOf(':'));
@@ -207,13 +171,11 @@ export async function openToday(live: ModelConfig, onCall: (seen: Seen) => void 
 	};
 }
 
-/** What the short tutor is sent: the prompt, the facts, and the chat as the learner read it. */
+/** What the short tutor is sent, made by the app's own code. */
 export function shortRequest(chat: ShortChat, { step, opened, history }: Moment): { systemPrompt: string; messages: Message[] } {
-	const said = history.flatMap(({ learner, tutor }) => [{ role: 'user' as const, content: learner }, { role: 'assistant' as const, content: tutor }]);
-	// Earlier replies go as text inside one message, because an assistant message needs the provider's own record of it.
-	const before = said.map(({ role, content }) => `${role === 'user' ? 'Learner' : 'You'}: ${content}`).join('\n\n');
-	return { systemPrompt: `${shortPrompt}\n\n${factsOf(chat, step, opened)}`,
-		messages: [{ role: 'user', timestamp: Date.now(), content: before ? `The chat so far:\n\n${before}\n\nTheir new message:\n\n${chat.say}` : chat.say }] };
+	const facts = shortFacts({ room: roomOf(chat), opened, step: markedIn(chat, step), mark: chat.mark?.result ?? 'not tried' });
+	const { systemPrompt, message } = requestOf(facts, history, chat.say);
+	return { systemPrompt, messages: [{ role: 'user', timestamp: Date.now(), content: message }] };
 }
 
 async function askShort(config: ModelConfig, chat: ShortChat, moment: Moment, onCall: (seen: Seen) => void = () => {}): Promise<ShortReply> {
@@ -224,8 +186,7 @@ async function askShort(config: ModelConfig, chat: ShortChat, moment: Moment, on
 	});
 	onCall({ model: config.modelId, usage: reply.usage, end: 'answered' });
 	const text = learnerVisibleText(reply.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('')).trim();
-	const under = underOf(chat, moment.step);
-	return replyOf(text, 'question' in under ? under.question : under.kind === 'over' ? roomDoneLine : '', Date.now() - started);
+	return replyOf(text, writtenEnding(markedIn(chat, moment.step)) ?? '', Date.now() - started);
 }
 
 /** Both designs, each on Sonnet 5.5 and on Opus 5.6. */

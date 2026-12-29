@@ -23,11 +23,11 @@ type RoutedMessage = AssistantMessage & { socratinkRoute?: ModelRouteRecord };
  * With options.trace, each call writes its request and reply to the trace store under the learner turn
  * that submissionId names. */
 export function conversationModels(options: EngineOptions, conversationId: string,
-	selection: () => Promise<ModelSelection | undefined>, onResolved?: (config: ModelConfig) => void,
+	selection: () => Promise<{ selection?: ModelSelection; short?: true } | undefined>, onResolved?: (config: ModelConfig) => void,
 	onTokens?: (tokens: TurnTokens) => void, submissionId?: () => string | undefined) {
 	const models = createModels();
 	const traceStore = options.trace;
-	let current: { config: ModelConfig; model: OperatorModel } | undefined;
+	let current: { config: ModelConfig; model: OperatorModel; short?: true } | undefined;
 	const catalogModel = openaiProvider().getModels().find((model) => model.id === 'gpt-5-nano');
 	if (!catalogModel) throw new Error('The installed Pi catalog lacks the bootstrap model.');
 	function select(config: ModelConfig): NonNullable<typeof current> {
@@ -73,18 +73,23 @@ export function conversationModels(options: EngineOptions, conversationId: strin
 		id: modelRef.provider,
 		models: [{ ...catalogModel, id: modelRef.modelId, name: 'Socratink model', provider: modelRef.provider }],
 		auth: { apiKey: { name: 'Socratink operator credential', resolve: async () => {
-			current = select(await options.resolveModel(conversationId, await selection()));
+			// The short tutor has its own model, whichever the learner picked, and is offered no tools.
+			const chosen = await selection();
+			current = { ...select(await (chosen?.short ? options.resolveModel(conversationId, undefined, 'room') : options.resolveModel(conversationId, chosen?.selection))),
+				...(chosen?.short ? { short: true } : {}) };
 			onResolved?.(current.config);
 			return { auth: { apiKey: current.config.apiKey } };
 		} } },
 		api: {
-			stream: (_model, context, request) => {
+			stream: (_model, asked, request) => {
 				const resolved = requestOptions(request);
+				const context = resolved.selected.short ? { ...asked, tools: undefined } : asked;
 				return withRoute(operatorApi(resolved.selected.model).stream(resolved.selected.model, context, resolved.options), resolved.route, resolved.selected.config.apiKey, onTokens,
 					resolved.traced(context));
 			},
-			streamSimple: (_model, context, request) => {
+			streamSimple: (_model, asked, request) => {
 				const resolved = requestOptions(request);
+				const context = resolved.selected.short ? { ...asked, tools: undefined } : asked;
 				return withRoute(operatorApi(resolved.selected.model).streamSimple(resolved.selected.model, context, resolved.options), resolved.route, resolved.selected.config.apiKey, onTokens,
 					resolved.traced(context));
 			},

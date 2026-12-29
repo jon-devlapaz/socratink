@@ -177,7 +177,7 @@ describe('the second tutor in Settings (Jon, 2026-12-15)', () => {
 
 describe('a model of its own for the grader and the map drafter', () => {
 	const environment = { VERCEL: '1', SOCRATINK_TUTOR_MODEL: 'claude-sonnet-5-5', SOCRATINK_TUTOR_MODEL_B: 'claude-opus-5-6', ANTHROPIC_API_KEY: 'anthropic-synthetic' };
-	const ask = async (extra: object, role?: 'grader' | 'drafter', tutor?: 'b') => {
+	const ask = async (extra: object, role?: 'grader' | 'drafter' | 'room', tutor?: 'b') => {
 		const app = appInference({ ...environment, ...extra });
 		const { modelId, reasoningEffort } = await app.resolveModel('learner:one', await app.selection(tutor), role);
 		return `${modelId}@${reasoningEffort}`;
@@ -195,10 +195,18 @@ describe('a model of its own for the grader and the map drafter', () => {
 		assert.equal(await ask(own), 'claude-sonnet-5-5@low');
 		assert.equal(await ask(own, 'drafter'), 'claude-sonnet-5-5@low');
 	});
+	it('the room tutor has its own model at the tutor\'s effort, whichever tutor the learner picked', async () => {
+		const own = { SOCRATINK_ROOM_TUTOR_MODEL: 'claude-opus-5-6' };
+		assert.equal(await ask(own, 'room'), 'claude-opus-5-6@low');
+		assert.equal(await ask(own, 'room', 'b'), 'claude-opus-5-6@low');
+		assert.equal(await ask(own, 'grader'), 'claude-sonnet-5-5@low');
+		assert.equal(await ask(own), 'claude-sonnet-5-5@low');
+	});
 	it('an effort alone keeps the tutor\'s model', async () => {
 		assert.equal(await ask({ SOCRATINK_DRAFTER_EFFORT: 'medium' }, 'drafter'), 'claude-sonnet-5-5@medium');
 	});
 	it('a job whose model has no key stops, and never quietly runs on the tutor\'s', async () => {
 		await assert.rejects(ask({ SOCRATINK_GRADER_MODEL: 'gpt-6.2-sol' }, 'grader'), InferenceUnavailableError);
+		await assert.rejects(ask({ SOCRATINK_ROOM_TUTOR_MODEL: 'gpt-6.2-sol' }, 'room'), InferenceUnavailableError);
 	});
 });

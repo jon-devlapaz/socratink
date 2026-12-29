@@ -100,7 +100,7 @@ if (ledger) {
 	globalThis.fetch = ledger.gate(globalThis.fetch);
 }
 const tokens = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0 };
-const results = await runEval({ scenarios, runs, resolveModel: async (_id, _selection, role) => role ? roles[role] : config, learnerModel: learner.config,
+const results = await runEval({ scenarios, runs, resolveModel: async (_id, _selection, role) => role && role !== 'room' ? roles[role] : config, learnerModel: learner.config,
 	onCall: ledger?.ended, stopWhen: () => ledger !== undefined && (ledger.refused() || ledger.spent() >= limit * 0.75), onTokens: (turn) => {
 	for (const key of Object.keys(tokens) as (keyof typeof tokens)[]) tokens[key] += turn[key];
 }, onResult: (entry) => {

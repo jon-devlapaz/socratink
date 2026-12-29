@@ -15,6 +15,8 @@ export type ChatModelEnvironment = {
 	readonly SOCRATINK_GRADER_EFFORT?: string;
 	readonly SOCRATINK_DRAFTER_MODEL?: string;
 	readonly SOCRATINK_DRAFTER_EFFORT?: string;
+	/** Turns the short tutor on in library rooms, and names its model. */
+	readonly SOCRATINK_ROOM_TUTOR_MODEL?: string;
 	readonly SOCRATINK_TUTOR_MODEL_B?: string;
 	readonly ANTHROPIC_API_KEY?: string;
 };
@@ -85,7 +87,8 @@ export function resolveChatModel(environment: ChatModelEnvironment): ChatModel |
 /** Whether a job has a model or effort of its own, and that model. With only one of the two set, the other is the tutor's.
  * `model` is undefined when its key is missing: the job then has no model, and never quietly runs on the tutor's. */
 export function resolveRoleModel(environment: ChatModelEnvironment, role: ModelRole): { model: ChatModel | undefined } | undefined {
-	const [model, effort] = role === 'grader' ? [environment.SOCRATINK_GRADER_MODEL?.trim(), environment.SOCRATINK_GRADER_EFFORT?.trim()]
+	const [model, effort] = role === 'room' ? [environment.SOCRATINK_ROOM_TUTOR_MODEL?.trim(), undefined]
+		: role === 'grader' ? [environment.SOCRATINK_GRADER_MODEL?.trim(), environment.SOCRATINK_GRADER_EFFORT?.trim()]
 		: [environment.SOCRATINK_DRAFTER_MODEL?.trim(), environment.SOCRATINK_DRAFTER_EFFORT?.trim()];
 	if (!model && !effort) return undefined;
 	return { model: resolveChatModel({ ...environment, SOCRATINK_TUTOR_MODEL: model || environment.SOCRATINK_TUTOR_MODEL,

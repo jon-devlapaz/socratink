@@ -10,6 +10,7 @@ import { systemPrompt } from '../../learning/chat-policy.ts';
 import { presentQuestionRetryBodies, presentQuestionRetryReason } from '../../learning/present-question.ts';
 import { allowsAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
 import { learnerVisibleText, onlyTutorNote, splitReasoning, tutorNoteRetryBody } from '../../learning/learner-text.ts';
+import { visitRequest } from '../../learning/short-tutor.ts';
 import { holdsKey, owesSeeItWords, seeItRetryBody, wordCount, writtenEnding } from '../../learning/step.ts';
 import { logSeeItFloor } from '../logging.ts';
 import { revealToolName } from '../../reveal.ts';
@@ -24,7 +25,9 @@ const retryBodies: readonly string[] = [...Object.values({ ...presentQuestionRet
 // After a mark-only correction the call ends the turn; after asText the marked content still follows.
 const revealBodies: readonly string[] = [markRevealRetryBodies.requested, markRevealRetryBodies.unmarked];
 
-export function productRegistry(readState: () => Promise<Snapshot>, earlierWork: () => Promise<string | undefined> = async () => undefined) {
+export function productRegistry(readState: () => Promise<Snapshot>, earlierWork: () => Promise<string | undefined> = async () => undefined,
+	/** Has the answer marked before the short tutor replies, and the mark written to the chat. */
+	markFirst: (context: Context) => Promise<void> = async () => {}) {
 	const registry = createRegistry();
 	const cardHelpContext = createCardHelpContext();
 	/** What came before the room goes ahead of the visit's first message, in the request alone: no entry holds a copy. */
@@ -113,6 +116,11 @@ export function productRegistry(readState: () => Promise<Snapshot>, earlierWork:
 				beforeRequest: async ({ messages }, api, context) => {
 					const entries = await currentInputEntries(api, context, true);
 					const input = entries.findLastIndex((entry) => entry.kind === inputKind);
+					if (inputData(entries[input])?.short) {
+						await markFirst(context);
+						const { systemPrompt, message } = visitRequest(await readState());
+						return { messages: [{ role: 'system', content: systemPrompt, timestamp: Date.now() }, { role: 'user', content: message, timestamp: Date.now() }] };
+					}
 					if (!isTryOnceMore(entries.slice(input))) {
 						const noted = await cardHelpContext(messages, entries[input], api, context);
 						const led = await withEarlierWork(noted?.messages ?? messages, api, context);
@@ -136,6 +144,7 @@ export function productRegistry(readState: () => Promise<Snapshot>, earlierWork:
 				},
 				onYield: async (answer, api, context) => {
 					const entries = await currentInputEntries(api, context);
+					if (inputData(entries[0])?.short) return undefined;
 					if (isTryOnceMore(entries)) {
 						const rule = ruleFor(entries);
 						const valid = !answer.content.some((block) => block.type === 'toolCall') && rule.accepts(messageText(answer));

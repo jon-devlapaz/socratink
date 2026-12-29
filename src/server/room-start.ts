@@ -187,6 +187,16 @@ export function shownQuestion(step: Step | undefined): string | undefined {
 	return step?.kind === 'due-check' || step?.kind === 'room-start' ? step.question : step?.kind === 'room-help' ? step.open.question : undefined;
 }
 
+/** Whether this visit opened on a written question of a library map. */
+export async function opensLibraryRoom(store: SkillMapStore, conversationId: string, step: Step | undefined): Promise<boolean> {
+	const owner = userIdFromConversationId(conversationId);
+	const asks = step?.kind === 'room-start' || writtenDue(step) !== undefined || step?.kind === 'room-help';
+	const roomId = owner && asks ? await store.linkedRoom(conversationId, [owner]) : undefined;
+	if (!owner || !roomId) return false;
+	const home = await store.mapHome(conversationId, [owner]);
+	return (await libraryAt(store, home, mapOwners(owner, home)))?.checks.has(roomId) === true;
+}
+
 /** The step for the first message in a begun room: the answer to its opening question, or help that leaves that question open. */
 export async function roomOpeningStep(store: SkillMapStore, conversationId: string, input: StepInput, shownReading?: string): Promise<Step | undefined> {
 	const start = await roomStartStep(store, conversationId, shownReading);

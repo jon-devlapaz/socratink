@@ -125,6 +125,13 @@ function answered(step: Extract<Step, { kind: 'room-start' | 'room-next' }>): Fi
 	return step.kind === 'room-next' ? step.open : { question: step.question, keyIdeas: step.keyIdeas };
 }
 
+/** The written question a step's message is about, with its key: the one it answers, or the one that help leaves open. */
+export function writtenQuestion(step: Step | undefined): FixedQuestion | undefined {
+	if (step?.kind === 'room-start' || step?.kind === 'room-next') return answered(step);
+	const due = writtenDue(step);
+	return step?.kind === 'room-help' ? step.open : due && { question: due.question, keyIdeas: due.keyIdeas };
+}
+
 /** The step as its finished reply left it: a first answer whose reply marked only a hint was asked for one repair. */
 export function withRepairAsked(step: Step, reply: Reply | undefined): Step {
 	if ((step.kind !== 'room-start' && step.kind !== 'room-next') || step.repair !== 'offer' || !reply) return step;

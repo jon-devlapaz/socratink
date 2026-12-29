@@ -18,6 +18,7 @@ import { startCall, type CallScope } from './trace-calls.ts';
 import { helpEndsAt, noteRoomTalk, taughtBeforeTalk, taughtElsewhere } from './door-checks.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
+import type { RoomMark } from '../learning/short-tutor.ts';
 import { noAttempt, roomOver, typedRoom, writtenDue, writtenEnding, type Step } from '../learning/step.ts';
 import { libraryAt, mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
@@ -73,6 +74,8 @@ type JudgeOptions = { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' 
 	catchUp?: boolean;
 	/** Reads another chat of this learner's map, so help there reaches an answer here. Without it, only this chat is read. */
 	readChat?: (conversationId: string) => Promise<Snapshot>;
+	/** Only marks the answer: says what the grader made of it and stores nothing. */
+	onMark?: (mark: RoomMark) => void;
 	/** How long to wait for the previous answer's grade when it decides this answer's help (tests shorten it). */
 	gradeWaitMs?: number };
 
@@ -83,6 +86,11 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	const now = options.now ?? new Date();
 	const records = await helpRecords(options, talk.owner, talk.mapIds, talk.roomId);
 	return gradeSubmission(options, taughtBeforeTalk(records, `${options.conversationId}/${options.submissionId}`, now.toISOString()));
+}
+
+/** Has the grader mark an answer before the reply to it, and stores nothing. The help it was given is worked out when it is stored, so no earlier grade is waited for. */
+export async function markSubmission(options: JudgeOptions & Required<Pick<JudgeOptions, 'onMark'>>): Promise<void> {
+	await gradeSubmission({ ...options, gradeWaitMs: 0 });
 }
 
 /** The room's records under each map id and each id of the learner: a chat from guest days keeps its guest id after they sign in, so
@@ -256,7 +264,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// it opened, so a late grade or a catch-up pass decides the same. The tutor's reply is the feedback; no grade call
 	// is made and no check is stored. The reply is help for the room's next check, as after a room ended.
 	// The reply is help for the room's next check, noted before any grading (noteRoomHelp).
-	if (linked && await store.linkMode(conversationId, [owner]) === 'practice') return { grade: 'practice' };
+	if (linked && await store.linkMode(conversationId, [owner]) === 'practice' && !options.onMark) return { grade: 'practice' };
 	// A page room has one written question. Outside its later check, a visit is graded only on the answer to that question while
 	// the room has no stored answer (room-start.ts pageOpening): any other message there answers the tutor's own, which has no key.
 	// The page's own chat asks the same question, so an answer there stores nothing once a visit's answer is stored.
@@ -430,7 +438,8 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// The answer after the tutor pointed to a gap in the same written question: that pointer is help on this room.
 	const repaired = submission.step?.kind === 'room-next' && submission.step.repair === 'used';
 	const firstRoom = firstAnswer ? (opening ?? written)?.roomId : undefined;
-	const helpRoom = due?.target.roomId ?? (firstRoom ?? (afterHelpOnly ? opening?.roomId : stayedOpen || sitting || repaired ? written?.roomId : undefined));
+	// Every reply of the short tutor is on its own room's written question, so its help is about that room.
+	const helpRoom = due?.target.roomId ?? (firstRoom ?? (afterHelpOnly ? opening?.roomId : stayedOpen || sitting || repaired || submission.short ? written?.roomId : undefined));
 	// A written question of a curated room: the stored answer says which one it was, so practice can ask a missed one again.
 	// A typed topic's chat opened on its map's first written question (curated-start.ts): the next message answers it.
 	const typedStart = previous?.step?.kind === 'curated-start' ? previous.step.question : undefined;
@@ -449,8 +458,15 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
 		target, seenHelp: question.seenHelp,
 		// Help on a written question that code showed and kept open is help on that question's room.
-		...((helpTurns > 0 || sitting || firstAnswer || repaired) && helpRoom ? { helpRoom } : {}),
+		...((helpTurns > 0 || sitting || firstAnswer || repaired || submission.short) && helpRoom ? { helpRoom } : {}),
 		...later });
+	if (options.onMark) {
+		// "I don't know, I've never read him" is no try either, though it says more than code can read as a plain give-up. Nobody is told that it was wrong.
+		const gave = noAttempt({ text: submission.text }) || gaveUp(submission.text);
+		if (graded.ok) options.onMark('skipped' in graded ? gave ? { dontKnow: true } : { skipped: true }
+			: { result: graded.check.result, ...(graded.check.dontKnow || (gave && graded.check.result === 'wrong') ? { dontKnow: true } : {}) });
+		return {};
+	}
 	if (!graded.ok) {
 		options.why?.({ 'socratink.grade.problems': graded.problems });
 		return { grade: 'failed', problems: graded.problems };
@@ -536,7 +552,7 @@ const bareRequest = /^\W*(?:(?:ok|okay|pls|please|just|can you|could you)\s+)*(?
 
 /** The learner gave the written question up, in words code can read: "just tell me", "I give up", "not sure". Asked only
  * about a message the grader skipped. In doubt it is an attempt: code never records "did not know" for one. */
-function gaveUp(text: string, noAttempt = false): boolean {
+export function gaveUp(text: string, noAttempt = false): boolean {
 	if (saysDontKnow(text)) return true;
 	if (text.startsWith(questionnaireAnswerPrefix) || stillTrying.test(text)) return false;
 	return asksForAnswer(text) || (text.trim().split(/\s+/u).length <= 8 && (noAttempt || bareRequest.test(text)));

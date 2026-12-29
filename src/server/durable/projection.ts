@@ -2,7 +2,7 @@ import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import { LiveDoc, ROOT_CONVERSATION_ID, type ContextEdit, type Cursor, type EntryRecord, type LiveState, type SubmissionRecord } from '@earendil-works/pi-durable';
 import type { AssistantMessage, Message } from '@earendil-works/pi-ai';
 import type { InputData, ProductMessage, ProductTool, Snapshot } from './contract.ts';
-import { inputKind } from './contract.ts';
+import { inputKind, markKind } from './contract.ts';
 import { messageText } from './extension.ts';
 import { messageRoute } from './provider.ts';
 import { asksForNoText, endsOnQuestion, instructionBeforeQuestion, learnerVisibleText, onlyTutorNote, opensOnTutorNote, splitReasoning, tutorNoteRetryBody, withoutQuestionBesideCard, withoutTutorNote } from '../../learning/learner-text.ts';
@@ -10,6 +10,7 @@ import { cardHelpReveal, invitesAnotherTry } from '../../learning/mark-reveal.ts
 import { questionnaireFromReplyData } from '../../questionnaire.ts';
 import { presentQuestionToolName } from '../../learning/present-question.ts';
 import { revealToolName } from '../../reveal.ts';
+import { helpOf, markedStep, type RoomMark } from '../../learning/short-tutor.ts';
 import { holdsKey, nextQuestion, seeItRetryBody, upToNextQuestion, withRepairAsked, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
 import { withRevealConsent } from './reveal-consent.ts';
 import { answerMark, noteReadAnswers, noteShown, wroteWords, type AnswerMark } from './late-mark.ts';
@@ -41,6 +42,9 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 				tools.clear();
 				silenced = false;
 				wrote = false;
+			} else if (entry.kind === markKind) {
+				// The first one stands, so a second server can never change what the tutor was told.
+				snapshot.submissions.at(-1)!.mark ??= entry.data as RoomMark;
 			} else if (assistant) {
 				silenced = appendEntry(assistant, entry, tools, tryOnceMore, silenced);
 				const mark = marks.has(assistant.submissionId) ? undefined : answerMark(entry, wrote, assistant);
@@ -64,8 +68,9 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 		const tool = tools.get(slot.callId);
 		if (tool && slot.output) tool.output = slot.output;
 	}
+	settleShortTurns(snapshot);
 	// Before anything reads a reply, so chat, stream, journal and practice cards all get the same words. The stored record keeps the note.
-	const keyed = new Map(snapshot.submissions.filter(({ step }) => holdsKey(step)).map((entry) => [entry.id, entry]));
+	const keyed = new Map(snapshot.submissions.filter(({ step, short }) => !short && holdsKey(step)).map((entry) => [entry.id, entry]));
 	const opened = new Set<ProductMessage>();
 	for (const message of snapshot.messages) {
 		const submission = keyed.get(message.submissionId);
@@ -83,7 +88,7 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	}
 	withoutCardBesideWrittenQuestion(snapshot, hintCards);
 	// Not where the reply ends on the next written question (below): a line after the tutor's own copy of it was held back, and the move would show it.
-	const settled = new Set(snapshot.submissions.filter(({ outcome, step }) => outcome && (!nextQuestion(step) || nextQuestion(step) !== writtenEnding(step))).map(({ id }) => id));
+	const settled = new Set(snapshot.submissions.filter(({ outcome, step, short }) => outcome && !short && (!nextQuestion(step) || nextQuestion(step) !== writtenEnding(step))).map(({ id }) => id));
 	for (const message of snapshot.messages) {
 		if (hintCards.has(message.submissionId)) continue;
 		if (message.role === 'assistant' && message.data?.questionnaire?.length) message.text = withoutQuestionBesideCard(message.text);
@@ -111,6 +116,20 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	projected.messages = projected.messages.filter((message) => message.role === 'user'
 		|| message.text || message.reasoning || message.tools?.length || Object.keys(message.data ?? {}).length);
 	return projected;
+}
+
+/** The short tutor calls no tools: its answer's mark decides what the reply leaves open, and code records the reply's help as the mark_reveal call it stands
+ * for, from the first word shown, so the page, the journal and credit read it as they read the other tutor's. */
+function settleShortTurns(snapshot: Snapshot) {
+	for (const submission of snapshot.submissions) {
+		if (!submission.short || !submission.step) continue;
+		submission.step = markedStep(submission.step, submission.mark);
+		const reply = snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
+		const help = helpOf(submission);
+		if (!help || !reply?.text.trim()) continue;
+		reply.tools = [{ id: `${submission.id}:help`, name: revealToolName, input: help, state: 'done' }];
+		reply.data = { reveal: [help] };
+	}
 }
 
 /** Code writes the whole reply that opens a typed topic's room (step.ts withWrittenEnding), so the learner never reads the
@@ -154,7 +173,8 @@ const squeezed = (text: string) => text.replace(/\s+/gu, ' ').trim().toLowerCase
  * carries that help label (#65). So does a reply that asks for another try at a library room's written question: the hint mark is what
  * keeps the question open (step.ts withRepairAsked). Without it "Try that part once more" showed above the room's end (prod, 2026-12-27). */
 export function labelGivenHelp(snapshot: Snapshot) {
-	for (const [index, { id, outcome, cardHelp, step }] of snapshot.submissions.entries()) {
+	for (const [index, { id, outcome, cardHelp, step, short }] of snapshot.submissions.entries()) {
+		if (short) continue;
 		const offered = (step?.kind === 'room-start' || step?.kind === 'room-next') && step.repair === 'offer' && !movedOn(step, snapshot.submissions.slice(index + 1));
 		if (outcome !== 'completed' || (!cardHelp && !offered)) continue;
 		const reply = snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === id);
@@ -186,6 +206,7 @@ async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, en
 		...(data.cardAnswer ? { cardAnswer: data.cardAnswer } : {}),
 		...(data.hintCardFrom ? { hintCardFrom: data.hintCardFrom } : {}),
 		...(data.step ? { step: data.step } : {}),
+		...(data.short ? { short: true } : {}),
 		...(data.page ? { page: { id: data.page.id, name: data.page.name, lead } } : {}),
 		...(data.goalLine ? { goalLine: data.goalLine } : {}),
 		...(data.pick ? { pick: true } : {}),
