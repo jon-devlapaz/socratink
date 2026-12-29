@@ -52,6 +52,7 @@ test('a goal is not offered when its line is one the page calls false, or one th
 	for (const [on, quote] of [
 		['Falling objects\nHeavy objects always fall faster than light ones. That is a myth.', 'Falling objects\nHeavy objects always fall faster than light ones.'],
 		['Falling objects\nHeavy objects always fall faster than light ones. That is a myth.', 'Falling objects Heavy objects always fall'],
+		['Heavy objects always fall faster than light ones\n— even in a vacuum. That is a myth.', 'Heavy objects always fall faster than light ones'],
 		['- A feather drifts down.\n- Heavy objects always fall faster\n- False.', '- A feather drifts down. - Heavy objects always fall faster'],
 	]) assert.deepEqual(await offered(on, line('Explain how weight affects a drop', quote)), [200, []], quote);
 	// The same last sentence denied somewhere else says nothing about this passage.

@@ -133,12 +133,13 @@ export function goalGivesKey(goal: string, line: string): boolean {
 /** The page takes the sentence before it back. */
 const denial = /^["'(]*(?:false|not true|wrong|in fact|actually|(?:that|this) is a myth)\b/iu;
 /** Whether the page denies a quote of it in the sentence after the one the quote ends in, wherever the page says it. The quote may
- * stop inside a sentence or run over a heading, so its place is found on the page itself, whose line breaks end sentences. */
+ * stop inside a sentence or run over a heading, so its place is found on the page itself, whose line breaks end sentences. Those are
+ * counted before the dashes are made alike: a long one goes on with a sentence, a short one starts a list item. */
 function takenBack(pageText: string, line: string): boolean {
-	const page = oneSpelling(pageText);
+	const page = pageText.normalize('NFKC');
 	const sentences = sentencesOf(page);
 	const quote = new RegExp(line.split(' ').map((word) => word.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('\\s+'), 'gu');
-	return [...page.matchAll(quote)].some((found) =>
+	return [...oneSpelling(page).matchAll(quote)].some((found) =>
 		denial.test(sentences[sentencesOf(page.slice(0, found.index + found[0].length)).length] ?? ''));
 }
 const minPick = 40;
