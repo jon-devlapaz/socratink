@@ -63,7 +63,8 @@ test('after its room ended the chat goes on ungraded, also when the learner cann
 }));
 
 const told = 'It must check for zero, or the calls never end.';
-test('what the tutor wrote and marked in the opening never shows, so it is no help', () => stored([{ says: told, calls: 'mark_reveal', input: { kind: 'hint' } }, 'Ready?'], async ({ store, send, read }) => {
+// A full answer marked after its words is counted another way than a hint (late-mark.ts).
+for (const kind of ['hint', 'full_answer']) test(`what the tutor wrote and marked as ${kind} in the opening never shows, so it is no help`, () => stored([{ says: told, calls: 'mark_reveal', input: { kind } }, 'Ready?'], async ({ store, send, read }) => {
 	const [opening] = (await read()).messages.filter((message) => message.role === 'assistant');
 	assert.deepEqual([opening.text.includes(told), opening.text.endsWith(written[0].prompt), opening.tools, opening.data], [false, true, undefined, undefined]);
 	await send(answers[0]);
