@@ -54,6 +54,10 @@ type ChatPageProps = {
 
 /** Home waits this long for the learner's maps before it shows without their next step. */
 const mapsWithinMs = 2_000;
+type HomeMaps = Awaited<ReturnType<typeof fetchHomeMaps>>;
+/** The map list, or nothing when it fails or takes too long. */
+const withinTime = (list: Promise<HomeMaps>) => Promise.race([list.catch(() => undefined),
+	new Promise<undefined>((done) => setTimeout(() => done(undefined), mapsWithinMs))]);
 
 /** A session that takes longer than this shows the plain Home while it waits. */
 const sessionWithinMs = 5_000;
@@ -133,6 +137,23 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			mounted?.dispose();
 		};
 	}, [startChat]);
+	/** Counts the reads of Home's maps, so an older answer never lands over a newer one. */
+	const mapsRead = useRef(0);
+	/** Puts the learner's maps in use, and what else waits for them, on Home. No answer shows Home without them. */
+	const takeHomeMaps = (listed: HomeMaps | undefined) => {
+		const inUse = (listed?.maps ?? []).filter((each) => !each.archived);
+		if (inUse.length) setMapsOn(true);
+		setMyMaps(inUse);
+		setOpenGoal(listed?.open);
+		setWaiting(listed?.waiting?.find(({ back }) => returnsToday(back, Date.now())));
+	};
+	/** A map was archived, brought back or renamed over Home: Home reads its maps again before the dialog says so, so it
+	 * never offers a check on a map the learner just put away. */
+	const rereadHomeMaps = async () => {
+		const read = ++mapsRead.current;
+		const listed = await withinTime(fetchHomeMaps(session!.conversationId));
+		if (read === mapsRead.current) takeHomeMaps(listed);
+	};
 	useEffect(() => {
 		if (!session) return;
 		// A conversation begun at a room opens on the room, never on Home.
@@ -145,16 +166,13 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		let active = true;
 		// The next step and the shelf land together, so the shelf never jumps down when the maps arrive. A slow or
 		// failed map list shows Home without the next step, never a longer wait. A guest minted just now has no maps.
-		const maps = session.user.fresh ? Promise.resolve<Awaited<ReturnType<typeof fetchHomeMaps>>>({ maps: [] })
-			: Promise.race([Promise.resolve(session.maps?.answer).then((known) => known ?? fetchHomeMaps(session.conversationId)).catch(() => undefined), new Promise<undefined>((done) => setTimeout(() => done(undefined), mapsWithinMs))]);
+		const read = ++mapsRead.current;
+		const maps = session.user.fresh ? Promise.resolve<HomeMaps>({ maps: [] })
+			: withinTime(Promise.resolve(session.maps?.answer).then((known) => known ?? fetchHomeMaps(session.conversationId)));
 		const asked = libraryAnswer ?? askForLibrary();
 		void Promise.all([fetchLibrary(asked), maps]).then(([found, listed]) => {
 			if (!active) return;
-			const inUse = (listed?.maps ?? []).filter((each) => !each.archived);
-			if (inUse.length) setMapsOn(true);
-			setMyMaps(inUse);
-			setOpenGoal(listed?.open);
-			setWaiting(listed?.waiting?.find(({ back }) => returnsToday(back, Date.now())));
+			if (read === mapsRead.current) takeHomeMaps(listed);
 			setLibrary(found);
 		});
 		// No answer in time: Home shows without its shelf, and it arrives when a second ask is answered.
@@ -543,6 +561,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			{session && mapsOn && (
 				<YourMapsDialog
 					open={layer === 'maps'}
+					onChanged={rereadHomeMaps}
 					onLibrary={toLibrary}
 					onClose={closeDialog}
 					onCloseFocus={() => {
@@ -558,6 +577,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			{session && (hasMap || listedMap) && (
 				<SkillMapDialog
 					open={layer === 'map'}
+					onChanged={rereadHomeMaps}
 					offeredRoomId={listedMap?.offeredRoomId} returnRoomId={listedMap?.returnRoomId}
 					conversationId={listedMap?.id ?? session.conversationId}
 					// The rail's map is this conversation's; a map opened from the list reads its own, as itself.

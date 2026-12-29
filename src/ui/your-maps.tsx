@@ -12,6 +12,8 @@ type MapsState = { kind: 'loading' | 'error' } | { kind: 'loaded'; maps: MapList
 type Heading = RefObject<HTMLHeadingElement | null>;
 
 type YourMapsProps = { open: boolean; onClose: () => void; onCloseFocus: () => void; onSelect: (id: string, offeredRoomId?: string) => void;
+	/** A map was brought back: Home reads its maps again. */
+	onChanged: () => Promise<void>;
 	/** Opens Home on a library map, the one way into the library. False when it could not. */
 	onLibrary: (topicId: string) => boolean };
 
@@ -20,17 +22,17 @@ type YourMapsProps = { open: boolean; onClose: () => void; onCloseFocus: () => v
  * renamed or archived (archiving deletes nothing); there is no second, smaller map page in between
  * (map consolidation, 2026-12-11). A library map is a book on the shelf Home shows, and opens on Home, where the learner finds
  * where they stand and begins, which gives them their own copy: one way into the library (PR 6). */
-export function YourMapsDialog({ open, onClose, onCloseFocus, onSelect, onLibrary }: YourMapsProps) {
+export function YourMapsDialog({ open, onClose, onCloseFocus, onSelect, onChanged, onLibrary }: YourMapsProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="maps-dialog" aria-describedby="maps-summary maps-empty maps-status" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
-				<MapsPage onClose={onClose} onSelect={onSelect} onLibrary={onLibrary} />
+				<MapsPage onClose={onClose} onSelect={onSelect} onChanged={onChanged} onLibrary={onLibrary} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function MapsPage({ onClose, onSelect, onLibrary }: Pick<YourMapsProps, 'onClose' | 'onSelect' | 'onLibrary'>) {
+function MapsPage({ onClose, onSelect, onChanged, onLibrary }: Pick<YourMapsProps, 'onClose' | 'onSelect' | 'onChanged' | 'onLibrary'>) {
 	const [state, setState] = useState<MapsState>({ kind: 'loading' });
 	const [library, setLibrary] = useState<LibraryEntry[]>([]);
 	const [attempt, setAttempt] = useState(0);
@@ -61,6 +63,7 @@ function MapsPage({ onClose, onSelect, onLibrary }: Pick<YourMapsProps, 'onClose
 		setBusy(true);
 		try {
 			await work();
+			await onChanged();
 			setState({ kind: 'loaded', maps: await fetchMapList() });
 			setNews(done);
 		} catch {
