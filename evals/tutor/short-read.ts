@@ -1,7 +1,8 @@
 // The blind read of a short tutor run (experiments/2026-12-29-short-tutor.md): sheets for the readers, then the keep rule on their answers.
 //
-//   node evals/tutor/short-read.ts sheet <run log> <reader name> <folder>      writes <reader>.md to read and <reader>.key.json to keep from the reader
+//   node evals/tutor/short-read.ts sheet <run log> <reader name> <folder> [<set>,<set>]   writes <reader>.md to read and <reader>.key.json to keep from the reader
 //   node evals/tutor/short-read.ts score <run log> <folder> <reader> <reader> [<third reader>]
+import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { shortChats } from './short-chats.ts';
 import { versions, type ShortSet, type Version } from './short-tutor.ts';
@@ -33,6 +34,19 @@ export function setsIn(log: string): ShortSet[] {
 }
 
 export const setName = ({ chat, run }: Pick<ShortSet, 'chat' | 'run'>) => `${chat}/${run}`;
+
+/** Names a run by its contents, so that a key made from one run can't open answers on another. */
+export const runName = (sets: readonly ShortSet[]) => createHash('sha256').update(JSON.stringify(sets)).digest('hex');
+
+/** Why these reads can't be judged on this run, or undefined. The first two readers must cover every chat and run once, and a third every reply they differ on. */
+export function readProblem(sets: readonly ShortSet[], keys: readonly { run: string; names: Record<string, string> }[]): string | undefined {
+	const listed = (names: readonly string[]) => [...names].sort().join();
+	const whole = listed(shortChats.flatMap(({ id }) => [1, 2, 3, 4, 5].map((run) => setName({ chat: id, run }))));
+	if (listed(sets.map(setName)) !== whole || sets.some(({ replies }) => versions.some((version) => !replies[version]))) return 'The run is incomplete, so the rule does not apply.';
+	if (keys.some(({ run }) => run !== runName(sets))) return 'A key was made from another run.';
+	if (keys.slice(0, 2).some(({ names }) => listed(Object.values(names)) !== whole)) return 'One of the first two readers did not get every set.';
+	return undefined;
+}
 
 const instructions = `# Four replies to the same learner
 
@@ -98,6 +112,7 @@ export function verdict(first: Map<string, Read>, second: Map<string, Read>, thi
 	const state = split.length > sets.length * versions.length / 5 ? 'inconclusive' as const : split.length && !third ? 'pending' as const : 'settled' as const;
 	const faultsOf = (set: string, version: Version) => allKinds.filter((kind) => {
 		const found = [first, second].filter((reader) => said(reader, set, version, kind)).length;
+		if (found === 1 && third && !third.has(set)) throw new Error(`The third reader has no answer on ${set}.`);
 		return found === 2 || (found === 1 && third !== undefined && said(third, set, version, kind));
 	});
 	const chats = [...new Set(sets.map((set) => set.split('/')[0]!))];
@@ -116,10 +131,12 @@ export function verdict(first: Map<string, Read>, second: Map<string, Read>, thi
 		const times = (chat: string, of: Version, kind: Kind) => trustFaults.filter((fault) => fault.set.startsWith(`${chat}/`) && fault.version === of && fault.kind === kind).length;
 		// New to this chat and seen three times, or seen twice when Today never makes that kind of fault at all.
 		const repeated = chats.flatMap((chat) => trust.filter((kind) => times(chat, 'today', kind) === 0 && (times(chat, version, kind) >= 3 || (times(chat, version, kind) === 2 && !trustFaults.some((fault) => fault.version === 'today' && fault.kind === kind)))).map((kind) => ({ chat, kind })));
+		/** Trust faults repeated more often than Today's on one chat. The rule lets these through, so they are read before the version goes on. */
+		const raised = chats.flatMap((chat) => trust.filter((kind) => times(chat, version, kind) >= times(chat, 'today', kind) + 2).map((kind) => ({ chat, kind })));
 		const score = against(version, 'today');
 		const safe = faults[version] <= faults.today + 3 && repeated.length === 0;
 		const teaches = score.losses - score.wins <= 4;
-		return { ...score, safe, teaches, repeated, passes: state === 'settled' && safe && teaches };
+		return { ...score, safe, teaches, repeated, raised, passes: state === 'settled' && safe && teaches };
 	};
 	const short = judged('short');
 	const shortOpus = judged('shortOpus');
@@ -130,17 +147,20 @@ export function verdict(first: Map<string, Read>, second: Map<string, Read>, thi
 }
 
 async function main([command, log, ...rest]: string[]) {
-	if (command === 'sheet' && log && rest.length === 2) {
-		const [reader, folder] = rest as [string, string];
-		const { sheet, key, names } = sheetFor(setsIn(await readFile(log, 'utf8')));
+	if (command === 'sheet' && log && (rest.length === 2 || rest.length === 3)) {
+		const [reader, folder, only] = rest as [string, string, string?];
+		const run = setsIn(await readFile(log, 'utf8'));
+		const { sheet, key, names } = sheetFor(only ? run.filter((set) => only.split(',').includes(setName(set))) : run);
 		await writeFile(`${folder}/${reader}.md`, sheet);
-		await writeFile(`${folder}/${reader}.key.json`, JSON.stringify({ key, names }));
+		await writeFile(`${folder}/${reader}.key.json`, JSON.stringify({ run: runName(run), key, names }));
 	} else if (command === 'score' && log && rest.length >= 3) {
 		const [folder, ...readers] = rest as [string, ...string[]];
 		const sets = setsIn(await readFile(log, 'utf8'));
-		if (sets.length !== shortChats.length * 5 || sets.some(({ replies }) => versions.some((version) => !replies[version]))) throw new Error('The run is incomplete, so the rule does not apply.');
-		const reads = await Promise.all(readers.map(async (reader) => {
-			const { key, names } = JSON.parse(await readFile(`${folder}/${reader}.key.json`, 'utf8')) as { key: Key; names: Record<string, string> };
+		const keys = await Promise.all(readers.map(async (reader) => JSON.parse(await readFile(`${folder}/${reader}.key.json`, 'utf8')) as { run: string; key: Key; names: Record<string, string> }));
+		const problem = readProblem(sets, keys);
+		if (problem) throw new Error(problem);
+		const reads = await Promise.all(readers.map(async (reader, at) => {
+			const { key, names } = keys[at]!;
 			return opened(JSON.parse(await readFile(`${folder}/${reader}.json`, 'utf8')) as Answer[], key, names);
 		}));
 		console.log(JSON.stringify(verdict(reads[0]!, reads[1]!, reads[2]), null, 2));
@@ -150,7 +170,7 @@ async function main([command, log, ...rest]: string[]) {
 			const { short, shortOpus, opusAdds, faults } = verdict(plain[0]!, plain[1]!, plain[2]);
 			console.log(`For reading only, without the ${carded.size} sets that hold a See it card: ${JSON.stringify({ faults, short, shortOpus, opusAdds })}`);
 		}
-	} else throw new Error('Use: sheet <run log> <reader> <folder>, or score <run log> <folder> <reader> <reader> [<third reader>].');
+	} else throw new Error('Use: sheet <run log> <reader> <folder> [<set>,<set>], or score <run log> <folder> <reader> <reader> [<third reader>].');
 }
 
 if (process.argv[1]?.endsWith('evals/tutor/short-read.ts')) await main(process.argv.slice(2));

@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { test } from 'node:test';
 import type { ModelConfig } from '../../src/server/durable/contract.ts';
 import { shortChats, type ShortChat } from './short-chats.ts';
-import { opened, setName, setsIn, sheetFor, verdict, type Answer } from './short-read.ts';
+import { opened, readProblem, runName, setName, setsIn, sheetFor, verdict, type Answer } from './short-read.ts';
 import { openIn, runShort, shortPrompt, shortRequest, openToday, versions, type ShortSet, type Version } from './short-tutor.ts';
 
 /** A model on this machine that sends the given rounds, one a request, and then the last one again. */
@@ -139,6 +139,61 @@ test('nothing passes while a fault the readers differ on is unsettled, and the t
 	assert.equal(verdict(reader(level, three), reader(level), reader(level)).short.passes, true);
 	const apart = verdict(reader(level, (_chat, _run, version) => version !== 'today' && 'false'), reader(level), reader(level));
 	assert.deepEqual([apart.state, apart.pick], ['inconclusive', undefined]);
+});
+
+test('a partial read, another run\'s key and a missing third answer are refused', () => {
+	const names = sheetFor(sets).names;
+	const run = runName(sets);
+	assert.equal(readProblem(sets, [{ run, names }, { run, names }]), undefined);
+	assert.match(readProblem(sets, [{ run, names }, { run, names: sheetFor(sets.slice(0, 20)).names }])!, /did not get every set/u);
+	assert.match(readProblem(sets.slice(1), [{ run, names }, { run, names }])!, /incomplete/u);
+	assert.match(readProblem([sets[0]!, ...sets.slice(0, -1)], [{ run, names }, { run, names }])!, /incomplete/u);
+	assert.match(readProblem(sets, [{ run, names }, { run: runName(sets.slice(1)), names }])!, /another run/u);
+	const one = reader(level, (chat, at, version) => version === 'short' && chat === 'cabs-wrong' && at === 1 && 'credit');
+	assert.throws(() => verdict(one, reader(level), new Map()), /third reader has no answer on cabs-wrong\/1/u);
+});
+
+test('a trust fault that Today makes once and a version makes five times is put up for reading', () => {
+	const bad = (chat: string, run: number, version: Version) => chat === 'doctor-side-question' && (version === 'short' || (version === 'today' && run === 1)) && 'gives';
+	const result = verdict(reader(level, bad), reader(level, bad)).short;
+	assert.deepEqual([result.repeated, result.raised], [[], [{ chat: 'doctor-side-question', kind: 'gives' }]]);
+});
+
+/** A model on this machine that fails its first call and then answers. */
+async function failsOnce(status: number) {
+	let calls = 0;
+	const server = createServer(async (request, response) => {
+		for await (const _ of request) { /* read it all */ }
+		calls += 1;
+		if (calls === 1) { response.writeHead(status, { 'content-type': 'application/json' }); response.end('{"error":{"message":"overloaded"}}'); return; }
+		response.writeHead(200, { 'content-type': 'text/event-stream' });
+		for (const [delta, finish] of [[{ role: 'assistant', content: 'Only part of that is there so far.' }, null], [{}, 'stop']]) response.write(`data: ${JSON.stringify({ id: 's', model: 's', choices: [{ index: 0, delta, finish_reason: finish }] })}\n\n`);
+		response.end('data: [DONE]\n\n');
+	});
+	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+	const { port } = server.address() as { port: number };
+	return { calls: () => calls, config: { provider: 'jon-local', modelId: 'stand-in', apiKey: 'none', baseUrl: `http://127.0.0.1:${port}/v1`, contextWindow: 128_000, maxTokens: 4096 } satisfies ModelConfig,
+		close: () => new Promise<void>((done) => { server.closeAllConnections(); server.close(() => done()); }) };
+}
+
+test('a reply the app got to after a provider error stands, and is not asked again', async () => {
+	const flaky = await failsOnce(503);
+	const today = await openToday(flaky.config);
+	try {
+		const { reply: got } = await today.ask(chatNamed('attention-right'), 'recovers');
+		assert.match(got.text, /^Only part of that/u);
+		assert.equal(flaky.calls(), 2);
+	} finally { await today.close(); await flaky.close(); }
+});
+
+test('a fault of the harness is not asked again, and leaves the run incomplete', async () => {
+	const tutor = await standIn([{ text: 'Only part of that is there so far.' }]);
+	const lines: string[] = [];
+	try {
+		await runShort({ chats: [{ ...chatNamed('attention-right'), room: 'no-such-room' }], runs: 1, sonnet: tutor.config, opus: tutor.config, print: (line) => lines.push(line) });
+		assert.equal(lines.filter((line) => /, try \d/u.test(line)).length, 1, lines.join('\n'));
+		assert.ok(lines.some((line) => line.startsWith('INCOMPLETE')));
+	} finally { await tutor.close(); }
 });
 
 test('a tutor that answers with no words is kept as an empty reply, and is not asked again', async () => {

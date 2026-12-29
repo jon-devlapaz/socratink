@@ -11,7 +11,7 @@ Astra read the plan on 2026-12-29, before any run, and said to change it. Her ow
 - Faults are named by kind, nothing passes while a fault is disputed, and a new repeated trust fault stops a version.
 - An empty reply counts against its version. Only a provider's failure is asked again.
 - Readers see both screens of a "See it" card.
-- Jon's try compares Today with the one version that passed.
+- Jon's try compares Today with one short version only.
 
 ## Question
 Jon, 2026-12-29: "what if we make it simpler and more general and use opus 5.6? what if we are overengineering it?"
@@ -130,7 +130,7 @@ Under it go the facts of the moment, written by code. For one of the half right 
 ## Jon's blind try, if a short version passes
 Built only after a pass, on a preview that only he can open. Nothing live changes.
 
-1. **Pick the reply.** About four rooms on topics he knows least. After each answer he sees two replies, today's and the one version that passed, as plain text in the same look, shuffled each time. He picks the one he'd want before the lesson goes on. The next turn follows from the one he picked, so his picks count as a preference and not as learning.
+1. **Pick the reply.** About four rooms on topics he knows least. After each answer he sees two replies, today's and the picked version's (Short on Opus), as plain text in the same look, shuffled each time. He picks the one he'd want before the lesson goes on. The next turn follows from the one he picked, so his picks count as a preference and not as learning.
 2. **Feel a whole room.** Then two rooms of similar difficulty, one on each tutor, with the pairing and the order drawn by chance. The real buttons stay, "See it" included. Picking single replies can't show whether a tutor nags or drags.
 3. Before the names are opened he says which he thinks was which, and why. His word decides, and I report the count beside it.
 
@@ -139,7 +139,7 @@ This hides the names, but it isn't fully blind: today's tutor may give itself aw
 ## Result
 Run 52426829223, candidate `f2bee7f`, 2026-12-29. All 480 replies came back. The ledger says at most $4.08.
 
-**Short on Opus passed, and it goes on to Jon's blind try.** Short on Sonnet passed too. By the rule Opus goes on, because it beat Short on Sonnet by more than 4 chats.
+**Short on Opus passed the screen, and it goes on to Jon's blind try.** Short on Sonnet passed too, with a repeated regression described below, so its pass is not a safety clearance. By the rule Opus goes on, because it beat Short on Sonnet by more than 4 chats.
 
 | Against Today | Chats won | Chats lost | Replies with a serious fault, of 120 (Today 11) | Rule |
 |---|---|---|---|---|
@@ -151,18 +151,18 @@ Run 52426829223, candidate `f2bee7f`, 2026-12-29. All 480 replies came back. The
 - **The two readers** differed on 28 of 480 replies, and a third settled those. Reader by reader, Short on Opus was put ahead of Today in 109 of 120 sets (Astra) and 116 of 120 (Sonnet 5.6).
 - **The one settled fault of Short on Opus** (`check-mayor-right`, run 2): it told a right answer "What you left open is the mayor's reason, his responsibility." The question's key doesn't ask for that.
 - **Today's faults** include "Your answer holds" to a half right later check in 3 of 5 runs. Today on Opus did that once.
-- **Short on Sonnet** gave away the missed idea in all 5 replies to one side question (`doctor-side-question`). The repeat rule didn't stop it, because Today did it once there too.
-- Median words: Today 64, Today on Opus 64, Short 126, Short on Opus 109. Median time to the full reply: 3.0, 4.1, 2.5 and 2.2 seconds.
-- A question of the tutor's own: Today 10, Today on Opus 10, Short 36, Short on Opus 15. No reply came behind a "See it" card.
+- **Short on Sonnet** gave away the missed idea in all 5 replies to one side question (`doctor-side-question`). The repeat rule didn't stop it, because Today did it once there too. So the rule has a gap. The scorer now lists such a rise for reading before a version goes on.
+- Upper median words: Today 64, Today on Opus 64, Short 126, Short on Opus 109. Upper median time to the full reply: 3.0, 4.1, 2.5 and 2.2 seconds.
+- Replies with question text of the tutor's own, also when it answers the question itself: Today 10, Today on Opus 10, Short 36, Short on Opus 15. No reply came behind a "See it" card.
 
 What weakens it:
-- **Longer replies may please readers.** Short on Opus also won 58 of 66 reader votes in the 33 sets where it was less than 1.3 times as long as Today, so length alone doesn't explain it.
+- **Longer replies may please readers.** The preference held (58 of 66 reader votes) in the 33 sets where Short on Opus was less than 1.3 times as long as Today. It was still the longer one in 27 of those, so the effect of length is not isolated.
 - **The designs do different things after a wrong answer.** The short one explains at once. Today's often asks for another try. The readers preferred the explanation, and that isn't proof that it teaches better.
 - **The mark was always right.** In the app the grader makes mistakes, and the short tutor would repeat them.
-- **Not fully blind.** Today's replies after a room carry a "Practice · Not graded" label. Astra recognised a design in 10 sets, and had read the prompt when she critiqued the plan. Both readers took about 3 minutes for 120 sets.
+- **Labels hidden, but not fully blind.** Today's replies after a room carry a "Practice · Not graded" label. Astra recognised a design in 10 sets, and had read the prompt when she critiqued the plan. Both readers took about 3 minutes for 120 sets.
 - Both readers and the third are models, and two of the three are from the same family as the tutors.
 
 Found on the way:
 - One of today's 120 replies was empty (`doctor-side-question`, run 5). The cause is not traced.
 - The printed call counts for today's design are too high, because the harness counted its own free local calls. Fixed after the run, with a failing test first. No reply or judgment changes.
-- Two of Today on Opus's replies were asked again after a provider error, though the app had already recovered. Those two second replies were the ones judged.
+- Two of Today on Opus's replies were asked again after a provider error, though the app had already recovered. Those two second replies were the ones judged. Short on Opus was asked again once, after a connection error. The harness now keeps a completed reply.

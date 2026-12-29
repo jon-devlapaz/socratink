@@ -130,6 +130,9 @@ function readable(reply: Parameters<typeof cardOf>[0], under: string): string {
 	return under && text.endsWith(under) ? text.slice(0, -under.length).trim() : text;
 }
 
+/** A call the provider failed, or a turn that ran out of time. Only this is asked again: a fault of the harness or of the tutor is not. */
+class ProviderFailure extends Error {}
+
 /** Today's tutor in the real engine. `ask` plays the earlier turns, sends the chat's last message to the live model, and returns what the learner reads. */
 export async function openToday(live: ModelConfig, onCall: (seen: Seen) => void = () => {}) {
 	await mkdir('.cache', { recursive: true });
@@ -160,8 +163,9 @@ export async function openToday(live: ModelConfig, onCall: (seen: Seen) => void 
 		await drain();
 		const submission = state.submissions.find((entry) => entry.id === submissionId);
 		const reply = project(id, state).messages.find((message) => message.submissionId === submissionId && message.role === 'assistant');
-		// Only a provider's failure or a time limit is asked again. A model that answered and left the learner nothing to read is kept, as an empty reply.
-		if (!submission?.outcome || broken.has(id) || (submission.outcome !== 'completed' && !atLast.has(id))) throw new Error(`The turn ended ${submission?.outcome ?? 'on its time limit'}.`);
+		// A completed turn stands, also when the app got over a provider error on the way. A model that answered and left the learner nothing to read is kept, as an empty reply.
+		if (!submission?.outcome || (submission.outcome !== 'completed' && broken.has(id))) throw new ProviderFailure(`The turn ended ${submission?.outcome ?? 'on its time limit'}.`);
+		if (submission.outcome !== 'completed' && !atLast.has(id)) throw new Error(`An earlier turn, played with fixed words, ended ${submission.outcome}.`);
 		return { reply: submission.outcome === 'completed' ? reply : undefined, ms, step: submission.step };
 	};
 	return {
@@ -216,7 +220,7 @@ async function askShort(config: ModelConfig, chat: ShortChat, moment: Moment, on
 	const started = Date.now();
 	const reply = await converseWith(config)(shortRequest(chat, moment)).catch((error: unknown) => {
 		onCall({ model: config.modelId, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, end: 'broken' });
-		throw error;
+		throw new ProviderFailure((error as Error).message);
 	});
 	onCall({ model: config.modelId, usage: reply.usage, end: 'answered' });
 	const text = learnerVisibleText(reply.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('')).trim();
@@ -248,7 +252,7 @@ export async function runShort({ chats, runs, sonnet, opus, ledger, print }: { c
 			if (attempt > 1) again.add(what);
 			try { return await work(attempt); } catch (error) {
 				print(`${what}, try ${attempt}: ${(error as Error).message}`);
-				if (ledger?.refused()) return undefined;
+				if (ledger?.refused() || !(error instanceof ProviderFailure)) return undefined;
 			}
 		}
 		return undefined;
