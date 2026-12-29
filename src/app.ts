@@ -81,4 +81,8 @@ mountRoomLabRoute(chat, { store: roomLab, maps: skillMap, chats, standIn, aliase
 } });
 mountBrowserBridge(chat, engine, inference.selection);
 
-export default createApp(chat, inference, skillMap, mountLibraryRoute, pageRooms ? engine.peek : undefined, roomHelp, engine.readChat, (owners) => waitingQuestions({ store: roomLab, peek: engine.peek }, owners));
+/** On a preview a kept question is back at once, so both halves can be tried in one sitting (Jon tries PR 754 there first). */
+const waiting = async (owners: readonly string[]) => (await waitingQuestions({ store: roomLab, peek: engine.peek }, owners))
+	.map((kept) => process.env.VERCEL_ENV === 'preview' ? { ...kept, back: kept.at.slice(0, 4) } : kept);
+
+export default createApp(chat, inference, skillMap, mountLibraryRoute, pageRooms ? engine.peek : undefined, roomHelp, engine.readChat, waiting);
