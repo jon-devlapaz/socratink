@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { pageMap } from './page-room-fixture.mjs';
 import { startStaticServer } from './static-test-server.mjs';
@@ -115,7 +115,7 @@ test('a reply longer than the view keeps its first line in view', async (t) => {
 });
 
 test('the ending of any other room lands on the learner\'s answer, as it always has', async (t) => {
-	const at = await openEnding(t, { kind: 'guest', map: curatedFor('recursion').map, reply: `${feedback}\n\n${answer}` });
+	const at = await openEnding(t, { kind: 'guest', map: curatedById('recursion').map, reply: `${feedback}\n\n${answer}` });
 	assert.ok(at.over > 48, `the chat is ${at.over}px taller than the view, so there is somewhere to scroll`);
 	assert.equal(at.scrolled, 0);
 });

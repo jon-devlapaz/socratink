@@ -1,11 +1,6 @@
 {
   "topic": "How a language model writes",
   "hook": "What is a chatbot doing when it answers you?",
-  "aliases": [
-    "language model",
-    "large language model",
-    "llm"
-  ],
   "field": "artificial intelligence",
   "source": {
     "course": "Harvard CS50’s Introduction to Artificial Intelligence with Python, Week 6, Language, and its project “Attention”; with MIT 6.7960 Deep Learning (Fall 2024), Lecture 8, Transformers, and Lecture 21, Language Models",

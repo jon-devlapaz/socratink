@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Hono } from 'hono';
 import { appConfig } from '../src/config/app.config.ts';
 import { createApp } from '../src/app-factory.ts';
-import { curatedAtHome, curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedAtHome, curatedById } from '../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
@@ -19,7 +19,7 @@ import { createSqliteSkillMapStore, mapUseFor } from '../src/server/skill-map-st
 // answers while curated maps are off.
 const owner = 'learner-placement';
 const home = curatedHomeId(owner, 'recursion');
-const recursion = curatedFor('recursion');
+const recursion = curatedById('recursion');
 const [first, second, third, fourth] = recursion.map.rooms;
 
 async function open(t, complete, options = {}) {
@@ -226,7 +226,7 @@ test('Continue goes back to the room\'s open conversation; a done sitting, a che
 
 test('placement never writes over a conversation that was started from a map room or has another map', async (t) => {
 	const { store, post } = await open(t, async () => '{"result":"correct"}');
-	const other = curatedFor('utilitarian').map;
+	const other = curatedById('utilitarianism').map;
 	await store.saveMap(`${owner}:lesson`, other);
 	await store.linkMap(home, `${owner}:lesson`, other.rooms[0].id);
 	assert.equal((await post(home, { roomId: first.id, answer: 'It stops at zero.' })).status, 409);

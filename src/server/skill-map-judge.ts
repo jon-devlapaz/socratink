@@ -255,7 +255,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// A conversation started from a room of an earlier map works on that map: it draws none of its own.
 	const home = await store.mapHome(conversationId, [owner]);
 	const linked = home !== conversationId;
-	// A typed topic's chat walks its first room with no link (curated-start.ts): its room steps are judged as a room's.
+	// A typed topic's chat walks its first room with no link: its room steps are judged as a room's.
 	const typed = linked ? undefined : typedRoom(snapshot);
 	// The chat of a goal from the learner's own page: one written question, and every reply before it is about that goal.
 	const sitting = !linked && goalMessage(snapshot) !== undefined;
@@ -289,7 +289,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const shown = replyTo(submissionId)?.text ?? '';
 	const replanned = previousMap ? showsSkillMap(shown) && subskillsOf(shown) !== subskillsOf(lastShownMap(snapshot, index, replyTo))
 		: showsSkillMap(shown);
-	// A curated map (curated-start.ts) or a page goal's one room is fixed: a text map in the tutor's reply never re-draws it.
+	// A curated map or a page goal's one room is fixed: a text map in the tutor's reply never re-draws it.
 	const fixed = previousMap !== undefined && (isCurated(previousMap) || pageRoomOf(previousMap) !== undefined);
 	if (!linked && !fixed && proposal && index >= 1 && (overdue || replanned)) {
 		const exchanges = snapshot.submissions.slice(0, index + 1).map((entry) => ({ learner: entry.text, tutor: replyTo(entry.id)?.text }));
@@ -442,7 +442,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// Every reply of the short tutor is on its own room's written question, so its help is about that room.
 	const helpRoom = due?.target.roomId ?? (firstRoom ?? (afterHelpOnly ? opening?.roomId : stayedOpen || sitting || repaired || submission.short ? written?.roomId : undefined));
 	// A written question of a curated room: the stored answer says which one it was, so practice can ask a missed one again.
-	// A typed topic's chat opened on its map's first written question (curated-start.ts): the next message answers it.
+	// A typed topic's chat opened on its map's first written question: the next message answers it.
 	const typedStart = previous?.step?.kind === 'curated-start' ? previous.step.question : undefined;
 	const askedWords = due ? due.question : opening ? opening.question : written && submission.step?.kind === 'room-next' ? submission.step.open.question : typedStart;
 	const withItem = (check: Check): Check => {

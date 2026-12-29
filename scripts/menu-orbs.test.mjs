@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 import { expect } from 'playwright/test';
 import { createServer } from 'vite';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { showsFocus } from './home-browser.mjs';
 import { listenOnFreePort } from './vite-test-server.mjs';
@@ -16,7 +16,7 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 // the row is not evenly spaced; an orb gets under 44px or its label overflows; 320px leaves one orb alone; focus on
 // an orb is not the 2px teal ring around its face, or still draws the underline.
 const userId = 'menu-orbs-test';
-const view = { ...mapView(curatedFor('recursion').map, []), id: `${userId}:curated-recursion`, title: 'Recursion' };
+const view = { ...mapView(curatedById('recursion').map, []), id: `${userId}:curated-recursion`, title: 'Recursion' };
 
 /** A conversation with one finished exchange; with `map`, it has a map, so the menu adds Your words. With `feedback`,
  * the build has a feedback token, as a deployment with Modem does, so the menu adds Feedback. */

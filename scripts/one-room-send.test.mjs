@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { describe, it, mock } from 'node:test';
 import { Hono } from 'hono';
 import { maxGoalLineLength } from '../src/config/chat-wire.ts';
-import { curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 import { helpedFor } from '../src/learning/help.ts';
 import { explainQuestion, learnerVisibleText, roomDoneLine } from '../src/learning/learner-text.ts';
 import { markRevealRetryBodies } from '../src/learning/mark-reveal.ts';
@@ -506,7 +506,7 @@ describe('a visit opened from Home before the explain answer and left open until
 
 	it('in a library room, a message sent by a screen that showed no question is not taken as the later check', () => sitting({}, async ({ engine, store, send, checks, prompts }) => {
 		const start = new Date(Date.now() - 2 * day);
-		await store.saveMap(id, curatedFor('recursion').map, start);
+		await store.saveMap(id, curatedById('recursion').map, start);
 		assert.deepEqual(await openVisit(store, chat, id, 'base-case', start), { linked: true, mode: 'study' });
 		await store.recordCheck(id, { roomId: 'base-case', kind: 'explain', unprompted: true, aided: false, seenHelp: false, result: 'correct', response: 'free',
 			submissionId: 'day-one', callId: 'grade-day-one', turn: 3, at: start.toISOString() });

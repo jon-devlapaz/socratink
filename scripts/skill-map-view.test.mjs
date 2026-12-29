@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Hono } from 'hono';
-import { curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 import { drawMap, recordCheck } from '../src/learning/skill-map.ts';
 import { checkQuestion, checkTimeWords, practiceLine, clearStepWords, evidenceSentence, listingOf, roomCount, mapNews, mapProgress, myMapsParts, otherMaps, railAfterRead, railAfterSend, readyToCheck, mapSummary, mapTitle, mapView, nextCheckWords, practiceOpener, previewRooms, roomGroups, startRoom, toClearLine } from '../src/learning/skill-map-view.ts';
 import { appConfig } from '../src/config/app.config.ts';
@@ -313,7 +313,7 @@ test('a conversation begun at a room of a curated map is in that room until it h
 	const app = new Hono();
 	mountSkillMapRoute(app, store);
 	const get = async (id) => (await (await app.request(`/${encodeURIComponent(id)}/map`)).json()).map;
-	const curatedMap = curatedFor('recursion').map;
+	const curatedMap = curatedById('recursion').map;
 	try {
 		await store.saveMap(home, curatedMap);
 		// Placement answered base-case then call-stack; the learner chose recursive-step.
@@ -351,7 +351,7 @@ test('the map opened as itself, from Your maps, Home or the switcher, puts the l
 	mountSkillMapRoute(app, store);
 	const hereOf = async (id, query = '') => (await (await app.request(`/${encodeURIComponent(id)}/map${query}`)).json()).map.rooms
 		.filter((entry) => entry.here).map((entry) => entry.id);
-	const curatedMap = curatedFor('recursion').map;
+	const curatedMap = curatedById('recursion').map;
 	try {
 		await store.saveMap(home, curatedMap);
 		// As on the walk: Base case solid, Recursive step partly there, then "I don't know yet" on Call stack.
@@ -954,7 +954,7 @@ test('a one-room map is titled by its room', () => {
 });
 
 test('a map says "through the door" only for a pass of its own: a pass on another saved copy says it was elsewhere', async (t) => {
-	const { map } = curatedFor('utilitarianism');
+	const { map } = curatedById('utilitarianism');
 	const [store, lab] = [createSqliteSkillMapStore(':memory:'), createSqliteRoomLabStore(':memory:')];
 	t.after(async () => { await store.close(); await lab.close(); });
 	const [mine, other] = ['learner:curated-utilitarianism', 'learner:typed'];

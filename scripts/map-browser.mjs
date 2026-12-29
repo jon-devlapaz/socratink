@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 import { expect as baseExpect } from 'playwright/test';
 import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedFor, curatedLibrary } from '../src/learning/curated-maps.ts';
+import { curatedById, curatedLibrary } from '../src/learning/curated-maps.ts';
 import { listingOf, mapView } from '../src/learning/skill-map-view.ts';
 import { mountPlacementRoute } from '../src/server/placement-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
@@ -15,7 +15,7 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 export const expect = baseExpect.configure({ timeout: 15_000 });
 export const userId = 'map-page-test';
 export const home = `${userId}:curated-recursion`;
-export const recursion = curatedFor('recursion');
+export const recursion = curatedById('recursion');
 
 export async function openApp(t, { viewport = { width: 390, height: 844 }, due, title, source = recursion, shape = (view) => view, library = false, colorScheme = 'light' } = {}) {
 	const server = await startStaticServer();

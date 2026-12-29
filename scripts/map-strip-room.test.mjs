@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 import { recordCheck } from '../src/learning/skill-map.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
@@ -16,7 +16,7 @@ import { pageGoal, pageMap } from './page-room-fixture.mjs';
 // arrives; a conversation whose map is gone keeps an empty band under the header; the conversation rises into
 // place on every load (a 13px rise was still seen in a new room after the strip fix, 2026-12-12).
 const userId = 'map-strip-room-test';
-const view = { ...mapView(curatedFor('recursion').map, []), id: `${userId}:curated-recursion`, title: 'Recursion' };
+const view = { ...mapView(curatedById('recursion').map, []), id: `${userId}:curated-recursion`, title: 'Recursion' };
 
 async function openApp(t, { motion = 'reduce' } = {}) {
 	const server = await startStaticServer();
@@ -131,7 +131,7 @@ test('the conversation does not rise into place when the page loads', async (t) 
 test('the menu does not announce a one-room map, and still marks it new', async (t) => {
 	const { page, origin, map } = await openApp(t);
 	const menu = page.locator('#menu-trigger');
-	map.answer = mapView(curatedFor('recursion').map, []);
+	map.answer = mapView(curatedById('recursion').map, []);
 	await page.goto(origin);
 	await page.locator('.map-strip').waitFor();
 	assert.equal(await menu.getAttribute('aria-label'), 'Open menu. Your map is ready.', 'a map of more rooms is announced as today');

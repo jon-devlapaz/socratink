@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { join, dirname } from 'node:path';
 import test from 'node:test';
 import { chunk, finish, finishTool, fixture, until } from './durable-engine-fixture.mjs';
+import { curatedById } from '../src/learning/curated-maps.ts';
+import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 
@@ -34,7 +36,9 @@ test('a finished reply asks one question, whatever the tutor wrote beside its ca
 		assert.deepEqual([chat.text, asked(chat)], ['Good start.', ['Why does ice float?']]);
 
 		const room = { engine, responses, id: 'learner:room' };
-		await turn(room, 'I want to learn recursion', () => ({ words: 'Let us start.' }));
+		const home = curatedHomeId('learner', 'recursion');
+		await store.saveMap(home, curatedById('recursion').map);
+		await store.linkMap(room.id, home, 'base-case', undefined, 'study');
 		let next;
 		const answered = await turn(room, 'It stops at the smallest input because there is nothing left to split.', ({ step }) => {
 			next = step.next.question;

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 import { recordCheck } from '../src/learning/skill-map.ts';
 import * as rail from '../src/learning/skill-map-view.ts';
 import { pageMap } from './page-room-fixture.mjs';
 
-const map = curatedFor('recursion').map;
+const map = curatedById('recursion').map;
 function checksFor(on, answers) {
 	const checks = [];
 	answers.forEach((fields, turn) => checks.push(recordCheck({ kind: 'explain', unprompted: false, aided: false, result: 'correct', response: 'free', ...fields },

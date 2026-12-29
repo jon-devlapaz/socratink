@@ -8,7 +8,7 @@ import type { Reading } from './curated-maps.ts';
 /** A teaching move code owns: the tutor writes the words, code says when (code-mode slice 1).
  * `due-check`: the session opens on a map room whose spaced check is due (decide.ts). The screen asks its question
  *   (`question`, the same words Home showed), so the learner's first message is the unaided answer.
- * `curated-start`: the first message named a curated topic (curated-maps.ts), so the map is set and the first room's fixed question opens.
+ * `curated-start`: only in chats stored before 2026-12-29, when typed words opened a library map on its first room's question. Nothing writes it now.
  *   A reply that failed or that Cancel stopped opened nothing, so a next message that names the topic again carries the step again (unopenedStart).
  * `room-start`: the learner placed on a curated map and began a room (room-start.ts), so the first reply acts on what placement found there.
  * `room-next`: the learner answers a written question of the room that Socratink showed under the tutor's last reply (`next` of the step before, withWrittenEnding).
@@ -80,9 +80,7 @@ export type StepInput = { text: string; cardHelp?: unknown; tryOnceMore?: boolea
 	/** The short tutor answers it (short-tutor.ts): only the grade says whether a guess beside "I don't know" is a try. */
 	short?: boolean;
 	/** The learner pressed See it on the card that keeps the last reply back (reveal-consent.ts). */
-	seeIt?: boolean;
-	/** The message carries a page of the learner's own, which starts no typed topic (engine.ts openingStep). */
-	ownPage?: boolean };
+	seeIt?: boolean };
 
 const dueAfter = 3;
 const sameIdeaWithin = 2;
@@ -171,21 +169,10 @@ export function keptRoomStep(state: StepState): Extract<Step, { kind: 'room-star
 	return showsConsentCard(state.messages.find((message) => message.role === 'assistant' && message.submissionId === last.id)) ? step : undefined;
 }
 
-/** The room a typed topic's chat walks (curated-start.ts), or the room of the learner's own page goal (page-room.ts): the chat has no link to a room of its own. */
+/** The room a typed topic's chat walks (stored `curated-start` steps), or the room of the learner's own page goal (page-room.ts): the chat has no link to a room of its own. */
 export function typedRoom(state: { submissions: readonly { step?: Step }[] }): string | undefined {
 	const start = state.submissions.find(({ step }) => step?.kind === 'curated-start' || step?.kind === 'room-ask')?.step;
 	return start?.kind === 'curated-start' || start?.kind === 'room-ask' ? start.roomId : undefined;
-}
-
-/** The start of a typed topic's chat, while no reply has opened its room. A reply that failed or that Cancel stopped asked
- * nothing: the room's first written question never showed, so a next message that names the topic again opens the room
- * (room-start.ts stepWithoutMap). With no step, that message left the chat on the library map with no written question,
- * and no later message had a step either. */
-export function unopenedStart(state: StepState): Extract<Step, { kind: 'curated-start' }> | undefined {
-	const start = state.submissions[0]?.step;
-	// A start stored before it named its room and key is left as it was.
-	if (start?.kind !== 'curated-start' || !start.roomId || !start.keyIdeas) return undefined;
-	return state.submissions.every(({ step, outcome }) => step?.kind === 'curated-start' && outcome !== 'completed') ? start : undefined;
 }
 
 /** The written question the tutor's replies last asked and the learner has not answered yet. A hint or
@@ -373,7 +360,7 @@ export function writtenEnding(step: Step | undefined): string | undefined {
 	if (step?.kind === 'room-ask') return step.ask.question;
 	// A later check is one written question: its reply ends the test the same way a sitting ends.
 	if (writtenDue(step)) return roomDoneLine;
-	// A typed topic's chat asks its first room's first written question (curated-start.ts). It is graded on that question's
+	// A typed topic's chat asks its first room's first written question. It is graded on that question's
 	// key, so code shows it, word for word, whatever the reply wrote (Astra's audit of PR 622, 2026-12-19).
 	if (step?.kind === 'curated-start') return step.keyIdeas ? step.question : undefined;
 	if (step?.kind !== 'room-start' && step?.kind !== 'room-next') return undefined;
@@ -480,7 +467,7 @@ export function stepNote(step: Step): string {
 	}
 	if (step.kind === 'room-start') {
 		const placed = step.placed.map((room) => `${room.title}: ${room.mark}`).join('; ');
-		// A map a typed topic started had no placement (curated-start.ts): its chat asked one question instead.
+		// A map a typed topic started had no placement: its chat asked one question instead.
 		const tookPlacement = step.placed.some((room) => room.mark !== 'not checked');
 		const lead = `Socratink step: the learner ${tookPlacement ? `answered Socratink's placement questions on this course map (${placed}) and ` : ''}chose to begin at "${step.roomTitle}": they should be able to ${step.canDo.replace(/[.\s]+$/u, '')}. `;
 		const before = step.placementQuestion

@@ -1,12 +1,12 @@
 import { userIdFromConversationId } from '../config/session.ts';
-import { curatedAtHome, curatedFor, laterQuestion, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
+import { curatedAtHome, laterQuestion, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
 import { explainQuestion } from '../learning/learner-text.ts';
 import { asksExplain, goalMessage, guessStep } from '../learning/page-room.ts';
 import { practiceQueue } from '../learning/practice-queue.ts';
 import { drawPageRoom, pageRoomId, pageRoomOf } from '../learning/skill-map.ts';
 import { asksOwnQuestion, isNonAnswer, mayAskOwnQuestion, offQuestion } from '../learning/skill-map-grader.ts';
 import { givesUp } from '../learning/give-up.ts';
-import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, repairFor, roomOver, typedRoom, unopenedStart, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
+import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, repairFor, roomOver, typedRoom, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
 import { libraryAt, mapOwners, type SkillMapStore, type VisitMode } from './skill-map-store.ts';
@@ -52,7 +52,7 @@ export async function findOpening(store: SkillMapStore, conversationId: string, 
 	if (!checks[0]) return undefined;
 	const placed = (await store.checks(home, owners)).filter((check) => check.kind === 'placement');
 	const at = (id: string) => placed.filter((check) => check.roomId === id).at(-1);
-	// A typed topic's chat asked its first room's first written question (curated-start.ts): that answer is spent the
+	// A typed topic's chat asked its first room's first written question: that answer is spent the
 	// way a placement answer is, so the room does not ask the same words again.
 	const typedStart = curatedAtHome(home) ? undefined
 		: (await store.checks(home, owners)).find((check) => check.roomId === roomId && check.kind !== 'placement' && check.item === 0);
@@ -235,18 +235,13 @@ async function pageAskStep(store: SkillMapStore, conversationId: string, state: 
 
 /** The step the chat alone decides while no written question is open. No map is read for it, so it holds when the map cannot
  * be read (engine.ts submit). The room ended and the learner wrote again: the tutor is still told where it is, and the message
- * is not graded. Or no reply has opened a typed topic's room yet (step.ts unopenedStart) and this message names the topic
- * again, as Send again does: it opens the room. */
+ * is not graded. */
 export function stepWithoutMap(state: StepState, input: StepInput): Step | undefined {
 	const over = roomOver(state);
 	// A press on the See it card under a later check's reply chooses how that reply shows: it starts no room talk.
 	const press = (input.seeIt || input.tryOnceMore) && state.submissions.some(({ step }) => writtenDue(step));
 	if (over && !press) return { kind: 'room-over', roomTitle: over };
-	// A message with other words stays as it was: the reply to it would be replaced by the room's opening and never counted
-	// as help (review of PR 707). So does one with a page of the learner's own, which starts no typed topic as a first
-	// message either: the page and its goal would be answered in this room.
-	const topic = input.ownPage ? undefined : curatedFor(input.text);
-	return topic && topic === curatedFor(state.submissions[0]?.text ?? '') ? unopenedStart(state) : undefined;
+	return undefined;
 }
 
 /** After the first answer in a begun room: the learner answers the written question the last reply ended on.
@@ -269,7 +264,7 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 			: { kind: 'room-next', roomTitle: asked.roomTitle, open, ...(noAttempt(input) ? { noAttempt: true as const } : {}) };
 	}
 	const owner = userIdFromConversationId(conversationId);
-	// A typed topic's chat walks its first room as a room visit does (curated-start.ts).
+	// A typed topic's chat walks its first room as a room visit does.
 	const roomId = owner && (await store.linkedRoom(conversationId, [owner]) ?? typedRoom(state));
 	if (!roomId) return undefined;
 	const home = await store.mapHome(conversationId, [owner]);

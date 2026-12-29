@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from 'playwright';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
 import { pageMap } from './page-room-fixture.mjs';
 import { startStaticServer } from './static-test-server.mjs';
@@ -72,7 +72,7 @@ test('going back to another chat still switches to it', async (t) => {
 });
 
 test('a map of more rooms opens its room again as it always has', async (t) => {
-	const { page, stored } = await openMap(t, (current) => current, curatedFor('recursion').map);
+	const { page, stored } = await openMap(t, (current) => current, curatedById('recursion').map);
 	const [before] = await stored();
 	await page.locator('#skill-map-practice').click();
 	await page.waitForFunction(() => !window.sameLoad);

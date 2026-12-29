@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 import { expect as baseExpect } from 'playwright/test';
 import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 import { listingOf, mapView } from '../src/learning/skill-map-view.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
@@ -14,7 +14,7 @@ import { listenOnFreePort } from './vite-test-server.mjs';
 const expect = baseExpect.configure({ timeout: 15_000 });
 const userId = 'map-turn-test';
 const home = `${userId}:curated-recursion`;
-const recursion = curatedFor('recursion');
+const recursion = curatedById('recursion');
 const view = { ...mapView(recursion.map, []), id: home, title: 'Recursion', course: 'Harvard CS50x', field: recursion.field, hook: recursion.hook };
 
 async function openApp(t, { reducedMotion = 'reduce', hasTouch = false } = {}) {

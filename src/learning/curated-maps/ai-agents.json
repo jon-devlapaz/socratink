@@ -1,16 +1,6 @@
 {
   "topic": "Engineering AI agents",
   "hook": "What turns a language model into an agent that can do real work?",
-  "aliases": [
-    "ai agent",
-    "llm agent",
-    "agentic",
-    "compound ai",
-    "cs329z",
-    "cs 329z",
-    "function calling",
-    "tool calling"
-  ],
   "field": "artificial intelligence",
   "source": {
     "course": "Stanford CS 329Z, Engineering AI Agents (Fall 2026; Diyi Yang, Michael Ryan, John Yang)",

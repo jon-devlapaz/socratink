@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { curatedFor } from '../src/learning/curated-maps.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 import { questionnaireFromPresentQuestion } from '../src/questionnaire.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
@@ -49,7 +49,7 @@ describe('what a room of the learner\'s own map is told', () => {
 		assert.ok(await told({ mode: 'practice' }));
 		assert.equal(await told({ mode: 'due' }), undefined);
 		assert.equal(await told({ link: false }), undefined);
-		const library = curatedFor('recursion').map;
+		const library = curatedById('recursion').map;
 		assert.equal(await told({ map: library, room: library.rooms[0].id }), undefined);
 		assert.equal(await told({ map: pageMap(), room: 'page-1' }), undefined);
 	});
