@@ -17,12 +17,14 @@ import { beforeExplain, keptGoalLine } from '../../learning/page-room.ts';
 import { keepsRevealBack, nextStep, openDueCheck, openFixedQuestion, writtenDue, type Step, type StepInput } from '../../learning/step.ts';
 import { hidesToolCallJson, learnerVisibleText } from '../../learning/learner-text.ts';
 import { curatedStartStep } from '../curated-start.ts';
+import { onlyAsksToBeTold } from '../../learning/give-up.ts';
+import { saysDontKnow } from '../../learning/skill-map-grader.ts';
 import { isAnswer, type RoomMark } from '../../learning/short-tutor.ts';
 import { dueAnswerOrHelp, opensLibraryRoom, roomNextStep, roomOpeningStep, shownQuestion, stepWithoutMap } from '../room-start.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { userIdFromConversationId } from '../../config/session.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
-import { completeWith, gaveUp, judgeSubmission, markSubmission, noteRoomHelp, type JudgeFacts } from '../skill-map-judge.ts';
+import { completeWith, judgeSubmission, markSubmission, noteRoomHelp, type JudgeFacts } from '../skill-map-judge.ts';
 import { recordJudged } from '../trace-calls.ts';
 import { learnerOfConversation, storeForConversation } from '../learner-ids.ts';
 import { mapUseFor, type SkillMapStore } from '../skill-map-store.ts';
@@ -46,17 +48,16 @@ type Owner = { storage: OwnedStorage; harness: Harness; root: Conversation; mode
 	takeTokens: () => TurnTokens | undefined;
 	/** Names the learner turn that the next model calls belong to, for their trace rows. */
 	setSubmission: (submissionId: string) => void;
-	stop: () => Promise<void>; done?: Promise<void>; interrupted: boolean;
-	/** The grade call made before this turn's reply, empty when it failed. A late one still serves the learner's record. */
-	marking?: Promise<RoomMark> };
+	stop: () => Promise<void>; done?: Promise<void>; interrupted: boolean };
 
 export async function openEngine(options: EngineOptions): Promise<OpenedEngine> {
 	const manager = createDurableStorage(options.target);
 	const active = new Map<string, Owner>();
 	const opening = new Map<string, Promise<Owner | undefined>>();
 	const retryAfter = new Map<string, ReturnType<typeof setTimeout>>();
-	/** Turns whose grade this server has seen to (fileTold). */
-	const judged = new Set<string>();
+	/** Grade calls made before a reply, by chat and message, until that message's grade is stored: one that comes late serves the record, also when the
+	 * next answer asks for it first. Empty when the call failed. */
+	const marking = new Map<string, Promise<RoomMark>>();
 	let closed = false;
 	const closing = new AbortController();
 	const report: NonNullable<EngineOptions['report']> = (category, detail) => {
@@ -85,19 +86,10 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				else reader = manager.read(id);
 				const value = await readSnapshot(await reader);
 				if (value.submissions.some((entry) => !entry.outcome)) await recover(id);
-				fileTold(id, value);
 				return value;
 			},
 			async close() { await (await reader?.catch(() => undefined))?.close(context); },
 		};
-	}
-	/** A server can stop between a reply and its grade. The tutor has said the mark by then, so the learner's record gets it the next time the chat is
-	 * read, also when they write no more. Once for each server and message, and never for one that this server answered. */
-	function fileTold(id: string, chat: Snapshot) {
-		const last = chat.submissions.at(-1);
-		if (closed || !options.skillMap || last?.outcome !== 'completed' || !last.mark?.reply || judged.has(`${id}/${last.id}`)) return;
-		judged.add(`${id}/${last.id}`);
-		judge(id, chat, last.id, options.skillMap, true);
 	}
 	function claim(id: string): Promise<Owner | undefined> {
 		if (closed) return Promise.reject(new Error('Engine is closed.'));
@@ -120,7 +112,6 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		let cancelled = false;
 		let failed = false;
 		const started = Date.now();
-		judged.add(`${id}/${submissionId}`);
 		owner.takeTokens();
 		owner.setSubmission(String(submissionId));
 		let ended: Pick<TurnRecord, 'status' | 'model' | 'providerStatus' | 'providerError'> = { status: 'unsettled' };
@@ -175,7 +166,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 					// answer itself is never graded (no result beats a guessed one) and its question stays open (skill-map-engine.test.mjs).
 					const opened = turn.submissions[0]?.step;
 					const laterCheck = opened?.kind === 'due-check' || (opened?.kind === 'room-help' && opened.due !== undefined);
-					if (submission?.outcome && options.skillMap) judge(id, turn, submission.id, options.skillMap, submission.outcome === 'completed' || laterCheck, owner.marking);
+					if (submission?.outcome && options.skillMap) judge(id, turn, submission.id, options.skillMap, submission.outcome === 'completed' || laterCheck);
 					// The learner never sees a tool input written as text, so count it: the eval cannot.
 					if (submission?.outcome === 'completed' && reply && hidesToolCallJson(reply.text)) {
 						report('tool_text_hidden', { conversationId: id, submissionId: submission.id, model: ended.model });
@@ -213,11 +204,12 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		const owner = active.get(id)!;
 		const state = await readSnapshot(owner.storage);
 		const sent = state.submissions.find((entry) => !entry.outcome);
-		if (!sent || sent.mark || !isAnswer(sent.step) || gaveUp(sent.text) || !options.skillMap) return;
+		if (!sent || sent.mark || !isAnswer(sent.step) || saysDontKnow(sent.text) || onlyAsksToBeTold(sent.text) || !options.skillMap) return;
 		const base = options.skillMap;
 		const started = Date.now();
 		const stopped = new AbortController();
-		owner.marking ??= (async () => {
+		const key = `${id}/${sent.id}`;
+		const made = marking.get(key) ?? (async () => {
 			const grader = await jobOf(id, 'grader', sent.id, stopped.signal);
 			const { store, learnerIds } = await learnerOfConversation(base, id, options.learnerIds);
 			const snapshot = { ...state, submissions: state.submissions.map((entry) => entry === sent ? { ...entry, outcome: 'completed' as const } : entry) };
@@ -225,7 +217,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				let mark: RoomMark = {};
 				let reply: string | undefined;
 				await markSubmission({ store, learnerIds, conversationId: id, snapshot, submissionId: sent.id, model: grader.model,
-					complete: async (prompt) => reply = await grader.complete(prompt), onMark: (made) => { mark = { ...made, reply }; } });
+					complete: async (prompt) => reply = await grader.complete(prompt), onMark: (found) => { mark = { ...found, reply }; } });
 				return mark;
 			};
 			return attempt().catch(attempt);
@@ -234,17 +226,18 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			if (!stopped.signal.aborted) report('room_mark_failed', { conversationId: id, submissionId: sent.id });
 			return {};
 		});
-		bestEffort(() => options.keepAlive?.(owner.marking!.then(() => {})));
+		marking.set(key, made);
+		bestEffort(() => options.keepAlive?.(made.then(() => {})));
 		let timer: ReturnType<typeof setTimeout> | undefined;
 		const late = new Promise<RoomMark>((resolve) => { timer = setTimeout(resolve, options.markMs ?? markMs, {}); });
-		const mark = await awaitWithContext(Promise.race([owner.marking, late]), turn)
+		const mark = await awaitWithContext(Promise.race([made, late]), turn)
 			.catch((error: unknown) => { stopped.abort(); throw error; }).finally(() => clearTimeout(timer));
 		await owner.root.submit({ type: 'write', entry: { kind: markKind, data: { ...mark, ms: Date.now() - started } } }, turn);
 	}
 	/** Best effort and off the turn's path: a failed map or grade call never fails the turn. A call the provider
 	 * fails is made once more. In a room, the answer before this one is graded first when it has no grade yet,
 	 * as after a function that stopped before its grade was stored (audit, 2026-12-15). */
-	function judge(id: string, snapshot: Snapshot, submissionId: string, base: SkillMapStore, grades: boolean, marking?: Promise<RoomMark>) {
+	function judge(id: string, snapshot: Snapshot, submissionId: string, base: SkillMapStore, grades: boolean) {
 		// One learner for the whole grade, catch-up included, resolved once and only when a grade call is made.
 		let learner: ReturnType<typeof learnerOfConversation> | undefined;
 		const turn = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
@@ -264,7 +257,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			// An answer marked before its reply is stored from the words that made that mark, so the record is what the tutor was told. One that came
 			// too late to be told is not asked for twice.
 			const { mark } = snapshot.submissions[at]!;
-			const said = mark?.reply ?? (catchUp ? undefined : (await marking)?.reply);
+			const said = mark?.reply ?? (await marking.get(`${id}/${target}`))?.reply;
 			if (said !== undefined) grader.complete = async () => said;
 			if (mark) Object.assign(facts, { 'socratink.mark.told': mark.result ?? (mark.skipped ? 'skipped' : 'none'), 'socratink.mark.wait_ms': mark.ms });
 			const { store, learnerIds } = await (learner ??= learnerOfConversation(base, id, options.learnerIds));
@@ -279,7 +272,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		const earlier = snapshot.submissions[turn - 1];
 		const judging = !grades ? noted : noted.then(() => earlier ? one(earlier.id, turn - 1, true).catch(() => {}) : undefined).then(() => one(submissionId, turn, false))
 			.catch(() => { bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged: { error: true } })); });
-		bestEffort(() => options.keepAlive?.(judging));
+		const settled = judging.finally(() => { marking.delete(`${id}/${submissionId}`); });
+		bestEffort(() => options.keepAlive?.(settled));
 	}
 	async function recover(id: string) {
 		if (closed || active.has(id) || opening.has(id) || retryAfter.has(id)) return;

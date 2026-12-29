@@ -73,7 +73,7 @@ export function holdsKey(step: Step | undefined): boolean {
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
-type Sent = { id: string; text?: string; outcome?: string; step?: Step; goalLine?: string; cardHelp?: unknown; tryOnceMore?: boolean };
+type Sent = { id: string; text?: string; outcome?: string; step?: Step; goalLine?: string; cardHelp?: unknown; tryOnceMore?: boolean; short?: true };
 export type StepState = { messages: readonly Reply[]; submissions: readonly Sent[] };
 /** What the learner did with the message being submitted now. */
 export type StepInput = { text: string; cardHelp?: unknown; tryOnceMore?: boolean;

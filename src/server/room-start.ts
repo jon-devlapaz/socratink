@@ -5,6 +5,7 @@ import { asksExplain, goalMessage, guessStep } from '../learning/page-room.ts';
 import { practiceQueue } from '../learning/practice-queue.ts';
 import { drawPageRoom, pageRoomId, pageRoomOf } from '../learning/skill-map.ts';
 import { asksOwnQuestion, isNonAnswer, mayAskOwnQuestion, offQuestion } from '../learning/skill-map-grader.ts';
+import { givesUp } from '../learning/give-up.ts';
 import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, repairFor, roomOver, typedRoom, unopenedStart, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
@@ -292,5 +293,5 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	// So does a message that code can tell is not an answer: a bare "ok", a short request, a question of the learner's own.
 	if (leavesOpen(input)) return { kind: 'room-help', roomTitle: room.title, open };
 	return { kind: 'room-next', roomTitle: room.title, open, ...(after?.question && after.keyIdeas ? { next: { question: after.question, keyIdeas: after.keyIdeas } } : {}),
-		...(noAttempt(input) ? { noAttempt: true as const } : practice ? {} : repairFor(state, open)) };
+		...((state.submissions[0]?.short ? noAttempt(input) && givesUp(input.text) : noAttempt(input)) ? { noAttempt: true as const } : practice ? {} : repairFor(state, open)) };
 }

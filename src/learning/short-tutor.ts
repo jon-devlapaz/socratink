@@ -1,3 +1,4 @@
+import { asksForMap } from './seen-help.ts';
 import { writtenDue, writtenQuestion, type Step } from './step.ts';
 import type { RevealDefinition } from '../reveal.ts';
 
@@ -39,9 +40,10 @@ function answerMark(sent: Sent): AnswerMark | undefined {
 }
 
 /** The help this reply gives, which code records in place of the other tutor's mark_reveal. Confirming a right answer is not help (PEDAGOGY.md rule 5).
- * An answer with no mark is told its full answer. Talk after the room's questions is help whatever it says (noteRoomHelp). */
+ * Nor is saying where the map is; a reply to that which teaches at length still counts (seen-help.ts). An answer with no mark is told its full answer. Talk after the room's questions is help whatever it says (noteRoomHelp). */
 export function helpOf(sent: Sent): RevealDefinition | undefined {
 	const { step } = sent;
+	if (step?.kind === 'room-help' && asksForMap(sent.text)) return undefined;
 	if (step?.kind === 'room-help' || ((step?.kind === 'room-start' || step?.kind === 'room-next') && step.repair === 'asked')) return { kind: 'hint' };
 	return isAnswer(step) && answerMark(sent) !== 'right' ? { kind: 'full_answer' } : undefined;
 }

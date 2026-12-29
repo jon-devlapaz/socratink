@@ -3,7 +3,7 @@ import type { AssistantMessage, Context } from '@earendil-works/pi-ai';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, curatedForMap, isCurated } from '../learning/curated-maps.ts';
-import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, saysDontKnow, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
+import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
 import { laterHelpLine, learnerVisibleText } from '../learning/learner-text.ts';
 import { sentencesOf, wordsOf } from '../learning/page-goals.ts';
 import { goalMessage } from '../learning/page-room.ts';
@@ -18,6 +18,7 @@ import { startCall, type CallScope } from './trace-calls.ts';
 import { helpEndsAt, noteRoomTalk, taughtBeforeTalk, taughtElsewhere } from './door-checks.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
+import { bareRequest, gaveUp, givesUp, onlyAsksToBeTold } from '../learning/give-up.ts';
 import type { RoomMark } from '../learning/short-tutor.ts';
 import { noAttempt, roomOver, typedRoom, writtenDue, writtenEnding, type Step } from '../learning/step.ts';
 import { libraryAt, mapOwners, type SkillMapStore } from './skill-map-store.ts';
@@ -460,11 +461,15 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		// Help on a written question that code showed and kept open is help on that question's room.
 		...((helpTurns > 0 || sitting || firstAnswer || repaired || submission.short) && helpRoom ? { helpRoom } : {}),
 		...later });
+	// The short tutor calls no message wrong that made no try, so its record doesn't either.
+	const gave = submission.short ? givesUp(submission.text) : gaveUp(submission.text, noAttempt({ text: submission.text }));
+	if (submission.short && gave && graded.ok && !('skipped' in graded) && graded.check.result === 'wrong') {
+		const { misconception: _misconception, ...check } = graded.check;
+		graded.check = { ...check, dontKnow: true };
+	}
 	if (options.onMark) {
-		// "I don't know, I've never read him" is no try either, though it says more than code can read as a plain give-up. Nobody is told that it was wrong.
-		const gave = noAttempt({ text: submission.text }) || gaveUp(submission.text);
 		if (graded.ok) options.onMark('skipped' in graded ? gave ? { dontKnow: true } : { skipped: true }
-			: { result: graded.check.result, ...(graded.check.dontKnow || (gave && graded.check.result === 'wrong') ? { dontKnow: true } : {}) });
+			: { result: graded.check.result, ...(graded.check.dontKnow ? { dontKnow: true } : {}) });
 		return {};
 	}
 	if (!graded.ok) {
@@ -474,10 +479,9 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	if ('skipped' in graded) {
 		// A drafted room's check has no number, so two chats could each store a give-up: it stores none.
 		const explained = (dueAsked?.later === undefined ? undefined : dueAsked.roomId) ?? firstRoom ?? (sitting && submission.step?.kind === 'room-next' ? written?.roomId : undefined);
-		if (!explained || !gaveUp(submission.text, noAttempt({ text: submission.text }))) return { grade: 'skipped' };
+		if (!explained || !gave) return { grade: 'skipped' };
 		// No model read this message (attempts 0). It gives a later check up only when it is nothing but the request to be told.
-		// The request's pattern reads letters of other scripts as punctuation, so any of those means there is more in the message.
-		if (due && graded.attempts === 0 && (!bareRequest.test(submission.text.replaceAll(',', ' ')) || /(?![a-z0-9])[\p{L}\p{N}]/iu.test(submission.text))) return { grade: 'skipped' };
+		if (due && graded.attempts === 0 && !onlyAsksToBeTold(submission.text)) return { grade: 'skipped' };
 		// Day one of a page goal is always with help. A later check is helped only by what they asked for here or saw before it.
 		const helped = !due || asksForAnswer(submission.text) || bareRequest.test(submission.text) || dueHelped || await taughtIn(explained);
 		const given = recordCheck({ roomId: explained, kind: 'explain', unprompted: false, aided: helped, result: 'wrong', response: 'free', dontKnow: true },
@@ -542,20 +546,6 @@ function helpedIn({ submissions, messages }: Snapshot, checks: readonly Check[],
 		const next = graded(submissions[index + 1]?.id);
 		return !answered.length || !next.length || [...answered, ...next].some((check) => check.roomId === roomId);
 	});
-}
-
-/** Words that mark a try, or a request that is no give-up: "maybe salt", "tell me if I'm right", "don't tell me yet". */
-const stillTrying = /\b(?:because|maybe|perhaps|probably|i (?:think|guess|believe) (?!i\b)|(?:tell|show|give) me (?:if|whether)\b|(?:don['’]?t|do not) (?:tell|show|give) me\b)/iu;
-
-/** The whole message asks to be told and nothing else: "tell me", "just tell me please", "pls just tell me what it is". */
-const bareRequest = /^\W*(?:(?:ok|okay|pls|please|just|can you|could you)\s+)*(?:tell|show|give) me(?:\s+(?:please|pls|already|now|it|the answer|what it is))*\W*$/iu;
-
-/** The learner gave the written question up, in words code can read: "just tell me", "I give up", "not sure". Asked only
- * about a message the grader skipped. In doubt it is an attempt: code never records "did not know" for one. */
-export function gaveUp(text: string, noAttempt = false): boolean {
-	if (saysDontKnow(text)) return true;
-	if (text.startsWith(questionnaireAnswerPrefix) || stillTrying.test(text)) return false;
-	return asksForAnswer(text) || (text.trim().split(/\s+/u).length <= 8 && (noAttempt || bareRequest.test(text)));
 }
 
 /** How long an answer's grade waits for the grade of the answer before it, when that grade decides its help. */
@@ -635,7 +625,7 @@ export function completeWith(config: ModelConfig, trace?: CallScope, signal?: Ab
 	return async (prompt) => {
 		const context = normalizeContext({ messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] });
 		const end = trace ? await startCall(trace, config, context) : undefined;
-		const reply = await operatorComplete(config, context, { signal: signal ?? AbortSignal.timeout(60_000) });
+		const reply = await operatorComplete(config, context, { signal: AbortSignal.any([AbortSignal.timeout(60_000), ...(signal ? [signal] : [])]) });
 		await end?.(reply);
 		// The provider's reason, never the prompt: the app logs only that a judge call failed.
 		if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {

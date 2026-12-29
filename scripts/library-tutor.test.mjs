@@ -10,6 +10,7 @@ import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { shortPrompt } from '../src/learning/short-tutor.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { project } from '../src/server/durable/browser-projection.ts';
+import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { chunk, finish, until } from './durable-engine-fixture.mjs';
 import { pageMap } from './page-room-fixture.mjs';
@@ -43,7 +44,8 @@ async function visit(play, { mode = 'study', due = false, options: { wrapStore =
 	const work = [];
 	const reports = [];
 	const store = createSqliteSkillMapStore(join(directory, 'maps.sqlite'));
-	const engineOptions = { target: { kind: 'sqlite', filename: join(directory, 'pi.sqlite') }, skillMap: wrapStore(store), curatedMaps: true, roomTutor: true,
+	const lab = createSqliteRoomLabStore(join(directory, 'lab.sqlite'));
+	const engineOptions = { target: { kind: 'sqlite', filename: join(directory, 'pi.sqlite') }, skillMap: wrapStore(store), roomLab: lab, curatedMaps: true, roomTutor: true,
 		report: (category) => { reports.push(category); },
 		keepAlive: (promise) => { work.push(promise); },
 		resolveModel: async (_id, _selection, role) => ({ provider: 'jon-local', modelId: role ?? 'tutor', apiKey: 'none', contextWindow: 128_000, maxTokens: 4096,
@@ -66,12 +68,12 @@ async function visit(play, { mode = 'study', due = false, options: { wrapStore =
 			return { ...submission, text: state.messages.find((message) => message.role === 'assistant' && message.submissionId === submissionId)?.text ?? '', state };
 		};
 		const send = (text) => engine.submit(id, text);
-		await play({ id, reports, asked, says, store, send, ended, settle, say: async (text) => ended(await send(text)),
+		await play({ id, lab, reports, asked, says, store, send, ended, settle, say: async (text) => ended(await send(text)),
 			get engine() { return engine; },
 			async restart(extra = {}) { await engine.close(); engine = await openEngine({ ...engineOptions, ...extra }); },
 			facts: () => asked.room.at(-1).messages[0].content, checks: async () => (await store.checks(id, [owner])).filter((check) => check.kind !== 'placement') });
 	} finally {
-		await engine?.close(); await store.close(); server.closeAllConnections();
+		await engine?.close(); await store.close(); await lab.close(); server.closeAllConnections();
 		await new Promise((resolve) => server.close(resolve)); await rm(directory, { recursive: true, force: true });
 	}
 }
@@ -214,15 +216,17 @@ test('Cancel while the answer is being marked, or while the reply runs, stores n
 		says[stage] = (response) => { if (stage === 'room') chunk(response, { content: 'Half a ' }); };
 		const sent = await send('An answer.');
 		await until(() => asked[stage].length, (count) => count === 1);
+		if (stage === 'room') await until(() => engine.snapshot(id), ({ messages }) => messages.at(-1).text.includes('Half a'));
 		assert.equal(await engine.abort(id, sent), true);
 		assert.equal((await ended(sent)).outcome, 'aborted');
 		assert.deepEqual(await checks(), [], stage);
 		says[stage] = was;
-		const again = await say('An answer again.');
+		const again = await say('An answer.');
 		assert.equal(again.text, `A reply.\n\n${second}`);
 		assert.doesNotMatch(asked.room.at(-1).messages[1].content, /Half a/u);
 		assert.ok(facts());
-		assert.equal((await checks()).length, 1);
+		// Words they read before they stopped it are help. A stop before any word is not.
+		assert.deepEqual((await checks()).map(({ result, seenHelp }) => [result, seenHelp]), [['correct', stage === 'room']]);
 	});
 });
 
@@ -242,21 +246,39 @@ test('a server that stops after the mark hands it to the next one: the grader is
 	assert.equal((await checks())[0].result, 'partial');
 }));
 
-test('a server that stops after the reply and before the grade: the record gets the mark the tutor told, when the chat is next read', async () => {
+test('a grade lost after the reply is stored with the next message, from the mark the tutor told; only reading the chat stores nothing', async () => {
 	let lose = true;
 	await visit(async (room) => {
 		const { id, say, says, asked, checks, restart, settle } = room;
 		await say('An answer.');
-		assert.deepEqual(await checks(), []);
 		lose = false;
 		says.grader = graded('wrong');
-		await restart();
-		await room.engine.snapshot(id);
-		await settle();
-		assert.deepEqual((await checks()).map(({ result }) => result), ['correct']);
-		assert.equal(asked.grader.length, 1);
+		for (const start of [async () => {}, restart]) {
+			await start();
+			await room.engine.snapshot(id);
+			await settle();
+			assert.deepEqual(await checks(), [], 'reading is no time to work out what help came before');
+		}
+		await say('Another answer.');
+		assert.deepEqual((await checks()).map(({ result }) => result), ['correct', 'wrong']);
+		assert.equal(asked.grader.length, 2);
 	}, { options: { wrapStore: (store) => ({ ...store, recordCheck: async (...given) => { if (lose) throw new Error('The server stopped.'); return store.recordCheck(...given); } }) } });
 });
+
+test('a mark still on its way when the next answer comes is waited for, and the grader is not asked again about the same words', () => visit(async ({ id, send, says, asked, checks, engine, settle }) => {
+	let late;
+	says.grader = (response) => { if (late) finish(response, graded('wrong')); else late = response; };
+	const done = async (text) => {
+		const sent = await send(text);
+		await until(() => engine.snapshot(id), ({ submissions }) => submissions.find((entry) => entry.id === sent)?.outcome);
+	};
+	await done('An answer.');
+	await done('Another answer.');
+	finish(late, graded('correct'));
+	await settle();
+	assert.deepEqual((await checks()).map(({ result }) => result), ['correct', 'wrong']);
+	assert.equal(asked.grader.length, 2);
+}, { options: { markMs: 50 } }));
 
 test('a try with "I don\'t know" in it is marked as the answer it is', () => visit(async ({ say, facts, asked }) => {
 	await say('I don\'t know, maybe it stops at zero?');
@@ -264,12 +286,36 @@ test('a try with "I don\'t know" in it is marked as the answer it is', () => vis
 	assert.match(facts(), /marked: right/u);
 }));
 
-test('a longer "I don\'t know" is explained and never called wrong, whatever the grader makes of it', async () => {
-	for (const grade of [graded('wrong'), '{"skip": true}']) await visit(async ({ say, says, facts }) => {
+test('a longer "I don\'t know" is explained and never called wrong, and the record says the same', async () => {
+	for (const [grade, stored] of [[graded('wrong'), [['wrong', true]]], ['{"skip": true}', []]]) await visit(async ({ say, says, facts, checks }) => {
 		says.grader = grade;
 		const reply = await say("I don't know, I've never studied this");
 		assert.match(facts(), /They did not try it\.\nThe question is closed/u);
 		assert.ok(reply.text.endsWith(second));
+		assert.deepEqual((await checks()).map(({ result, dontKnow }) => [result, dontKnow]), stored);
+	});
+});
+
+test('a guess beside "I don\'t know" or "just tell me" is a try, to the tutor, to the record and for the second try', async () => {
+	for (const text of ['It never reaches zero since n keeps increasing. Just tell me.', "I don't know, maybe it runs out of disk space?"]) {
+		for (const [result, says_] of [['correct', 'right'], ['partial', 'half right'], ['wrong', 'not right']]) await visit(async ({ say, says, facts, checks }) => {
+			await say('One.');
+			says.grader = graded(result);
+			const reply = await say(text);
+			assert.ok(facts().includes(`Their answer is marked: ${says_}.`), `${text} ${result}`);
+			assert.ok(reply.text.endsWith(result === 'partial' ? second : third), `${text} ${result}`);
+			const { result: stored, dontKnow } = (await checks()).at(-1);
+			assert.deepEqual([stored, dontKnow], [result, undefined]);
+		});
+	}
+});
+
+test('asking for the map is no help unless the reply teaches', async () => {
+	for (const [reply, help] of [['Tap Map.', undefined], [`${'The function calls itself again and never gets to an end. '.repeat(8)}`, true]]) await visit(async ({ say, says, lab }) => {
+		says.room = reply;
+		const { state } = await say('show my map');
+		assert.equal(state.messages.at(-1).data?.reveal, undefined);
+		assert.equal(Boolean((await lab.read(owner, 'recursion', roomId)).record.taughtAt), Boolean(help));
 	});
 });
 
