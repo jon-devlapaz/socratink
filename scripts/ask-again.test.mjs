@@ -122,7 +122,7 @@ test('the tutor is told the question and to say what fits and what is missing, w
 
 test('the tutor is not asked to speak again after its reply to a returned question, marked or not', async () => {
 	const says = 'Ice takes more room than water. What would a glass bottle do?';
-	const mark = { calls: 'mark_reveal', input: { kind: 'partial' } };
+	const mark = { calls: 'mark_reveal', input: { kind: 'full_answer' } };
 	// Asked again, it wrote a line to itself under the reply (tried on the preview, 2026-12-29).
 	for (const [script, rounds] of [[[{ says, ...mark }], 1], [[says], 1], [[mark, says], 2]]) await engineFixture({ script: [...script, 'Nothing more to add.'], judge: () => '{}' }, async ({ options, requests, settle }) => {
 		const engine = await openEngine({ ...options, askedAgain: async () => ({ question: pipes, from: { conversationId: home, submissionId: '8' } }) });
@@ -131,7 +131,10 @@ test('the tutor is not asked to speak again after its reply to a returned questi
 			await engine.submit(card, 'I don’t know yet', undefined, undefined, undefined, pipes);
 			await settle();
 			assert.equal(requests.length, rounds);
-			assert.equal((await engine.snapshot(card)).messages.at(-1).text, says);
+			const reply = (await engine.snapshot(card)).messages.at(-1);
+			assert.equal(reply.text, says);
+			// They asked to be asked again, so what they are told is never held behind See it.
+			assert.deepEqual(reply.data?.reveal?.map(({ requested }) => requested) ?? [], script.length === 1 && script[0] === says ? [] : [true]);
 		} finally { await engine.close(); }
 	});
 });
