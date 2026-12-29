@@ -161,6 +161,7 @@ test('help from the door before its record kept a list still counts after more o
 	assert.equal(doorHelp(full, at(5)).length, 1);
 });
 
+// The short tutor gives no reply to an answer it has no mark for, so only the other tutor leaves completed answers with no grade.
 test('an answer keeps the help it had when it was sent, however late its grade is stored', () => visits(async ({ says, say, checks, store, lab, engine, chat }) => {
 	const grade = async (name, submissionId) => judgeSubmission({ store, roomLab: lab, readChat: engine.readChat, conversationId: chat(name), snapshot: await engine.snapshot(chat(name)), submissionId,
 		catchUp: true, now: new Date(Date.now() + 13 * 3_600_000), complete: async () => graded('correct') });
@@ -170,7 +171,7 @@ test('an answer keeps the help it had when it was sent, however late its grade i
 	const copied = await say('c', 'A copied answer.');
 	await grade('a', own); await grade('c', copied);
 	assert.deepEqual([...await checks('a'), ...await checks('c')].map(({ submissionId, aided, unprompted }) => [submissionId, aided, unprompted]), [[own, false, true], [copied, true, false]]);
-}));
+}, { roomTutor: false }));
 
 test('help after an answer in one chat leaves that answer its credit on the map', () => visits(async ({ say, store, checks }) => {
 	const own = await say('b', 'An answer of my own.');
@@ -192,19 +193,20 @@ test('a full answer read in one open study visit is help for the same question i
 	assert.deepEqual((await checks('b')).map(({ aided, unprompted }) => [aided, unprompted]), [[true, false]]);
 }));
 
+// The short tutor gives no reply to an answer it has no mark for, so only the other tutor leaves completed answers with no grade.
 test('every answer whose grade was lost is graded, and a stopped message is not', () => visits(async ({ says, say, send, engine, chat, ended, settle, checks }) => {
 	says.grader = undefined;
 	const first = await say('a', 'An answer of my own.');
 	const second = await say('a', 'Another answer.');
 	assert.deepEqual(await checks('a'), []);
 	let open;
-	says.room = (response) => { open = response; };
+	says.tutor = (response) => { open = response; };
 	const stopped = await send('a', 'Can I get a hint?');
 	await until(async () => open, Boolean);
 	await engine.abort(chat('a'), stopped);
 	await ended('a', stopped); await settle();
 	says.grader = graded('correct');
-	says.room = 'A reply.';
+	says.tutor = 'A reply.';
 	const third = await say('a', 'A third answer.');
 	assert.deepEqual((await checks('a')).map(({ submissionId }) => submissionId), [first, second, third]);
-}));
+}, { roomTutor: false }));
