@@ -86,6 +86,8 @@ type SendSource =
 export type TranscriptContent = { history: ReactNode; active: ReactNode; questionActive: boolean;
 	/** The answer whose reply ended this chat's room, once one did. */
 	endedBy?: string;
+	/** Set while a question the learner kept waits on its card (ask-again.css): answers it with "I don't know yet". */
+	dontKnow?: () => void;
 	/** The room on screen, which the screen's heading names. */
 	room?: string };
 
@@ -231,8 +233,12 @@ export function mountChatSurface(options: Readonly<{
 			{turns.at(-1)?.role === 'You' && roomEnded(turns) && <div className="turn">
 				<RoomFoot after landed={endingLanded} room={roomShown()?.roomTitle} practice={typeof opening === 'object' && opening.mode === 'practice'} /></div>}
 		</>;
-		flushSync(() => options.onTranscriptChange({ history, active, questionActive, endedBy: roomEnding(turns)?.submissionId, room: roomShown()?.roomTitle }));
+		flushSync(() => options.onTranscriptChange({ history, active, questionActive, endedBy: roomEnding(turns)?.submissionId, room: roomShown()?.roomTitle, dontKnow: onCard() ? () => void sendMessage('I don’t know yet', { kind: 'card' }) : undefined }));
+		document.body.classList.toggle('from-memory', onCard());
 	}
+
+	/** A question the learner kept is on its card, with no answer sent yet. */
+	const onCard = () => typeof opening === 'object' && opening.move === 'again' && turns.length === 0;
 
 	function paintLiveText() {
 		liveFrame = 0;
@@ -379,6 +385,8 @@ export function mountChatSurface(options: Readonly<{
 					ending={endingLanded}
 					room={room?.roomTitle}
 					practice={loaded?.mode === 'practice'}
+					conversationId={conversation.id}
+					answeredBy={reply?.submissionId}
 					onQuestionnaireSubmit={(answers) => {
 						if (!item.questionnaire) return;
 						const kind = answers[0]?.help;
@@ -412,7 +420,7 @@ export function mountChatSurface(options: Readonly<{
 				if (kept) { input.value = kept; input.dispatchEvent(new Event('input', { bubbles: true })); }
 			}
 			// The library sets its own Home placeholder (discovery.tsx): its list already names recursion.
-			input.placeholder = opensRoom && nothingSaidYet ? (loaded?.move === 'due' ? (loaded.question ? 'Answer from memory' : 'Ask for a check')
+			input.placeholder = opensRoom && nothingSaidYet ? (loaded?.move === 'again' ? 'Write your answer' : loaded?.move === 'due' ? (loaded.question ? 'Answer from memory' : 'Ask for a check')
 				: opening === 'none' ? 'Your message' : 'Your answer')
 				: nothingSaidYet ? input.dataset.homePlaceholder ?? 'e.g. recursion, or why tides happen' : 'Your reply';
 			document.body.classList.toggle('questionnaire-active', questionActive);

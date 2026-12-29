@@ -12,7 +12,7 @@ import { GoalNext, Tray, TrayChip, TrayMore, TrayKey } from './tray.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
 
 /** `discovery` is Home's library (discovery.tsx), present only when curated maps are on. */
-export function ConversationLayout({ history, active, questionActive, room, discovery }: TranscriptContent & { discovery?: ReactNode }) {
+export function ConversationLayout({ history, active, questionActive, room, dontKnow, discovery }: TranscriptContent & { discovery?: ReactNode }) {
 	const message = useRef<HTMLTextAreaElement>(null);
 
 	function startDraft(starter: string) {
@@ -99,7 +99,7 @@ export function ConversationLayout({ history, active, questionActive, room, disc
 						}}
 					>
 						<Label className="sr-only" htmlFor="message">
-							Message Socratink
+							{dontKnow ? 'In your words' : 'Message Socratink'}
 						</Label>
 						<Textarea
 							ref={message}
@@ -112,6 +112,7 @@ export function ConversationLayout({ history, active, questionActive, room, disc
 						/>
 						{discovery && <HandGoal />}
 						<div className="composer-footer">
+							{dontKnow && <Button variant="ghost" type="button" className="discovery-quiet again-dont-know" onClick={dontKnow}>I don’t know yet</Button>}
 							{discovery && <TrayKey />}
 							{discovery && <GoalNext />}
 							<div
@@ -175,8 +176,8 @@ export function ConversationLayout({ history, active, questionActive, room, disc
 									</span>
 									{/* Begin says it in words (begin.css); the key's own name is the same everywhere. */}
 								</Button>
-								<Button size="icon" aria-label="Send message" type="submit" disabled>
-									<span aria-hidden="true">↑</span>
+								<Button size="icon" aria-label={dontKnow ? 'Hand in' : 'Send message'} type="submit" disabled>
+									<span aria-hidden="true">{dontKnow ? 'Hand in' : '↑'}</span>
 								</Button>
 							</div>
 						</div>

@@ -1,3 +1,5 @@
+import { AskAgain } from './ask-again.tsx';
+import { ownQuestion } from '../learning/ask-again.ts';
 import { createContext, Fragment, useContext, useEffect, useState } from 'react';
 import { sheetIcon } from './tray.tsx';
 import { createPortal } from 'react-dom';
@@ -103,11 +105,14 @@ type ActiveTurnProps = {
 	inkFrom?: string;
 	/** That reply just landed live, so its ink is drawn now (ink-marks.css). */
 	inkDrawn?: boolean;
+	conversationId?: string;
+	/** On a learner turn: the message its reply belongs to, once that reply is on screen. */
+	answeredBy?: string;
 	/** The latest turn: the request's own notice says how its reply ended. */
 	latest?: boolean;
 };
 
-export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, ending, room, practice, inkFrom, inkDrawn, latest }: ActiveTurnProps) {
+export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, ending, room, practice, inkFrom, inkDrawn, latest, conversationId, answeredBy }: ActiveTurnProps) {
 	const pageRoom = useContext(PageRoom);
 	const { role, text, questionnaire, modelRoute } = item;
 	const reveal = role === 'Assistant' && text.trim() ? item.reveal : undefined;
@@ -117,6 +122,7 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 	// The speaker is plain from the layout: the question has its own type and rules, and the learner's words sit
 	// on the right. The name stays for screen readers, as in Earlier steps. "You asked for a hint" names who acted.
 	const action = isHelpAction(item);
+	const own = role === 'You' && conversationId && answeredBy && !action && !item.cardAnswer ? ownQuestion(shown) : undefined;
 	return <><div className={`turn ${role.toLowerCase()}${stagger ? ' stagger-item' : ''}${dealt ? ' dealt' : ''}`}
 		aria-live={announce ? 'polite' : undefined}
 		data-model-route={role === 'Assistant' ? modelRoute : undefined}
@@ -126,6 +132,7 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} asks={!questionnaire} />
 			: <>{item.page && <PageName name={item.page} />}<p hidden={!shown} className={action ? 'turn-action' : undefined}>
 				{action || !inkFrom ? shown : <InkedWords text={shown} reply={inkFrom} drawn={inkDrawn} />}</p></>}
+		{own && <AskAgain key={answeredBy} conversationId={conversationId!} submissionId={answeredBy!} question={own} />}
 		{item.tools && <ToolList calls={item.tools} />}
 		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
 		{/* Practice said so only in its opening, which folds away after the first answer (Fable audit, 2026-12-19). */}

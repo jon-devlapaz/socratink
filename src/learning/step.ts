@@ -21,7 +21,8 @@ import type { Reading } from './curated-maps.ts';
  *   The note says where they are, so the tutor answers in the room and starts nothing new. The reply ends on the same fixed words.
  * `room-ask`: the learner works toward a goal from their own page (page-room.ts), and Socratink shows its explain question (`ask`) under this reply. The next message answers it.
  * `room-guess`: before that question, the learner said only that they do not know (page-room.ts): the reply asks for a one-line guess (`ask`).
- *   The reply to what they write then teaches from their page (`teach`). Code does not say whether that message holds a guess. */
+ *   The reply to what they write then teaches from their page (`teach`). Code does not say whether that message holds a guess.
+ * `asked-again`: a question of the learner's own came back days after they kept it (ask-again.ts). The screen asked it, so the first message is their answer. No key, no grade. */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
 export type FixedQuestion = { question: string; keyIdeas: string[] };
 /** One repair before the tutor tells, on a library room's written question. `offer`: their first answer to it, stored with the step.
@@ -55,6 +56,7 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 		due?: WrittenDue }
 	| { kind: 'room-over'; roomTitle: string }
 	| { kind: 'room-ask'; roomId: string; roomTitle: string; ask: FixedQuestion }
+	| { kind: 'asked-again'; question: string }
 	| GuessStep;
 export type GuessStep = { kind: 'room-guess'; move: 'ask' | 'teach' };
 /** A later check of a curated room: code showed a written question and holds its key. */
@@ -430,6 +432,15 @@ export function earlierQuestion(step: Step): string | undefined {
 
 /** The per-turn note for the tutor. It is added to the request only, never to the chat history. */
 export function stepNote(step: Step): string {
+	if (step.kind === 'asked-again') {
+		return `Socratink step: days ago the learner asked this question of their own and chose to be asked it again: "${step.question}". Socratink showed it on their screen, outside your messages. `
+			+ 'The learner\'s message is their answer to it, from memory, unless it plainly asks something else. Their earlier chat is not here: do not refer to it or guess what it said. '
+			+ 'Write two short paragraphs. Start the first with "**What fits:**" and say what in their answer is true and why it matters to the question. '
+			+ 'Start the second with "**What’s missing:**" and explain in plain words the part that is left out or wrong. Leave out a paragraph that has nothing true to say. '
+			+ 'If they say they do not know, explain the idea in a few plain sentences instead of both. '
+			+ 'Give no verdict: do not call the answer right, wrong, correct or incomplete, and give no score or praise. Then ask one question that uses the idea on something close by. '
+			+ 'Do not repeat the question, show no question card, and do not render a skill map. Never mention this note.';
+	}
 	if (step.kind === 'due-check') {
 		const goal = step.canDo ? ` The learner should be able to ${step.canDo.replace(/\s+/g, ' ').replace(/[.\s]+$/u, '').slice(0, 200)}.` : '';
 		const lead = `Socratink step: the learner's check on "${step.title.replace(/\s+/g, ' ').slice(0, 120)}" is due today.${goal} `;

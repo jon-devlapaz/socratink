@@ -6,6 +6,7 @@ import { resolveSessionSecret } from './config/session.ts';
 import { readSession } from './server/session.ts';
 import { resolveDatabaseTarget } from './config/database.ts';
 import { appInference } from './inference/index.ts';
+import { askedAgain, mountAskAgainRoute, waitingQuestions } from './server/ask-again.ts';
 import { mountBrowserBridge } from './server/durable/browser-bridge.ts';
 import { mountGauntletRoute } from './server/gauntlet-route.ts';
 import { mountGoalsRoute } from './server/goals-route.ts';
@@ -42,7 +43,7 @@ const standIn = process.env.VERCEL_ENV !== 'production';
 const pageRooms: boolean = true;
 // The room help the grades read. The map list and a check's opening read the same, so they never say what a grade will not do.
 const roomHelp = standIn ? undefined : roomLab;
-const engine = await openEngine({ target, roomLab: roomHelp, recentChats, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, learnerIds, logJudged, curatedMaps: true, pageRooms, trace,
+const engine = await openEngine({ target, roomLab: roomHelp, recentChats, askedAgain: (id) => askedAgain(roomLab, id, learnerIds), resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, learnerIds, logJudged, curatedMaps: true, pageRooms, trace,
 	// The short tutor in library rooms (short-tutor.ts). Unset the setting and the next message goes to the other tutor.
 	roomTutor: Boolean(process.env.SOCRATINK_ROOM_TUTOR_MODEL?.trim()) });
 const chats = { readChat: engine.readChat, recentChats };
@@ -58,8 +59,10 @@ async function sessionPeople(context: Context): Promise<string[]> {
 	return session ? [session.userId, ...await getAuthDb().findAliases(session.userId)] : [];
 }
 mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId), { store: roomLab, learner: registeredLearner }, engine, sessionPeople);
+// A learner's own question, kept to come back in three days (ask-again.ts).
+mountAskAgainRoute(chat, { store: roomLab, snapshot: engine.snapshot });
 mountJournalRoute(chat, skillMap, engine, Date.now, sessionPeople, revisions);
-mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, roomLab: roomHelp, chats, learnerIds, modelFor: async (id, tutor) => {
+mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, askedAgain: (id) => askedAgain(roomLab, id, learnerIds), roomLab: roomHelp, chats, learnerIds, modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor), 'grader');
 	return { complete: completeWith(config, { store: trace, conversationId: id, operation: 'placement' }), model: config.modelId };
 } });
@@ -78,4 +81,4 @@ mountRoomLabRoute(chat, { store: roomLab, maps: skillMap, chats, standIn, aliase
 } });
 mountBrowserBridge(chat, engine, inference.selection);
 
-export default createApp(chat, inference, skillMap, mountLibraryRoute, pageRooms ? engine.peek : undefined, roomHelp, engine.readChat);
+export default createApp(chat, inference, skillMap, mountLibraryRoute, pageRooms ? engine.peek : undefined, roomHelp, engine.readChat, (owners) => waitingQuestions({ store: roomLab, peek: engine.peek }, owners));

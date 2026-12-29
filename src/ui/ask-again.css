@@ -1,0 +1,238 @@
+/* A question of the learner's own, kept to come back (ask-again.tsx): one quiet line under their words, a slip to change it on, and
+ * the study card it comes back as. */
+.ask-again {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 0 var(--space-3);
+	color: var(--muted);
+	font-size: var(--text-sm);
+	line-height: var(--leading-normal);
+}
+
+.ask-again-key {
+	min-height: var(--tap);
+	padding: 0;
+	border: 0;
+	color: var(--muted);
+	background: none;
+	font: inherit;
+	text-decoration: underline;
+	text-decoration-color: var(--edge-firm);
+	text-underline-offset: 0.25em;
+	cursor: pointer;
+	touch-action: manipulation;
+	transition: color 150ms var(--ease-out);
+}
+
+.ask-again-key:active {
+	color: var(--ink);
+	transition-duration: 0ms;
+}
+
+.ask-again-key:focus-visible {
+	border-radius: var(--radius-sm);
+	outline: var(--line-focus) solid var(--accent);
+	outline-offset: 2px;
+}
+
+@media (hover: hover) {
+	.ask-again-key:hover {
+		color: var(--ink);
+	}
+}
+
+.ask-again-slip {
+	min-width: 0;
+	margin-block: var(--space-2) var(--space-3);
+	padding: var(--space-4);
+	border: var(--line-hair) solid var(--card-line);
+	border-radius: var(--radius-sm);
+	background: var(--deck-face);
+	box-shadow: var(--shadow-sheet);
+	text-align: left;
+}
+
+.ask-again-slip label {
+	color: var(--muted);
+	font-size: var(--text-sm);
+}
+
+.ask-again-slip textarea {
+	display: block;
+	width: 100%;
+	margin-block: var(--space-2) var(--space-3);
+	padding: 0;
+	border: 0;
+	resize: none;
+	field-sizing: content;
+	overflow-wrap: anywhere;
+	color: var(--ink);
+	background: transparent;
+	font: 400 max(var(--text-base), calc(var(--serif-sm) * var(--type-scale, 1))) / var(--leading-snug) var(--font-serif);
+	outline: none;
+	caret-color: var(--accent);
+}
+
+.ask-again-keys {
+	display: flex;
+	flex-direction: row-reverse;
+	align-items: center;
+	justify-content: flex-start;
+	gap: var(--space-4);
+}
+
+.ask-again-keys > button {
+	min-height: var(--tap);
+}
+
+.ask-again-failed {
+	flex-basis: 100%;
+	margin: 0;
+	color: var(--ink);
+	font-size: var(--text-sm);
+}
+
+/* Its place in Earlier steps, on the page's own width: a long word breaks there too. */
+.again-earlier > .room-opening-question {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* The study card (/room-lab's gate, which Jon chose on 2026-12-29). It is the chat's own question and composer, laid on one sheet, so drafts,
+ * dictation, sending and every notice work as they do in any chat. The keys lie on the desk under it. */
+body.from-memory {
+	background: var(--paper-2);
+}
+
+/* The card is taller than a small screen with large text, so the page under the header scrolls. */
+.from-memory .app-canvas {
+	padding-top: var(--stage-top);
+	overflow-y: auto;
+}
+
+.from-memory .conversation-layout {
+	--line: calc(1.875rem * max(1, var(--type-scale, 1))); /* off-scale: one ruled line, the height of a line of writing. */
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	width: min(var(--column), 100% - 2 * var(--space-4));
+	min-height: min(34rem, 100dvh - 12rem);
+	margin: var(--space-4) auto calc(var(--tap) + var(--space-8));
+	padding: var(--space-5);
+	border: var(--line-hair) solid var(--card-line);
+	border-radius: var(--radius-card);
+	background: var(--deck-face);
+	box-shadow: var(--shadow-sheet);
+}
+
+.from-memory .stage {
+	flex: none;
+	min-height: 0;
+	padding: 0;
+}
+
+.from-memory .active-scroll,
+.from-memory .stage {
+	overflow: visible;
+}
+
+.from-memory .active-scroll > #active-turn {
+	padding: 0;
+}
+
+/* Off the card too: it stays above the answer while the tutor reads it. */
+.again-question {
+	margin: 0;
+	padding-bottom: var(--space-5);
+	color: var(--ink);
+	font: 400 calc(var(--serif-lg) * var(--type-scale, 1)) / var(--leading-snug) var(--font-serif);
+	overflow-wrap: anywhere;
+	text-wrap: pretty;
+}
+
+.from-memory .again-question {
+	border-bottom: var(--line-hair) solid var(--rule);
+}
+
+.from-memory .dock,
+.from-memory .composer-shell,
+.from-memory #chat {
+	position: static;
+	display: flex;
+	flex: 1 0 auto;
+	flex-direction: column;
+	align-items: stretch;
+	width: 100%;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	overflow: visible;
+}
+
+.from-memory .composer-shell::before,
+.from-memory .composer-hint,
+.from-memory .intro-starters {
+	display: none;
+}
+
+.from-memory #chat > label {
+	position: static;
+	width: auto;
+	height: auto;
+	margin: var(--space-5) 0 0;
+	clip: auto;
+	clip-path: none;
+	color: var(--quiet);
+	font-size: var(--text-label);
+	font-weight: 400;
+	line-height: var(--leading-normal);
+}
+
+.from-memory #message {
+	flex: 1 0 auto;
+	min-height: calc(var(--line) * 5);
+	max-height: none;
+	margin-top: var(--space-2);
+	padding: 0;
+	border: 0;
+	box-shadow: none;
+	border-radius: 0;
+	-webkit-mask-image: none;
+	mask-image: none;
+	--ruled: var(--rule);
+	background: repeating-linear-gradient(to bottom, transparent 0 calc(var(--line) - 1px), var(--ruled) calc(var(--line) - 1px) var(--line));
+	font-size: max(var(--text-reading), calc(var(--text-reading) * var(--type-scale, 1)));
+	line-height: var(--line);
+}
+
+.from-memory #message:focus-visible {
+	--ruled: var(--edge-firm);
+	caret-color: var(--accent);
+}
+
+.from-memory .composer-footer {
+	top: calc(100% + var(--space-4));
+	right: 0;
+	bottom: auto;
+	left: 0;
+	min-height: var(--tap);
+}
+
+.from-memory .composer-send button[type='submit'] {
+	width: auto;
+	min-height: var(--tap);
+	padding-inline: var(--space-5);
+	border-radius: var(--radius-sm);
+}
+
+.again-dont-know {
+	min-height: var(--tap);
+}
+
+/* Words on the card are the answer, so the other answer steps aside: a stray tap cannot replace them. */
+.from-memory #chat:has(#message:not(:placeholder-shown)) .again-dont-know {
+	visibility: hidden;
+}

@@ -1,3 +1,4 @@
+import type { WaitingQuestion } from '../../learning/ask-again.ts';
 import { appConfig } from '../../config/app.config.ts';
 import type { LibraryEntry } from '../../learning/curated-maps.ts';
 import type { JournalView } from '../../learning/journal-view.ts';
@@ -49,18 +50,18 @@ export const fetchMapList = async () => (await readMaps()).maps as MapListing[];
 /** The same list for Home, with the page goal the learner left before its map, if there is one. The server looks for it only
  * when `onScreen`, the conversation the page shows, is blank: this page cannot tell before its history has loaded, and
  * waiting for that would hold Home back. */
-export async function fetchHomeMaps(onScreen: string): Promise<{ maps: MapListing[]; open?: OpenGoal }> {
-	const { maps, open } = await readMaps(`?open=${encodeURIComponent(onScreen)}`);
+export async function fetchHomeMaps(onScreen: string): Promise<{ maps: MapListing[]; open?: OpenGoal; waiting?: WaitingQuestion[] }> {
+	const { maps, open, waiting } = await readMaps(`?open=${encodeURIComponent(onScreen)}`);
 	const { id, goal, at } = (open ?? {}) as Partial<OpenGoal>;
 	const whole = typeof id === 'string' && typeof goal === 'string' && typeof at === 'string';
-	return { maps: maps as MapListing[], ...(whole && { open: { id, goal, at } }) };
+	return { maps: maps as MapListing[], ...(whole && { open: { id, goal, at } }), ...(Array.isArray(waiting) && { waiting: waiting as WaitingQuestion[] }) };
 }
 
-async function readMaps(query = ''): Promise<{ maps: unknown[]; open?: unknown }> {
+async function readMaps(query = ''): Promise<{ maps: unknown[]; open?: unknown; waiting?: unknown }> {
 	const response = await fetch(`${appConfig.mapsPath}${query}`, { cache: 'no-store', credentials: 'same-origin' });
-	const body = response.ok ? await response.json().catch(() => undefined) as { maps?: unknown; open?: unknown } | undefined : undefined;
+	const body = response.ok ? await response.json().catch(() => undefined) as { maps?: unknown; open?: unknown; waiting?: unknown } | undefined : undefined;
 	if (!Array.isArray(body?.maps)) throw new Error(`Your maps could not load (${response.status}).`);
-	return { maps: body.maps, open: body.open };
+	return { maps: body.maps, open: body.open, waiting: body.waiting };
 }
 
 /** The learner's journal for the map this conversation works on, null before a map is drawn, or 'off'

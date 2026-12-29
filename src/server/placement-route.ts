@@ -33,6 +33,8 @@ type PlacementOptions = {
 	modelFor: (conversationId: string, tutor?: Tutor) => Promise<{ complete: Complete; model: string }>;
 	gradeWithinMs?: number;
 	snapshot?: Engine['snapshot'];
+	/** The learner's own question a chat brings back (ask-again.ts). */
+	askedAgain?: (conversationId: string) => Promise<string | undefined>;
 	/** The room help the grades read, and every id of the learner it is kept under, so a check says when it will count as with help. */
 	roomLab?: RoomLabStore;
 	/** How a grade finds the help a learner had, so the opening says the same (room-help.ts). */

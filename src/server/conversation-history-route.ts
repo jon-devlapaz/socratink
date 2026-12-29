@@ -4,6 +4,7 @@ import { chatConversationIdFromPath } from '../config/session.ts';
 import type { AuthDb } from './auth-db.ts';
 import { admitSignedSession } from './chat-access.ts';
 import type { ConversationSummary } from '../config/conversations.ts';
+import { againId } from '../learning/ask-again.ts';
 import { curatedAtHome, curatedForMap } from '../learning/curated-maps.ts';
 import type { ConversationIndex } from './conversation-index.ts';
 import { reportFailure } from './logging.ts';
@@ -32,6 +33,8 @@ async function neutralTitles(rows: ConversationSummary[], ownerIds: readonly str
 	const ids = rows.map((row) => row.id);
 	const [modes, drawn] = await Promise.all([maps.linkModes(ids, ownerIds), maps.drawnMaps(ids, ownerIds)]);
 	return Promise.all(rows.map(async (row) => {
+		// Its first message is the learner's answer to a question they kept (ask-again.ts).
+		if (againId(row.id)) return { ...row, title: 'From memory' };
 		const mode = modes.get(row.id);
 		const title = mode ? visitTitles[mode] : modes.has(row.id) ? 'Room visit'
 			: drawn.has(row.id) ? await mapName(maps, row.id, ownerIds) : curatedAtHome(row.id)?.topic;

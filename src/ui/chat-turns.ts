@@ -62,7 +62,7 @@ export function displayedAssistantTurn(input: {
 		role: 'Assistant',
 		text: learnerVisibleText(input.text),
 		...(input.questionnaire ? { questionnaire: input.questionnaire } : {}),
-		...((input.questionnaire || endsRoom(input.text)) && input.submissionId ? { submissionId: input.submissionId } : {}),
+		...(input.submissionId ? { submissionId: input.submissionId } : {}),
 		...(input.reveal ? { reveal: input.reveal } : {}),
 		...(input.modelRoute ? { modelRoute: input.modelRoute } : {}),
 		...(tools.length ? { tools } : {}),

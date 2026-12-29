@@ -7,6 +7,7 @@ import { drawPageRoom, pageRoomId, pageRoomOf } from '../learning/skill-map.ts';
 import { asksOwnQuestion, isNonAnswer, mayAskOwnQuestion, offQuestion } from '../learning/skill-map-grader.ts';
 import { givesUp } from '../learning/give-up.ts';
 import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, repairFor, roomOver, typedRoom, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
+import { againId } from '../learning/ask-again.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
 import { libraryAt, mapOwners, type SkillMapStore, type VisitMode } from './skill-map-store.ts';
@@ -105,14 +106,22 @@ async function pageOpening(store: SkillMapStore, conversationId: string, home: s
  * Absent for a visit stored before modes existed. */
 export type ConversationOpening = (RoomOpening | { move: 'due'; roomTitle: string; question?: string;
 	/** Help on record makes this check count as with help until then, as an ISO time (checkHint). */
-	helpedUntil?: string }) & { mode?: VisitMode };
+	helpedUntil?: string }
+	/** A question of the learner's own came back (ask-again.ts). It is in no room. */
+	| { move: 'again'; roomTitle: ''; question: string }) & { mode?: VisitMode };
 
 /** Before the first request, use the same decision as the engine. Afterwards the stored step,
  * not today's schedule, says what opened the conversation. Never send the tutor's answer key. */
 export async function conversationOpening(store: SkillMapStore, conversationId: string,
 	options: { snapshot?: Engine['snapshot']; now?: () => Date;
+		askedAgain?: (conversationId: string) => Promise<string | undefined>;
 		/** Reads when the help on record for a room of the map at `home` stops counting (roomHelpUntil). */
 		helpUntil?: (home: string, roomId: string) => Promise<string | undefined> } = {}): Promise<ConversationOpening | undefined> {
+	if (againId(conversationId)) {
+		const stored = (await options.snapshot?.(conversationId))?.submissions[0]?.step;
+		const question = stored?.kind === 'asked-again' ? stored.question : await options.askedAgain?.(conversationId);
+		return question ? { move: 'again', roomTitle: '', question } : undefined;
+	}
 	const owner = userIdFromConversationId(conversationId);
 	const roomId = owner && await store.linkedRoom(conversationId, [owner]);
 	if (!owner || !roomId) return undefined;
@@ -185,7 +194,7 @@ export function dueAnswerOrHelp(step: Step, input: StepInput): Step {
 
 /** The question the screen must have shown for this first step, if code showed one. */
 export function shownQuestion(step: Step | undefined): string | undefined {
-	return step?.kind === 'due-check' || step?.kind === 'room-start' ? step.question : step?.kind === 'room-help' ? step.open.question : undefined;
+	return step?.kind === 'due-check' || step?.kind === 'room-start' || step?.kind === 'asked-again' ? step.question : step?.kind === 'room-help' ? step.open.question : undefined;
 }
 
 /** Whether this visit opened on a written question of a library map. */

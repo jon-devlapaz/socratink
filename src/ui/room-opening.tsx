@@ -26,6 +26,9 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 	const soon = practiceAt && practiceSoon(practiceAt, Date.now()) ? ` ${practiceWarning}` : '';
 	const checkLine = practiceAt ? `Your check from memory still opens ${checkTimeWords(practiceAt, Date.now())}, on Home.${soon}` : 'This won\'t move your check.';
 	// The judge marks any answer under a lesson or reading as help (skill-map-judge.ts). Shown before the learner has read, so it never says they did.
+	if (opening?.move === 'again') return earlier
+		? <li className="history-step room-opening room-opening-earlier again-earlier"><p className="room-opening-question">{opening.question}</p></li>
+		: <section><h2 className="again-question" id="room-opening-question">{opening.question}</h2></section>;
 	const helpLine = `Your answer is marked this way because the ${opening?.move !== 'due' && opening?.reading ? 'reading' : 'lesson'} comes first.`;
 	// A due room asks the question Home showed (due-check.ts). One stored before that asks the learner to start it.
 	const body = opening?.move === 'due' ? <>

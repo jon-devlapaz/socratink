@@ -16,6 +16,7 @@ import { SkillMapDialog } from './skill-map.tsx';
 import { YourMapsDialog } from './your-maps.tsx';
 import { JournalDialog } from './journal.tsx';
 import { conversationBelongsToUser, namespacedConversationId } from '../config/session.ts';
+import { againChatName, returnsToday, type WaitingQuestion } from '../learning/ask-again.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
 import { dueRooms, endingCheck, loneRoom, mapKnown, railAfterRead, railAfterSend, readyToCheck, type MapListing, type MapView, type OpenGoal, type RailMap } from '../learning/skill-map-view.ts';
@@ -85,6 +86,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const [myMaps, setMyMaps] = useState<MapListing[]>([]);
 	/** The page goal the learner left before its written question, so it has no map: Home's way back to its chat. */
 	const [openGoal, setOpenGoal] = useState<OpenGoal>();
+	/** The question the learner kept longest ago that is back today. */
+	const [waiting, setWaiting] = useState<WaitingQuestion>();
 	// The shelf leaves out the library maps the learner already has, unless none would be left.
 	const owned = new Set(myMaps.flatMap((listing) => listing.library ?? []));
 	const ownsAll = library.every((entry) => owned.has(entry.id));
@@ -144,6 +147,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			if (inUse.length) setMapsOn(true);
 			setMyMaps(inUse);
 			setOpenGoal(listed?.open);
+			setWaiting(listed?.waiting?.find(({ at }) => returnsToday(at, Date.now())));
 			setLibrary(found);
 		});
 		// No answer in time: Home shows without its shelf, and it arrives when a second ask is answered.
@@ -274,6 +278,13 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		if (!started || !wanted()) return false;
 		if (started.resume) return goBackTo(started.resume, listing.rooms);
 		seedNextRoom(next, listing, listing.next, started.opening);
+		return goTo(next);
+	};
+	/** A question the learner kept opens on its card, in the one chat it comes back in. */
+	const openAgain = ({ id }: WaitingQuestion) => {
+		if (!session) return false;
+		const next = namespacedConversationId(session.user.userId, againChatName(id));
+		markRoomStart(next, { roomTitle: '', canDo: '' });
 		return goTo(next);
 	};
 	const openListedMap = (id: string) => {
@@ -412,7 +423,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					<ConversationLayout {...content}
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} owned={ownsAll ? undefined : owned} userId={session.user.userId} onBegin={begin} away={awayFromHome}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
-							next={myMaps.length > 0 || openGoal ? <HomeNext away={awayFromHome} maps={myMaps} open={openGoal} onOpenGoal={goTo} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} /> : undefined}
+							next={myMaps.length > 0 || openGoal || waiting ? <HomeNext away={awayFromHome} maps={myMaps} open={openGoal} waiting={waiting} onAgain={openAgain} onOpenGoal={goTo} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} /> : undefined}
 							maps={myMaps.length > 0 ? { ready: readyToCheck(myMaps).length, onOpen: (link) => { shelfLink.current = link; openDialog('maps'); } } : undefined} /> : undefined} />
 					</PageRoom.Provider>
 					</RoomCheck.Provider>

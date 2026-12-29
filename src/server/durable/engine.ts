@@ -20,6 +20,7 @@ import { onlyAsksToBeTold } from '../../learning/give-up.ts';
 import { saysDontKnow } from '../../learning/skill-map-grader.ts';
 import { isAnswer, type RoomMark } from '../../learning/short-tutor.ts';
 import { dueAnswerOrHelp, opensLibraryRoom, roomNextStep, roomOpeningStep, shownQuestion, stepWithoutMap } from '../room-start.ts';
+import { againId } from '../../learning/ask-again.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { userIdFromConversationId } from '../../config/session.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
@@ -308,7 +309,10 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const inRoom = state.submissions.length > 0 && skillMap && options.curatedMaps === true
 					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, short: options.roomTutor === true && state.submissions[0]?.short === true, seeIt: choseSeeIt(state, text) })) : undefined;
 				if (inRoom && !inRoom.ok && writtenOpen) throw new DueLookupError();
-				const step = state.submissions.length === 0 && skillMap
+				// The answer to a question of the learner's own that came back. One that failed or was stopped leaves the question on their screen.
+				const again = options.askedAgain && againId(id) && state.submissions.every(({ outcome }) => outcome !== 'completed') ? await bounded(options.askedAgain(id)) : undefined;
+				if (again && (!again.ok || !again.value)) throw new DueLookupError();
+				const step: Step | undefined = again?.ok ? { kind: 'asked-again', question: again.value! } : state.submissions.length === 0 && skillMap
 					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading)
 					// No written question is open and the map could not be read. The chat goes on, and a room that ended is still ended:
 					// stored with no step, a message after it was graded, where the page had said that replies there are not.

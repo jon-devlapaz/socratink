@@ -111,6 +111,8 @@ export type EngineOptions = {
 	curatedMaps?: boolean;
 	/** A goal read from the learner's own page keeps its page line and becomes a one-room map (page-room.ts). Needs `curatedMaps`. Off when absent. */
 	pageRooms?: boolean;
+	/** The learner's own question a chat brings back, when it is such a chat (server/ask-again.ts). None come back when absent. */
+	askedAgain?: (conversationId: string) => Promise<string | undefined>;
 	/** The short tutor takes visits to library rooms, on the `room` model. Off when absent. */
 	roomTutor?: boolean;
 	/** The longest its reply waits for the answer's mark. 8 seconds when absent. */
