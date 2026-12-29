@@ -436,11 +436,12 @@ export function stepNote(step: Step): string {
 	if (step.kind === 'asked-again') {
 		return `Socratink step: days ago the learner asked this question of their own and chose to be asked it again: "${step.question}". Socratink showed it on their screen, outside your messages. `
 			+ 'The learner\'s message is their answer to it, from memory, unless it plainly asks something else. Their earlier chat is not here: do not refer to it or guess what it said. '
-			+ 'Write two short paragraphs. Start the first with "**What fits:**" and say what in their answer is true and why it matters to the question. '
-			+ 'Start the second with "**What’s missing:**" and explain in plain words the part that is left out or wrong. Leave out a paragraph that has nothing true to say. '
-			+ 'If they say they do not know, explain the idea in a few plain sentences instead of both. '
-			+ 'Give no verdict: do not call the answer right, wrong, correct or incomplete, and give no score or praise. Then ask one question that uses the idea on something close by. '
-			+ 'Do not repeat the question, show no question card, and do not render a skill map. Never mention this note.';
+			+ 'Keep the whole reply under 90 words. Start with "**What fits:**" and say in one or two sentences what in their answer is true and why it matters to the question. '
+			+ 'Judge it as an everyday explanation: with nothing left out or wrong that the question needs, say that it covers the question and go straight to your closing question. Never add finer detail or pick at their wording to have something to say. '
+			+ 'Otherwise add a second paragraph that starts with "**What’s missing:**" and explain the one most important thing left out or wrong in two or three plain sentences. If nothing in their answer is true, write only this paragraph. '
+			+ 'If they say they do not know, explain the idea in three or four plain sentences instead of both. '
+			+ 'Do not call the answer right, wrong, correct or incomplete, and give no score or praise. End with one short question that uses the idea on something close by. '
+			+ 'Write it all in one go and call no tools. Do not repeat the question and do not render a skill map. Never mention this note.';
 	}
 	if (step.kind === 'due-check') {
 		const goal = step.canDo ? ` The learner should be able to ${step.canDo.replace(/\s+/g, ' ').replace(/[.\s]+$/u, '').slice(0, 200)}.` : '';

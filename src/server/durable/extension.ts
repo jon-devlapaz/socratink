@@ -139,12 +139,13 @@ export function productRegistry(readState: () => Promise<Snapshot>, earlierWork:
 				},
 				beforeProviderRequest: async ({ payload }, api, context) => {
 					// OpenAI's word form. The model here is a placeholder, so provider.ts fits it to the API that is called.
-					if (!isTryOnceMore(await currentInputEntries(api, context))) return;
+					const entries = await currentInputEntries(api, context);
+					if (!isTryOnceMore(entries) && !isReturned(entries)) return;
 					return { payload: { ...(payload as object), tool_choice: 'none' } };
 				},
 				onYield: async (answer, api, context) => {
 					const entries = await currentInputEntries(api, context);
-					if (inputData(entries[0])?.short) return undefined;
+					if (inputData(entries[0])?.short || isReturned(entries)) return undefined;
 					if (isTryOnceMore(entries)) {
 						const rule = ruleFor(entries);
 						const valid = !answer.content.some((block) => block.type === 'toolCall') && rule.accepts(messageText(answer));
@@ -216,6 +217,12 @@ function logResent(entries: readonly EntryRecord[], step: InputData['step'], ans
 
 function isTryOnceMore(entries: readonly EntryRecord[]): boolean {
 	return inputData(entries[0])?.tryOnceMore === true;
+}
+
+/** The answer to a question the learner kept. Every reply to it counts as help whether or not it is marked (room-help.ts), so the tutor has no
+ * tool to call and nothing is sent back: asked for more after a finished reply, it wrote a line to itself under it. */
+function isReturned(entries: readonly EntryRecord[]): boolean {
+	return inputData(entries[0])?.step?.kind === 'asked-again';
 }
 
 /** The Try once more rule for this turn: a scripted room's written question changes what the reply must be. */
