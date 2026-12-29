@@ -3,11 +3,11 @@
 // The questions are the library's own. A model made up the learners' answers and marked them by hand, before the short prompt existed.
 // Do not write or change a tutor prompt to fit these chats: once used that way they prove nothing.
 
-export type Mark = { result: 'right' | 'half right' | 'not right';
+type Mark = { result: 'right' | 'half right' | 'not right';
 	/** What the answer lacks, in the words of the question's key. */
 	missing?: string };
 /** An earlier exchange, written out so that all versions start from the same words. `hint`: that reply was marked as a hint, so the same question stayed open. */
-export type Past = { learner: string; tutor: string; mark?: Mark; hint?: true };
+type Past = { learner: string; tutor: string; mark?: Mark; hint?: true };
 export type ShortChat = { id: string; topic: string; room: string;
 	/** `study`: an answer to a room's question. `check`: the one answer on a later day. `help`: a question is open and they did not answer it. `after`: the room's questions are done. */
 	moment: 'study' | 'check' | 'help' | 'after';
