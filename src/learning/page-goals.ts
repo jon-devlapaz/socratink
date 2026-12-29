@@ -35,7 +35,8 @@ export function lineOnPage(pageText: string, line: string): string | undefined {
 	return read.length >= 20 && plain(pageText).includes(read) ? read : undefined;
 }
 
-/** Each goal with the page line it rests on. Empty when the page offers none. Throws when the reply is not one the prompt asked for. */
+/** Each goal with the page line it rests on. Empty when the page offers none, or only lines it calls false or
+ * the goal gives away. Throws when the reply is not one the prompt asked for. */
 export async function goalLinesFrom(complete: Complete, text: string): Promise<{ goal: string; line: string }[]> {
 	const entries = (await complete(goalsPrompt(text))).split('\n').flatMap((line) => {
 		try { return [JSON.parse(line) as { goal?: unknown; quote?: unknown; none?: unknown } | null]; } catch { return []; }
@@ -43,14 +44,18 @@ export async function goalLinesFrom(complete: Complete, text: string): Promise<{
 	if (entries.some((entry) => entry?.none === true)) return [];
 	/** A repeated goal keeps its first line. */
 	const found = new Map<string, string>();
+	const page = sentencesOf(text);
+	let onPage = false;
 	for (const entry of entries) {
 		if (typeof entry?.goal !== 'string' || typeof entry.quote !== 'string') continue;
 		const goal = entry.goal.trim();
 		if (!goal || goal.length > maxGoalLength || found.has(goal)) continue;
 		const line = lineOnPage(text, entry.quote);
-		if (line !== undefined) found.set(goal, line);
+		if (line === undefined) continue;
+		onPage = true;
+		if (!goalGivesKey(goal, line) && !takenBack(page, line)) found.set(goal, line);
 	}
-	if (found.size === 0) throw new Error('No goal in the reply rests on a line of the page.');
+	if (!onPage) throw new Error('No goal in the reply rests on a line of the page.');
 	return [...found].slice(0, maxGoals).map(([goal, line]) => ({ goal, line }));
 }
 
@@ -127,6 +132,11 @@ export function goalGivesKey(goal: string, line: string): boolean {
 
 /** The page takes the sentence before it back. */
 const denial = /^["'(]*(?:false|not true|wrong|in fact|actually|(?:that|this) is a myth)\b/iu;
+/** Whether the page denies the line in the sentence after it, wherever the page says it. The line may be cut from its sentence. */
+function takenBack(page: string[], line: string): boolean {
+	const last = sentencesOf(line).at(-1);
+	return last !== undefined && page.some((sentence, at) => sentence.includes(last) && denial.test(page[at + 1] ?? ''));
+}
 const minPick = 40;
 const maxPickSentences = 3;
 
@@ -152,13 +162,12 @@ export async function pickLine(complete: Complete, pageText: string, goal: strin
 		const picked = sentencesOf(line);
 		if (line.length < minPick || line.length > maxGoalLineLength || picked.length > maxPickSentences) return { dropped: 'length' };
 		const page = sentencesOf(pageText);
-		/** The sentence after each place the page says it. The pick must read as the page's own sentences, one for one: a heading run
-		 * into its sentence reads as another sentence, and help on that sentence alone would not reach a chat that holds the line. */
-		const next = page.flatMap((_, at) => picked.length > 0 && picked.every((sentence, more) => sentence === page[at + more])
-			? [page[at + picked.length] ?? ''] : []);
-		if (next.length === 0) return { dropped: 'not_sentences' };
+		/** The pick must read as the page's own sentences, one for one: a heading run into its sentence reads as another sentence,
+		 * and help on that sentence alone would not reach a chat that holds the line. */
+		const whole = picked.length > 0 && page.some((_, at) => picked.every((sentence, more) => sentence === page[at + more]));
+		if (!whole) return { dropped: 'not_sentences' };
 		if (goalGivesKey(goal, line)) return { dropped: 'gives_key' };
-		return next.some((sentence) => denial.test(sentence)) ? { dropped: 'refuted' } : { line };
+		return takenBack(page, line) ? { dropped: 'refuted' } : { line };
 	} catch {
 		return { dropped: 'threw' };
 	}

@@ -37,6 +37,21 @@ test('only goals that rest on a line of the page are offered, whatever its line 
 	assert.ok(prompts[0].includes(text));
 });
 
+test('a goal is not offered when its line is one the page calls false, or one the goal already gives away', async () => {
+	const myths = 'Many people think heavy things fall faster than light ones. That is a myth. In a vacuum a feather and a hammer land together because gravity speeds both up equally.';
+	const refuted = line('Explain why heavy things drop sooner', 'Many people think heavy things fall faster than light ones.');
+	const cut = line('Know when weight decides a race', 'heavy things fall faster than light ones');
+	const given = line('Explain why a feather and a hammer land together', 'In a vacuum a feather and a hammer land together');
+	const good = line('Explain what decides how fast things drop', 'In a vacuum a feather and a hammer land together because gravity speeds both up equally.');
+	const offered = async (...lines) => {
+		const response = await open(async () => lines.join('\n')).post({ page: { ...page, text: myths } });
+		return [response.status, (await response.json()).goals];
+	};
+	assert.deepEqual(await offered(refuted, cut, given, good), [200, ['Explain what decides how fast things drop']]);
+	// The page was read; it only had nothing safe to offer.
+	assert.deepEqual(await offered(refuted, given), [200, []]);
+});
+
 test('a page with no ideas in it offers no goals, and a failed or garbled reply says it was not read', async () => {
 	const none = await open(async () => '{"none":true}').post({ page });
 	assert.deepEqual([none.status, await none.json()], [200, { goals: [], lines: [] }]);
