@@ -58,6 +58,18 @@ test('the answer is in view on a small screen however long the chat is, and is n
 	await expect(page.locator('#message')).toBeFocused();
 });
 
+test('the button opens the map as soon as it shows, with no other read of the map', async (t) => {
+	const { page, context } = await onChat(t);
+	await expect(page.getByText(question)).toBeVisible();
+	await page.waitForLoadState('networkidle');
+	let reads = 0;
+	// The map is made now. Only the first read finds it: the page's own later ones fail.
+	await context.route(/\/map(\?|$)/, (route) => (reads += 1) === 1 ? route.fulfill({ json: { map } }) : route.fulfill({ status: 500, json: {} }));
+	await send(page, 'show my map');
+	await page.getByRole('button', { name: 'Open your map', exact: true }).click();
+	await expect(page.getByRole('dialog')).toBeVisible({ timeout: 1000 });
+});
+
 test('Send again on refused words that now ask for the map is answered by the app too', async (t) => {
 	const { page, posts } = await onChat(t, { map: { map } });
 	await expect(page.getByText(question)).toBeVisible();
