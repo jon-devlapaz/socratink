@@ -131,11 +131,16 @@ export function safeHref(href: string): string | undefined {
 	return trimmed;
 }
 
+/** The ideas the tutor's own text skill map names, one a line, such as "base case  [####......]  2/5". Its levels are the
+ * tutor's guess and never shown. */
+export function tutorMapIdeas(code: string): string[] {
+	return code.split('\n').flatMap((line) => /^(.*?)(?:\[[#.=\-█░▓▒ ]{3,}\]|[█░▓▒]{3,})\s*[0-5]\s*\/\s*5\b/u.exec(line)?.[1]?.trim() ?? []);
+}
+
 /** True for a fenced block that is the tutor's own text skill map: two or more lines with a level bar
- * and a level out of 5, such as "base case  [####......]  2/5". A fraction alone is not enough, so
- * an answer such as "3/5" in a code block stays code. */
+ * and a level out of 5. A fraction alone is not enough, so an answer such as "3/5" in a code block stays code. */
 export function isTutorSkillMap(code: string): boolean {
-	return code.split('\n').filter((line) => /(?:\[[#.=\-█░▓▒ ]{3,}\]|[█░▓▒]{3,})\s*[0-5]\s*\/\s*5\b/u.test(line)).length >= 2;
+	return tutorMapIdeas(code).length >= 2;
 }
 
 export function compactMarkdownText(source: string): string {
@@ -149,7 +154,7 @@ export function compactMarkdownText(source: string): string {
 				case 'list':
 					return block.items.map((item) => inlinePlain(item)).join(' ');
 				case 'code':
-					return block.text.replace(/\s+/g, ' ').trim();
+					return isTutorSkillMap(block.text) ? tutorMapIdeas(block.text).filter(Boolean).join(', ') : block.text.replace(/\s+/g, ' ').trim();
 				case 'table':
 					return [block.header, ...block.rows].flat().map((cell) => inlinePlain(cell)).join(' ');
 				case 'hr':

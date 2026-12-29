@@ -1,5 +1,5 @@
 // Paid probe for #290 slice 2: with skill map judging on in the engine (as the app
-// always runs it), does a real conversation get a drawn map and a stored check per answer, and do
+// always runs it), does a real conversation on a saved map get a stored check per answer, and do
 // the grades fit? A scripted learner gives answers whose result it knows; each grade is saved
 // beside the tutor question it answered, because the tutor does not always ask what the script
 // expects. The tutor runs with the app's prompt and tools.
@@ -9,7 +9,7 @@
 // Ask Jon before a paid run. Writes results to .cache/tutor-eval/skill-map-probe-<time>.json.
 import { mkdir, writeFile } from 'node:fs/promises';
 import { parseArgs } from 'node:util';
-import type { Check, SkillMap } from '../../src/learning/skill-map.ts';
+import { drawMap, type Check, type SkillMap } from '../../src/learning/skill-map.ts';
 import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import type { JudgeRecord } from '../../src/server/durable/contract.ts';
 import { createSqliteSkillMapStore, type SkillMapStore } from '../../src/server/skill-map-store.ts';
@@ -49,6 +49,20 @@ export function probeScenario(): Scenario {
 	};
 }
 
+const conversationOf = (scenario: string, run: number) => `learner:tutor-eval-${scenario}-${run}`;
+
+/** Gives every run its map before the first message: no map is drawn from a chat (Jon, 2026-12-29). */
+export async function saveProbeMaps(store: SkillMapStore, runs: number): Promise<void> {
+	const drawn = drawMap({ goal: 'Write recursive functions', rooms: [
+		{ id: 'base-case', title: 'Base case', canDo: 'Name when a recursion stops' },
+		{ id: 'call-stack', title: 'Call stack', canDo: 'Trace the calls a recursion makes' },
+		{ id: 'recursive-step', title: 'Recursive step', canDo: 'Shrink a problem toward the base case' },
+		{ id: 'write-recursion', title: 'Write a recursion', canDo: 'Write and defend a recursive function', goal: true },
+	], doors: [{ from: 'base-case', to: 'recursive-step' }, { from: 'call-stack', to: 'recursive-step' }, { from: 'recursive-step', to: 'write-recursion' }] });
+	if (!drawn.ok) throw new Error(drawn.problems.join(' '));
+	for (let run = 1; run <= runs; run += 1) await store.saveMap(conversationOf('skill-map-probe', run), drawn.value);
+}
+
 /** What the learner read: the reply text, and a card's prompt and choices. */
 function questionOf(reply: Turn['reply']): string {
 	const item = cardOf(reply)?.items[0];
@@ -64,7 +78,7 @@ export type ProbeConversation = { run: number; map?: SkillMap; grades: ProbeGrad
 /** The map and checks the engine stored for one conversation, each check beside its answer. A
  * check's turn is its submission's place in the conversation, which is the turn's place here. */
 export async function readConversation(store: SkillMapStore, result: ScenarioResult, logged: readonly JudgeRecord[] = []): Promise<ProbeConversation> {
-	const conversationId = `learner:tutor-eval-${result.scenario}-${result.run}`;
+	const conversationId = conversationOf(result.scenario, result.run);
 	const map = await store.latestMap(conversationId, ['learner']);
 	const checks = await store.checks(conversationId, ['learner']);
 	const grades = result.turns.flatMap((turn, position): ProbeGrade[] => {
@@ -95,7 +109,7 @@ async function main() {
 	const runs = Number(values.runs);
 	if (!Number.isInteger(runs) || runs < 1 || runs > 10) throw new Error('--runs must be a whole number from 1 to 10.');
 	const turns = runs * (probeAnswers.length + 6);
-	console.log(`Paid probe: ${runs} conversation(s), at most ${turns} tutor turns and about ${turns * 2} small map and grade calls.`);
+	console.log(`Paid probe: ${runs} conversation(s), at most ${turns} tutor turns and about ${turns} small grade calls.`);
 	if (!values.live) {
 		console.log('This calls the real tutor model. Add --live to run it.');
 		process.exit(2);
@@ -106,9 +120,10 @@ async function main() {
 	const operator = resolveChatModel(process.env);
 	if (!operator) throw new Error('No model credential: set AI_GATEWAY_API_KEY (with VERCEL=1) or the JON_LOCAL_* settings.');
 	const config = modelConfig(operator);
-	console.log(`Model (tutor, map and grader): ${config.modelId}`);
+	console.log(`Model (tutor and grader): ${config.modelId}`);
 	const store = createSqliteSkillMapStore(':memory:');
 	try {
+		await saveProbeMaps(store, runs);
 		const logged: JudgeRecord[] = [];
 		const results: ScenarioResult[] = await runEval({ scenarios: [probeScenario()], runs, resolveModel: async () => config, skillMap: store,
 			logJudged: (record) => logged.push(record),

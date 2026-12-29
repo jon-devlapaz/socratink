@@ -51,21 +51,16 @@ function assertHelped(check, mark = 'helped') {
 }
 
 describe('a chat with no page goal', () => {
-	it('drafted and library maps are judged as before', async () => {
+	it('draws no map, whatever the tutor shows and however long it goes on', async () => {
 		const typed = { text: pageGoal, reply: goal.reply, page: { id: 'p1', name: 'Osmosis', lead: 'The page.' } };
-		const placed = [['2', 'membranes', 'placement', 'partial', false, undefined]];
-		const shown = fakeModel({ map: drafted });
-		const first = await storeOf({ map: false });
-		assert.deepEqual(await judge(first, shown, pageSnapshot(typed), '1'), { map: 'waiting' });
-		assert.deepEqual(await judge(first, shown, pageSnapshot(typed, { ...firstTry, reply: textMap }), '2'), { map: 'drawn' });
-		assert.deepEqual((await checksOf(first)).map(facts), placed);
+		const store = await storeOf({ map: false });
+		const model = fakeModel();
+		assert.deepEqual(await judge(store, model, pageSnapshot(typed, { ...firstTry, reply: textMap }), '2'), { map: 'waiting' });
+		assert.deepEqual(await judge(store, model, pageSnapshot(typed, firstTry, firstTry, firstTry, firstTry, firstTry), '6'), { map: 'waiting' });
+		assert.deepEqual([model.prompts, await store.latestMap(chat, [owner])], [[], undefined]);
+	});
 
-		const fourth = await storeOf({ map: false });
-		const turns = [typed, firstTry, firstTry, firstTry, firstTry];
-		assert.deepEqual(await judge(fourth, shown, pageSnapshot(...turns.slice(0, 4)), '4'), { map: 'waiting' });
-		assert.deepEqual(await judge(fourth, shown, pageSnapshot(...turns), '5'), { map: 'drawn' });
-		assert.deepEqual((await checksOf(fourth)).map(facts), placed);
-
+	it('library rooms are judged as before', async () => {
 		const topic = await storeOf({ map: false });
 		const start = await storedTypedStart(topic, chat);
 		const open = { question: start.question, keyIdeas: start.keyIdeas };

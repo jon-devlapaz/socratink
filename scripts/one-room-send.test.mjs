@@ -104,7 +104,7 @@ describe('the line a sent goal keeps', () => {
 		for (const text of [first, second]) await send(text);
 		const last = await send(explained);
 		for (const sent of await submissions()) assert.deepEqual([sent.goalLine, sent.step], [undefined, undefined]);
-		assert.equal((await map()).rooms.length, 4);
+		assert.equal(await map(), undefined);
 		assert.equal((await reply(last)).text, 'What do you think happens next?');
 	}));
 
@@ -204,9 +204,7 @@ describe('the sitting that follows', () => {
 			await stopped(pageGoal, { page, line: pageLine });
 			for (const text of [otherGoal, first, second, explained, 'It pushes back.']) assert.equal((await reply(await send(text))).text.includes('Give it your best try'), false, text);
 			assert.deepEqual((await submissions()).map(({ goalLine }) => goalLine), [pageLine, undefined, undefined, undefined, undefined, undefined]);
-			const { rooms, pageRooms } = await map();
-			assert.deepEqual([rooms.length, pageRooms], [4, undefined]);
-			assert.deepEqual((await checks()).filter((check) => check.kind === 'placement').map((check) => check.roomId), ['membranes']);
+			assert.deepEqual([await map(), await checks()], [undefined, []]);
 		});
 	});
 
