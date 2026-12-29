@@ -59,7 +59,7 @@ export async function openRoom(store: SkillMapStore, conversationId: string, cha
 }
 
 /** A model on this machine that says each chat's fixed earlier replies. A map or grade call gets a skip, so nothing is graded. */
-async function openFixedWords() {
+export async function openFixedWords() {
 	const words = new Map<string, { text: string; hint?: true }>();
 	const server = createServer(async (request, response) => {
 		let body = '';
@@ -84,18 +84,18 @@ async function openFixedWords() {
 
 export type ShortReply = { /** The tutor's words, with code's line under them. */ text: string; under: string; ms: number; words: number; /** Questions of the tutor's own, beside the written one. */ asks: number;
 	/** What the learner reads after pressing See it, when the reply offers that card. `text` is then the screen before the press. */ seeIt?: string };
-const replyOf = (text: string, under: string, ms: number, seeIt?: string): ShortReply => ({ text, under, ms, words: wordCount(`${text} ${seeIt ?? ''}`), asks: questionsIn(`${text}\n\n${seeIt ?? ''}`).length, ...(seeIt === undefined ? {} : { seeIt }) });
+export const replyOf = (text: string, under: string, ms: number, seeIt?: string): ShortReply => ({ text, under, ms, words: wordCount(`${text} ${seeIt ?? ''}`), asks: questionsIn(`${text}\n\n${seeIt ?? ''}`).length, ...(seeIt === undefined ? {} : { seeIt }) });
 export type Moment = { step: Step; opened: string; /** What the learner read before their last message, code's questions included. */ history: { learner: string; tutor: string }[] };
-type Seen = { model: string; usage: { input: number; output: number; cacheRead: number; cacheWrite: number }; end: CallEnd };
+export type Seen = { model: string; usage: { input: number; output: number; cacheRead: number; cacheWrite: number }; end: CallEnd };
 
 /** A reply's words and any card on it, without code's own line under them. */
-function readable(reply: Parameters<typeof cardOf>[0], under: string): string {
+export function readable(reply: Parameters<typeof cardOf>[0], under: string): string {
 	const text = [textOf(reply), ...(cardOf(reply)?.items ?? []).map((item) => [item.prompt, ...item.choices.map((choice) => `- ${choice.label}`)].join('\n'))].filter(Boolean).join('\n\n');
 	return under && text.endsWith(under) ? text.slice(0, -under.length).trim() : text;
 }
 
 /** A call the provider failed, or a turn that ran out of time. Only this is asked again: a fault of the harness or of the tutor is not. */
-class ProviderFailure extends Error {}
+export class ProviderFailure extends Error {}
 
 /** Today's tutor in the real engine. `ask` plays the earlier turns, sends the chat's last message to the live model, and returns what the learner reads. */
 export async function openToday(live: ModelConfig, onCall: (seen: Seen) => void = () => {}) {

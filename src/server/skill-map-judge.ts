@@ -105,7 +105,8 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	// it opened, so a late grade or a catch-up pass decides the same. The tutor's reply is the feedback; no grade call
 	// is made and no check is stored. The reply is help for the room's next check, as after a room ended.
 	// The reply is help for the room's next check (room-help.ts).
-	if (linked && await store.linkMode(conversationId, [owner]) === 'practice' && !options.onMark) return { grade: 'practice' };
+	const practice = linked && await store.linkMode(conversationId, [owner]) === 'practice';
+	if (practice && !options.onMark) return { grade: 'practice' };
 	// A page room has one written question. Outside its later check, a visit is graded only on the answer to that question while
 	// the room has no stored answer (room-start.ts pageOpening): any other message there answers the tutor's own, which has no key.
 	// The page's own chat asks the same question, so an answer there stores nothing once a visit's answer is stored.
@@ -113,7 +114,7 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	const firstAnswer = linked && previousMap !== undefined && pageRoomOf(previousMap) !== undefined && !dueAsked;
 	if (firstAnswer && kind !== 'room-start' && kind !== 'room-next') return { grade: 'skipped' };
 	// The store decides again when it writes, for two answers graded at the same time.
-	const onlyFirst = firstAnswer || (sitting && kind === 'room-next');
+	const onlyFirst = (firstAnswer && !practice) || (sitting && kind === 'room-next');
 	if (onlyFirst && (await store.mapChecks(home, mapOwners(owner, home)))
 		.some((check) => check.submissionId !== (linked ? `${conversationId}/${submissionId}` : submissionId))) return { grade: 'skipped' };
 	// A message after the room ended (room-over) answers no question. The reply to it is help for the room's next

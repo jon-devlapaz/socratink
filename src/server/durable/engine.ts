@@ -6,7 +6,7 @@ import { resolveCardAnswer, resolveCardHelp } from './card-hint.ts';
 import { productRegistry } from './extension.ts';
 import { findGoalLine, typedGoal } from './goal-pick.ts';
 import { pageLead } from './learner-page.ts';
-import { opensOnEarlierWork, roomHandover } from '../room-handover.ts';
+import { opensOnEarlierWork, pageFirstChat, roomHandover } from '../room-handover.ts';
 import { feedbackExtension } from './feedback-extension.ts';
 import { hiddenQuestionRounds, readSnapshot, tutorNoteEdits } from './projection.ts';
 import { conversationModels, modelRef, providerErrorType, providerHttpStatus } from './provider.ts';
@@ -18,8 +18,8 @@ import { keepsRevealBack, nextStep, openDueCheck, openFixedQuestion, writtenDue,
 import { hidesToolCallJson } from '../../learning/learner-text.ts';
 import { onlyAsksToBeTold } from '../../learning/give-up.ts';
 import { saysDontKnow } from '../../learning/skill-map-grader.ts';
-import { isAnswer, type RoomMark } from '../../learning/short-tutor.ts';
-import { dueAnswerOrHelp, opensLibraryRoom, roomNextStep, roomOpeningStep, shownQuestion, stepWithoutMap } from '../room-start.ts';
+import { askedExplain, closesQuestion, isAnswer, type RoomMark } from '../../learning/short-tutor.ts';
+import { dueAnswerOrHelp, opensWrittenRoom, roomNextStep, roomOpeningStep, shownQuestion, stepWithoutMap } from '../room-start.ts';
 import { againId } from '../../learning/ask-again.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { userIdFromConversationId } from '../../config/session.ts';
@@ -74,7 +74,10 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 	async function earlierWork(id: string): Promise<string | undefined> {
 		if (!options.skillMap) return undefined;
 		const base = options.skillMap;
-		const read = await bounded(storeForConversation(base, id, options.learnerIds).then((store) => roomHandover(store, id, (chat) => snapshot(chat))));
+		const state = await snapshot(id);
+		const short = state.submissions.find(({ outcome }) => !outcome)?.short;
+		if (short && !closesQuestion(state)) return undefined;
+		const read = await bounded(storeForConversation(base, id, options.learnerIds).then((store) => (short ? pageFirstChat : roomHandover)(store, id, (chat) => snapshot(chat))));
 		if (!read.ok) report('room_handover_failed', { conversationId: id });
 		return read.ok ? read.value : undefined; // guard-ok: hidden-failure: reported on the line above, and an unproven owner must not be told
 	}
@@ -306,8 +309,11 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				// and the next one would be graded against it (#658). So a map that could not be read refuses the message.
 				const writtenOpen = options.curatedMaps === true && (openDueCheck(state) ?? openFixedQuestion(state)) !== undefined;
 				if (learnersMap && !learnersMap.ok && (state.submissions.length === 0 || writtenOpen)) throw new DueLookupError();
+				// One tutor for the whole visit: the one its first message had. In the chat of a page goal the short tutor takes over at the answer to the
+				// explain question. With the setting off, the next message goes to the other tutor.
+				const goesOnShort = options.roomTutor === true && (state.submissions[0]?.short === true || askedExplain(state));
 				const inRoom = state.submissions.length > 0 && skillMap && options.curatedMaps === true
-					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, short: options.roomTutor === true && state.submissions[0]?.short === true, seeIt: choseSeeIt(state, text) })) : undefined;
+					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, short: goesOnShort, seeIt: choseSeeIt(state, text) })) : undefined;
 				if (inRoom && !inRoom.ok && writtenOpen) throw new DueLookupError();
 				// The answer to a question of the learner's own that came back. One that failed or was stopped leaves the question on their screen.
 				const again = options.askedAgain && againId(id) && state.submissions.every(({ outcome }) => outcome !== 'completed') ? await bounded(options.askedAgain(id)) : undefined;
@@ -337,10 +343,9 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const fresh = !step && state.submissions.every((entry) => entry.outcome === 'aborted' && !entry.step);
 				const told = fresh && skillMap ? await bounded(opensOnEarlierWork(skillMap, id)) : undefined;
 				if (told && !told.ok) report('room_handover_failed', { conversationId: id });
-				const opensLibrary = state.submissions.length === 0 && options.roomTutor && skillMap ? await bounded(opensLibraryRoom(skillMap, id, step)) : undefined;
-				if (opensLibrary && !opensLibrary.ok) report('room_tutor_lookup_failed', { conversationId: id });
-				// One tutor for the whole visit: the one its first message had. With the setting off, the next message goes to the other tutor.
-				const short = options.roomTutor === true && step !== undefined && (state.submissions[0]?.short ?? (opensLibrary?.ok && opensLibrary.value));
+				const opensRoom = state.submissions.length === 0 && options.roomTutor && skillMap ? await bounded(opensWrittenRoom(skillMap, id, step)) : undefined;
+				if (opensRoom && !opensRoom.ok) report('room_tutor_lookup_failed', { conversationId: id });
+				const short = step !== undefined && (goesOnShort || (opensRoom?.ok === true && opensRoom.value));
 				const input = { type: 'input', content: `${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
 										entry: { kind: inputKind, data: { requestId, ...(short ? { short: true as const } : keepsRevealBack(step) ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use?.ok && use.value ? { use: use.value } : {}),

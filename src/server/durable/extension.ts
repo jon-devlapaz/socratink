@@ -120,7 +120,7 @@ export function productRegistry(readState: () => Promise<Snapshot>, earlierWork:
 					const input = entries.findLastIndex((entry) => entry.kind === inputKind);
 					if (inputData(entries[input])?.short) {
 						await markFirst(context);
-						const { systemPrompt, message } = visitRequest(await readState());
+						const { systemPrompt, message } = visitRequest(await readState(), await earlierWork());
 						return { messages: [{ role: 'system', content: systemPrompt, timestamp: Date.now() }, { role: 'user', content: message, timestamp: Date.now() }] };
 					}
 					if (!isTryOnceMore(entries.slice(input))) {

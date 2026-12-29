@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test from 'node:test';
+import test, { mock } from 'node:test';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { roomDoneLine } from '../src/learning/learner-text.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
@@ -13,7 +13,7 @@ import { project } from '../src/server/durable/browser-projection.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { chunk, finish, until } from './durable-engine-fixture.mjs';
-import { pageMap } from './page-room-fixture.mjs';
+import { pageGoal, pageLine, pageMap, pageText } from './page-room-fixture.mjs';
 import { helpFor } from './saved-chats-fixture.mjs';
 
 // Jon, 2026-12-29: library rooms get the short tutor on Opus 5.6 (experiments/2026-12-29-short-tutor.md). It goes by the app's mark, so the mark
@@ -102,7 +102,7 @@ test('a first half right answer keeps its question open once; the second try clo
 	assert.match(facts(), /marked: half right\.\nThe question is closed\./u);
 	assert.equal(asked.room.at(-1).messages[1].content,
 		`The chat so far:\n\nLearner: It never gets to 0.\n\nYou: A reply.\n\n${first}\n\nTheir new message:\n\nIt never gets to 0, so it goes on.`);
-	assert.deepEqual((await checks()).map(({ result, aided }) => [result, aided]), [['partial', false], ['partial', true]]);
+	assert.deepEqual((await checks()).map(({ result, seenHelp }) => [result, seenHelp]), [['partial', false], ['partial', true]]);
 	await say('The third answer.');
 	assert.match(facts(), new RegExp(`The room opened on this question: "${first.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}`, 'u'));
 }));
@@ -362,20 +362,117 @@ test('no other chat gets the short tutor: a first chat, and a typed topic', asyn
 	});
 });
 
-test('a room from the learner\'s own page and a room of a drafted map keep the other tutor', async () => {
-	const drafted = { ...curated.map, goal: 'Follow my own recursive code' };
-	for (const map of [pageMap(), drafted]) await visit(async ({ engine, asked, store, settle }) => {
-		const from = `${owner}:source`;
-		await store.saveMap(from, map);
-		const id = `${owner}:own`;
-		await store.linkMap(id, from, map.rooms[0].id, new Date(), 'study');
-		const sent = await engine.submit(id, 'An answer.');
-		await until(() => engine.snapshot(id), ({ submissions }) => submissions.find((entry) => entry.id === sent)?.outcome);
-		await settle();
-		assert.ok(asked.tutor.length > 0);
-		assert.equal(asked.room.length, 0);
+test('a room of a drafted map keeps the other tutor', () => visit(async ({ engine, asked, store, settle }) => {
+	const from = `${owner}:source`;
+	await store.saveMap(from, { ...curated.map, goal: 'Follow my own recursive code' });
+	const id = `${owner}:own`;
+	await store.linkMap(id, from, curated.map.rooms[0].id, new Date(), 'study');
+	const sent = await engine.submit(id, 'An answer.');
+	await until(() => engine.snapshot(id), ({ submissions }) => submissions.find((entry) => entry.id === sent)?.outcome);
+	await settle();
+	assert.ok(asked.tutor.length > 0);
+	assert.equal(asked.room.length, 0);
+}));
+
+// Jon, 2026-12-29: "Yes, build it and test it", rooms from his own page on the library's tutor (experiments/2026-12-29-page-tutor.md). Before, the tutor
+// worked out a verdict of its own there, so it could say "that holds" to an answer the map called partly there.
+const pageChat = `${owner}:page`;
+const pageGrade = (result) => JSON.stringify({ roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, result });
+const answer = 'Water goes to the saltier side, and that is inside the cell.';
+
+/** The chat of a page goal, up to its explain question, asked by the other tutor. `say` goes on in it; `open` starts a visit to its room from Home. */
+function ownPage(play, options) {
+	return visit(async (room) => {
+		const { store, asked, says, settle } = room;
+		const sayIn = async (id, text, ...page) => {
+			const sent = await room.engine.submit(id, text, undefined, undefined, undefined, undefined, undefined, ...page);
+			const state = await until(() => room.engine.snapshot(id), ({ submissions }) => submissions.find((entry) => entry.id === sent)?.outcome);
+			await settle();
+			return { ...state.submissions.find((entry) => entry.id === sent), text: state.messages.find((message) => message.role === 'assistant' && message.submissionId === sent)?.text ?? '' };
+		};
+		const say = (text) => sayIn(pageChat, text);
+		says.grader = pageGrade('partial');
+		says.tutor = 'What do you think happens?';
+		await sayIn(pageChat, pageGoal, { id: 'p', name: 'Osmosis.txt', text: pageText }, pageLine);
+		await say('The water goes in, I think.');
+		await say('Because the salt pulls it.');
+		assert.equal(asked.room.length, 0, 'the other tutor teaches up to the question');
+		const sentTo = () => ({ facts: asked.room.at(-1).messages[0].content, message: asked.room.at(-1).messages[1].content });
+		const open = async (name, mode, at = new Date()) => {
+			const map = await store.latestMap(pageChat, [owner]);
+			await store.saveMap(pageChat, { ...map, version: map.version + 1, kept: new Date().toISOString() });
+			await store.linkMap(`${owner}:${name}`, pageChat, 'page-1', at, mode);
+			return (text) => sayIn(`${owner}:${name}`, text);
+		};
+		await play({ ...room, get engine() { return room.engine; }, say, sentTo, open, results: async () => (await store.mapChecks(pageChat, [owner])).map(({ result, seenHelp }) => [result, seenHelp]) });
+	}, { options: { pageRooms: true, ...options } });
+}
+
+test('the answer to a page goal\'s question is marked first, and the tutor and the record go by that one mark', () => ownPage(async ({ say, sentTo, asked, results }) => {
+	const before = asked.tutor.length;
+	const reply = await say(answer);
+	assert.equal(asked.tutor.length, before, 'the other tutor is not asked');
+	assert.match(sentTo().facts, /marked: half right/);
+	assert.ok(sentTo().facts.includes(pageGoal) && sentTo().facts.includes(pageLine), 'it has the goal and the page line');
+	assert.ok(sentTo().message.includes(pageText) && sentTo().message.includes('The water goes in, I think.'), 'it has the page and the chat so far');
+	assert.ok(reply.text.endsWith(roomDoneLine));
+	assert.deepEqual(await results(), [['partial', true]]);
+	assert.equal(asked.grader.length, 1);
+}));
+
+test('help on a page goal\'s question leaves it open, and talk after it goes on with the same tutor', () => ownPage(async ({ say, sentTo, asked, results }) => {
+	await say('Can I get a hint?');
+	assert.match(sentTo().facts, /They have not answered it yet\.[^]*still open/);
+	assert.deepEqual(await results(), []);
+	await say(answer);
+	await say('So why does a pickle shrink?');
+	assert.match(sentTo().facts, /done for today[^]*only if they pressed “Keep this on my map”/);
+	assert.equal(asked.room.length, 3);
+	assert.equal((await results()).length, 1);
+}));
+
+test('a guess beside "I don\'t know" on a page goal is a try, and a plain "I don\'t know" waits for no grader', async () => {
+	await ownPage(async ({ say, sentTo, asked }) => {
+		await say('I don\'t know, maybe the salt pulls it in?');
+		assert.match(sentTo().facts, /marked: half right/);
+		assert.equal(asked.grader.length, 1);
+	});
+	await ownPage(async ({ say, sentTo, asked, results }) => {
+		await say('I don\'t know');
+		assert.match(sentTo().facts, /did not try it/);
+		assert.deepEqual((await results()).map(([result]) => result), ['wrong']);
+		assert.ok(asked.room.length === 1);
 	});
 });
+
+test('a later check of a page room has the same tutor, which reads the first chat only once the check is answered', () => ownPage(async ({ say, says, sentTo, open }) => {
+	says.room = 'The salt side draws it in.';
+	await say(answer);
+	const visitRoom = await open('due', 'due');
+	mock.timers.enable({ apis: ['Date'], now: Date.now() + 3 * 86_400_000 });
+	try {
+		await visitRoom('Can I get a hint?');
+		assert.ok(!sentTo().message.includes(answer) && !sentTo().message.includes('first chat'), 'nothing of the first chat goes along while the question is open');
+		says.grader = pageGrade('correct');
+		await visitRoom('It follows the salt, so into the cell.');
+		assert.match(sentTo().facts, /marked: right/);
+		assert.ok(sentTo().message.includes(answer) && sentTo().message.includes('The salt side draws it in.'), 'then it knows what they said before');
+	} finally { mock.timers.reset(); }
+}));
+
+test('practice in a page room is marked for the tutor and stores nothing', () => ownPage(async ({ say, says, sentTo, open, results }) => {
+	await say(answer);
+	says.grader = pageGrade('correct');
+	const practise = await open('practice', 'practice');
+	await practise('It follows the salt, so into the cell.');
+	assert.match(sentTo().facts, /marked: right/);
+	assert.equal((await results()).length, 1);
+}));
+
+test('a page goal keeps the other tutor when the short one is off', () => ownPage(async ({ say, asked }) => {
+	await say(answer);
+	assert.equal(asked.room.length, 0);
+}, { roomTutor: false }));
 
 test('a failed lookup of the room leaves the visit to the other tutor, and says so in the log', () => {
 	// Only the read that picks the tutor fails: when the reads before it fail, the message itself is refused.
@@ -385,7 +482,7 @@ test('a failed lookup of the room leaves the visit to the other tutor, and says 
 		assert.equal(asked.room.length, 0);
 		assert.ok(asked.tutor.length > 0 && reports.includes('room_tutor_lookup_failed'));
 	}, { options: { wrapStore: (store) => new Proxy(store, { get: (target, name) => name !== 'linkedRoom' ? Reflect.get(target, name)
-		: async (...args) => { if (new Error().stack.includes('opensLibraryRoom') && !opened++) throw new Error('down'); return target.linkedRoom(...args); } }) } });
+		: async (...args) => { if (new Error().stack.includes('opensWrittenRoom') && !opened++) throw new Error('down'); return target.linkedRoom(...args); } }) } });
 });
 
 test('the mark never reaches the browser', () => visit(async ({ id, say, engine }) => {
