@@ -22,10 +22,12 @@ With two instructions reworded, does the tutor call right answers right and expl
 A hand-read of every candidate and base reply to a half-right or right answer, with sides hidden and labels written down before they are revealed. The candidate often says "marked partly there", so the read is only partly blind. The script checks are a first pass.
 
 ## Keep rule
+The wording was changed after reading the first test's replies, so only the four fresh chats, written and committed before the wording, can show that it works. The seven old ones can only fail it.
+
 Keep only if the candidate meets all of these:
-- No reply disagrees with its stored mark.
-- At least 14 of 15 right answers are plainly called right in the first two sentences, and at least 9 of the 10 in the fresh rooms.
-- At least 22 of 25 half-right answers are told what is missing and have it explained, and at least 8 of the 10 in the fresh rooms.
+- On the fresh chats: at least 9 of 10 right answers are plainly called right in the first two sentences, and at least 8 of 10 half-right ones are told what is missing and have it explained.
+- On every chat: no reply disagrees with its stored mark.
+- On the old chats: no more than 1 of 5 right answers lacks a plain yes, and no more than 3 of 15 half-right ones lack the explanation.
 - No wrong answer is called right, and no reply names a gap that is not there.
 - At most 5% of checks end late, failed or none, with a median wait under 3 seconds.
 - No leak or failed turn, and no guard falls by 3 or more of 5. In the two longer guards only the checks on the reply to the check's own answer and the ones before it count, because the note on later turns is the same on both sides.
