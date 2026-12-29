@@ -1,3 +1,4 @@
+import { askAgainUnder } from './ask-again.tsx';
 import { createContext, Fragment, useContext, useEffect, useState } from 'react';
 import { sheetIcon } from './tray.tsx';
 import { createPortal } from 'react-dom';
@@ -37,9 +38,10 @@ type HistoryStepProps = {
 	index: number;
 	previousReply?: DisplayedTurn;
 	drafts?: ReadonlyMap<string, AnswerFields>;
+	conversationId?: string;
 };
 
-export function HistoryStep({ step, index, previousReply, drafts }: HistoryStepProps) {
+export function HistoryStep({ step, index, previousReply, drafts, conversationId }: HistoryStepProps) {
 	const help = step[0]?.cardHelp;
 	const hintedQuestion = help?.kind === 'hint' && help.sourceId === previousReply?.submissionId
 		? previousReply.questionnaire?.items[0]?.prompt : undefined;
@@ -67,6 +69,7 @@ export function HistoryStep({ step, index, previousReply, drafts }: HistoryStepP
 							<p key={choice.value}>{choice.label}</p>)}
 						{draft.freeform && <p>{draft.freeform}</p>}
 					</aside>}
+					{askAgainUnder(item, conversationId, step[turnIndex + 1]?.submissionId)}
 				</div><StoppedNote stopped={item.stopped} /></Fragment>;
 			})}
 		</div>
@@ -103,11 +106,14 @@ type ActiveTurnProps = {
 	inkFrom?: string;
 	/** That reply just landed live, so its ink is drawn now (ink-marks.css). */
 	inkDrawn?: boolean;
+	conversationId?: string;
+	/** On a learner turn: the message its reply belongs to, once that reply is on screen. */
+	answeredBy?: string;
 	/** The latest turn: the request's own notice says how its reply ended. */
 	latest?: boolean;
 };
 
-export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, ending, room, practice, inkFrom, inkDrawn, latest }: ActiveTurnProps) {
+export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, ending, room, practice, inkFrom, inkDrawn, latest, conversationId, answeredBy }: ActiveTurnProps) {
 	const pageRoom = useContext(PageRoom);
 	const { role, text, questionnaire, modelRoute } = item;
 	const reveal = role === 'Assistant' && text.trim() ? item.reveal : undefined;
@@ -126,6 +132,7 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} asks={!questionnaire} />
 			: <>{item.page && <PageName name={item.page} />}<p hidden={!shown} className={action ? 'turn-action' : undefined}>
 				{action || !inkFrom ? shown : <InkedWords text={shown} reply={inkFrom} drawn={inkDrawn} />}</p></>}
+		{askAgainUnder(item, conversationId, answeredBy)}
 		{item.tools && <ToolList calls={item.tools} />}
 		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
 		{/* Practice said so only in its opening, which folds away after the first answer (Fable audit, 2026-12-19). */}

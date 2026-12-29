@@ -20,6 +20,7 @@ import { onlyAsksToBeTold } from '../../learning/give-up.ts';
 import { saysDontKnow } from '../../learning/skill-map-grader.ts';
 import { isAnswer, type RoomMark } from '../../learning/short-tutor.ts';
 import { dueAnswerOrHelp, opensLibraryRoom, roomNextStep, roomOpeningStep, shownQuestion, stepWithoutMap } from '../room-start.ts';
+import { againId } from '../../learning/ask-again.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { userIdFromConversationId } from '../../config/session.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
@@ -36,7 +37,7 @@ export class DueLookupError extends Error {
 
 /** The question on the learner's screen is no longer the one this message would answer. */
 export class OpeningChangedError extends Error {
-	constructor() { super('This room\'s question changed while this page was open. Read the question now on your screen, then send your answer again.'); }
+	constructor(message = 'This room\'s question changed while this page was open. Read the question now on your screen, then send your answer again.') { super(message); }
 }
 
 export class DurableBusyError extends Error {
@@ -308,7 +309,13 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const inRoom = state.submissions.length > 0 && skillMap && options.curatedMaps === true
 					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, short: options.roomTutor === true && state.submissions[0]?.short === true, seeIt: choseSeeIt(state, text) })) : undefined;
 				if (inRoom && !inRoom.ok && writtenOpen) throw new DueLookupError();
-				const step = state.submissions.length === 0 && skillMap
+				// The answer to a question of the learner's own that came back. One that failed or was stopped leaves the question on their screen.
+				const again = options.askedAgain && againId(id) && state.submissions.every(({ outcome }) => outcome !== 'completed') ? await bounded(options.askedAgain(id)) : undefined;
+				if (again && !again.ok) throw new DueLookupError();
+				// Taken back in another tab, so nothing asks it now.
+				if (again && !again.value) throw new OpeningChangedError('You took this question back in another tab, so it is not asked here. Nothing was sent.');
+				if (again?.value && shown !== undefined && sameWords(shown) !== sameWords(again.value.question)) throw new OpeningChangedError();
+				const step: Step | undefined = again?.value ? { kind: 'asked-again', ...again.value } : state.submissions.length === 0 && skillMap
 					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading)
 					// No written question is open and the map could not be read. The chat goes on, and a room that ended is still ended:
 					// stored with no step, a message after it was graded, where the page had said that replies there are not.

@@ -17,10 +17,12 @@ import { SkillMapDialog } from './skill-map.tsx';
 import { YourMapsDialog } from './your-maps.tsx';
 import { JournalDialog } from './journal.tsx';
 import { conversationBelongsToUser, namespacedConversationId } from '../config/session.ts';
+import { againChatName, returnsToday, type WaitingQuestion } from '../learning/ask-again.ts';
 import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
 import { dueRooms, endingCheck, loneRoom, mapKnown, railAfterRead, railAfterSend, readyToCheck, type MapListing, type MapView, type OpenGoal, type RailMap } from '../learning/skill-map-view.ts';
 import { keepHomeDraft, markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
+import { undoQuestion } from './client/ask-again.ts';
 import { askForLibrary, askForLibraryAgain, fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
 import type { MapsAsked } from './client/home-first.ts';
 import { useBackSteps } from './client/back-steps.ts';
@@ -86,6 +88,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const [myMaps, setMyMaps] = useState<MapListing[]>([]);
 	/** The page goal the learner left before its written question, so it has no map: Home's way back to its chat. */
 	const [openGoal, setOpenGoal] = useState<OpenGoal>();
+	/** The question the learner kept longest ago that is back today. */
+	const [waiting, setWaiting] = useState<WaitingQuestion | 'dropped'>();
 	// The shelf leaves out the library maps the learner already has, unless none would be left.
 	const owned = new Set(myMaps.flatMap((listing) => listing.library ?? []));
 	const ownsAll = library.every((entry) => owned.has(entry.id));
@@ -145,6 +149,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			if (inUse.length) setMapsOn(true);
 			setMyMaps(inUse);
 			setOpenGoal(listed?.open);
+			setWaiting(listed?.waiting?.find(({ back }) => returnsToday(back, Date.now())));
 			setLibrary(found);
 		});
 		// No answer in time: Home shows without its shelf, and it arrives when a second ask is answered.
@@ -276,6 +281,18 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		if (started.resume) return goBackTo(started.resume, listing.rooms);
 		seedNextRoom(next, listing, listing.next, started.opening);
 		return goTo(next);
+	};
+	/** A question the learner kept opens on its card, in the one chat it comes back in. */
+	const openAgain = ({ id }: WaitingQuestion) => {
+		if (!session) return false;
+		const next = namespacedConversationId(session.user.userId, againChatName(id));
+		markRoomStart(next, { roomTitle: '', canDo: '' });
+		return goTo(next);
+	};
+	/** The learner lets a question that is back go, as Undo does in its chat. Another that is back waits for the next visit, so a second tap can't take it too. */
+	const dropAgain = async ({ conversationId, submissionId }: WaitingQuestion) => {
+		await undoQuestion(conversationId, submissionId);
+		setWaiting('dropped');
 	};
 	const openListedMap = (id: string) => {
 		setListedMap({ id });
@@ -414,7 +431,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 						mapAnswer={content.mapAsks && session ? <MapAnswer key={content.mapAsks} conversationId={session.conversationId} hasMap={hasMap} onRead={(found) => takeMap(session.conversationId, found)} onOpen={openMap} /> : undefined}
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} owned={ownsAll ? undefined : owned} userId={session.user.userId} onBegin={begin} away={awayFromHome}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
-							next={myMaps.length > 0 || openGoal ? <HomeNext away={awayFromHome} maps={myMaps} open={openGoal} onOpenGoal={goTo} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} /> : undefined}
+							next={myMaps.length > 0 || openGoal || waiting ? <HomeNext away={awayFromHome} maps={myMaps} open={openGoal} waiting={waiting} onAgain={openAgain} onDrop={dropAgain} onOpenGoal={goTo} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} /> : undefined}
 							maps={myMaps.length > 0 ? { ready: readyToCheck(myMaps).length, onOpen: (link) => { shelfLink.current = link; openDialog('maps'); } } : undefined} /> : undefined} />
 					</PageRoom.Provider>
 					</RoomCheck.Provider>

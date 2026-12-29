@@ -391,7 +391,7 @@ test('dedupes a contiguous aborted submission group with a partial assistant bef
 
 	assert.deepEqual(turns, [
 		{ role: 'You', text: 'same learner work' },
-		{ role: 'Assistant', text: 'complete reply' },
+		{ role: 'Assistant', text: 'complete reply', submissionId: 'retry' },
 	]);
 });
 
@@ -423,7 +423,7 @@ test('preserves a non-adjacent failed same-text attempt across another exchange'
 	assert.deepEqual(turns, [
 		{ role: 'You', text: 'same learner work', stopped: 'failed' },
 		{ role: 'You', text: 'different learner work' },
-		{ role: 'Assistant', text: 'unrelated reply' },
+		{ role: 'Assistant', text: 'unrelated reply', submissionId: 'unrelated' },
 		{ role: 'You', text: 'same learner work' },
 	]);
 });
@@ -447,10 +447,10 @@ test('a stopped or failed reply says so, and a call it left unfinished is gone',
 		],
 	});
 	assert.deepEqual(turns, [
-		{ role: 'You', text: 'What is a loop?' }, { role: 'Assistant', text: 'It repeats.' },
-		{ role: 'You', text: 'What is recursion?' }, { role: 'Assistant', text: 'Start by picturing a ball.', stopped: 'aborted' },
+		{ role: 'You', text: 'What is a loop?' }, { role: 'Assistant', text: 'It repeats.', submissionId: 'whole' },
+		{ role: 'You', text: 'What is recursion?' }, { role: 'Assistant', text: 'Start by picturing a ball.', submissionId: 'half', stopped: 'aborted' },
 		{ role: 'You', text: 'Ask me something', stopped: 'failed' },
-		{ role: 'You', text: 'And a base case?' }, { role: 'Assistant', text: 'It stops the calls.' },
+		{ role: 'You', text: 'And a base case?' }, { role: 'Assistant', text: 'It stops the calls.', submissionId: 'later' },
 	]);
 });
 
@@ -757,5 +757,5 @@ test('the reply that ends a room offers the map, and no other reply does', () =>
 	assert.equal(roomEnded([you('an answer'), tutor('', { questionnaire: {} })]), false, 'a reply kept behind a card shows no ending');
 	assert.equal(roomEnded([]), false);
 	assert.equal(displayedAssistantTurn({ text: ended, submissionId: 's9' }).submissionId, 's9', 'the ending keeps the id of its answer, for its label');
-	assert.equal(displayedAssistantTurn({ text: 'Yes.', submissionId: 's9' }).submissionId, undefined);
+	assert.equal(displayedAssistantTurn({ text: 'Yes.', submissionId: 's9' }).submissionId, 's9', 'any other reply keeps it too, for the question it answered (ask-again.tsx)');
 });

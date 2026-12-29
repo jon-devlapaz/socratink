@@ -80,6 +80,8 @@ type Submission = { id: string; text: string; outcome?: Outcome; error?: string;
 	goalLine?: string;
 	/** The engine looked for that line on the page itself, whether or not it found one. Replies in the chat are then help for the goal's words. */
 	pick?: true };
+/** A question of the learner's own that comes back, and the message it was kept from (server/ask-again.ts). */
+export type AskedAgain = { question: string; from: { conversationId: string; submissionId: string } };
 export type Snapshot = { revision: number; messages: ProductMessage[]; submissions: Submission[] };
 export type TurnRecord = {
 	conversationId: string; submissionId: string; latencyMs: number; model?: string;
@@ -111,6 +113,8 @@ export type EngineOptions = {
 	curatedMaps?: boolean;
 	/** A goal read from the learner's own page keeps its page line and becomes a one-room map (page-room.ts). Needs `curatedMaps`. Off when absent. */
 	pageRooms?: boolean;
+	/** The learner's own question a chat brings back, when it is such a chat (server/ask-again.ts). None come back when absent. */
+	askedAgain?: (conversationId: string) => Promise<AskedAgain | undefined>;
 	/** The short tutor takes visits to library rooms, on the `room` model. Off when absent. */
 	roomTutor?: boolean;
 	/** The longest its reply waits for the answer's mark. 8 seconds when absent. */

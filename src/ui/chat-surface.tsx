@@ -87,6 +87,8 @@ type SendSource =
 export type TranscriptContent = { history: ReactNode; active: ReactNode; questionActive: boolean;
 	/** The answer whose reply ended this chat's room, once one did. */
 	endedBy?: string;
+	/** Set while a question the learner kept waits on its card (ask-again.css): answers it with "I don't know yet". */
+	dontKnow?: () => void;
 	/** The room on screen, which the screen's heading names. */
 	room?: string;
 	/** Counts up each time the learner asks for the map, and is 0 once they write on. */
@@ -236,8 +238,12 @@ export function mountChatSurface(options: Readonly<{
 			{turns.at(-1)?.role === 'You' && roomEnded(turns) && <div className="turn">
 				<RoomFoot after landed={endingLanded} room={roomShown()?.roomTitle} practice={typeof opening === 'object' && opening.mode === 'practice'} /></div>}
 		</>;
-		flushSync(() => options.onTranscriptChange({ history, active, questionActive, endedBy: roomEnding(turns)?.submissionId, room: roomShown()?.roomTitle, mapAsks }));
+		flushSync(() => options.onTranscriptChange({ history, active, questionActive, endedBy: roomEnding(turns)?.submissionId, room: roomShown()?.roomTitle, mapAsks, dontKnow: onCard() ? () => void sendMessage('I don’t know yet', { kind: 'card' }) : undefined }));
+		document.body.classList.toggle('from-memory', onCard());
 	}
+
+	/** A question the learner kept is on its card, with no answer sent yet. */
+	const onCard = () => typeof opening === 'object' && opening.move === 'again' && turns.length === 0;
 
 	function paintLiveText() {
 		liveFrame = 0;
@@ -352,11 +358,14 @@ export function mountChatSurface(options: Readonly<{
 			const earlierDrafts = cardDraft.earlierDrafts(draftIds.earlier);
 			const steps = groupEarlierSteps(earlier).map((step, index, steps) =>
 				<HistoryStep key={index} step={step} index={index} previousReply={steps[index - 1]?.at(-1)}
-					drafts={earlierDrafts} />);
+					drafts={earlierDrafts} conversationId={conversation.id} />);
 			const room = roomShown();
 			const loaded = typeof opening === 'object' ? opening : undefined;
 			// The opening stays in view, with its question, until the tutor's first reply lands.
-			const opensRoom = room && !turns.some((turn) => turn.role === 'Assistant');
+			// A question that came back stays on its card with the answer until the learner writes on, so the feedback is read beside both.
+			const answered = loaded?.move === 'again' && turns.filter((turn) => turn.role === 'You').length === 1;
+			const opensRoom = room && (answered || !turns.some((turn) => turn.role === 'Assistant'));
+			document.body.classList.toggle('answered-from-memory', answered);
 			const waiting = opening === undefined && !roomWaited && turns.length === 0;
 			const openingView = room && !waiting && <RoomOpening key="room-opening" room={room} opening={loaded} said={mark?.said} skipped={mark?.skipped}
 				earlier={!opensRoom} settled={opening === 'none'} failed={opening === 'failed'} onRetry={() => void loadOpening()} />;
@@ -384,6 +393,8 @@ export function mountChatSurface(options: Readonly<{
 					ending={endingLanded}
 					room={room?.roomTitle}
 					practice={loaded?.mode === 'practice'}
+					conversationId={conversation.id}
+					answeredBy={reply?.submissionId}
 					onQuestionnaireSubmit={(answers) => {
 						if (!item.questionnaire) return;
 						const kind = answers[0]?.help;
@@ -417,7 +428,7 @@ export function mountChatSurface(options: Readonly<{
 				if (kept) { input.value = kept; input.dispatchEvent(new Event('input', { bubbles: true })); }
 			}
 			// The library sets its own Home placeholder (discovery.tsx): its list already names recursion.
-			input.placeholder = opensRoom && nothingSaidYet ? (loaded?.move === 'due' ? (loaded.question ? 'Answer from memory' : 'Ask for a check')
+			input.placeholder = opensRoom && nothingSaidYet ? (loaded?.move === 'again' ? 'Write your answer' : loaded?.move === 'due' ? (loaded.question ? 'Answer from memory' : 'Ask for a check')
 				: opening === 'none' ? 'Your message' : 'Your answer')
 				: nothingSaidYet ? input.dataset.homePlaceholder ?? 'e.g. recursion, or why tides happen' : 'Your reply';
 			document.body.classList.toggle('questionnaire-active', questionActive);
@@ -785,10 +796,10 @@ export function mountChatSurface(options: Readonly<{
 	void restoreConversation();
 	if (mark || options.library) void loadOpening();
 	else opening = 'none';
-	// Typing an answer keeps the question in view above the keyboard.
+	// Typing an answer keeps the question in view above the keyboard. On its card the page itself scrolls, and the browser brings the answer into view.
 	input.addEventListener('focus', () => {
 		const question = document.getElementById('room-opening-question');
-		if (question && !turns.length) requestAnimationFrame(() => question.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' }));
+		if (question && !turns.length && !onCard()) requestAnimationFrame(() => question.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' }));
 	});
 	return {
 		conversationId: conversation.id,

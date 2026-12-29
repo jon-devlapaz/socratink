@@ -16,6 +16,8 @@ import { roomDay } from './room-lab-route.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { roomHelpUntil, type HelpSources } from './room-help.ts';
 import { openRoomConversation, roomOpening } from './room-start.ts';
+import { reportFailure } from './logging.ts';
+import { againId, type WaitingQuestion } from '../learning/ask-again.ts';
 import type { RateLimiter } from './rate-limit.ts';
 import { mapOwners, readableOwners, wholeMapHere, type SkillMapStore } from './skill-map-store.ts';
 
@@ -29,7 +31,9 @@ const isCardHome = (mapConversationId: string): boolean => mapConversationId.end
 export function mountMapListRoute(app: Hono, options: { secret: string; rateLimiter: RateLimiter; authDb: AuthDb;
 	store: SkillMapStore | undefined; goals?: OpenGoalSource;
 	/** The room help the grades read, so Home can say before a check that it will count as with help. */
-	roomLab?: RoomLabStore; chats?: Pick<HelpSources, 'readChat' | 'recentChats'> }) {
+	roomLab?: RoomLabStore; chats?: Pick<HelpSources, 'readChat' | 'recentChats'>;
+	/** The learner's kept questions that wait to come back (ask-again.ts). */
+	waiting?: (ownerIds: readonly string[]) => Promise<WaitingQuestion[]> }) {
 	app.get(appConfig.mapsPath, async (c) => {
 		const { store } = options;
 		if (!store) return c.json({ error: { type: 'not_found', message: 'API route not found.' } }, 404);
@@ -39,7 +43,9 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
 		c.header('Cache-Control', 'no-store');
 		const owners = [session.userId, ...aliases];
 		const onScreen = c.req.query('open');
-		const [maps, open] = await Promise.all([store.listMaps(owners),
+		const [maps, waiting, open] = await Promise.all([store.listMaps(owners),
+			// Home shows without them when they can't be read; the next load asks again.
+			options.waiting?.(owners).catch(() => { reportFailure('kept_questions_failed'); return []; }) ?? [],
 			options.goals && onScreen && conversationBelongsToUser(onScreen, session.userId, aliases) ? openGoalSoon(options.goals, store, owners, onScreen) : undefined]);
 		const listed = maps.filter((map) => !isCardHome(map.id));
 		// Home's line stands for the check that has waited longest: only that one says whether it will count.
@@ -47,7 +53,7 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
 		const helpedUntil = first && options.roomLab && await roomHelpUntil({ store, ...options.chats, roomLab: options.roomLab, learnerIds: owners, map: await store.latestMap(first.mapId, owners), home: first.mapId, roomId: first.id });
 		const due = helpedUntil && listed.find((map) => map.id === first.mapId)?.due.find((room) => room.id === first.id);
 		if (due) due.helpedUntil = helpedUntil;
-		return c.json({ maps: listed, ...(open && { open }) });
+		return c.json({ maps: listed, ...(open && { open }), ...(waiting.length && { waiting }) });
 	});
 	/** `PATCH /api/maps/:id`: rename (`title`, '' for the map's own title) or archive (`archived`) one of the
 	 * learner's maps. Archiving hides a map from the main list and deletes nothing. */
@@ -151,8 +157,9 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		if (body?.use !== undefined && !use && (typeof body.use !== 'string' || body.use.trim())) {
 			return c.json({ error: { type: 'invalid', message: `Say where you will use it in up to ${mapUseLimit} characters.` } }, 400);
 		}
+		// The chat of a question that came back is practice, in no room (ask-again.ts).
 		// The session check covered `:id`; the map's conversation must be the same learner's, or a guest alias's.
-		if (!owner || !from || !roomId || from === id || !conversationBelongsToUser(from, owner, await aliasesOf(owner))) {
+		if (!owner || !from || !roomId || from === id || againId(id) || !conversationBelongsToUser(from, owner, await aliasesOf(owner))) {
 			return c.json({ error: { type: 'invalid', message: 'Name a room on one of your maps.' } }, 400);
 		}
 		const home = await store.mapHome(from, mapOwners(owner, from));

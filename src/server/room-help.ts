@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { userIdFromConversationId } from '../config/session.ts';
+import { againId } from '../learning/ask-again.ts';
 import { curatedForMap } from '../learning/curated-maps.ts';
 import { sentencesOf, wordsOf } from '../learning/page-goals.ts';
 import { goalMessage } from '../learning/page-room.ts';
@@ -26,7 +27,7 @@ export type HelpSources = { store: SkillMapStore;
 export type HelpRoom = { map: SkillMap | undefined; home: string; roomId: string };
 /** Whose help it is: the learner of this conversation. A home that someone else owns now is not theirs. */
 type Asker = { conversationId: string };
-type Reply = { store: SkillMapStore; conversationId: string; snapshot: Snapshot; submissionId: string };
+type Reply = { store: SkillMapStore; conversationId: string; snapshot: Snapshot; submissionId: string; readChat: NonNullable<HelpSources['readChat']> };
 type Talk = { mapIds: string[]; roomId: string; reply: ProductMessage | undefined };
 
 /** When the room gave help that still counted at `at`. `own` names the messages to leave out. */
@@ -51,10 +52,26 @@ export async function roomHelp(sources: HelpSources & Asker, room: HelpRoom, at:
 			// A message whose send time is lost may have been help before the answer, so it counts.
 			const sent = saved ?? at.getTime();
 			if (!helpCounts(sent, at) || own(conversationId, submissionId)) continue;
-			if (await wasHelp({ store, conversationId, snapshot, submissionId }, mapIds, room.roomId)) found.push(new Date(sent));
+			if (await wasHelp({ store, conversationId, snapshot, submissionId, readChat }, mapIds, room.roomId)) found.push(new Date(sent));
 		}
 	}
 	return found;
+}
+
+/** The message a returned question was first kept from, as its first answer stored it. */
+const keptFrom = ({ submissions }: Snapshot) => submissions.map(({ step }) => step?.kind === 'asked-again' ? step.from : undefined).find(Boolean);
+
+/** Whether a question kept in one of `chats` came back in the hours before `at` that help counts, and the tutor said something to the answer. */
+export async function returnedHelp({ recentChats, readChat }: HelpSources, ids: readonly string[], chats: ReadonlySet<string>, at: Date): Promise<boolean> {
+	if (!readChat) return false;
+	for (const chat of await recentChats?.(ids, new Date(at.getTime() - spacedClearMs)) ?? []) {
+		if (!againId(chat)) continue;
+		const snapshot = await readChat(chat);
+		const from = keptFrom(snapshot);
+		if (from && chats.has(from.conversationId) && snapshot.submissions.some((entry) => helpCounts(entry.at ?? at.getTime(), at)
+			&& wasRead(entry, replyTo({ snapshot, submissionId: entry.id })))) return true;
+	}
+	return false;
 }
 const helpCounts = (sent: number, at: Date) => sent <= at.getTime() && at.getTime() - sent < spacedClearMs;
 
@@ -73,14 +90,18 @@ async function wasHelp(options: Reply, mapIds: readonly string[], roomId: string
 	const later = await laterCheckRoom(options);
 	const talk: Talk | undefined = later ? { mapIds: talkMaps(later), roomId: later.roomId, reply: replyTo(options) } : await roomTalk(options);
 	if (!talk || talk.roomId !== roomId || !talk.mapIds.some((id) => mapIds.includes(id))) return false;
+	return wasRead(submission, talk.reply);
+}
+/** Whether the learner could read any words of a message's reply. */
+function wasRead(submission: Snapshot['submissions'][number], message: ProductMessage | undefined): boolean {
 	const { shown } = submission;
 	// Words that showed while the reply ran can be missing from the finished one. The page shows none of a held reply until it ends.
 	const early = shown && !shown.held && (shown.beforeMark || shown.text.trim() !== '');
-	const reply = helpIn(talk.reply);
+	const reply = helpIn(message);
 	if (shown?.held && !submission.outcome) return false;
 	return reply.visible || early === true;
 }
-const replyTo = ({ snapshot, submissionId }: Reply) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submissionId);
+const replyTo = ({ snapshot, submissionId }: Pick<Reply, 'snapshot' | 'submissionId'>) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submissionId);
 
 /** What names a room across a learner's chats: the library map's own, or for a room from the learner's page its
  * home conversation, its page line and its goal. A drafted map's rooms have none (taughtInOtherChat). */
@@ -107,9 +128,15 @@ function pageKeys(line: string | undefined, goals: readonly string[]): string[] 
  * that answered no written question is help for that room's next checks, in a fresh chat too: a hint or another move that left the question
  * open (room-help), feedback on an answer that told or hinted at the full one, talk after the room ended (room-over; in older chats also no
  * step), any reply in a practice visit or in any other visit to a page room, any reply in the chat of a page goal (for other chats on the same
- * goal words or on a sentence of the same page line), a line found for it or not. */
-async function roomTalk(options: Reply): Promise<Talk | undefined> {
-	const { snapshot, conversationId, store } = options;
+ * goal words or on a sentence of the same page line), a line found for it or not. And every reply in the chat of a question that came back, for the
+ * room its learner first asked it in (`always`, read as if the reply were there). */
+async function roomTalk(options: Reply, always = false): Promise<Talk | undefined> {
+	const { snapshot, conversationId, store, readChat } = options;
+	if (againId(conversationId)) {
+		const from = keptFrom(snapshot);
+		const asked = from && await roomTalk({ store, readChat, ...from, snapshot: await readChat(from.conversationId) }, true);
+		return asked && { ...asked, reply: replyTo(options) };
+	}
 	const owner = userIdFromConversationId(conversationId);
 	const index = snapshot.submissions.findIndex((entry) => entry.id === options.submissionId);
 	const submission = snapshot.submissions[index];
@@ -127,7 +154,7 @@ async function roomTalk(options: Reply): Promise<Talk | undefined> {
 	// Feedback that told an answer in full, or gave a clue, is help in another visit left open on the same question. A page goal's chat has its own rule below.
 	// So is an answer that showed before the tutor marked it: the finished reply is a See it card by then, and holds no such words (late-mark.ts).
 	const told = (revealed(reply) || submission.readBeforeCard === true || submission.shown?.beforeMark === true) && goalMessage(snapshot) === undefined;
-	const talk = practice || kind === 'room-help' || ended || told;
+	const talk = always || practice || kind === 'room-help' || ended || told;
 	// A goal message whose first reply still runs, or was stopped after it showed words, names its line itself.
 	const page = goalMessage(snapshot);
 	const line = linked ? undefined : submission.goalLine ?? page?.line;

@@ -2,6 +2,7 @@ import { appConfig } from '../../config/app.config.ts';
 import { conversationBelongsToUser, namespacedConversationId } from '../../config/session.ts';
 import { ChatApiError } from '../../config/chat-wire.ts';
 import { endsRoom } from '../../learning/learner-text.ts';
+import { returnsToday } from '../../learning/ask-again.ts';
 import { readyToCheck } from '../../learning/skill-map-view.ts';
 import type { SessionUser } from '../session.ts';
 import { readBrowserStorage, writeBrowserStorage } from './browser-storage.ts';
@@ -55,16 +56,18 @@ function opensPlainly(): boolean {
 	return !search && !hash && (type === 'reload' || (type === 'navigate' && !document.referrer));
 }
 
-/** A check is due, the chat left open is not that check still waiting for its answer, and no reply runs there. */
-async function checkWaitsElsewhere(id: string, { maps }: HomeMaps): Promise<boolean> {
+/** A check is due or a question the learner kept is back, the chat left open is not that check still waiting for its answer, and no reply runs there. */
+async function checkWaitsElsewhere(id: string, { maps, waiting = [] }: HomeMaps): Promise<boolean> {
 	const due = readyToCheck(maps);
-	if (!due.length) return false;
+	if (!due.length && !waiting.some(({ back }) => returnsToday(back, Date.now()))) return false;
 	const [history, opening, map] = await Promise.all([
 		createStreamClient({ url: `${appConfig.chatAgentPath}/${encodeURIComponent(id)}` }).history()
 			.catch((error: unknown) => { if (error instanceof ChatApiError && error.status === 404) return undefined; throw error; }),
 		fetchOpening(id), fetchSkillMap(id)]);
 	if (history && unsettledSubmissionFromHistory(history)) return false;
 	if (opening === 'failed') return false;
+	// A question that came back is on screen, still waiting for its answer.
+	if (opening !== 'none' && opening.move === 'again' && !history?.messages.length) return false;
 	if (opening === 'none' || opening.move !== 'due') return true;
 	const view = map && map !== 'off' ? map : undefined;
 	const isDue = due.some((room) => room.mapId === view?.id && room.title === opening.roomTitle);

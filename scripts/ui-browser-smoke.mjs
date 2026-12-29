@@ -472,7 +472,8 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 	await check('composer-draft-scope', async (page, fixture) => {
 		await page.goto(origin);
 		const input = page.locator('#message');
-		const ready = (tab) => tab.locator('#message[placeholder]').waitFor();
+		// The placeholder is in the page before its script runs. A tab reloaded that early has not dropped the words it copied yet.
+		const ready = (tab) => tab.locator('#message:enabled').waitFor();
 		await ready(page);
 		const original = '  An unsent explanation.\nAnother line.  ';
 		await input.fill(original);

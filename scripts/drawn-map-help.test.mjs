@@ -33,18 +33,18 @@ const check = (submissionId, roomId, hour, more = {}) => ({ roomId, kind: 'recal
 	submissionId, callId: `grade-${submissionId}`, turn: Number(submissionId) - 1, at: at(hour).toISOString(), ...more });
 
 /** The learner answers one question about `roomId` in a fresh chat opened from `linked`, and gives the check that was stored. */
-async function answerIn({ first, checks = [], roomId = 'load', linked = roomId, hour = 1, gradedAt = hour, others = {}, readChat }) {
+async function answerIn({ first, checks = [], roomId = 'load', linked = roomId, hour = 1, gradedAt = hour, others = {}, returned = {}, readChat }) {
 	const store = createSqliteSkillMapStore(':memory:');
 	try {
 		await store.saveMap(home, map(), at(0));
 		for (const stored of checks) await store.recordCheck(home, stored);
 		for (const [id, { room }] of Object.entries(others)) await store.linkMap(id, home, room, at(0));
 		await store.linkMap(visit, home, linked, at(hour));
-		const chats = { [home]: first, ...Object.fromEntries(Object.entries(others).map(([id, { snapshot }]) => [id, snapshot])) };
+		const chats = { [home]: first, ...Object.fromEntries(Object.entries(others).map(([id, { snapshot }]) => [id, snapshot])), ...returned };
 		const snapshot = chat({ text: 'I want to practice this.', reply: 'What load does it see?', hour }, { text: 'Four times the load.', reply: 'Yes.', hour });
 		const complete = async () => JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct' });
 		assert.deepEqual(await judgeSubmission({ store, complete, conversationId: visit, snapshot, submissionId: '2', now: at(gradedAt),
-			readChat: readChat ?? (async (id) => chats[id]) }), { grade: 'recorded' });
+			readChat: readChat ?? (async (id) => chats[id]), recentChats: async () => Object.keys(returned) }), { grade: 'recorded' });
 		const [stored] = await store.checks(visit, [owner]);
 		const all = await store.mapChecks(home, [owner]);
 		return { ...stored, counted: helpInForce(all)(all.find((entry) => entry.submissionId.startsWith(visit))) ? 'helped' : 'own' };
@@ -90,6 +90,20 @@ describe('help in another chat of a map drawn from the learner\'s own question',
 		const others = { [`${owner}:other`]: { room: 'load', snapshot: chat(asked, explained) } };
 		assert.equal((await answerIn({ first: chat(asked), others, roomId: 'load' })).counted, 'helped');
 		assert.equal((await answerIn({ first: chat(asked), others, roomId: 'budget' })).counted, 'own');
+	});
+
+	it('what the tutor says to a question that came back is help for the room it was kept in, or for every room when it was kept in the first chat', async () => {
+		const other = `${owner}:other`;
+		const others = { [other]: { room: 'load', snapshot: chat(asked) } };
+		const back = (from, turn) => ({ [`${owner}:again-row-1`]: chat({ text: 'More calls?', reply: 'What fits: more calls.\n\nWhat’s missing: the first try counts too.', hour: 0, ...turn,
+			step: { kind: 'asked-again', question: asked.text, from: { conversationId: from, submissionId: '1' } } }) });
+		const counted = async (roomId, returned) => (await answerIn({ first: chat(asked), others, roomId, returned })).counted;
+		assert.equal(await counted('load', back(other)), 'helped');
+		assert.equal(await counted('budget', back(other)), 'own');
+		assert.equal(await counted('budget', back(home)), 'helped');
+		assert.equal(await counted('load', back(`${owner}:elsewhere`)), 'own');
+		assert.equal(await counted('load', back(other, { hour: -12 })), 'own');
+		assert.equal(await counted('load', back(other, { reply: '', outcome: 'failed' })), 'own');
 	});
 
 	it('help from more than 12 hours before is over', async () => {

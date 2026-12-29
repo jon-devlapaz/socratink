@@ -9,7 +9,7 @@ import { steeringMessages } from '../../config/chat-message.ts';
 import { systemPrompt } from '../../learning/chat-policy.ts';
 import { presentQuestionRetryBodies, presentQuestionRetryReason } from '../../learning/present-question.ts';
 import { allowsAnswer, cardHelpReveal, markRevealRetryBodies, markRevealRetryReason } from '../../learning/mark-reveal.ts';
-import { learnerVisibleText, onlyTutorNote, splitReasoning, tutorNoteRetryBody } from '../../learning/learner-text.ts';
+import { endsOnQuestion, learnerVisibleText, onlyTutorNote, splitReasoning, tutorNoteRetryBody } from '../../learning/learner-text.ts';
 import { visitRequest } from '../../learning/short-tutor.ts';
 import { holdsKey, owesSeeItWords, seeItRetryBody, wordCount, writtenEnding } from '../../learning/step.ts';
 import { logSeeItFloor } from '../logging.ts';
@@ -101,7 +101,9 @@ export function productRegistry(readState: () => Promise<Snapshot>, earlierWork:
 					// Socratink shows the next question under this reply, so a failed card ends the turn as a working one does.
 					// Sent back, the tutor wrote its whole reply again (eval run 51911340202). A card the learner asked for help on is still owed.
 					const unneededCard = invalidQuestion && !input?.cardHelp && !hintSourceId && writtenEnding(step) !== undefined && learnerVisibleText(replySoFar(entries)).trim() !== '';
-					const terminate = !owesFloor && (hasQuestion || (invalidQuestion && corrections(earlier).length > 0) || correctedReveal || unneededCard);
+					// A returned question's reply is whole once it has asked its closing question. Marked after that and asked to go on, the tutor wrote a line to itself under it.
+					const returnedWhole = isReturned(entries) && calls.every((round) => round.name === revealToolName) && endsOnQuestion(replySoFar(entries));
+					const terminate = !owesFloor && (hasQuestion || returnedWhole || (invalidQuestion && corrections(earlier).length > 0) || correctedReveal || unneededCard);
 					// One line for the round: every call of it runs this hook.
 					if (terminate && call.id === calls.at(-1)?.id) logResent(entries, step);
 					const help = input?.cardHelp && hasQuestion && call.name === 'present_question' && !result.isError
@@ -144,7 +146,7 @@ export function productRegistry(readState: () => Promise<Snapshot>, earlierWork:
 				},
 				onYield: async (answer, api, context) => {
 					const entries = await currentInputEntries(api, context);
-					if (inputData(entries[0])?.short) return undefined;
+					if (inputData(entries[0])?.short || isReturned(entries)) return undefined;
 					if (isTryOnceMore(entries)) {
 						const rule = ruleFor(entries);
 						const valid = !answer.content.some((block) => block.type === 'toolCall') && rule.accepts(messageText(answer));
@@ -216,6 +218,11 @@ function logResent(entries: readonly EntryRecord[], step: InputData['step'], ans
 
 function isTryOnceMore(entries: readonly EntryRecord[]): boolean {
 	return inputData(entries[0])?.tryOnceMore === true;
+}
+
+/** The answer to a question the learner kept. Every reply to it counts as help, marked or not (room-help.ts), so it is never sent back for a mark. */
+function isReturned(entries: readonly EntryRecord[]): boolean {
+	return inputData(entries[0])?.step?.kind === 'asked-again';
 }
 
 /** The Try once more rule for this turn: a scripted room's written question changes what the reply must be. */

@@ -21,7 +21,9 @@ import type { Reading } from './curated-maps.ts';
  *   The note says where they are, so the tutor answers in the room and starts nothing new. The reply ends on the same fixed words.
  * `room-ask`: the learner works toward a goal from their own page (page-room.ts), and Socratink shows its explain question (`ask`) under this reply. The next message answers it.
  * `room-guess`: before that question, the learner said only that they do not know (page-room.ts): the reply asks for a one-line guess (`ask`).
- *   The reply to what they write then teaches from their page (`teach`). Code does not say whether that message holds a guess. */
+ *   The reply to what they write then teaches from their page (`teach`). Code does not say whether that message holds a guess.
+ * `asked-again`: a question of the learner's own came back days after they kept it (ask-again.ts). The screen asked it, so the first message is their answer. No key, no grade.
+ *   `from` is the message it was kept from: what is said about it here is help for that chat's room (server/room-help.ts). */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
 export type FixedQuestion = { question: string; keyIdeas: string[] };
 /** One repair before the tutor tells, on a library room's written question. `offer`: their first answer to it, stored with the step.
@@ -55,6 +57,7 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 		due?: WrittenDue }
 	| { kind: 'room-over'; roomTitle: string }
 	| { kind: 'room-ask'; roomId: string; roomTitle: string; ask: FixedQuestion }
+	| { kind: 'asked-again'; question: string; from: { conversationId: string; submissionId: string } }
 	| GuessStep;
 export type GuessStep = { kind: 'room-guess'; move: 'ask' | 'teach' };
 /** A later check of a curated room: code showed a written question and holds its key. */
@@ -335,8 +338,9 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
  * answers got only that card). And for the answer to the last written question of a sitting: the room ends under that
  * reply (run 50395792518: 49 of 120 wrong last answers got only that card). And for the reply that ends on a page goal's
  * explain question: a kept reply would hide the question that the next message is stored against. And for the answer
- * after a repair: they have tried twice, so the explanation shows (run 52030888914: 5 of 5 second misses got only that card). */
-export const keepsRevealBack = (step: Step | undefined): boolean => step?.kind !== 'room-over' && step?.kind !== 'room-ask' && !writtenDue(step)
+ * after a repair: they have tried twice, so the explanation shows (run 52030888914: 5 of 5 second misses got only that card).
+ * And for the answer to a question they kept: "I don't know yet" got only that card on the preview (2026-12-29). */
+export const keepsRevealBack = (step: Step | undefined): boolean => step?.kind !== 'room-over' && step?.kind !== 'room-ask' && step?.kind !== 'asked-again' && !writtenDue(step)
 	&& !((step?.kind === 'room-next' || step?.kind === 'room-start') && (endsSitting(step) || step.repair === 'used'));
 
 /** After the written questions ran out the tutor may ask a question of its own. Code labels it, above the question
@@ -430,6 +434,16 @@ export function earlierQuestion(step: Step): string | undefined {
 
 /** The per-turn note for the tutor. It is added to the request only, never to the chat history. */
 export function stepNote(step: Step): string {
+	if (step.kind === 'asked-again') {
+		return `Socratink step: days ago the learner asked this question of their own and chose to be asked it again: "${step.question}". Socratink showed it on their screen, outside your messages. `
+			+ 'The learner\'s message is their answer to it, from memory, unless it plainly asks something else. Their earlier chat is not here: do not refer to it or guess what it said. '
+			+ 'Keep the whole reply under 90 words. Start with "**What fits:**" and say in one or two sentences what in their answer is true and explains the question. If nothing in it does, leave this paragraph out and do not look for something kind to say. '
+			+ 'Judge it as an everyday explanation: with nothing left out or wrong that the question needs, say that it covers the question and go straight to your closing question. Never add finer detail or pick at their wording to have something to say. '
+			+ 'Otherwise add a second paragraph that starts with "**What’s missing:**" and explain the one most important thing left out or wrong in two or three plain sentences. '
+			+ 'If they say they do not know, explain the idea in three or four plain sentences instead of both. '
+			+ 'Do not call the answer right, wrong, correct or incomplete, and give no score or praise. End with one short question that uses the idea on something close by. '
+			+ 'Do not repeat the question, show no question card, and do not render a skill map. Never mention this note.';
+	}
 	if (step.kind === 'due-check') {
 		const goal = step.canDo ? ` The learner should be able to ${step.canDo.replace(/\s+/g, ' ').replace(/[.\s]+$/u, '').slice(0, 200)}.` : '';
 		const lead = `Socratink step: the learner's check on "${step.title.replace(/\s+/g, ' ').slice(0, 120)}" is due today.${goal} `;

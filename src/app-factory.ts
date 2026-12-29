@@ -23,6 +23,7 @@ import { logPlacementRefusals } from './server/placement-route.ts';
 import type { RoomLabStore } from './server/room-lab-store.ts';
 import type { HelpSources } from './server/room-help.ts';
 import { mountMapListRoute } from './server/skill-map-route.ts';
+import type { WaitingQuestion } from './learning/ask-again.ts';
 import type { OpenGoalSource } from './server/open-goal.ts';
 import type { SkillMapStore } from './server/skill-map-store.ts';
 import type { Inference } from './inference/index.ts';
@@ -43,7 +44,9 @@ const chatRateLimiter = createRateLimiter({
  * `roomLab` and `readChat` are the room help the grades read, so Home can warn before a check that help reaches.
  * With `peek`, the map list can also name a page goal left before its map; the app passes it only with page rooms on. */
 export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operatorStatus'> & Partial<Pick<Inference, 'tutorModels'>>, skillMap?: SkillMapStore,
-	mountLibrary?: (app: Hono) => void, peek?: OpenGoalSource['peek'], roomLab?: RoomLabStore, readChat?: HelpSources['readChat']) {
+	mountLibrary?: (app: Hono) => void, peek?: OpenGoalSource['peek'], roomLab?: RoomLabStore, readChat?: HelpSources['readChat'],
+	/** The learner's kept questions that wait to come back, for Home. */
+	waiting?: (ownerIds: readonly string[]) => Promise<WaitingQuestion[]>) {
 	const app = new Hono();
 	app.onError((_error, context) => {
 		reportFailure('request_failed');
@@ -84,7 +87,7 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 		requireChatSession({ secret: sessionSecret, rateLimiter: chatRateLimiter, authDb }),
 	);
 	mountConversationHistory(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, index: conversationIndex, skillMap });
-	mountMapListRoute(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, store: skillMap, roomLab, chats: { readChat, recentChats },
+	mountMapListRoute(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, store: skillMap, roomLab, chats: { readChat, recentChats }, waiting,
 		goals: peek && { index: conversationIndex, peek } });
 	mountLibrary?.(app);
 

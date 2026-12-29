@@ -59,6 +59,8 @@ export type LabRecord = {
 	/** When the door's tutor helped (door-checks.ts, which bounds them). Older records also hold chat replies, `by` a message. */
 	talk?: { by: string; at: string }[];
 	teach?: { turns: StoredTurn[]; worked: number[] };
+	/** A question of the learner's own, kept to come back (server/ask-again.ts). Such a row holds nothing else. */
+	kept?: { id: string; conversationId: string; submissionId: string; question: string; at: string; back: string };
 };
 /** What the page gets: no key idea, no mark, the learner's own words on a question they just missed, and the door's questions only while a try is in progress. */
 export type LabView = { title: string; goal: string; topic: string; count: number; questions?: string[]; door?: number;
