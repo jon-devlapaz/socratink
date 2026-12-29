@@ -9,7 +9,6 @@ import { appInference } from './inference/index.ts';
 import { mountBrowserBridge } from './server/durable/browser-bridge.ts';
 import { mountGauntletRoute } from './server/gauntlet-route.ts';
 import { mountGoalsRoute } from './server/goals-route.ts';
-import { mountTutorTry } from './server/tutor-try.ts';
 import { mountRoomLabRoute } from './server/room-lab-route.ts';
 import { createRoomLabStore } from './server/room-lab-store.ts';
 import { mountJournalRoute } from './server/journal-route.ts';
@@ -73,13 +72,6 @@ mountRoomLabRoute(chat, { store: roomLab, maps: skillMap, standIn, aliasesOf: (o
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
 	const scope = { store: trace, conversationId: id, operation: 'room_lab' } as const;
 	return { complete: completeWith(config, scope), converse: converseWith(config, scope), model: config.modelId };
-} });
-// Jon's blind try of the short tutor: this branch's preview only, never merged (experiments/2026-12-29-short-tutor.md).
-if (standIn) mountTutorTry(chat, { store: roomLab, models: async (id) => {
-	const [today, short, grader] = await Promise.all([inference.resolveModel(id, await inference.selection('a')), inference.resolveModel(id, await inference.selection('b')),
-		inference.resolveModel(id, await inference.selection('a'), 'grader')]);
-	if (process.env.VERCEL === '1' && (today.modelId !== 'claude-sonnet-5-5' || short.modelId !== 'claude-opus-5-6')) throw new Error(`The try needs Sonnet 5.5 and Opus 5.6, not ${today.modelId} and ${short.modelId}.`);
-	return { today, short, grader };
 } });
 mountBrowserBridge(chat, engine, inference.selection);
 

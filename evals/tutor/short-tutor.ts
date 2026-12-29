@@ -82,8 +82,8 @@ const roomOf = ({ topic, room }: ShortChat) => {
 const firstRooms = (topic: string) => curatedAtHome(curatedHomeId('eval', topic))!.map.rooms.slice(0, 3).map(({ id }) => id);
 
 /** Opens the chat's room in the learner's store: placed an hour ago, or studied three days ago so that its check is due. */
-async function openRoom(store: SkillMapStore, conversationId: string, chat: ShortChat, fresh = false): Promise<void> {
-	const placed = Object.fromEntries(firstRooms(chat.topic).filter((room) => !fresh || room !== chat.room).map((room) => [room, 'correct' as const]));
+async function openRoom(store: SkillMapStore, conversationId: string, chat: ShortChat): Promise<void> {
+	const placed = Object.fromEntries(firstRooms(chat.topic).map((room) => [room, 'correct' as const]));
 	if (chat.moment !== 'check') return placeAndBegin(store, conversationId, chat.topic, placed, chat.room);
 	const owner = conversationId.slice(0, conversationId.indexOf(':'));
 	const home = curatedHomeId(owner, chat.topic);
@@ -119,8 +119,7 @@ async function openFixedWords() {
 }
 
 export type ShortReply = { /** The tutor's words, with code's line under them. */ text: string; under: string; ms: number; words: number; /** Questions of the tutor's own, beside the written one. */ asks: number;
-	/** What the learner reads after pressing See it, when the reply offers that card. `text` is then the screen before the press. */ seeIt?: string;
-	/** With `seeIt`: the first screen's words, without the card. */ before?: string };
+	/** What the learner reads after pressing See it, when the reply offers that card. `text` is then the screen before the press. */ seeIt?: string };
 const replyOf = (text: string, under: string, ms: number, seeIt?: string): ShortReply => ({ text, under, ms, words: wordCount(`${text} ${seeIt ?? ''}`), asks: questionsIn(`${text}\n\n${seeIt ?? ''}`).length, ...(seeIt === undefined ? {} : { seeIt }) });
 export type Moment = { step: Step; opened: string; /** What the learner read before their last message, code's questions included. */ history: { learner: string; tutor: string }[] };
 type Seen = { model: string; usage: { input: number; output: number; cacheRead: number; cacheWrite: number }; end: CallEnd };
@@ -135,10 +134,9 @@ function readable(reply: Parameters<typeof cardOf>[0], under: string): string {
 class ProviderFailure extends Error {}
 
 /** Today's tutor in the real engine. `ask` plays the earlier turns, sends the chat's last message to the live model, and returns what the learner reads. */
-/** `fresh`: the chat's room was not placed, so it opens on its first question. `quick`: leaves out the wait for grades, which are all skips here. The live site waits up to 20 s for one after a long reply. */
-export async function openToday(live: ModelConfig, onCall: (seen: Seen) => void = () => {}, { root = '.cache', quick = false, fresh = false } = {}) {
-	await mkdir(root, { recursive: true });
-	const directory = await mkdtemp(resolve(root, 'short-tutor-'));
+export async function openToday(live: ModelConfig, onCall: (seen: Seen) => void = () => {}) {
+	await mkdir('.cache', { recursive: true });
+	const directory = await mkdtemp(resolve('.cache/short-tutor-'));
 	const fixed = await openFixedWords();
 	const atLast = new Set<string>();
 	const work: Promise<unknown>[] = [];
@@ -162,7 +160,7 @@ export async function openToday(live: ModelConfig, onCall: (seen: Seen) => void 
 		const submissionId = await engine.submit(id, text);
 		const state = await settled(engine, id, submissionId, 180_000);
 		const ms = Date.now() - started;
-		if (!quick) await drain();
+		await drain();
 		const submission = state.submissions.find((entry) => entry.id === submissionId);
 		const reply = project(id, state).messages.find((message) => message.submissionId === submissionId && message.role === 'assistant');
 		// A completed turn stands, also when the app got over a provider error on the way. A model that answered and left the learner nothing to read is kept, as an empty reply.
@@ -173,7 +171,7 @@ export async function openToday(live: ModelConfig, onCall: (seen: Seen) => void 
 	return {
 		async ask(chat: ShortChat, tag: string): Promise<{ moment: Moment; reply: ShortReply }> {
 			const id = `eval-${chat.id}-${tag}:room`;
-			await openRoom(store, id, chat, fresh);
+			await openRoom(store, id, chat);
 			const history: Moment['history'] = [];
 			let opened: string | undefined;
 			const noteOpening = (step: Step | undefined) => { if (step && step.kind !== 'room-over') opened ??= openIn(step).question; };
@@ -197,10 +195,10 @@ export async function openToday(live: ModelConfig, onCall: (seen: Seen) => void 
 			}
 			const pressed = await send(id, formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]));
 			const under = (pressed.step && writtenEnding(pressed.step)) ?? writtenEnding(last.step) ?? '';
-			return { moment, reply: { ...replyOf(readable(last.reply, under), under, last.ms + pressed.ms, readable(pressed.reply, under)), before: textOf(last.reply) } };
+			return { moment, reply: replyOf(readable(last.reply, under), under, last.ms + pressed.ms, readable(pressed.reply, under)) };
 		},
 		async close() {
-			if (!quick) await drain();
+			await drain();
 			await engine.close();
 			await store.close();
 			await fixed.close();
@@ -218,7 +216,7 @@ export function shortRequest(chat: ShortChat, { step, opened, history }: Moment)
 		messages: [{ role: 'user', timestamp: Date.now(), content: before ? `The chat so far:\n\n${before}\n\nTheir new message:\n\n${chat.say}` : chat.say }] };
 }
 
-export async function askShort(config: ModelConfig, chat: ShortChat, moment: Moment, onCall: (seen: Seen) => void = () => {}): Promise<ShortReply> {
+async function askShort(config: ModelConfig, chat: ShortChat, moment: Moment, onCall: (seen: Seen) => void = () => {}): Promise<ShortReply> {
 	const started = Date.now();
 	const reply = await converseWith(config)(shortRequest(chat, moment)).catch((error: unknown) => {
 		onCall({ model: config.modelId, usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, end: 'broken' });
