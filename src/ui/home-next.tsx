@@ -88,7 +88,7 @@ export function HomeNext({ maps, open, waiting, onAgain, onDrop, onOpenGoal, now
 		<section className="home-next" aria-label="Your next step">
 			{due && line('room', <>Ready to check: {due.title}{inMap(due.mapTitle)}</>, (wanted) => onCheck(due, wanted), roomFailed, true)}
 			{helped && <p className="home-next-note">{checkHint(due.helpedUntil, now)}</p>}
-			{waiting === 'dropped' ? <p className="home-next-note" ref={dropped} role="status" tabIndex={-1}>You won’t be asked this again. It’s still in its chat.</p>
+			{waiting === 'dropped' ? <p className="home-next-note" ref={dropped} role="status" tabIndex={-1}>You won’t be asked this again.</p>
 				: waiting && <>
 					{line('again', <>From memory: {waiting.question}</>, () => onAgain(waiting), conversationSwitchGuidance)}
 					<button type="button" className="ask-again-key home-next-drop" aria-busy={dropping || undefined} aria-label={`Don’t ask me this: “${waiting.question}”`} onClick={() => void drop(waiting)}>Don’t ask me this</button>
