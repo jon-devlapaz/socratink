@@ -699,7 +699,7 @@ describe('a reply still running in one chat', () => {
 		assert.deepEqual(await record(), []);
 	}));
 
-	for (const room of rooms) it(`to a map request marks a later check answered in another chat once it has taught, in ${room.name}`, () => running(room, [{ holds: ['Sure! ', lesson] }, 'Yes.'], async ({ ask, noted, record, later, stop }) => {
+	for (const room of rooms) it(`to a map request marks a later check answered in another chat while it still runs, in ${room.name}`, () => running(room, [{ holds: ['Sure! ', lesson] }, 'Yes.'], async ({ ask, noted, record, later, stop }) => {
 		const id = await ask('show my map');
 		const first = await noted();
 		assertHelped(await later());

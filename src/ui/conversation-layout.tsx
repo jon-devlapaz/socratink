@@ -12,7 +12,7 @@ import { GoalNext, Tray, TrayChip, TrayMore, TrayKey } from './tray.tsx';
 import { Intro, IntroStarters, withStarter } from './intro.tsx';
 
 /** `discovery` is Home's library (discovery.tsx), present only when curated maps are on. */
-export function ConversationLayout({ history, active, questionActive, room, discovery }: TranscriptContent & { discovery?: ReactNode }) {
+export function ConversationLayout({ history, active, questionActive, room, discovery, mapAnswer }: TranscriptContent & { discovery?: ReactNode; mapAnswer?: ReactNode }) {
 	const message = useRef<HTMLTextAreaElement>(null);
 
 	function startDraft(starter: string) {
@@ -86,6 +86,7 @@ export function ConversationLayout({ history, active, questionActive, room, disc
 					<p id="storage-notice" role="status" />
 					<p id="guest-turns-notice" role="status" />
 					<p id="composer-over" role="status" hidden />
+					<p id="map-answer" role="status">{mapAnswer}</p>
 					{discovery && <TrayChip />}
 					<form
 						id="chat"
