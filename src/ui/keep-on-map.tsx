@@ -11,13 +11,20 @@ export function KeepOnMap() {
 	const [state, setState] = useState<'rest' | 'busy' | 'failed' | 'kept'>('rest');
 	const said = useRef<HTMLParagraphElement>(null);
 	// The button that had the focus is gone, so the words that took its place get it. The map takes room at the top of the view, now or a
-	// moment later, so while they have the focus they are brought back whenever the view changes size. Nothing moves when they can be read.
+	// moment later, so they are brought back when the view changes size, until the learner scrolls or puts the focus elsewhere. Nothing moves when they can be read.
 	useEffect(() => {
 		const words = said.current;
 		const view = words?.closest('.active-scroll');
 		if (state !== 'kept' || !words || !view) return;
 		words.focus({ preventScroll: true });
-		const sized = new ResizeObserver(() => words.scrollIntoView({ block: 'nearest' }));
+		let placed: number | undefined;
+		const sized = new ResizeObserver(() => {
+			// A view that grew can pull itself up to its new end: that is not the learner.
+			const pulled = placed !== undefined && view.scrollTop < placed && view.scrollHeight - view.clientHeight - view.scrollTop <= 1;
+			if (placed !== undefined && Math.abs(view.scrollTop - placed) > 1 && !pulled) return sized.disconnect();
+			words.scrollIntoView({ block: 'nearest' });
+			placed = view.scrollTop;
+		});
 		sized.observe(view);
 		words.addEventListener('blur', () => sized.disconnect(), { once: true });
 		return () => sized.disconnect();

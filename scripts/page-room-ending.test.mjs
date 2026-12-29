@@ -347,6 +347,57 @@ for (const [where, reach] of [
 	assert.ok(box.y >= view.top && box.y + box.height <= view.bottom, `the words stand at ${box.y}, the view from ${view.top} to ${view.bottom}`);
 });
 
+/** Keeps the goal, with the room that the map takes at the top held back until `late` is called, as when the browser lays it out after the words. */
+async function keepWithLateMap(t) {
+	const { page } = await openChat(t, { kind: 'guest', messages: ended(`${feedback}\n\n${more}\n\n${more}`), keep: {} });
+	const offer = page.getByRole('button', { name: 'Keep this on my map' });
+	await offer.waitFor();
+	const top = await page.evaluate(() => getComputedStyle(document.querySelector('.app-canvas')).getPropertyValue('--stage-top'));
+	const hold = await page.addStyleTag({ content: `.app-canvas { --stage-top: ${top} !important; }` });
+	await page.waitForTimeout(400);
+	await page.evaluate(() => {
+		const scroller = document.querySelector('.active-scroll');
+		scroller.scrollTop += document.querySelector('.keep-on-map > button').getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom + 4;
+	});
+	await page.waitForTimeout(200);
+	await offer.click();
+	const said = page.getByText('On your map.', { exact: true });
+	await said.waitFor();
+	await page.locator('#room-done-map').waitFor({ state: 'attached' });
+	await still(page);
+	return { page, said, late: async () => { await hold.evaluate((style) => style.remove()); await page.waitForTimeout(400); } };
+}
+
+test('the words that it is on the map can be read when the map takes its room after them', async (t) => {
+	const { page, said, late } = await keepWithLateMap(t);
+	const early = (await measure(page)).view;
+	await late();
+	const box = await said.boundingBox();
+	const { view } = await measure(page);
+	assert.ok(view.bottom - view.top < early.bottom - early.top - 20, 'the map took its room late');
+	assert.ok(box.y >= view.top && box.y + box.height <= view.bottom, `the words stand at ${box.y}, the view from ${view.top} to ${view.bottom}`);
+});
+
+// Astra's read of PR 762: the words still had the focus, so a phone's keyboard pulled a learner who was rereading 700px down to them.
+for (const [how, move] of [
+	['wheeled', (page) => wheel(page, -400)],
+	['dragged', (page) => drag(page, -300)],
+	['pressed Page Up', (page) => page.keyboard.press('PageUp')],
+]) test(`a learner who ${how} away from the words on the map stays there when the view changes size`, async (t) => {
+	const { page, said, late } = await keepWithLateMap(t);
+	await late();
+	const landed = await measure(page);
+	await move(page);
+	await still(page);
+	const before = await measure(page);
+	assert.ok(landed.scrolled - before.scrolled > 40, `the learner moved from ${landed.scrolled} to ${before.scrolled}`);
+	assert.ok(await said.evaluate((words) => words === document.activeElement), 'the words still have the focus');
+	await page.setViewportSize({ width: 390, height: 530 });
+	await page.waitForTimeout(400);
+	const after = await measure(page);
+	assert.ok(Math.abs(after.scrolled - before.scrolled) <= 1, `the view went from ${before.scrolled} to ${after.scrolled}`);
+});
+
 test('a press whose answer was lost shows what is stored: kept, or still not', async (t) => {
 	const keep = { lost: 'before' };
 	const { page } = await openChat(t, { kind: 'registered', messages: ended(feedback), keep });
