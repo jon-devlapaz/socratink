@@ -35,7 +35,6 @@ await journey('map-rail', async ({ state, newLearner, record, shot }) => {
 		const wide = viewport.width >= 1120;
 		const learner = await newLearner({ viewport });
 		const tab = await learner.newTab();
-		// Not a library topic: a typed library topic starts on its library map at once (curated-start.ts).
 		await send(tab, 'Teach me how tree walks work');
 		await waitForReply(tab);
 		const beforeMap = await tab.locator('.map-rail, .map-strip').count();

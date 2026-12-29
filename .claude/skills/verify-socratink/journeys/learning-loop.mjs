@@ -97,8 +97,12 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 			await tab.locator('.map-strip:visible, .map-rail:visible').first().click();
 			seen = await roomDetails();
 			if (ready(seen)) return seen;
-			await tab.keyboard.press('Escape');
-			await tab.waitForTimeout(500);
+			// With a room open, the first Escape goes back to the map and the next one closes it.
+			for (let press = 0; press < 3 && await dialog.isVisible(); press += 1) {
+				await tab.keyboard.press('Escape');
+				await tab.waitForTimeout(250);
+			}
+			await tab.waitForTimeout(250);
 		}
 		throw new Error(`${label}: the map page never showed it. Last seen: ${JSON.stringify(seen)}`);
 	};
