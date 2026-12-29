@@ -17,7 +17,7 @@ import type { RoomLabStore } from './room-lab-store.ts';
 import { roomHelpUntil, type HelpSources } from './room-help.ts';
 import { openRoomConversation, roomOpening } from './room-start.ts';
 import { reportFailure } from './logging.ts';
-import type { WaitingQuestion } from '../learning/ask-again.ts';
+import { againId, type WaitingQuestion } from '../learning/ask-again.ts';
 import type { RateLimiter } from './rate-limit.ts';
 import { mapOwners, readableOwners, wholeMapHere, type SkillMapStore } from './skill-map-store.ts';
 
@@ -157,8 +157,9 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		if (body?.use !== undefined && !use && (typeof body.use !== 'string' || body.use.trim())) {
 			return c.json({ error: { type: 'invalid', message: `Say where you will use it in up to ${mapUseLimit} characters.` } }, 400);
 		}
+		// The chat of a question that came back is practice, in no room (ask-again.ts).
 		// The session check covered `:id`; the map's conversation must be the same learner's, or a guest alias's.
-		if (!owner || !from || !roomId || from === id || !conversationBelongsToUser(from, owner, await aliasesOf(owner))) {
+		if (!owner || !from || !roomId || from === id || againId(id) || !conversationBelongsToUser(from, owner, await aliasesOf(owner))) {
 			return c.json({ error: { type: 'invalid', message: 'Name a room on one of your maps.' } }, 400);
 		}
 		const home = await store.mapHome(from, mapOwners(owner, from));

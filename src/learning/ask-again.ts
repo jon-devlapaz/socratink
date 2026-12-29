@@ -4,8 +4,8 @@ import { asksForAnswer, asksForHint, saysNoIdea } from './mark-reveal.ts';
  * Practice only: nothing here is graded, and no map or room is made. */
 const againAfterDays = 3;
 export const maxAgainLength = 300;
-/** A question that waits: the learner's words, and when they kept it. */
-export type WaitingQuestion = { id: string; question: string; at: string };
+/** A question that waits: the learner's words, when they kept it, and the day it comes back (backOn). */
+export type WaitingQuestion = { id: string; question: string; at: string; back: string };
 
 const lead = /^(?:(?:wait|so|ok|okay|but|and|hmm+|oh|um+|well|then|also|now)\b[\s,.…-]*)+/iu;
 const asks = /^(?:why|how|what|when|where|who|whose|which|is|are|was|were|do|does|did|can|could|would|will|should|has|have)(?:['’]\w+)?\s/iu;
@@ -20,14 +20,20 @@ export function ownQuestion(text: string): string | undefined {
 }
 const isQuestion = (sentence: string) => asks.test(sentence) && sentence.split(/\s+/u).length >= 3 && sentence.length <= maxAgainLength;
 
-/** Whether a question kept at `at` is back: from the third day after it, by the calendar where this runs. So it runs in the learner's browser. */
-export function returnsToday(at: string, now: number): boolean {
-	const kept = new Date(at);
-	return now >= new Date(kept.getFullYear(), kept.getMonth(), kept.getDate() + againAfterDays).getTime();
+const day = (at: Date) => at.toLocaleDateString('sv-SE');
+/** The day a question kept now comes back, such as "2027-01-01": the third day after, by the calendar where Save was pressed. So it runs in the learner's browser. */
+export function backOn(now: number): string {
+	const kept = new Date(now);
+	return day(new Date(kept.getFullYear(), kept.getMonth(), kept.getDate() + againAfterDays));
 }
+/** Whether that day has come where the learner is now. */
+export const returnsToday = (back: string, now: number) => day(new Date(now)) >= back;
+/** Whether a browser may name that day: the server's own third day, or the one before or after it, for the learner's time zone. */
+export const mayReturnOn = (back: unknown, now: number): back is string => typeof back === 'string'
+	&& [-1, 0, 1].some((off) => new Date(now + (againAfterDays + off) * 86_400_000).toISOString().slice(0, 10) === back);
 
 const chatPrefix = 'again-';
-/** The chat a kept question comes back in, one for each question, so an answer there says it has returned. */
+/** The chat a kept question comes back in, one for each time it was kept, so an answer there says it has returned. */
 export const againChatName = (id: string) => `${chatPrefix}${id}`;
 /** The kept question a chat is for, by the chat's own name. */
 export function againId(conversationId: string): string | undefined {

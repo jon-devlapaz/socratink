@@ -39,7 +39,7 @@ export function HomeNext({ maps, open, waiting, onAgain, onOpenGoal, now, onChec
 	const due = readyToCheck(maps)[0];
 	const recent = [...maps].sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
 	// The latest map with a room open, so the line has somewhere to go when any map does.
-	const latest = due || open || waiting ? undefined : recent.find((map) => map.next) ?? recent[0];
+	const latest = due || open ? undefined : recent.find((map) => map.next) ?? recent[0];
 	const next = latest?.next;
 	// Before the room's own check opens, the work is practice, and the line says when the check is (onboarding, 2026-12-18).
 	const checkAt = latest?.start ? undefined : next?.checkAt;

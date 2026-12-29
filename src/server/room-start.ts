@@ -9,7 +9,7 @@ import { givesUp } from '../learning/give-up.ts';
 import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, repairFor, roomOver, typedRoom, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { againId } from '../learning/ask-again.ts';
 import { dueCheckStep } from './due-check.ts';
-import type { Engine } from './durable/contract.ts';
+import type { Engine, EngineOptions } from './durable/contract.ts';
 import { libraryAt, mapOwners, type SkillMapStore, type VisitMode } from './skill-map-store.ts';
 
 /** What a room begun from a curated map shows before the learner says anything (room-opening.tsx).
@@ -114,12 +114,12 @@ export type ConversationOpening = (RoomOpening | { move: 'due'; roomTitle: strin
  * not today's schedule, says what opened the conversation. Never send the tutor's answer key. */
 export async function conversationOpening(store: SkillMapStore, conversationId: string,
 	options: { snapshot?: Engine['snapshot']; now?: () => Date;
-		askedAgain?: (conversationId: string) => Promise<string | undefined>;
+		askedAgain?: EngineOptions['askedAgain'];
 		/** Reads when the help on record for a room of the map at `home` stops counting (roomHelpUntil). */
 		helpUntil?: (home: string, roomId: string) => Promise<string | undefined> } = {}): Promise<ConversationOpening | undefined> {
 	if (againId(conversationId)) {
 		const stored = (await options.snapshot?.(conversationId))?.submissions[0]?.step;
-		const question = stored?.kind === 'asked-again' ? stored.question : await options.askedAgain?.(conversationId);
+		const question = stored?.kind === 'asked-again' ? stored.question : (await options.askedAgain?.(conversationId))?.question;
 		return question ? { move: 'again', roomTitle: '', question } : undefined;
 	}
 	const owner = userIdFromConversationId(conversationId);

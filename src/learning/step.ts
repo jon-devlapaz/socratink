@@ -22,7 +22,8 @@ import type { Reading } from './curated-maps.ts';
  * `room-ask`: the learner works toward a goal from their own page (page-room.ts), and Socratink shows its explain question (`ask`) under this reply. The next message answers it.
  * `room-guess`: before that question, the learner said only that they do not know (page-room.ts): the reply asks for a one-line guess (`ask`).
  *   The reply to what they write then teaches from their page (`teach`). Code does not say whether that message holds a guess.
- * `asked-again`: a question of the learner's own came back days after they kept it (ask-again.ts). The screen asked it, so the first message is their answer. No key, no grade. */
+ * `asked-again`: a question of the learner's own came back days after they kept it (ask-again.ts). The screen asked it, so the first message is their answer. No key, no grade.
+ *   `from` is the message it was kept from: what is said about it here is help for that chat's room (server/room-help.ts). */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
 export type FixedQuestion = { question: string; keyIdeas: string[] };
 /** One repair before the tutor tells, on a library room's written question. `offer`: their first answer to it, stored with the step.
@@ -56,7 +57,7 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 		due?: WrittenDue }
 	| { kind: 'room-over'; roomTitle: string }
 	| { kind: 'room-ask'; roomId: string; roomTitle: string; ask: FixedQuestion }
-	| { kind: 'asked-again'; question: string }
+	| { kind: 'asked-again'; question: string; from: { conversationId: string; submissionId: string } }
 	| GuessStep;
 export type GuessStep = { kind: 'room-guess'; move: 'ask' | 'teach' };
 /** A later check of a curated room: code showed a written question and holds its key. */

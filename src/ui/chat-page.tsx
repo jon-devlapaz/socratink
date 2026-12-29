@@ -147,7 +147,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			if (inUse.length) setMapsOn(true);
 			setMyMaps(inUse);
 			setOpenGoal(listed?.open);
-			setWaiting(listed?.waiting?.find(({ at }) => returnsToday(at, Date.now())));
+			setWaiting(listed?.waiting?.find(({ back }) => returnsToday(back, Date.now())));
 			setLibrary(found);
 		});
 		// No answer in time: Home shows without its shelf, and it arrives when a second ask is answered.

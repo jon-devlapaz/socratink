@@ -2,6 +2,7 @@ import type { AssistantMessage, Context } from '@earendil-works/pi-ai';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, curatedForMap, isCurated } from '../learning/curated-maps.ts';
+import { againId } from '../learning/ask-again.ts';
 import { gradeAnswer, isNonAnswer, type Complete } from '../learning/skill-map-grader.ts';
 import { learnerVisibleText } from '../learning/learner-text.ts';
 import { goalMessage } from '../learning/page-room.ts';
@@ -72,6 +73,8 @@ export async function markSubmission(options: JudgeOptions & Required<Pick<Judge
 
 export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	const { store, complete, conversationId, snapshot, submissionId, model } = options;
+	// A question that came back is practice, whatever else is stored for its chat (ask-again.ts).
+	if (againId(conversationId)) return {};
 	const now = sentAt(options);
 	const owner = userIdFromConversationId(conversationId);
 	const index = snapshot.submissions.findIndex((entry) => entry.id === submissionId);

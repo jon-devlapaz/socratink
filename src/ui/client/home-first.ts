@@ -59,7 +59,7 @@ function opensPlainly(): boolean {
 /** A check is due or a question the learner kept is back, the chat left open is not that check still waiting for its answer, and no reply runs there. */
 async function checkWaitsElsewhere(id: string, { maps, waiting = [] }: HomeMaps): Promise<boolean> {
 	const due = readyToCheck(maps);
-	if (!due.length && !waiting.some(({ at }) => returnsToday(at, Date.now()))) return false;
+	if (!due.length && !waiting.some(({ back }) => returnsToday(back, Date.now()))) return false;
 	const [history, opening, map] = await Promise.all([
 		createStreamClient({ url: `${appConfig.chatAgentPath}/${encodeURIComponent(id)}` }).history()
 			.catch((error: unknown) => { if (error instanceof ChatApiError && error.status === 404) return undefined; throw error; }),

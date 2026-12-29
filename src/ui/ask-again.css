@@ -152,6 +152,33 @@ body.from-memory {
 	text-wrap: pretty;
 }
 
+/* Handed in: the question and the answer lie on one sheet, and what fits and what is missing comes under it. */
+.answered-from-memory #active-turn > section:has(> .again-question),
+.answered-from-memory #active-turn > section:has(> .again-question) + .turn.you {
+	margin: 0 calc(-1 * var(--space-5)); /* The card's own width, so its words line up with the reply under it. */
+	padding: var(--space-5);
+	border: var(--line-hair) solid var(--card-line);
+	background: var(--deck-face);
+}
+
+.answered-from-memory #active-turn > section:has(> .again-question) {
+	padding-bottom: 0;
+	border-bottom: 0;
+	border-radius: var(--radius-card) var(--radius-card) 0 0;
+}
+
+.answered-from-memory #active-turn > section:has(> .again-question) + .turn.you {
+	margin-bottom: var(--space-6);
+	border-top: 0;
+	border-radius: 0 0 var(--radius-card) var(--radius-card);
+	text-align: left;
+}
+
+.answered-from-memory #active-turn > section:has(> .again-question) + .turn.you > p {
+	margin-inline-start: 0;
+}
+
+.answered-from-memory .again-question,
 .from-memory .again-question {
 	border-bottom: var(--line-hair) solid var(--rule);
 }

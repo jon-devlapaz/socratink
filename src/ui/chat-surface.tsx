@@ -353,11 +353,14 @@ export function mountChatSurface(options: Readonly<{
 			const earlierDrafts = cardDraft.earlierDrafts(draftIds.earlier);
 			const steps = groupEarlierSteps(earlier).map((step, index, steps) =>
 				<HistoryStep key={index} step={step} index={index} previousReply={steps[index - 1]?.at(-1)}
-					drafts={earlierDrafts} />);
+					drafts={earlierDrafts} conversationId={conversation.id} />);
 			const room = roomShown();
 			const loaded = typeof opening === 'object' ? opening : undefined;
 			// The opening stays in view, with its question, until the tutor's first reply lands.
-			const opensRoom = room && !turns.some((turn) => turn.role === 'Assistant');
+			// A question that came back stays on its card with the answer until the learner writes on, so the feedback is read beside both.
+			const answered = loaded?.move === 'again' && turns.filter((turn) => turn.role === 'You').length === 1;
+			const opensRoom = room && (answered || !turns.some((turn) => turn.role === 'Assistant'));
+			document.body.classList.toggle('answered-from-memory', answered);
 			const waiting = opening === undefined && !roomWaited && turns.length === 0;
 			const openingView = room && !waiting && <RoomOpening key="room-opening" room={room} opening={loaded} said={mark?.said} skipped={mark?.skipped}
 				earlier={!opensRoom} settled={opening === 'none'} failed={opening === 'failed'} onRetry={() => void loadOpening()} />;
@@ -776,10 +779,10 @@ export function mountChatSurface(options: Readonly<{
 	void restoreConversation();
 	if (mark || options.library) void loadOpening();
 	else opening = 'none';
-	// Typing an answer keeps the question in view above the keyboard.
+	// Typing an answer keeps the question in view above the keyboard. On its card the page itself scrolls, and the browser brings the answer into view.
 	input.addEventListener('focus', () => {
 		const question = document.getElementById('room-opening-question');
-		if (question && !turns.length) requestAnimationFrame(() => question.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' }));
+		if (question && !turns.length && !onCard()) requestAnimationFrame(() => question.scrollIntoView({ block: 'start', behavior: reduceMotion ? 'auto' : 'smooth' }));
 	});
 	return {
 		conversationId: conversation.id,

@@ -7,7 +7,7 @@ import { curatedAtHome, curatedLibrary, placementRooms, type Curated } from '../
 import { gradePlacement, placementMark } from '../learning/placement.ts';
 import type { Complete } from '../learning/skill-map-grader.ts';
 import type { SkillMap } from '../learning/skill-map.ts';
-import type { Engine } from './durable/contract.ts';
+import type { Engine, EngineOptions } from './durable/contract.ts';
 import { logPlacement } from './logging.ts';
 import { conversationOpening } from './room-start.ts';
 import type { LearnerIds } from './learner-ids.ts';
@@ -34,7 +34,7 @@ type PlacementOptions = {
 	gradeWithinMs?: number;
 	snapshot?: Engine['snapshot'];
 	/** The learner's own question a chat brings back (ask-again.ts). */
-	askedAgain?: (conversationId: string) => Promise<string | undefined>;
+	askedAgain?: EngineOptions['askedAgain'];
 	/** The room help the grades read, and every id of the learner it is kept under, so a check says when it will count as with help. */
 	roomLab?: RoomLabStore;
 	/** How a grade finds the help a learner had, so the opening says the same (room-help.ts). */

@@ -1,5 +1,4 @@
-import { AskAgain } from './ask-again.tsx';
-import { ownQuestion } from '../learning/ask-again.ts';
+import { askAgainUnder } from './ask-again.tsx';
 import { createContext, Fragment, useContext, useEffect, useState } from 'react';
 import { sheetIcon } from './tray.tsx';
 import { createPortal } from 'react-dom';
@@ -39,9 +38,10 @@ type HistoryStepProps = {
 	index: number;
 	previousReply?: DisplayedTurn;
 	drafts?: ReadonlyMap<string, AnswerFields>;
+	conversationId?: string;
 };
 
-export function HistoryStep({ step, index, previousReply, drafts }: HistoryStepProps) {
+export function HistoryStep({ step, index, previousReply, drafts, conversationId }: HistoryStepProps) {
 	const help = step[0]?.cardHelp;
 	const hintedQuestion = help?.kind === 'hint' && help.sourceId === previousReply?.submissionId
 		? previousReply.questionnaire?.items[0]?.prompt : undefined;
@@ -69,6 +69,7 @@ export function HistoryStep({ step, index, previousReply, drafts }: HistoryStepP
 							<p key={choice.value}>{choice.label}</p>)}
 						{draft.freeform && <p>{draft.freeform}</p>}
 					</aside>}
+					{askAgainUnder(item, conversationId, step[turnIndex + 1]?.submissionId)}
 				</div><StoppedNote stopped={item.stopped} /></Fragment>;
 			})}
 		</div>
@@ -122,7 +123,6 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 	// The speaker is plain from the layout: the question has its own type and rules, and the learner's words sit
 	// on the right. The name stays for screen readers, as in Earlier steps. "You asked for a hint" names who acted.
 	const action = isHelpAction(item);
-	const own = role === 'You' && conversationId && answeredBy && !action && !item.cardAnswer ? ownQuestion(shown) : undefined;
 	return <><div className={`turn ${role.toLowerCase()}${stagger ? ' stagger-item' : ''}${dealt ? ' dealt' : ''}`}
 		aria-live={announce ? 'polite' : undefined}
 		data-model-route={role === 'Assistant' ? modelRoute : undefined}
@@ -132,7 +132,7 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} asks={!questionnaire} />
 			: <>{item.page && <PageName name={item.page} />}<p hidden={!shown} className={action ? 'turn-action' : undefined}>
 				{action || !inkFrom ? shown : <InkedWords text={shown} reply={inkFrom} drawn={inkDrawn} />}</p></>}
-		{own && <AskAgain key={answeredBy} conversationId={conversationId!} submissionId={answeredBy!} question={own} />}
+		{askAgainUnder(item, conversationId, answeredBy)}
 		{item.tools && <ToolList calls={item.tools} />}
 		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
 		{/* Practice said so only in its opening, which folds away after the first answer (Fable audit, 2026-12-19). */}

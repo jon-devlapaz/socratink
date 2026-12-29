@@ -37,7 +37,7 @@ export class DueLookupError extends Error {
 
 /** The question on the learner's screen is no longer the one this message would answer. */
 export class OpeningChangedError extends Error {
-	constructor() { super('This room\'s question changed while this page was open. Read the question now on your screen, then send your answer again.'); }
+	constructor(message = 'This room\'s question changed while this page was open. Read the question now on your screen, then send your answer again.') { super(message); }
 }
 
 export class DurableBusyError extends Error {
@@ -311,8 +311,11 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				if (inRoom && !inRoom.ok && writtenOpen) throw new DueLookupError();
 				// The answer to a question of the learner's own that came back. One that failed or was stopped leaves the question on their screen.
 				const again = options.askedAgain && againId(id) && state.submissions.every(({ outcome }) => outcome !== 'completed') ? await bounded(options.askedAgain(id)) : undefined;
-				if (again && (!again.ok || !again.value)) throw new DueLookupError();
-				const step: Step | undefined = again?.ok ? { kind: 'asked-again', question: again.value! } : state.submissions.length === 0 && skillMap
+				if (again && !again.ok) throw new DueLookupError();
+				// Taken back in another tab, so nothing asks it now.
+				if (again && !again.value) throw new OpeningChangedError('You took this question back in another tab, so it is not asked here. Nothing was sent.');
+				if (again?.value && shown !== undefined && sameWords(shown) !== sameWords(again.value.question)) throw new OpeningChangedError();
+				const step: Step | undefined = again?.value ? { kind: 'asked-again', ...again.value } : state.submissions.length === 0 && skillMap
 					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading)
 					// No written question is open and the map could not be read. The chat goes on, and a room that ended is still ended:
 					// stored with no step, a message after it was graded, where the page had said that replies there are not.
