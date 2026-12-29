@@ -6,9 +6,8 @@ import utilitarianism from './curated-maps/utilitarianism.json' with { type: 'js
 import { curatedHomeTopic } from './placement-view.ts';
 import { drawMap, type Check, type SkillMap } from './skill-map.ts';
 
-/** Hand-made maps aligned to open courses (src/learning/curated-maps/*.json). A conversation whose first
- * message names one starts on it, so placement uses fixed questions instead of a model-drafted map.
- * With the library on, Home lists them and code asks the placement questions (placement.ts). */
+/** Hand-made maps aligned to open courses (src/learning/curated-maps/*.json). Home lists
+ * them, the learner picks one, and code asks its fixed placement questions (placement.ts). Typed words open none. */
 export type CuratedCheck = { prompt: string; keyIdeas: string[] };
 /** A real text by a person in the field, assigned to a room: read once, alone, before answering from
  * memory. Socratink never writes one; a person checked the link and the section against the room. */

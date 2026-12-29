@@ -9,7 +9,7 @@ import type { Reading } from './curated-maps.ts';
  * `due-check`: the session opens on a map room whose spaced check is due (decide.ts). The screen asks its question
  *   (`question`, the same words Home showed), so the learner's first message is the unaided answer.
  * `curated-start`: only in chats stored before 2026-12-29, when typed words opened a library map on its first room's question. Nothing writes it now.
- *   A reply that failed or that Cancel stopped opened nothing, so a next message that names the topic again carries the step again (unopenedStart).
+ *   A reply that failed or that Cancel stopped opened nothing, so a next message that named the topic again carried the step again.
  * `room-start`: the learner placed on a curated map and began a room (room-start.ts), so the first reply acts on what placement found there.
  * `room-next`: the learner answers a written question of the room that Socratink showed under the tutor's last reply (`next` of the step before, withWrittenEnding).
  *   With `seeIt`, the reply to that answer was kept behind a See it card and the learner pressed See it: the reply shows the explanation, then asks `next`.

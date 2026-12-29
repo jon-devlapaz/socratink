@@ -362,7 +362,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const askerReply = asker && replyTo(asker.id);
 	const askerHelped = () => !askerReply || revealed(askerReply) || helpedBy(asker, askerReply.text,
 		own.some((check) => check.submissionId === asker.id && check.kind !== 'placement' && check.result === 'correct'));
-	// A typed topic's chat that sent its topic again (step.ts unopenedStart): every message before the opening that asked this
+	// A typed topic's chat that sent its topic again: every message before the opening that asked this
 	// question carried the start too, and its reply failed or was stopped. The learner read what such a reply showed while it
 	// ran. A hint marked there, or an explanation at length, is help for the answer to the question (Astra's audit of PR 707:
 	// the right answer after a hint and Stop was stored as the learner's own work).
@@ -374,7 +374,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	const dueHelped = due !== undefined && (helpTurns > 0 || partial);
 	// A typed topic whose opening failed has no written question on the screen, so no room-help step. There the learner's own words say
 	// that the reply before was a hint, also when the tutor did not mark it, and also past a bare "ok" (Astra's late read of PR 707).
-	// Nowhere else: "Quiz me on recursion without hints" opens a room and is no help (Astra's seventh read of PR 718).
+	// Nowhere else: "Quiz me on recursion without hints" opened a room and was no help (Astra's seventh read of PR 718).
 	const start = snapshot.submissions[0];
 	const openingLost = start?.step?.kind === 'curated-start' && start.outcome !== 'completed' && !submission.step;
 	const wantsHint = (earlier: Snapshot['submissions'][number]) => earlier.cardHelp?.kind === 'hint' || namesHint(earlier.text);

@@ -26,7 +26,7 @@ const target = resolveDatabaseTarget(process.env);
 const inference = appInference(process.env);
 // Skill maps and the course map library are always on (Jon, 2026-12-08: no more switches for them). Each judged turn
 // costs extra model calls (#290 slice 2). Home lists the curated maps and code asks their placement questions
-// (placement-route.ts); a typed first message that names one starts on its map.
+// (placement-route.ts). A curated map opens only when the learner picks it there, never from typed words.
 const skillMap = createSkillMapStore(target);
 // Each send and grade reads the map under every id of the conversation's learner now (a guest id and the user who took it over).
 const learnerIds = learnerIdsFrom({ findAliases: (user) => getAuthDb().findAliases(user), findAliasOwner: (guest) => getAuthDb().findAliasOwner(guest) });
