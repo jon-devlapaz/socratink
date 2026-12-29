@@ -37,6 +37,31 @@ test('only goals that rest on a line of the page are offered, whatever its line 
 	assert.ok(prompts[0].includes(text));
 });
 
+test('a goal is not offered when its line is one the page calls false, or one the goal already gives away', async () => {
+	const myths = 'Many people think heavy things fall faster than light ones. That is a myth. In a vacuum a feather and a hammer land together because gravity speeds both up equally.';
+	const refuted = line('Explain why heavy things drop sooner', 'Many people think heavy things fall faster than light ones.');
+	const cut = line('Know when weight decides a race', 'heavy things fall faster than light ones');
+	const given = line('Explain why a feather and a hammer land together', 'In a vacuum a feather and a hammer land together');
+	const good = line('Explain what decides how fast things drop', 'In a vacuum a feather and a hammer land together because gravity speeds both up equally.');
+	const offered = async (on, ...lines) => {
+		const response = await open(async () => lines.join('\n')).post({ page: { ...page, text: on } });
+		return [response.status, (await response.json()).goals];
+	};
+	assert.deepEqual(await offered(myths, refuted, cut, given, good), [200, ['Explain what decides how fast things drop']]);
+	// The page's own line breaks end a sentence, so a quote that runs a heading or a list into the claim still finds the denial.
+	for (const [on, quote] of [
+		['Falling objects\nHeavy objects always fall faster than light ones. That is a myth.', 'Falling objects\nHeavy objects always fall faster than light ones.'],
+		['Falling objects\nHeavy objects always fall faster than light ones. That is a myth.', 'Falling objects Heavy objects always fall'],
+		['Heavy objects always fall faster than light ones\n— even in a vacuum. That is a myth.', 'Heavy objects always fall faster than light ones'],
+		['- A feather drifts down.\n- Heavy objects always fall faster\n- False.', '- A feather drifts down. - Heavy objects always fall faster'],
+	]) assert.deepEqual(await offered(on, line('Explain how weight affects a drop', quote)), [200, []], quote);
+	// The same last sentence denied somewhere else says nothing about this passage.
+	assert.deepEqual(await offered('Drop a hammer and a feather in a vacuum. Both land together.\nDrop them in air. Both land together. False.',
+		line('Explain how weight affects a drop', 'Drop a hammer and a feather in a vacuum. Both land together.')), [200, ['Explain how weight affects a drop']]);
+	// The page was read; it only had nothing safe to offer.
+	assert.deepEqual(await offered(myths, refuted, given), [200, []]);
+});
+
 test('a page with no ideas in it offers no goals, and a failed or garbled reply says it was not read', async () => {
 	const none = await open(async () => '{"none":true}').post({ page });
 	assert.deepEqual([none.status, await none.json()], [200, { goals: [], lines: [] }]);
