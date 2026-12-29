@@ -725,7 +725,7 @@ test('tutor talk in a finished room is help for that room’s check a minute lat
 	assert.equal((await helpFor({ store: maps, roomLab: post.store }, home, room.roomId))[0].at, new Date(start).toISOString());
 });
 
-test('asking for the map in a finished room is not help', async (t) => {
+test('asking for the map in a finished room is help once the tutor has answered', async (t) => {
 	const { maps, post, checks } = await liveDoor(t);
 	const done = `${owner}:finished-room`;
 	await maps.linkMap(done, home, room.roomId);
@@ -733,19 +733,7 @@ test('asking for the map in a finished room is not help', async (t) => {
 		await judgeSubmission({ store: maps, roomLab: post.store, conversationId: done, now: new Date(start), complete: async () => '', submissionId: id, snapshot: afterRoom(id, text) });
 	}
 	await freshAnswer(maps, post.store, 'soon', start + 60_000);
-	assert.equal((await checks()).at(-1).aided, false);
-});
-
-test('a map request in a finished room is help when the reply explains at length', async (t) => {
-	const { maps, post, checks } = await liveDoor(t);
-	const done = `${owner}:finished-room`;
-	await maps.linkMap(done, home, room.roomId);
-	const asked = afterRoom('a', 'show my map');
-	const text = Array(5).fill(asked.messages[0].text).join(' ');
-	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: done, now: new Date(start), complete: async () => '', submissionId: 'a',
-		snapshot: { ...asked, messages: [{ ...asked.messages[0], text }] } });
-	await freshAnswer(maps, post.store, 'soon', start + 60_000);
-	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[true, false]]);
+	assert.equal((await checks()).at(-1).aided, true);
 });
 
 // A library room's first step with no written question after it goes on with the tutor's own questions, so it has not ended.

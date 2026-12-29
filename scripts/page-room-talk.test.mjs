@@ -70,47 +70,22 @@ describe('help outside the sitting, in a room from the learner\'s page', () => {
 		assertHelped(await laterCheck(kept, 34));
 	});
 
-	it('a map request after the room ended marks the check when the reply taught, and not when it only pointed to the map', async () => {
-		const drawn = `Your map is in the menu.\n\n\`\`\`\n${lesson}\n\`\`\``;
-		for (const [reply, mark, data] of [[lesson, 'helped'], ['Salt pulls it.', 'helped', { reveal: [{ kind: 'partial', target: 'why water moves' }] }],
-			['Your map is in the menu.', 'own'], [drawn, 'own']]) {
-			const kept = await stores();
-			const asks = { ...over, text: 'show my map', reply, ...(data ? { data } : {}) };
-			assert.deepEqual(await judge(kept, home, pageSnapshot(...sitting, explained, asks), '5', 30), { grade: 'skipped' });
-			assert.equal(markOf(await laterCheck(kept, 31), false), mark, `reply: "${reply.slice(0, 40)}"`);
-		}
-	});
-
-	it('a short reply to a map request marks the check when it says more than where the map is', async () => {
-		const pointer = 'The room name at the top of the screen opens it.';
-		const short = 'Water moves across the membrane toward the side with more salt, and the inside of the cell is saltier, so water flows in and the cell swells.';
-		for (const [reply, mark] of [[short, 'helped'], ['Salt pulls it.', 'helped'], [`${pointer} The salt pulls water in.`, 'helped'],
-			[`${pointer}\n\n> The salt pulls water in.`, 'helped'], [`${pointer} Did you see that the salt pulls water in?`, 'helped'],
-			['Your map shows that water moves in.', 'helped'], [pointer, 'own'], [`Sure! Tap the room name, **${pageGoal}**, at the top of the screen to open your map.`, 'own']]) {
+	it('any reply to a message about the map marks the check, whatever it says', async () => {
+		for (const reply of [lesson, 'Salt pulls it.', 'Your map is in the menu.', 'It is in the top right corner.', `Your map is in the menu.\n\n\`\`\`text\nThe salt pulls water in.\n\`\`\``]) {
 			const kept = await stores();
 			assert.deepEqual(await judge(kept, home, pageSnapshot(...sitting, explained, { ...over, text: 'show my map', reply }), '5', 30), { grade: 'skipped' });
-			assert.equal(markOf(await laterCheck(kept, 31), false), mark, `reply: "${reply}"`);
+			assert.equal(markOf(await laterCheck(kept, 31), false), 'helped', `reply: "${reply}"`);
 		}
 	});
 
-	it('a reply to a map request that names Your maps, the page with every map, does not mark the check', async () => {
-		for (const [reply, mark] of [['You can open it any time from Your maps.', 'own'], ['Your maps show that salt pulls water in.', 'helped']]) {
-			const kept = await stores();
-			await judge(kept, home, pageSnapshot(...sitting, explained, { ...over, text: 'show my map', reply }), '5', 30);
-			assert.equal(markOf(await laterCheck(kept, 31), false), mark, `reply: "${reply}"`);
-		}
-	});
-
-	it('the written question that code shows under a reply to a map request is not help', async () => {
-		for (const [reply, noted] of [['The room name at the top of the screen opens it.', undefined], ['The salt pulls water in.', at(25).toISOString()]]) {
-			const kept = await stores();
-			const id = `${owner}:due`;
-			await openVisit(kept.store, id, home, 'page-1', at(25));
-			const due = await dueCheckStep(kept.store, id, at(25));
-			const step = { kind: 'room-help', roomTitle: due.title, open: { question: due.question, keyIdeas: due.keyIdeas }, due };
-			await judge(kept, id, pageSnapshot({ text: 'show my map', step, reply }), '1', 25);
-			assert.equal(await taughtAt(kept), noted, `reply: "${reply}"`);
-		}
+	it('a reply that left the later check\'s question open is help for the next one', async () => {
+		const kept = await stores();
+		const id = `${owner}:due`;
+		await openVisit(kept.store, id, home, 'page-1', at(25));
+		const due = await dueCheckStep(kept.store, id, at(25));
+		const step = { kind: 'room-help', roomTitle: due.title, open: { question: due.question, keyIdeas: due.keyIdeas }, due };
+		await judge(kept, id, pageSnapshot({ text: 'show my map', step, reply: 'The room name at the top of the screen opens it.' }), '1', 25);
+		assert.equal(await taughtAt(kept), at(25).toISOString());
 	});
 
 	it('talk after the room ended marks the check when the message was stored with no step', async () => {
@@ -155,18 +130,15 @@ describe('help outside the sitting, in a room from the learner\'s page', () => {
 		assertHelped(await laterCheck(kept, 25));
 	});
 
-	it('the words code puts under a practice reply are not help, and the tutor\'s own are', async () => {
-		const pointer = 'The room name at the top of the screen opens it.';
+	it('a reply in practice is help, whether it ends the room or shows the question again', async () => {
 		// The two steps a first message gets: an answer, whose reply ends the room, and a hint request, whose reply shows the question again.
 		for (const [text, ending] of [[answer, roomDoneLine], ['can I have a hint?', explainStep.open.question]]) {
-			for (const [reply, noted] of [[pointer, undefined], [`${pointer} The salt pulls water in.`, at(20).toISOString()]]) {
-				const kept = await stores();
-				assert.deepEqual(await openVisit(kept.store, visit, home, 'page-1', at(20)), { linked: true, mode: 'practice' });
-				const snapshot = pageSnapshot({ text: 'show my map', step: await roomOpeningStep(kept.store, visit, { text }), reply });
-				assert.ok(snapshot.messages.at(-1).text.endsWith(ending), `the reply ends on: ${ending}`);
-				assert.deepEqual(await judge(kept, visit, snapshot, '1', 20), { grade: 'practice' });
-				assert.equal(await taughtAt(kept), noted, `${ending}: "${reply}"`);
-			}
+			const kept = await stores();
+			assert.deepEqual(await openVisit(kept.store, visit, home, 'page-1', at(20)), { linked: true, mode: 'practice' });
+			const snapshot = pageSnapshot({ text, step: await roomOpeningStep(kept.store, visit, { text }), reply: 'The room name at the top of the screen opens it.' });
+			assert.ok(snapshot.messages.at(-1).text.endsWith(ending), `the reply ends on: ${ending}`);
+			assert.deepEqual(await judge(kept, visit, snapshot, '1', 20), { grade: 'practice' });
+			assert.equal(await taughtAt(kept), at(20).toISOString(), ending);
 		}
 	});
 
@@ -483,12 +455,10 @@ describe('the same page line in two chats', () => {
 		}
 	});
 
-	it('a map request in a second sitting marks it only when the reply says more than where the map is', async () => {
-		for (const [reply, mark] of [['The room name at the top of the screen opens it.', 'own'], ['The salt pulls water in.', 'helped']]) {
-			const kept = await stores();
-			await judge(kept, second, pageSnapshot(sitting[0], { text: 'show my map', reply }), '2', 25);
-			assert.equal(markOf(await laterCheck(kept, 26), false), mark, `reply: "${reply}"`);
-		}
+	it('a map request in a second sitting marks it', async () => {
+		const kept = await stores();
+		await judge(kept, second, pageSnapshot(sitting[0], { text: 'show my map', reply: 'The room name at the top of the screen opens it.' }), '2', 25);
+		assertHelped(await laterCheck(kept, 26));
 	});
 
 	it('a second sitting more than 12 hours before, on another goal and line or by another learner leaves the check the learner\'s own', async () => {
@@ -571,9 +541,7 @@ describe('the same page line in two chats', () => {
 		}
 	});
 
-	// Failure case: a learner types the answer as their goal and stops the reply, then sends another goal. When a reply to
-	// "show my map" says that answer, it reads as words they had already, and the other chat's check reads "on your own".
-	it('the words of a goal message that was stopped are not known words, so a reply that says them marks the check', async () => {
+	it('a reply marks the check when it says the words of a goal message that was stopped', async () => {
 		for (const goal of [sitting[0], { text: pageGoal, pick: true, reply: 'What do you think happens first?' }]) {
 			const kept = await stores();
 			const turns = [{ text: 'Salt pulls the water into the cell', pick: true, outcome: 'aborted' }, goal,
@@ -740,29 +708,11 @@ describe('a reply still running in one chat', () => {
 		assert.deepEqual(await record(), first, 'its end moves nothing');
 	}));
 
-	it('to a map request is help from its first finished sentence that says more than where the map is, in a room from the learner\'s page', () => running(rooms[0], [{ holds: ['The room name at the top of the screen opens it. ', 'The salt pulls water in. And'] }, 'Yes.'], async ({ ask, noted, later, stop }) => {
-		const id = await ask('show my map');
-		await noted();
-		assertHelped(await later());
-		await stop(id);
-	}));
-
-	it('to a map request is not help for a question it has not finished, nor for the first sentence of the learner\'s own goal', async () => {
-		const statement = Array(3).fill('Water crosses the membrane toward the side that holds more salt, and that side is inside.').join(' ');
-		const goal = 'Salt pulls water in. Explain why a cell swells';
-		for (const [room, holds] of [[rooms[1], `${statement} Now what do you think would happen to the cell if the water outside held far more`],
-			[{ ...rooms[0], map: pageMap({ goal }) }, 'Your map is ready to open: Salt pulls water in. Explain why']]) {
-			await running(room, [{ holds }], async ({ ask, record }) => {
-				await ask('show my map');
-				await delay(400);
-				assert.deepEqual(await record(), [], holds);
-			});
-		}
+	it('to a map request is help from the first words it shows, half a sentence or not', async () => {
+		for (const room of rooms) await running(room, [{ holds: 'The room name at the top of the scr' }], async ({ ask, noted, stop }) => {
+			const id = await ask('show my map');
+			assert.deepEqual((await noted()).map((entry) => entry.by), [`${visit}/${id}`], room.name);
+			await stop(id);
+		});
 	});
-
-	it('to a map request is judged by its finished sentences while it runs, so half of a line that points to the map is not help', () => running(rooms[0], [{ holds: 'The room name at the top of the scr' }], async ({ ask, record }) => {
-		await ask('show my map');
-		await delay(400);
-		assert.deepEqual(await record(), []);
-	}));
 });
