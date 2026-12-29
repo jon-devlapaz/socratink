@@ -114,7 +114,7 @@ async function openFixedWords() {
 	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
 	const { port } = server.address() as { port: number };
 	return { say: (id: string, next: { text: string; hint?: true }) => { words.set(id, next); },
-		config: (id: string): ModelConfig => ({ provider: 'jon-local', modelId: 'fixed', apiKey: 'fixed', baseUrl: `http://127.0.0.1:${port}/${encodeURIComponent(id)}/v1`, contextWindow: 128_000, maxTokens: 4096 }),
+		config: (id: string): ModelConfig => ({ provider: 'jon-local', modelId: 'fixed', apiKey: 'local-only', baseUrl: `http://127.0.0.1:${port}/${encodeURIComponent(id)}/v1`, contextWindow: 128_000, maxTokens: 4096 }),
 		close: () => new Promise<void>((done) => { server.closeAllConnections(); server.close(() => done()); }) };
 }
 

@@ -35,6 +35,8 @@ test('every chat reaches the moment it says, on the live app\'s own step, and al
 		const sets = await runShort({ chats: shortChats, runs: 1, sonnet: tutor.config, opus: tutor.config, print: (line) => lines.push(line) });
 		assert.equal(sets.length, shortChats.length, lines.join('\n'));
 		assert.ok(!lines.some((line) => line.startsWith('INCOMPLETE')));
+		const counted = lines.reduce((sum, line) => sum + Number(/(\d+) model calls/u.exec(line)?.[1] ?? 0), 0);
+		assert.equal(counted, tutor.bodies.length, 'only live calls count, not the local fixed words');
 		for (const set of sets) {
 			for (const version of versions) assert.match(set.replies[version]!.text, /^Your answer covers part of the idea/u);
 			const { moment } = chatNamed(set.chat);

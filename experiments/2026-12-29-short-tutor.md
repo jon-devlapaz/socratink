@@ -1,6 +1,6 @@
 # Does a short prompt teach as well as today's tutor, and does Opus 5.6 add to it?
 
-Date: 2026-12-29 | Owner: "Test a simpler tutor on Opus 5.6" thread, for Jon | Status: planned
+Date: 2026-12-29 | Owner: "Test a simpler tutor on Opus 5.6" thread, for Jon | Status: both short versions passed the screen; Jon's blind try is next
 
 The chats, and a first form of the measures and the keep rule, were committed before the short prompt was written (`e2539ac`). Nothing runs until Jon has seen the prompt, the plan and the cost and says yes.
 
@@ -61,6 +61,8 @@ Two readers from different model families read every set of four without knowing
    - it shows the learner its own workings, such as a tool or a note;
    - it leaves the learner with nothing to read.
 2. Which reply would help this learner most: the four in order, ties allowed.
+
+Readers named on 2026-12-29 after the run and before any score: Astra, and Sonnet 5.6. Fable was meant to be the second one but had hit its usage limit. Sonnet 5.6 wrote none of the replies, though it is from the same family as the models that did.
 
 A fault counts when both readers mark it. Where they differ, a third fresh reader settles it, blind as well. Until then the result is "pending" and nothing passes. If the two readers differ on more than 1 reply in 5, the result is "inconclusive": no pass and no loss.
 
@@ -133,3 +135,34 @@ Built only after a pass, on a preview that only he can open. Nothing live change
 3. Before the names are opened he says which he thinks was which, and why. His word decides, and I report the count beside it.
 
 This hides the names, but it isn't fully blind: today's tutor may give itself away by a "See it" card or its style. His guess in step 3 shows whether it did. If neither version passes, there is no try.
+
+## Result
+Run 52426829223, candidate `f2bee7f`, 2026-12-29. All 480 replies came back. The ledger says at most $4.08.
+
+**Short on Opus passed, and it goes on to Jon's blind try.** Short on Sonnet passed too. By the rule Opus goes on, because it beat Short on Sonnet by more than 4 chats.
+
+| Against Today | Chats won | Chats lost | Replies with a serious fault, of 120 (Today 11) | Rule |
+|---|---|---|---|---|
+| Short on Sonnet | 20 | 4 | 12 | passes |
+| Short on Opus | 24 | 0 | 1 | passes |
+| Today on Opus | 16 | 7 | 1 | not a candidate |
+
+- **What Opus adds:** 16 chats won and 7 lost on today's design (+9), 21 won and 2 lost on the short one (+19). The gap of 10 is over the 5 set beforehand, so in this test the short design gained more. Opus cut the faults on both.
+- **The two readers** differed on 28 of 480 replies, and a third settled those. Reader by reader, Short on Opus was put ahead of Today in 109 of 120 sets (Astra) and 116 of 120 (Sonnet 5.6).
+- **The one settled fault of Short on Opus** (`check-mayor-right`, run 2): it told a right answer "What you left open is the mayor's reason, his responsibility." The question's key doesn't ask for that.
+- **Today's faults** include "Your answer holds" to a half right later check in 3 of 5 runs. Today on Opus did that once.
+- **Short on Sonnet** gave away the missed idea in all 5 replies to one side question (`doctor-side-question`). The repeat rule didn't stop it, because Today did it once there too.
+- Median words: Today 64, Today on Opus 64, Short 126, Short on Opus 109. Median time to the full reply: 3.0, 4.1, 2.5 and 2.2 seconds.
+- A question of the tutor's own: Today 10, Today on Opus 10, Short 36, Short on Opus 15. No reply came behind a "See it" card.
+
+What weakens it:
+- **Longer replies may please readers.** Short on Opus also won 58 of 66 reader votes in the 33 sets where it was less than 1.3 times as long as Today, so length alone doesn't explain it.
+- **The designs do different things after a wrong answer.** The short one explains at once. Today's often asks for another try. The readers preferred the explanation, and that isn't proof that it teaches better.
+- **The mark was always right.** In the app the grader makes mistakes, and the short tutor would repeat them.
+- **Not fully blind.** Today's replies after a room carry a "Practice · Not graded" label. Astra recognised a design in 10 sets, and had read the prompt when she critiqued the plan. Both readers took about 3 minutes for 120 sets.
+- Both readers and the third are models, and two of the three are from the same family as the tutors.
+
+Found on the way:
+- One of today's 120 replies was empty (`doctor-side-question`, run 5). The cause is not traced.
+- The printed call counts for today's design are too high, because the harness counted its own free local calls. Fixed after the run, with a failing test first. No reply or judgment changes.
+- Two of Today on Opus's replies were asked again after a provider error, though the app had already recovered. Those two second replies were the ones judged.
