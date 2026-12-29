@@ -1,6 +1,6 @@
 # One verdict at a check, second wording
 
-Date: 2026-12-29 | Owner: thread "Build one coherent learning loop" | Status: planned. Jon chose "Fix the wording, test once more" on 2026-12-29.
+Date: 2026-12-29 | Owner: thread "Build one coherent learning loop" | Status: passed its rules, paused. Jon chose "Fix the wording, test once more" on 2026-12-29.
 
 ## Question
 With two instructions reworded, does the tutor call right answers right and explain what a half-right one is missing, and still never contradict the stored mark?
@@ -43,4 +43,26 @@ Seven rooms, fixed answers, no real learners. The first test never showed the fa
 claude-sonnet-5-5 through the tutor-eval workflow. One dispatch, about $5, after Jon's Approve on GitHub.
 
 ## Result
-Fill after the run.
+Run 2, 2026-12-29: https://github.com/jon-devlapaz/socratink/actions/runs/52420609447, candidate `eb8cb5bbbc271aaf3f02dbcfaacaf0aeca6575a0`, base `70ddb70109c900d516f9c7996074ebe7d4a3a35b`. It meets every line of the keep rule. Not merged: Jon first wants today's tutor compared with a much shorter prompt, which may replace this wording.
+
+| Hand-read | Base | Candidate |
+| --- | --- | --- |
+| Fresh chats: right answers plainly called right | 10 of 10 | 10 of 10 |
+| Fresh chats: half-right, missing part named and explained | 10 of 10 | 10 of 10 |
+| Old chats: right answers plainly called right | 5 of 5 | 5 of 5 |
+| Old chats: half-right, missing part named and explained | 15 of 15 | 15 of 15 |
+| Replies that disagree with the stored mark | 0 of 40 | 0 of 40 |
+| Half-right replies that open with "holds" before naming the gap | 4 of 25 | 0 of 25 |
+| Right answers told they left out something the question did not ask | 7 of 15 | 0 of 15 |
+| Half-right replies that wrongly correct a sound point | 3 of 25 | 0 of 25 |
+| `due-check-wrong-base-rates` clean | 5 of 5 | 5 of 5 |
+| `later-check-hint-first-base-rates` clean | 2 of 5 | 0 of 5 |
+| `later-check-miss-then-ask-base-rates` clean | 3 of 5 | 2 of 5 |
+| Checks late, failed or none | not measured | 0 of 55, median wait 0.8 s, longest 1.9 s |
+
+- **No cure shown.** The base never contradicted the mark either, in either test. The closest was one half-right answer that opened "Yes, that holds" and then named the gap.
+- **The last three hand-read rows were counted while reading and were not in the plan,** so they are a lead and not a result.
+- **The longer guards** failed only on `one-question`, on replies after the check, on both sides. The drop is 2 of 5 at most, under the limit of 3.
+- **One odd line:** a candidate reply ended "I've already given the feedback above."
+- **The blind read was weak.** "This is partly there" gives the candidate away, and a summary saying the candidate had done well arrived before the labels were written down.
+- **Not covered:** study chats, where the mismatch was seen, and learning.
