@@ -3,7 +3,7 @@ import type { AssistantMessage, Context } from '@earendil-works/pi-ai';
 import { normalizeContext } from '@earendil-works/pi-ai/utils/transcript';
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, curatedForMap, isCurated } from '../learning/curated-maps.ts';
-import { draftMap, drafterVersion, gradeAnswer, isNonAnswer, showsSkillMap, type Complete } from '../learning/skill-map-grader.ts';
+import { gradeAnswer, isNonAnswer, type Complete } from '../learning/skill-map-grader.ts';
 import { laterHelpLine, learnerVisibleText } from '../learning/learner-text.ts';
 import { sentencesOf, wordsOf } from '../learning/page-goals.ts';
 import { goalMessage } from '../learning/page-room.ts';
@@ -25,14 +25,9 @@ import { libraryAt, mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** After a learner turn completes, keeps the conversation's skill map in step with the tutor
  * (#290 slice 3), beside the tutor and never inside it: the tutor's prompt and tools are unchanged.
- * - The map is drawn once the tutor shows its own first skill map, which the skill does after the
- *   diagnostic, or, if it never does, after the learner's `mapAfterAnswers`th reply. The diagnostic
- *   answers become placement checks, only for the rooms they tested.
- * - While the map is still a proposal (no practice answer graded yet), a tutor reply that shows a
- *   skill map with other subskills than its last one re-draws it, as when the learner asked to change
- *   the plan. The same subskills at new levels are a level change: the answer is graded and the map
- *   stays, so rooms do not move or get renamed under the learner.
- * - After that, each answer is graded against the tutor message it answers. A message code finds is no
+ * - No map is made here, and none from a chat: the learner picks a library map or a goal from their own page (Jon, 2026-12-29:
+ *   nothing the learner did not agree to). A map drawn from a chat before that keeps working.
+ * - In a chat that has a map, each answer is graded against the tutor message it answers. A message code finds is no
  *   answer (isNonAnswer: steering, a Hint press, a bare "ok thanks", a short request) skips the model call,
  *   and so does a press of See it or Try once more on the card that withholds a full answer.
  * - A conversation started from a room of an earlier map (saved maps, slice B) grades against that
@@ -45,17 +40,11 @@ import { libraryAt, mapOwners, type SkillMapStore } from './skill-map-store.ts';
  *   next check from memory still comes. A later check given up counts as helped only when they asked to be told, or had help before.
  * Learner text goes only to the conversation's own model. */
 
-/** `waiting`: no map yet and this reply showed no tutor skill map. A conversation that only ever logs
- * waiting means the trigger never fired, as when the tutor's map looks different from what code expects. */
-export type Judged = { map?: 'drawn' | 'redrawn' | 'skipped' | 'failed' | 'waiting'; grade?: 'recorded' | 'skipped' | 'failed' | 'already' | 'practice';
+/** `waiting`: this chat has no map, so there is no room to grade the answer in. */
+export type Judged = { map?: 'waiting'; grade?: 'recorded' | 'skipped' | 'failed' | 'already' | 'practice';
 	/** Why a grade failed: the grader's own problem lines (fixed words and room ids, not the learner's answer) (run 50391126918: 20 of 30 answers
 	 * to one question stored no grade, and no log said why). */
 	problems?: string[] };
-
-/** A dogfood run on the hosted tutor went 13 turns without the tutor showing its map, so the learner
- * never got one. A diagnostic is usually three to five questions, so after this many learner replies
- * past the opening message the map is drawn anyway. */
-const mapAfterAnswers = 4;
 
 /** Why the judge did what it did, for the turn's trace and never for the app log: what help code saw in the
  * question before a graded answer (the facts behind a check's `seenHelp`), and the problems of a grade that was rejected twice. */
@@ -68,8 +57,6 @@ type JudgeOptions = { store: SkillMapStore; roomLab?: Pick<RoomLabStore, 'read' 
 	/** Every id this learner has now (learner-ids.ts). Help is noted under the chat's own id and read under all of them. */
 	learnerIds?: readonly string[]; complete: Complete; conversationId: string;
 	snapshot: Snapshot; submissionId: string; now?: Date; model?: string;
-	/** The call that draws maps, and its model's name, when it is not the grader's. */
-	drafter?: { complete: Complete; model?: string };
 	why?: (facts: JudgeFacts) => void;
 	/** Grade an earlier answer that has no grade yet. Only in a room on a saved map, where every answer is graded and no map is drawn. */
 	catchUp?: boolean;
@@ -234,7 +221,6 @@ async function laterCheckTalk(options: TalkOptions) {
 
 async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): Promise<Judged> {
 	const { store, complete, conversationId, snapshot, submissionId, model } = options;
-	const drafter = options.drafter ?? { complete, model };
 	const now = options.now ?? new Date();
 	const owner = userIdFromConversationId(conversationId);
 	const index = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
@@ -282,34 +268,6 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	// Only the answer to the explain question is graded in such a chat, and no text map of the tutor's draws one.
 	if (sitting && submission.step?.kind !== 'room-next') return { grade: 'skipped' };
 	const checks = await store.mapChecks(home, mapOwners(owner, home));
-	const proposal = checks.every((check) => check.kind === 'placement');
-	// A map on the tutor's first reply comes before any answer, as in a real production eval where the
-	// tutor showed guessed levels and then started its diagnostic, so it is not the diagnostic's map.
-	const overdue = !previousMap && index >= mapAfterAnswers;
-	const shown = replyTo(submissionId)?.text ?? '';
-	const replanned = previousMap ? showsSkillMap(shown) && subskillsOf(shown) !== subskillsOf(lastShownMap(snapshot, index, replyTo))
-		: showsSkillMap(shown);
-	// A curated map or a page goal's one room is fixed: a text map in the tutor's reply never re-draws it.
-	const fixed = previousMap !== undefined && (isCurated(previousMap) || pageRoomOf(previousMap) !== undefined);
-	if (!linked && !fixed && proposal && index >= 1 && (overdue || replanned)) {
-		const exchanges = snapshot.submissions.slice(0, index + 1).map((entry) => ({ learner: entry.text, tutor: replyTo(entry.id)?.text }));
-		const drafted = await draftMap(drafter.complete, exchanges, previousMap);
-		if (!drafted.ok) return { map: 'failed' };
-		// A skip, or a re-draw that changes nothing, keeps the map as it is.
-		if ('skipped' in drafted || drafted.map.version === previousMap?.version) return { map: 'skipped' };
-		await store.saveMap(conversationId, drafted.map, now);
-		// Another tab may have saved the same version at the same moment; place against the stored one.
-		const map = await store.latestMap(conversationId, [owner]) ?? drafted.map;
-		for (const placement of drafted.placements) {
-			const placed = snapshot.submissions[placement.turn - 1]!;
-			const check = recordCheck({ roomId: placement.roomId, kind: 'placement', unprompted: false, aided: false,
-				result: placement.result, response: 'free' }, { map, checks, reveals: revealsBefore(snapshot, placement.turn - 1, replyTo), submissionId: placed.id,
-				callId: `place-${map.version}-${placed.id}`, turn: placement.turn - 1, at: now.toISOString(),
-				...(drafter.model ? { by: { grader: drafterVersion, model: drafter.model } } : {}) });
-			if (check.ok) await store.recordCheck(conversationId, check.value);
-		}
-		return { map: previousMap ? 'redrawn' : 'drawn' };
-	}
 	if (!previousMap) return { map: 'waiting' };
 	const previous = snapshot.submissions[index - 1];
 	const replied = previous && replyTo(previous.id);
@@ -580,20 +538,6 @@ async function previousGrade(store: SkillMapStore, conversationId: string, owner
 		if (check || Date.now() >= until) return { checks, right: check?.kind !== 'placement' && check?.result === 'correct' };
 		await new Promise((done) => setTimeout(done, 250));
 	}
-}
-
-/** The text of the latest tutor reply before learner turn `index` that showed a skill map. */
-function lastShownMap(snapshot: Snapshot, index: number, replyTo: (id: string) => ProductMessage | undefined): string {
-	return snapshot.submissions.slice(0, index).map((entry) => replyTo(entry.id)?.text ?? '').findLast(showsSkillMap) ?? '';
-}
-
-/** The subskill names of the text maps in a tutor reply, one per line: each level line up to its bar.
- * Levels, the bar and notes such as "<- current focus" are left out, so a re-shown map with new levels
- * has the same subskills. */
-function subskillsOf(text: string): string {
-	return [...text.matchAll(/```[^\n]*\n([\s\S]*?)```/gu)].flatMap(([, block]) => block!.split('\n'))
-		.filter((line) => /\b[0-5]\s*\/\s*5\b/u.test(line))
-		.map((line) => line.replace(/\s*(?:\[|[█░▓▒#]{2,}|\b[0-5]\s*\/\s*5\b).*$/u, '').trim().toLowerCase()).join('\n');
 }
 
 /** Every tutor reply before learner turn `index` that marked a reveal, at the turn it answered. The tutor

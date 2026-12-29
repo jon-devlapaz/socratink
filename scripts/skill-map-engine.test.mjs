@@ -13,7 +13,7 @@ import { createSqliteTraceStore, traceRow } from '../src/server/trace-store.ts';
 
 const id = 'learner-engine:one';
 const owners = ['learner-engine'];
-const mapReply = JSON.stringify({
+const plan = drawMap({
 	goal: 'Write recursive functions',
 	rooms: [
 		{ id: 'base-case', title: 'Base case', canDo: 'Name when a recursion stops' },
@@ -22,7 +22,7 @@ const mapReply = JSON.stringify({
 		{ id: 'write-recursion', title: 'Write a recursion', canDo: 'Write and defend a recursive function', goal: true },
 	],
 	doors: [{ from: 'base-case', to: 'recursive-step' }, { from: 'call-stack', to: 'recursive-step' }, { from: 'recursive-step', to: 'write-recursion' }],
-});
+}).value;
 
 const tutorMap = 'Here is where you stand.\n\n```text\nbase case   [####......]  2/5\ncall stack  [##........]  1/5\n```';
 
@@ -130,58 +130,53 @@ async function agree(store, engine, home, conversation = id, { ungraded = [] } =
 	return { cards, checks };
 }
 
-test('the tutor, the grader and the map drafter each run on the model set for their job', async () => fixture(
-	(prompt) => prompt.startsWith('You plan') ? mapReply : JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
+test('the tutor and the grader each run on the model set for their job', async () => fixture(
+	() => JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
 	async ({ options, settle }) => {
 		const store = createSqliteSkillMapStore(':memory:');
+		await store.saveMap(id, plan);
 		const asked = [];
 		const resolveModel = async (conversationId, selection, role) => { asked.push(role ?? 'tutor'); return { ...await options.resolveModel(), modelId: `the-${role ?? 'tutor'}` }; };
 		const engine = await openEngine({ ...options, resolveModel, skillMap: store });
 		try {
-			for (const text of ['I want to learn recursion.', 'It stops at some point.', 'It just stops after enough runs.']) await turn(engine, settle, text);
+			for (const text of ['I want to learn recursion.', 'It stops at some point.']) await turn(engine, settle, text);
 			assert.deepEqual((await store.checks(id, owners)).map(({ by }) => by.model), ['the-grader']);
-			assert.deepEqual([...new Set(asked)].sort(), ['drafter', 'grader', 'tutor']);
+			assert.deepEqual([...new Set(asked)].sort(), ['grader', 'tutor']);
 		} finally { await engine.close(); await store.close(); }
 	}));
 
-test('a job whose model has no key fails alone: the grader still grades with no drafter, and the drafter still draws with no grader', async () => {
-	for (const missing of ['drafter', 'grader']) await fixture(
-		(prompt) => prompt.startsWith('You plan') ? mapReply : JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
-		async ({ options, settle }) => {
-			const store = createSqliteSkillMapStore(':memory:');
-			if (missing === 'drafter') await store.saveMap(id, drawMap(JSON.parse(mapReply)).value);
-			const logged = [];
-			const resolveModel = async (_id, _selection, role) => { if (role === missing) throw new Error('no key'); return options.resolveModel(); };
-			const engine = await openEngine({ ...options, resolveModel, skillMap: store, logJudged: ({ judged }) => logged.push(judged) });
-			try {
-				for (const text of ['I want to learn recursion.', 'It stops at some point.', 'It just stops after enough runs.']) await turn(engine, settle, text);
-				if (missing === 'drafter') assert.ok((await store.checks(id, owners)).length > 0, 'graded with no drafter');
-				else {
-					assert.ok(await store.latestMap(id, owners), 'drawn with no grader');
-					assert.deepEqual(await store.checks(id, owners), []);
-					assert.ok(logged.some((judged) => judged.error), 'and the missing grade is logged');
-				}
-			} finally { await engine.close(); await store.close(); }
-		});
-});
+test('a grader whose model has no key fails alone: the tutor still replies, and the missing grade is logged', async () => fixture(
+	() => JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
+	async ({ options, settle }) => {
+		const store = createSqliteSkillMapStore(':memory:');
+		await store.saveMap(id, plan);
+		const logged = [];
+		const resolveModel = async (_id, _selection, role) => { if (role === 'grader') throw new Error('no key'); return options.resolveModel(); };
+		const engine = await openEngine({ ...options, resolveModel, skillMap: store, logJudged: ({ judged }) => logged.push(judged) });
+		try {
+			for (const text of ['I want to learn recursion.', 'It stops at some point.']) await turn(engine, settle, text);
+			assert.ok((await engine.snapshot(id)).submissions.every(({ outcome }) => outcome === 'completed'));
+			assert.deepEqual(await store.checks(id, owners), []);
+			assert.ok(logged.some((judged) => judged.error));
+		} finally { await engine.close(); await store.close(); }
+	}));
 
-test('with a store, the tutor\'s first skill map draws a map and later answers are graded beside the tutor', async () => fixture(
-	(prompt) => prompt.startsWith('You plan') ? mapReply
-		: JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
+test('a chat with no map is not graded; once it has one, answers are graded beside the tutor', async () => fixture(
+	() => JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
 	async ({ options, requests, settle }) => {
 		const store = createSqliteSkillMapStore(':memory:');
 		const logged = [];
 		const engine = await openEngine({ ...options, skillMap: store, logJudged: (record) => logged.push(record) });
 		try {
 			await turn(engine, settle, 'I want to learn recursion.');
-			assert.equal(await store.latestMap(id, owners), undefined, 'no map before the diagnostic ends');
 			await turn(engine, settle, 'It stops at some point.');
-			assert.ok(await store.latestMap(id, owners), 'the tutor\'s skill map drew a map');
+			assert.equal(await store.latestMap(id, owners), undefined, 'the tutor\'s text map draws none');
+			await store.saveMap(id, plan);
 			const answered = await turn(engine, settle, 'It just stops after enough runs.');
 			const checks = await store.checks(id, owners);
 			assert.deepEqual(checks.map((check) => [check.submissionId, check.result]), [[answered, 'wrong']]);
-			assert.equal(requests.judge, 2);
-			assert.deepEqual(logged.map(({ turn, judged }) => [turn, judged]), [[0, { map: 'waiting' }], [1, { map: 'drawn' }], [2, { grade: 'recorded' }]],
+			assert.equal(requests.judge, 1);
+			assert.deepEqual(logged.map(({ turn, judged }) => [turn, judged]), [[0, { map: 'waiting' }], [1, { map: 'waiting' }], [2, { grade: 'recorded' }]],
 				'each judged turn logs its outcome and place, and nothing the learner wrote');
 			const learnerSaw = (await engine.snapshot(id)).messages.filter((m) => m.role === 'assistant').map((m) => m.text);
 			assert.deepEqual(learnerSaw, ['What makes a recursion stop?', tutorMap, 'What makes a recursion stop?'], 'judging adds nothing the learner sees');
@@ -189,8 +184,7 @@ test('with a store, the tutor\'s first skill map draws a map and later answers a
 	}));
 
 test('each send and each grade reads the map as the conversation\'s learner, resolved once; a failed lookup admits no first message', async () => fixture(
-	(prompt) => prompt.startsWith('You plan') ? mapReply
-		: JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
+	() => JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
 	async ({ options, settle }) => {
 		const store = createSqliteSkillMapStore(':memory:');
 		const asked = [];
@@ -204,7 +198,7 @@ test('each send and each grade reads the map as the conversation\'s learner, res
 			asked.length = 0;
 			await turn(engine, settle, 'I want to learn recursion.');
 			await turn(engine, settle, 'It stops at some point.');
-			assert.ok(await store.latestMap(id, owners));
+			await store.saveMap(id, plan);
 			asked.length = 0;
 			const answered = await turn(engine, settle, 'It just stops after enough runs.');
 			assert.deepEqual((await store.checks(id, owners)).map((check) => check.submissionId), [answered]);
@@ -212,9 +206,8 @@ test('each send and each grade reads the map as the conversation\'s learner, res
 		} finally { await engine.close(); await store.close(); }
 	}));
 
-test('with a trace store, every map and grade call keeps its prompt and raw reply, and each judged turn its outcome', async () => fixture(
-	(prompt) => prompt.startsWith('You plan') ? mapReply
-		: JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
+test('with a trace store, every grade call keeps its prompt and raw reply, and each judged turn its outcome', async () => fixture(
+	() => JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'wrong' }),
 	async ({ options, settle }) => {
 		const store = createSqliteSkillMapStore(':memory:');
 		const directory = await mkdtemp(join(tmpdir(), 'socratink-judge-trace-'));
@@ -223,19 +216,20 @@ test('with a trace store, every map and grade call keeps its prompt and raw repl
 		try {
 			await turn(engine, settle, 'I want to learn recursion.');
 			await turn(engine, settle, 'It stops at some point.');
+			await store.saveMap(id, plan);
 			const answered = await turn(engine, settle, 'It just stops after enough runs.');
 			const database = new DatabaseSync(join(directory, 'trace.db'), { readOnly: true });
 			const rows = database.prepare('SELECT * FROM socratink_events ORDER BY rowid').all().map(traceRow);
 			database.close();
 			const spans = new Set(rows.filter((row) => row.attributes['socratink.operation'] === 'skill_map').map((row) => row.spanId));
 			const judging = rows.filter((row) => spans.has(row.spanId));
-			assert.deepEqual(judging.map((row) => row.name), ['gen_ai.start', 'gen_ai.end', 'gen_ai.start', 'gen_ai.end'], 'the map call and the grade call');
+			assert.deepEqual(judging.map((row) => row.name), ['gen_ai.start', 'gen_ai.end'], 'the grade call');
 			const gradeEnd = judging.at(-1);
 			assert.equal(gradeEnd.submissionId, answered);
 			assert.match(JSON.stringify(gradeEnd.attributes['gen_ai.output.messages']), /base-case/u, 'the raw grader reply is kept');
 			assert.match(JSON.stringify(judging.at(-2).attributes['gen_ai.input.messages']), /It just stops after enough runs/u);
 			assert.deepEqual(rows.filter((row) => row.name === 'socratink.judge').map((row) => row.attributes),
-				[{ map: 'waiting' }, { map: 'drawn' }, { grade: 'recorded', 'socratink.help.marked': false, 'socratink.help.statement_words': 5, 'socratink.help.after_right': false }],
+				[{ map: 'waiting' }, { map: 'waiting' }, { grade: 'recorded', 'socratink.help.marked': false, 'socratink.help.statement_words': 5, 'socratink.help.after_right': false }],
 				'a graded turn also says what help code saw in its question');
 			const tutorTurn = rows.find((row) => row.attributes['socratink.operation'] === 'tutor' && row.submissionId === answered);
 			assert.equal(tutorTurn.traceId, gradeEnd.traceId, 'a turn\'s tutor call and grade call share one trace');
@@ -265,7 +259,7 @@ test('where the learner will use the map reaches the tutor on every turn, and no
 		} finally { await engine.close(); await store.close(); }
 	}));
 
-test('without a store, no map or grade call is made', async () => fixture(() => mapReply, async ({ options, requests, settle }) => {
+test('without a store, no grade call is made', async () => fixture(() => undefined, async ({ options, requests, settle }) => {
 	const engine = await openEngine(options);
 	try {
 		await turn(engine, settle, 'I want to learn recursion.');
@@ -274,16 +268,17 @@ test('without a store, no map or grade call is made', async () => fixture(() => 
 	} finally { await engine.close(); }
 }));
 
-test('a failing map call leaves the turn completed and logs an error', async () => fixture(() => undefined, async ({ options, settle }) => {
+test('a failing grade call leaves the turn completed and logs an error', async () => fixture(() => undefined, async ({ options, settle }) => {
 	const store = createSqliteSkillMapStore(':memory:');
+	await store.saveMap(id, plan);
 	const logged = [];
 	const engine = await openEngine({ ...options, skillMap: store, logJudged: (record) => logged.push(record) });
 	try {
 		await turn(engine, settle, 'I want to learn recursion.');
 		await turn(engine, settle, 'It stops at some point.');
 		assert.equal((await engine.snapshot(id)).submissions[1].outcome, 'completed');
-		assert.equal(await store.latestMap(id, owners), undefined);
-		assert.deepEqual(logged.map((record) => record.judged), [{ map: 'waiting' }, { error: true }]);
+		assert.deepEqual(await store.checks(id, owners), []);
+		assert.equal(logged.at(-1).judged.error, true);
 	} finally { await engine.close(); await store.close(); }
 }));
 
@@ -364,7 +359,7 @@ async function roomFixture(judge, run) {
 	const { drawMap } = await import('../src/learning/skill-map.ts');
 	return fixture(judge, async ({ options, requests, settle }) => {
 		const store = createSqliteSkillMapStore(':memory:');
-		await store.saveMap(`${owners[0]}:home`, drawMap(JSON.parse(mapReply)).value);
+		await store.saveMap(`${owners[0]}:home`, plan);
 		await store.linkMap(id, `${owners[0]}:home`, 'base-case');
 		const logged = [];
 		const engine = await openEngine({ ...options, skillMap: store, logJudged: (record) => logged.push(record) });
