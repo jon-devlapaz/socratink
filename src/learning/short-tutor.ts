@@ -13,8 +13,8 @@ Keep it to a few sentences and talk like a person. Use plain text. Don't praise 
 The app runs the lesson: it picks the questions, marks the answers and shows the next question under your reply. So go by its mark, and leave the asking to it unless the facts say you may ask. The facts below are for you only. Never mention them, and never tell the learner that they passed or that something counts.`;
 
 /** What the grader made of an answer before the tutor replied to it, written to the chat once. The tutor is told this and the learner's record is made
- * from the same `reply`, the grader's own words, so the two cannot disagree. `skipped`: the grader found that the message answers nothing. Empty when
- * there was no mark in time. A message with no mark at all gave the question up in words code can read. */
+ * from the same `reply`, the grader's own words, so the two cannot disagree. `skipped`: the grader found that the message answers nothing. An answer
+ * that got none of these gets no reply (engine.ts markFirst); chats from before 2026-12-30 may hold an empty one. A message with no mark at all gave the question up in words code can read. */
 export type RoomMark = { result?: 'correct' | 'partial' | 'wrong'; dontKnow?: true; skipped?: true; reply?: string; ms?: number };
 type Sent = { text: string; step?: Step; mark?: RoomMark };
 
@@ -38,22 +38,22 @@ function answerMark(sent: Sent): AnswerMark | undefined {
 	return !sent.mark || sent.mark.dontKnow ? 'not tried' : sent.mark.result && words[sent.mark.result];
 }
 
-/** The help this reply gives, which code records in place of the other tutor's mark_reveal. Confirming a right answer is not help (PEDAGOGY.md rule 5). An answer with no mark is told its full answer. Talk after the room's questions is help whatever it says (room-help.ts). */
+/** The help this reply gives, which code records in place of the other tutor's mark_reveal. Confirming a right answer is not help (PEDAGOGY.md rule 5). Talk after the room's questions is help whatever it says (room-help.ts). */
 export function helpOf(sent: Sent): RevealDefinition | undefined {
 	const { step } = sent;
 	if (step?.kind === 'room-help' || ((step?.kind === 'room-start' || step?.kind === 'room-next') && step.repair === 'asked')) return { kind: 'hint' };
 	return isAnswer(step) && answerMark(sent) !== 'right' ? { kind: 'full_answer' } : undefined;
 }
 
-/** The plain facts of the moment. `opened`: the visit's first question. `mark`: undefined when a try has none. */
+/** The plain facts of the moment. `opened`: the visit's first question. `mark`: undefined when the message answers no question. */
 export function shortFacts({ room, opened, step, mark }: { room: { title: string; canDo: string }; opened: string; step: Step; mark?: AnswerMark }): string {
 	const about = writtenQuestion(step);
 	const lines = [`Room: ${room.title}. The goal: ${room.canDo}.`];
 	if (opened !== about?.question) lines.push(`The room opened on this question: "${opened}"`);
 	if (about) lines.push(`The question on their screen: "${about.question}"`, `A full answer: ${about.keyIdeas.join('; ')}.`);
 	if (step.kind === 'room-help') lines.push('They have not answered it yet.');
-	else if (about) lines.push(!mark ? 'Their answer has no mark yet. Do not say or hint whether it is right. Give the full answer simply, so that they can compare.'
-		: mark === 'not tried' ? 'They did not try it.' : `Their answer is marked: ${mark}.`);
+	else if (about && !mark) throw new Error('An answer with no mark gets no reply, since nobody knows whether it was a try.');
+	else if (about) lines.push(mark === 'not tried' ? 'They did not try it.' : `Their answer is marked: ${mark}.`);
 	const again = step.kind === 'room-help' || ((step.kind === 'room-start' || step.kind === 'room-next') && step.repair === 'asked');
 	const next = step.kind === 'room-start' || step.kind === 'room-next' ? step.next : undefined;
 	lines.push(again ? 'The question is still open. Under your reply the app shows it again, for another try.'

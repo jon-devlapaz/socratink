@@ -55,9 +55,6 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 	const active = new Map<string, Owner>();
 	const opening = new Map<string, Promise<Owner | undefined>>();
 	const retryAfter = new Map<string, ReturnType<typeof setTimeout>>();
-	/** Grade calls made before a reply, by chat and message, until that message's grade is stored: one that comes late serves the record, also when the
-	 * next answer asks for it first. Empty when the call failed. */
-	const marking = new Map<string, Promise<RoomMark>>();
 	let closed = false;
 	const closing = new AbortController();
 	const report: NonNullable<EngineOptions['report']> = (category, detail) => {
@@ -180,7 +177,9 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		{ complete: completeWith(config, options.trace && { store: options.trace, conversationId: id, submissionId, operation: 'skill_map' as const }, signal), model: config.modelId as string | undefined }),
 	(error: unknown) => ({ complete: () => Promise.reject(error), model: undefined }));
 	/** Has the grader mark the answer that a short turn replies to, and writes the mark to the chat before the tutor is asked. A reply that failed or that
-	 * Cancel stops still stores no grade (judge). A retry or another server reads the mark that is there. */
+	 * Cancel stops still stores no grade (judge). A retry or another server reads the mark that is there. With no mark, nobody knows whether the message was
+	 * a try, so the turn fails (provider.ts shortOnly): a reply would tell the answer to
+	 * a question that may still be open. The question stays, and a late mark counts for nothing. */
 	async function markFirst(id: string, turn: Context): Promise<void> {
 		const owner = active.get(id)!;
 		const state = await readSnapshot(owner.storage);
@@ -189,8 +188,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		const base = options.skillMap;
 		const started = Date.now();
 		const stopped = new AbortController();
-		const key = `${id}/${sent.id}`;
-		const made = marking.get(key) ?? (async () => {
+		const made = (async () => {
 			const grader = await jobOf(id, 'grader', sent.id, stopped.signal);
 			const { store, learnerIds } = await learnerOfConversation(base, id, options.learnerIds);
 			const snapshot = { ...state, submissions: state.submissions.map((entry) => entry === sent ? { ...entry, outcome: 'completed' as const } : entry) };
@@ -201,18 +199,17 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 					complete: async (prompt) => reply = await grader.complete(prompt), onMark: (found) => { mark = { ...found, reply }; } });
 				return mark;
 			};
-			return attempt().catch(attempt);
-		})().catch((): RoomMark => {
-			// The tutor is told that there is no mark, and the answer is graded again after the reply.
-			if (!stopped.signal.aborted) report('room_mark_failed', { conversationId: id, submissionId: sent.id });
-			return {};
-		});
-		marking.set(key, made);
-		bestEffort(() => options.keepAlive?.(made.then(() => {})));
+			const mark = await attempt().catch(attempt);
+			if (!mark.result && !mark.dontKnow && !mark.skipped) throw new Error('The grader gave no mark that can be read.');
+			return mark;
+		})();
 		let timer: ReturnType<typeof setTimeout> | undefined;
-		const late = new Promise<RoomMark>((resolve) => { timer = setTimeout(resolve, options.markMs ?? markMs, {}); });
-		const mark = await awaitWithContext(Promise.race([made, late]), turn)
-			.catch((error: unknown) => { stopped.abort(); throw error; }).finally(() => clearTimeout(timer));
+		const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('The answer got no mark in time.')), options.markMs ?? markMs); });
+		const inTime = Promise.race([made, late]).catch((error: unknown) => {
+			if (!stopped.signal.aborted) report('room_mark_failed', { conversationId: id, submissionId: sent.id });
+			throw error;
+		});
+		const mark = await awaitWithContext(inTime, turn).catch((error: unknown) => { stopped.abort(); throw error; }).finally(() => clearTimeout(timer));
 		await owner.root.submit({ type: 'write', entry: { kind: markKind, data: { ...mark, ms: Date.now() - started } } }, turn);
 	}
 	/** Best effort and off the turn's path: a failed map or grade call never fails the turn. A call the provider
@@ -234,11 +231,9 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
 			};
 			const grader = await jobOf(id, 'grader', target);
-			// An answer marked before its reply is stored from the words that made that mark, so the record is what the tutor was told. One that came
-			// too late to be told is not asked for twice.
+			// An answer marked before its reply is stored from the words that made that mark, so the record is what the tutor was told.
 			const { mark } = snapshot.submissions[at]!;
-			const said = mark?.reply ?? (await marking.get(`${id}/${target}`))?.reply;
-			if (said !== undefined) grader.complete = async () => said;
+			if (mark?.reply !== undefined) grader.complete = async () => mark.reply!;
 			if (mark) Object.assign(facts, { 'socratink.mark.told': mark.result ?? (mark.skipped ? 'skipped' : 'none'), 'socratink.mark.wait_ms': mark.ms });
 			const { store, learnerIds } = await (learner ??= learnerOfConversation(base, id, options.learnerIds));
 			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, recentChats: options.recentChats, ...grader,
@@ -253,8 +248,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		const owed = [...marked, ...unmarked].sort((a, b) => a.turn - b.turn);
 		const judging = (async () => { for (const entry of owed) await one(entry.id, entry.turn, true).catch(() => {}); })().then(() => one(submissionId, turn, false))
 			.catch(() => { bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged: { error: true } })); });
-		const settled = judging.finally(() => { marking.delete(`${id}/${submissionId}`); });
-		bestEffort(() => options.keepAlive?.(settled));
+		bestEffort(() => options.keepAlive?.(judging));
 	}
 	async function recover(id: string) {
 		if (closed || active.has(id) || opening.has(id) || retryAfter.has(id)) return;
@@ -477,8 +471,8 @@ function bestEffort(hook: () => void) {
 
 const openingStepMs = 2_000;
 const pickMs = 5_000;
-/** The median mark took 0.8 s, and the slowest of 45 over 4 s (experiments/2026-12-16-grade-first.md). */
-const markMs = 8_000;
+/** The median mark took 0.8 s, and the slowest of 45 over 4 s (experiments/2026-12-16-grade-first.md). A miss costs the learner a second send, so it waits well past that. */
+const markMs = 15_000;
 const catchUpMost = 5;
 const sameWords = (text: string) => text.replace(/\s+/gu, ' ').trim();
 

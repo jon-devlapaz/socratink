@@ -126,30 +126,42 @@ test('the grader is asked once for an answer, and the record is the mark that th
 	assert.equal((await checks())[0].result, 'correct');
 }));
 
-test('with no mark in time the tutor gives no verdict, the room moves on, and the late mark is still stored without a second call', async () => {
-	await visit(async ({ send, ended, says, asked, facts, checks }) => {
-		let late;
-		says.grader = (response) => { late = response; };
-		const sent = await send('An answer.');
-		await until(() => asked.room.length, (count) => count === 1);
-		assert.match(facts(), /has no mark yet\. Do not say or hint whether it is right/u);
-		assert.doesNotMatch(facts(), /marked:/u);
-		finish(late, graded('partial'));
-		const reply = await ended(sent);
-		assert.equal(reply.text, `A reply.\n\n${second}`);
-		assert.equal(asked.grader.length, 1);
-		assert.equal((await checks())[0].result, 'partial');
-	}, { options: { markMs: 50 } });
+/** What Astra's read of PR 760 found: a request that the grader had not looked at yet got the full answer, and used the question up. */
+test('with no mark in time there is no reply: nothing is told or stored, the question stays open, and the late mark counts for nothing', async () => {
+	for (const setup of [{}, { mode: 'practice' }, { mode: 'due', due: true }]) for (const late of [graded('correct'), '{"skip":true}']) await visit(async ({ send, say, ended, says, asked, checks, settle, reports }) => {
+		const before = await checks();
+		let waiting;
+		says.grader = (response) => { waiting = response; };
+		const sent = await send('Can I see my page because I forgot the wording?');
+		const stopped = await ended(sent);
+		assert.equal(stopped.outcome, 'failed');
+		assert.equal(asked.room.length, 0, 'the tutor is not asked');
+		assert.ok(!stopped.text);
+		assert.ok(reports.includes('room_mark_failed'));
+		finish(waiting, late);
+		await settle();
+		assert.deepEqual(await checks(), before);
+		says.grader = graded('partial');
+		const next = await say('An answer.');
+		assert.equal(setup.due ? next.step.question : next.step.open.question, setup.due ? later : first, 'the same question');
+		assert.equal(next.mark.result, 'partial');
+		await settle();
+		assert.deepEqual((await checks()).slice(before.length).map(({ result, seenHelp, submissionId }) => [result, seenHelp, submissionId.endsWith(next.id)]), setup.mode === 'practice' ? [] : [['partial', false, true]]);
+	}, { ...setup, options: { markMs: 50 } });
 });
 
-test('a grader that fails gives no verdict either, and the answer is graded after the reply when it works again', () => visit(async ({ say, says, facts, checks, reports }) => {
-	says.grader = undefined;
-	says.room = (response) => { says.grader = graded('correct'); finish(response, 'A reply.'); };
-	await say('An answer.');
-	assert.match(facts(), /has no mark yet/u);
-	assert.equal((await checks())[0].result, 'correct');
-	assert.deepEqual(reports, ['room_mark_failed']);
-}));
+test('a grader that fails, or writes nothing that can be read, gives no reply either, and the same words sent again are marked', async () => {
+	for (const broken of [undefined, 'It looks right to me.']) await visit(async ({ say, says, asked, checks, reports }) => {
+		says.grader = broken;
+		assert.equal((await say('An answer.')).outcome, 'failed');
+		assert.equal(asked.room.length, 0);
+		assert.deepEqual(await checks(), []);
+		assert.ok(reports.includes('room_mark_failed'));
+		says.grader = graded('correct');
+		assert.equal((await say('An answer.')).text, `A reply.\n\n${second}`);
+		assert.deepEqual((await checks()).map(({ result }) => result), ['correct']);
+	});
+});
 
 test('"I don\'t know" waits for no grader before the reply, and is explained', () => visit(async ({ send, ended, says, asked, facts }) => {
 	says.room = (response) => { assert.equal(asked.grader.length, 0); finish(response, 'A reply.'); };
@@ -276,21 +288,6 @@ test('a grade lost after the reply is stored with the next message, from the mar
 		assert.equal(asked.grader.length, 2);
 	}, { options: { wrapStore: (store) => ({ ...store, recordCheck: async (...given) => { if (lose) throw new Error('The server stopped.'); return store.recordCheck(...given); } }) } });
 });
-
-test('a mark still on its way when the next answer comes is waited for, and the grader is not asked again about the same words', () => visit(async ({ id, send, says, asked, checks, engine, settle }) => {
-	let late;
-	says.grader = (response) => { if (late) finish(response, graded('wrong')); else late = response; };
-	const done = async (text) => {
-		const sent = await send(text);
-		await until(() => engine.snapshot(id), ({ submissions }) => submissions.find((entry) => entry.id === sent)?.outcome);
-	};
-	await done('An answer.');
-	await done('Another answer.');
-	finish(late, graded('correct'));
-	await settle();
-	assert.deepEqual((await checks()).map(({ result }) => result), ['correct', 'wrong']);
-	assert.equal(asked.grader.length, 2);
-}, { options: { markMs: 50 } }));
 
 test('a try with "I don\'t know" in it is marked as the answer it is', () => visit(async ({ say, facts, asked }) => {
 	await say('I don\'t know, maybe it stops at zero?');
