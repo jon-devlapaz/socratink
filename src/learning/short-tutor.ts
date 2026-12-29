@@ -38,7 +38,7 @@ function answerMark(sent: Sent): AnswerMark | undefined {
 	return !sent.mark || sent.mark.dontKnow ? 'not tried' : sent.mark.result && words[sent.mark.result];
 }
 
-/** The help this reply gives, which code records in place of the other tutor's mark_reveal. Confirming a right answer is not help (PEDAGOGY.md rule 5). An answer with no mark is told its full answer. Talk after the room's questions is help whatever it says (noteRoomHelp). */
+/** The help this reply gives, which code records in place of the other tutor's mark_reveal. Confirming a right answer is not help (PEDAGOGY.md rule 5). An answer with no mark is told its full answer. Talk after the room's questions is help whatever it says (room-help.ts). */
 export function helpOf(sent: Sent): RevealDefinition | undefined {
 	const { step } = sent;
 	if (step?.kind === 'room-help' || ((step?.kind === 'room-start' || step?.kind === 'room-next') && step.repair === 'asked')) return { kind: 'hint' };

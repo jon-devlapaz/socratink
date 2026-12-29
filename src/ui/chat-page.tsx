@@ -11,6 +11,7 @@ import { HistoryDialog } from './history.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { MenuSheet, useSheetGesture } from './menu-sheet.tsx';
 import { SettingsDialog } from './settings.tsx';
+import { MapAnswer } from './map-ask.tsx';
 import { MapRail } from './map-rail.tsx';
 import { SkillMapDialog } from './skill-map.tsx';
 import { YourMapsDialog } from './your-maps.tsx';
@@ -421,6 +422,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					<RoomCheck.Provider value={roomCheck}>
 					<PageRoom.Provider value={Boolean(railMap && loneRoom(railMap.view))}>
 					<ConversationLayout {...content}
+						mapAnswer={content.mapAsks ? <MapAnswer key={content.mapAsks} conversationId={session?.conversationId} hasMap={hasMap} onOpen={openMap} /> : undefined}
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} owned={ownsAll ? undefined : owned} userId={session.user.userId} onBegin={begin} away={awayFromHome}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
 							next={myMaps.length > 0 || openGoal || waiting ? <HomeNext away={awayFromHome} maps={myMaps} open={openGoal} waiting={waiting} onAgain={openAgain} onOpenGoal={goTo} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} /> : undefined}
