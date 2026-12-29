@@ -32,6 +32,7 @@ import { unwindBackSteps } from './client/back-steps.ts';
 import { mountChatDraft, openQuestionDraft, practiceStart, roomStart, takeHomeDraft, keepDraftsForSignIn } from './client/chat-draft.ts';
 import { fetchOpening } from './client/discovery.ts';
 import { homeScreenEvent } from './discovery.tsx';
+import { asksForMap } from './map-ask.tsx';
 import { RoomOpening } from './room-opening.tsx';
 import type { ConversationOpening as Opening } from '../server/room-start.ts';
 import { mountUnsentWork } from './client/unsent-work.ts';
@@ -87,7 +88,9 @@ export type TranscriptContent = { history: ReactNode; active: ReactNode; questio
 	/** The answer whose reply ended this chat's room, once one did. */
 	endedBy?: string;
 	/** The room on screen, which the screen's heading names. */
-	room?: string };
+	room?: string;
+	/** Counts up each time the learner asks for the map, and is 0 once they write on. */
+	mapAsks?: number };
 
 export function mountChatSurface(options: Readonly<{
 	userId: string;
@@ -192,6 +195,8 @@ export function mountChatSurface(options: Readonly<{
 	let history: ReactNode = null;
 	let visibleTurns: ReactNode = null;
 	let status: ReactNode = null;
+	/** How often the learner asked for the map since their last message: the app answers over the writing box, until they write on. */
+	let mapAsks = 0;
 	let questionActive = false;
 	/** What the map held when the room's ending landed live, for the replies after it (RoomFoot). */
 	const endingLanded: EndingLanded = {};
@@ -231,7 +236,7 @@ export function mountChatSurface(options: Readonly<{
 			{turns.at(-1)?.role === 'You' && roomEnded(turns) && <div className="turn">
 				<RoomFoot after landed={endingLanded} room={roomShown()?.roomTitle} practice={typeof opening === 'object' && opening.mode === 'practice'} /></div>}
 		</>;
-		flushSync(() => options.onTranscriptChange({ history, active, questionActive, endedBy: roomEnding(turns)?.submissionId, room: roomShown()?.roomTitle }));
+		flushSync(() => options.onTranscriptChange({ history, active, questionActive, endedBy: roomEnding(turns)?.submissionId, room: roomShown()?.roomTitle, mapAsks }));
 	}
 
 	function paintLiveText() {
@@ -465,9 +470,10 @@ export function mountChatSurface(options: Readonly<{
 	trailToggle.addEventListener('click', () => setTrailOpen(!trailOpen));
 
 	const composerShell = requireElement<HTMLElement>('.composer-shell');
+	const mapAnswer = requireElement<HTMLElement>('#map-answer');
 	new ResizeObserver(() => {
 		const noticeHeight = storageNotice.offsetHeight;
-		const grow = noticeHeight + guestNotice.offsetHeight
+		const grow = noticeHeight + guestNotice.offsetHeight + mapAnswer.offsetHeight
 			+ input.offsetHeight - parseFloat(getComputedStyle(input).minHeight);
 		document.documentElement.style.setProperty('--composer-grow', `${Math.max(0, grow)}px`);
 		document.documentElement.style.setProperty('--storage-notice-height', `${noticeHeight}px`);
@@ -533,6 +539,16 @@ export function mountChatSurface(options: Readonly<{
 		const retryOf = source.kind === 'retry' ? source.attempt : undefined;
 		// All that decides what this press carries, read here and again once every wait below is over.
 		const typed = source.kind === 'composer' || retryOf?.outcome === 'not-admitted';
+		// The app answers this itself, from Send and from Send again on words that were refused. On a first screen there is no chat to ask about.
+		if (typed && asksForMap(text) && !document.body.classList.contains('conversation-empty')) {
+			if (input.value.trim() === text) {
+				input.value = '';
+				input.dispatchEvent(new Event('input', { bubbles: true }));
+			}
+			mapAsks += 1;
+			renderTranscript();
+			return;
+		}
 		const carries = () => {
 			const withPage = (source.kind === 'composer' || Boolean(retryOf)) && (onHome() || tray.sendingTo(conversation.id));
 			return { withPage, pageId: withPage ? tray.page()?.id : undefined, words: typed ? input.value.trim() : text };
@@ -563,6 +579,7 @@ export function mountChatSurface(options: Readonly<{
 		const page = pressed.withPage ? tray.page() : undefined;
 		const goalLine = page ? pageGoals.lineFor(page.id, text) : undefined;
 		if (!retryOf) lastSendTyped = source.kind === 'composer';
+		mapAsks = 0;
 		liveTools.length = 0;
 		quietToolIds.clear();
 		liveTextShown = false;

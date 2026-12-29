@@ -307,7 +307,8 @@ body.questionnaire-active .stage {
 
 #storage-notice,
 #guest-turns-notice,
-#composer-over {
+#composer-over,
+#map-answer {
 	margin: 0 var(--space-5);
 	color: var(--muted);
 	font-size: var(--text-sm);
@@ -316,7 +317,8 @@ body.questionnaire-active .stage {
 
 #storage-notice:not(:empty),
 #guest-turns-notice:not(:empty),
-#composer-over:not(:empty) {
+#composer-over:not(:empty),
+#map-answer:not(:empty) {
 	padding-bottom: var(--space-3);
 }
 

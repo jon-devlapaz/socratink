@@ -1,13 +1,11 @@
 import { createHash } from 'node:crypto';
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedForMap } from '../learning/curated-maps.ts';
-import { laterHelpLine } from '../learning/learner-text.ts';
 import { sentencesOf, wordsOf } from '../learning/page-goals.ts';
 import { goalMessage } from '../learning/page-room.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
-import { asksForMap, onlyPointsToMap, sawHelp } from '../learning/seen-help.ts';
 import { cleanPageLine, pageRoomId, pageRoomOf, spacedClearMs, type SkillMap } from '../learning/skill-map.ts';
-import { roomOver, typedRoom, writtenDue, writtenEnding, type Step } from '../learning/step.ts';
+import { roomOver, typedRoom, writtenDue } from '../learning/step.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
 import { doorHelp } from './door-checks.ts';
 import type { ProductMessage, Snapshot } from './durable/contract.ts';
@@ -29,7 +27,7 @@ export type HelpRoom = { map: SkillMap | undefined; home: string; roomId: string
 /** Whose help it is: the learner of this conversation. A home that someone else owns now is not theirs. */
 type Asker = { conversationId: string };
 type Reply = { store: SkillMapStore; conversationId: string; snapshot: Snapshot; submissionId: string };
-type Talk = { mapIds: string[]; roomId: string; reply: ProductMessage | undefined; known: readonly string[] | undefined };
+type Talk = { mapIds: string[]; roomId: string; reply: ProductMessage | undefined };
 
 /** When the room gave help that still counted at `at`. `own` names the messages to leave out. */
 export async function roomHelp(sources: HelpSources & Asker, room: HelpRoom, at: Date, own: (conversationId: string, submissionId: string) => boolean): Promise<Date[]> {
@@ -69,28 +67,18 @@ export async function roomHelpUntil(options: HelpSources & HelpRoom & {
 	return times.length ? new Date(Math.max(...times.map((time) => time.getTime())) + spacedClearMs).toISOString() : undefined;
 }
 
-/** Whether a reply was help for the room `mapIds` and `roomId` name. A reply that Cancel stopped or that failed after it showed words counts the same.
- * A bare request for the map does not, unless its reply taught. */
+/** Whether a reply was help for the room `mapIds` and `roomId` name. A reply that Cancel stopped or that failed after it showed words counts the same. */
 async function wasHelp(options: Reply, mapIds: readonly string[], roomId: string): Promise<boolean> {
 	const submission = options.snapshot.submissions.find((entry) => entry.id === options.submissionId)!;
 	const later = await laterCheckRoom(options);
-	const talk: Talk | undefined = later ? { mapIds: talkMaps(later), roomId: later.roomId, reply: replyTo(options), known: knownWords(later.map, later.roomId, submission.step) } : await roomTalk(options);
+	const talk: Talk | undefined = later ? { mapIds: talkMaps(later), roomId: later.roomId, reply: replyTo(options) } : await roomTalk(options);
 	if (!talk || talk.roomId !== roomId || !talk.mapIds.some((id) => mapIds.includes(id))) return false;
 	const { shown } = submission;
 	// Words that showed while the reply ran can be missing from the finished one. The page shows none of a held reply until it ends.
 	const early = shown && !shown.held && (shown.beforeMark || shown.text.trim() !== '');
 	const reply = helpIn(talk.reply);
 	if (shown?.held && !submission.outcome) return false;
-	if (!reply.visible && !early) return false;
-	if (!asksForMap(submission.text)) return true;
-	// A reply that still runs has said its finished sentences for certain. Half a sentence may yet be a question or a line that points to the map.
-	// The learner's own words can stop halfway too, so each sentence of them is known by itself.
-	const runs = !submission.outcome;
-	const known = runs ? talk.known?.flatMap((words) => [words, ...words.split(/[.!?\n]+/)]) : talk.known;
-	// Each is judged by itself: what showed and what was stored are mostly the same words, and must not be counted twice.
-	const said = [reply.text, ...early ? [shown.text] : []].map((text) => runs ? text.replace(/[^.!?\n]*$/, '') : text);
-	return submission.readBeforeCard === true || shown?.beforeMark === true
-		|| said.some((text) => sawHelp({ text, revealed: reply.revealed }) || (known !== undefined && !onlyPointsToMap(text, known)));
+	return reply.visible || early === true;
 }
 const replyTo = ({ snapshot, submissionId }: Reply) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submissionId);
 
@@ -153,14 +141,12 @@ async function roomTalk(options: Reply): Promise<Talk | undefined> {
 		// Every reply in a visit to a page room that is not its later check is help for that check. Such a visit can store the
 		// room's first answer (gradeSubmission), and the feedback on it is help too.
 		if (mapIds.length > 0 && (talk || pageRoomOf(map, roomId))) {
-			return { mapIds: [...new Set([...mapIds, ...pageKeys(undefined, picked)])], roomId, reply, known: knownWords(map, roomId, submission.step) };
+			return { mapIds: [...new Set([...mapIds, ...pageKeys(undefined, picked)])], roomId, reply };
 		}
 	}
 	// Any other reply in the chat of a page goal, before its map is written too, is help for other chats on the same goal or line.
-	// Words known without any telling are those of the chat's own goal. A stopped goal message may have named the answer.
 	const goal = line ? page?.goal ?? submission.text : picked.at(-1);
-	return goal === undefined ? undefined : { mapIds: pageKeys(line, [goal, ...picked]), roomId: pageRoomId,
-		reply, known: codeWords(submission.step, goal) };
+	return goal === undefined ? undefined : { mapIds: pageKeys(line, [goal, ...picked]), roomId: pageRoomId, reply };
 }
 
 /** What a reply's help is read from, and whether the learner could read any of it. */
@@ -168,14 +154,6 @@ export function helpIn(reply: ProductMessage | undefined) {
 	const text = reply?.text ?? '';
 	return { text, revealed: revealed(reply), visible: Boolean(text.trim()) || revealed(reply) };
 }
-
-/** The words a reply in a room from the learner's page can hold without telling them anything: what code writes under it,
- * their goal and the room's name. Undefined for any other room. */
-function knownWords(map: SkillMap | undefined, roomId: string, step: Step | undefined): string[] | undefined {
-	const page = pageRoomOf(map, roomId);
-	return page && codeWords(step, map!.goal, page.title);
-}
-const codeWords = (step: Step | undefined, ...own: string[]) => [writtenEnding(step) ?? '', laterHelpLine, ...own];
 
 /** The room a conversation opened on the later check of. Every reply the learner could read there is help for that room's next check, in this chat
  * or a fresh one: a hint, a reply that was stopped after it showed words, an explanation given to "just tell me", feedback on an answer
