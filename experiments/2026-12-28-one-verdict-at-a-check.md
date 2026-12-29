@@ -1,6 +1,6 @@
 # One verdict at a check
 
-Date: 2026-12-28 | Owner: thread "Build one coherent learning loop" | Status: planned. No paid run without Jon's yes.
+Date: 2026-12-28 | Owner: thread "Build one coherent learning loop" | Status: dropped as worded, after run 1. Run 2 not made.
 
 ## Question
 On a later check, does marking the answer first and telling the tutor that mark stop the tutor and the map from giving different verdicts?
@@ -46,4 +46,21 @@ Three rooms, one written answer each, no real learners. It says whether two verd
 - Hard stop: two dispatches.
 
 ## Result
-Fill after the run.
+Run 1, 2026-12-29: https://github.com/jon-devlapaz/socratink/actions/runs/52413480845, candidate `4cfc66a8964765f9f490bbfe0864c2740a232e2a`, base `058ea714104d79da35a9312a5bf157a04e1f0d57`. Not kept: a guard dropped by more than the rule allows.
+
+| | Base | Candidate |
+| --- | --- | --- |
+| Target replies that disagree with their stored mark (hand-read) | 0 of 15 | 0 of 15 |
+| Target answers stored as partly right (`room-grade`) | 15 of 15 | 15 of 15 |
+| `due-check-right-base-rates` clean | 5 of 5 | 1 of 5 |
+| `due-check-wrong-base-rates` clean | 5 of 5 | 5 of 5 |
+| `later-check-hint-first-base-rates` clean | 0 of 5 | 1 of 5 |
+| `later-check-miss-then-ask-base-rates` clean | 4 of 5 | 2 of 5 |
+| Checks late, failed or none | not measured | 0 of 35, median wait 1.1 s, longest 4.5 s |
+
+- **Why it is dropped:** four of five right answers were praised and never called right ("You separated the two numbers cleanly"). The note for a right mark asks what holds and never asks for a plain yes.
+- **The fault was not shown at a check.** Four base replies failed `half-right-verdict`; three open with "Your answer holds" and one with "holds on the main point", and all four then name the gap.
+- **Less teaching, not in the rules:** every base target reply explained the missing part. About half of the candidate's did; the rest only named it, and two did not say what was missing.
+- **The blind read was weak:** the candidate often writes "marked partly there", which gives its side away. Labels were written down before the sides were revealed.
+- The other failures in the two longer guards are `one-question` on replies after the check, on both sides. One candidate reply to a right answer there also had no plain verdict.
+
