@@ -19,12 +19,15 @@ export function gaveUp(text: string, noAttempt = false): boolean {
 	return asksForAnswer(text) || (text.trim().split(/\s+/u).length <= 8 && (noAttempt || bareRequest.test(text)));
 }
 
-/** "I've never read him", "sorry": no answer to anything. */
+const asksInFull = /^(?:(?:please|just|can you|could you) )*(?:tell|show|give) me the full answer(?: please| now)*$/iu;
+/** "I've never read him", "sorry": beside a give-up, no answer to anything. */
 const noTry = /^(?:(?:i['’]?ve|i have) never (?:really )?(?:studied|learned|learnt|heard|seen|read|done|tried|used)(?: [\w'’-]+){0,4}|sorry|honestly|please|thanks)$/iu;
 
 /** Whether an answer to the short tutor is nothing but a give-up, so that no grade can make it a try. The tutor, the second try and the record all go
- * by this one rule. Every part of the message has to say so: with any other words in it, "I don't know, is it zero?", the grader decides. */
+ * by this one rule. Every part of the message has to say so: with any other words in it, "I don't know, is it zero?", the grader decides,
+ * and when the grader finds no answer in it, as in "I don't know what that means", the question stays open. */
 export function givesUp(text: string): boolean {
 	const parts = text.split(/[,.;:!?\n]+|\b(?:and|but|because|since|as)\b/iu).map((part) => part.trim()).filter(Boolean);
-	return parts.some((part) => saysDontKnow(part) || onlyAsksToBeTold(part)) && parts.every((part) => saysDontKnow(part) || onlyAsksToBeTold(part) || noTry.test(part));
+	const says = (part: string) => saysDontKnow(part) || onlyAsksToBeTold(part) || asksInFull.test(part);
+	return parts.some(says) && parts.every((part) => says(part) || noTry.test(part));
 }

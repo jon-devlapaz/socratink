@@ -180,6 +180,17 @@ test('a message that the grader finds answers nothing leaves the question open, 
 	}, setup);
 });
 
+test('asking what a word means leaves the question open and stores nothing, also when it opens on "I don\'t know"', async () => {
+	for (const text of ['I don’t know what ‘stack’ means. Please rephrase.', 'I don’t know what you mean by stack here, can you say that simpler?'])
+		for (const setup of [{}, { mode: 'due', due: true }]) await visit(async ({ say, says, facts, checks }) => {
+			says.grader = '{"skip": true}';
+			const reply = await say(text);
+			assert.match(facts(), /have not answered it yet/u);
+			assert.ok(reply.text.endsWith(setup.due ? later : first));
+			assert.deepEqual(await checks(), []);
+		}, setup);
+});
+
 test('a later check has one answer: it is marked, explained and stored as the learner\'s own, and the check ends', () => visit(async ({ say, says, facts, checks, asked }) => {
 	says.grader = graded('partial');
 	const reply = await say('An answer from memory.');
@@ -287,7 +298,7 @@ test('a try with "I don\'t know" in it is marked as the answer it is', () => vis
 }));
 
 test('a longer "I don\'t know" is explained and never called wrong, and the record says the same', async () => {
-	for (const text of ["I don't know, I've never studied this", "I don't know. I have never read any Mill, sorry", 'no idea, just tell me'])
+	for (const text of ["I don't know, I've never studied this", "I don't know. I have never read any Mill, sorry", 'no idea, just tell me', 'Please tell me the full answer.'])
 		for (const [grade, stored] of [[graded('wrong'), [['wrong', true]]], ['{"skip": true}', []]]) await visit(async ({ say, says, facts, checks }) => {
 		says.grader = grade;
 		const reply = await say(text);
