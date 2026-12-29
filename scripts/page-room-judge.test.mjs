@@ -200,7 +200,7 @@ describe('a chat that works toward a goal from the learner\'s page', () => {
 		assert.deepEqual(await judge(store, fakeModel(), state, '4'), { grade: 'recorded' });
 		const checks = await checksOf(store);
 		assert.deepEqual([checks.length, checks[0].result, checks[0].dontKnow], [1, 'wrong', true]);
-		assertHelped(checks[0], 'notYetHelped');
+		assertHelped(checks[0], 'unknown');
 		assert.ok(mapView(pageMap(), checks).rooms[0].nextCheckAt);
 		assert.equal(answerCards(state, answerRooms(state), false).size, 0);
 	});
@@ -215,11 +215,11 @@ describe('a chat that works toward a goal from the learner\'s page', () => {
 	async function assertGaveUp(store, name) {
 		const checks = await checksOf(store);
 		assert.deepEqual(checks.map((check) => [...facts(check), check.dontKnow, check.unprompted]), [['4', 'page-1', 'explain', 'wrong', true, true, true, false]], name);
-		assertHelped(checks[0], 'notYetHelped');
+		assertHelped(checks[0], 'unknown');
 		assert.ok(mapView(pageMap(), checks).rooms[0].nextCheckAt, name);
 	}
 
-	it('just tell me on the explain question stores not there yet, with help', async () => {
+	it('just tell me on the explain question is stored not known, with help', async () => {
 		const store = await storeOf();
 		const model = fakeModel();
 		const why = {};

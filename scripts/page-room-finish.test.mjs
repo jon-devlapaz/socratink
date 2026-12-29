@@ -107,7 +107,7 @@ describe('a page room with no stored answer, opened from Home', () => {
 			await stuck({ grades: [skips] }, async ({ start, send, checks }) => {
 				const { chat, opening } = await start('gave-up');
 				await send(chat, text, opening.question);
-				assert.deepEqual((await checks()).map((check) => [check.result, check.dontKnow, markOf(check, false)]), [['wrong', true, 'notYetHelped']], text);
+				assert.deepEqual((await checks()).map((check) => [check.result, check.dontKnow, check.aided, check.seenHelp, markOf(check, false)]), [['wrong', true, true, true, 'unknown']], text);
 			});
 		}
 	});

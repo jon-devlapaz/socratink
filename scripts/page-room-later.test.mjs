@@ -187,8 +187,8 @@ describe('the later check of a room from the learner\'s page', () => {
 
 	/** The stored facts of a give-up: the check it answers, what it was, and whether it says it had help. */
 	const facts = (check) => [check.roomId, check.later, check.result, check.dontKnow, check.unprompted, check.aided, check.seenHelp, markOf(check, false)];
-	const toldFacts = ['page-1', 0, 'wrong', true, false, true, true, 'notYetHelped'];
-	const unhelpedFacts = ['page-1', 0, 'wrong', true, false, false, false, 'notYet'];
+	const toldFacts = ['page-1', 0, 'wrong', true, false, true, true, 'unknown'];
+	const unhelpedFacts = ['page-1', 0, 'wrong', true, false, false, false, 'unknown'];
 
 	it('just tell me on the later check is stored not known, with help, and ends it', async () => {
 		for (const text of ['just tell me', 'just tell me the answer', 'tell me the answer']) {
