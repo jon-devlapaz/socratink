@@ -51,15 +51,17 @@ const judge = (store, model, state, submissionId) =>
 
 // UX dogfood, Dec 4: the tutor shows its map after every level change, and each one re-drew the map,
 // so rooms were renamed and moved between turns and the answer went ungraded.
-test('a tutor text map never re-draws a map: the answer before it is graded', async () => {
+test('a tutor text map with new subskills never re-draws a map: the answer before it is graded', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
 	const model = fakeModel();
 	await drawnMap(store);
-	const levelUp = skillMapText.replace('[####......]  2/5', '[######....]  3/5  <- current focus');
+	const levelUp = skillMapText.replace('call stack ', 'tail calls ').replace('[####......]  2/5', '[######....]  3/5  <- current focus');
 	const state = snapshot(opener, diagnostic, [practice[0], `Right.\n\n${levelUp}\n\nWhat calls does factorial(3) make?`]);
 	assert.deepEqual(await judge(store, model, state, '3'), { grade: 'recorded' });
 	assert.equal(model.prompts.length, 1, 'one grade call and no new map');
-	assert.equal((await store.latestMap(id, owners)).version, 1);
+	const kept = await store.latestMap(id, owners);
+	assert.equal(kept.version, 1);
+	assert.deepEqual(kept.rooms.map((room) => room.id), plan.rooms.map((room) => room.id));
 	await store.close();
 });
 

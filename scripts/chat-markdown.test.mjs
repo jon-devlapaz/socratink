@@ -252,6 +252,11 @@ test('copy writes the text of the selected code block', async () => {
 const tutorMap = '```text\nTopic: tides                 overall: ####...... 40%\n'
 	+ 'Moon\'s pull        [######....]  3/5  <- current focus\nTwo bulges         [##........]  1/5\n```';
 
+test('Earlier steps names the ideas in the tutor\'s text map, not the levels it guessed', () => {
+	assert.equal(compactMarkdownText(`Here is where you stand.\n\n${tutorMap}\n\nReady?`), 'Here is where you stand. Moon\'s pull, Two bulges Ready?');
+	assert.equal(compactMarkdownText('```\nx = 3/5\ny = 2/5\n```'), 'x = 3/5 y = 2/5');
+});
+
 describe('isTutorSkillMap', () => {
 	for (const [name, code, expected] of [
 		['the tutor\'s map with ASCII bars', 'a  [####......]  2/5\nb  [##........]  1/5', true],
@@ -282,11 +287,13 @@ test('the tutor\'s text map becomes an Open your map link once the app has a map
 
 // Mastery scope, 2026-12-11 ("Hide it in the app", founder): the app map shows no level, so the tutor's
 // "3/5" levels stay out of sight. No map is drawn from a chat (Jon, 2026-12-29), so no line may promise one. With skill maps off the text map stays.
-test('with no map in the app, the tutor\'s text map is left out and nothing says a map is coming', async () => {
+// Astra on PR 752: with the block left out whole, "Here is where you stand." stood over nothing.
+test('with no map in the app, the tutor\'s text map shows the ideas it names, without its levels, and nothing says a map is coming', async () => {
 	await withRenderer(async ({ renderer }) => {
 		renderer.update(`Here is where you stand.\n\n${tutorMap}\n\n\`\`\`\nx = 3/5\n\`\`\``, 'none');
 		assert.doesNotMatch(renderer.element.textContent, /map/i);
 		assert.doesNotMatch(renderer.element.textContent, /[0-5]\/5 +<- current focus|1\/5/);
+		assert.deepEqual([...renderer.element.querySelectorAll('li')].map((item) => item.textContent), ['Moon\'s pull', 'Two bulges']);
 		assert.equal(renderer.element.querySelectorAll('button').length, 1, 'no Open your map link before there is a map; the one button is Copy');
 		assert.equal(copyButtons(renderer).length, 1, 'other code blocks stay code');
 	});
