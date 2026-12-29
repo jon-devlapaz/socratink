@@ -15,11 +15,11 @@ import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type Questionn
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
 import { startCall, type CallScope } from './trace-calls.ts';
-import { helpEndsAt, noteRoomTalk, taughtBeforeTalk, taughtElsewhere, taughtRecently } from './door-checks.ts';
+import { helpEndsAt, noteRoomTalk, helpedBefore } from './door-checks.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
 import { bareRequest, gaveUp, givesUp, onlyAsksToBeTold } from '../learning/give-up.ts';
-import { isAnswer, type RoomMark } from '../learning/short-tutor.ts';
+import type { RoomMark } from '../learning/short-tutor.ts';
 import { noAttempt, roomOver, typedRoom, writtenDue, writtenEnding, type Step } from '../learning/step.ts';
 import { libraryAt, mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
@@ -71,25 +71,17 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	await noteRoomHelp(options);
 	const talk = options.roomLab ? await laterCheckTalk(options) : undefined;
 	if (!talk) return gradeSubmission(options);
-	const now = options.now ?? new Date();
 	const records = await helpRecords(options, talk.owner, talk.mapIds, talk.roomId);
-	return gradeSubmission(options, taughtBeforeTalk(records, `${options.conversationId}/${options.submissionId}`, now.toISOString()));
+	const own = `${options.conversationId}/${options.submissionId}`;
+	return gradeSubmission(options, records.some((record) => helpedBefore(record, sentAt(options), (by) => by === own)));
 }
 
-/** Whether the room of an answer to a written question had recent help from outside its own reply, as it is sent. The engine keeps this with the message, so
- * help read while the grade is on its way never counts and help read before never runs out, however late the grade is stored. Undefined where no such
- * help is on record for the room (a drafted map, taughtInOtherChat). */
-export async function helpedAtSend(options: Pick<JudgeOptions, 'store' | 'roomLab' | 'learnerIds' | 'conversationId'> & { snapshot: Pick<Snapshot, 'submissions'>; step: Step }): Promise<boolean | undefined> {
-	const { store, roomLab, conversationId, snapshot, step } = options;
-	const owner = userIdFromConversationId(conversationId);
-	if (!roomLab || !owner || !isAnswer(step)) return undefined;
-	const roomId = step.kind === 'due-check' ? step.roomId : await store.linkedRoom(conversationId, [owner]) ?? typedRoom(snapshot);
-	const home = await store.mapHome(conversationId, [owner]);
-	const mapIds = roomId ? talkMaps(await store.latestMap(home, mapOwners(owner, home)), home, roomId) : [];
-	if (!roomId || !mapIds.length) return undefined;
-	const at = new Date().toISOString();
-	return (await helpRecords(options, owner, mapIds, roomId)).some((record) => step.kind === 'due-check' ? taughtRecently(record, at) : taughtElsewhere(record, conversationId, at));
-}
+/** When the learner sent the message. Credit goes by this and never by when a grade or a note was stored: help counts for an answer only when the
+ * message that got it was sent first, so a slow write, a failed read or a late grade changes nothing. */
+const sentAt = ({ snapshot, submissionId, now = new Date() }: Pick<JudgeOptions, 'snapshot' | 'submissionId' | 'now'>): Date => {
+	const at = snapshot.submissions.find((entry) => entry.id === submissionId)?.at;
+	return at === undefined ? now : new Date(at);
+};
 
 /** Has the grader mark an answer before the reply to it, and stores nothing. The help it was given is worked out when it is stored, so no earlier grade is waited for. */
 export async function markSubmission(options: JudgeOptions & Required<Pick<JudgeOptions, 'onMark'>>): Promise<void> {
@@ -153,8 +145,8 @@ export async function noteRoomHelp(options: TalkOptions): Promise<boolean> {
 	const talk = await laterCheckTalk(options) ?? await roomTalk(options);
 	const live = !options.snapshot.submissions.find((entry) => entry.id === options.submissionId)?.outcome;
 	if (!talk?.reply.visible) return true;
-	const { roomLab, now = new Date() } = options;
-	const noted = await Promise.all(talk.mapIds.map((mapId) => noteRoomTalk(roomLab, talk.owner, mapId, talk.roomId, talk.asked, { ...talk.reply, live }, now, `${options.conversationId}/${options.submissionId}`)));
+	const { roomLab } = options;
+	const noted = await Promise.all(talk.mapIds.map((mapId) => noteRoomTalk(roomLab, talk.owner, mapId, talk.roomId, talk.asked, { ...talk.reply, live }, sentAt(options), `${options.conversationId}/${options.submissionId}`)));
 	return noted.every(Boolean);
 }
 
@@ -238,7 +230,7 @@ async function laterCheckTalk(options: TalkOptions) {
 
 async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): Promise<Judged> {
 	const { store, complete, conversationId, snapshot, submissionId, model } = options;
-	const now = options.now ?? new Date();
+	const now = sentAt(options);
 	const owner = userIdFromConversationId(conversationId);
 	const index = snapshot.submissions.findIndex((entry) => entry.id === submissionId);
 	const submission = snapshot.submissions[index];
@@ -424,10 +416,10 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		const item = askedWords === undefined ? -1 : (curatedAtHome(home) ?? curatedForMap(previousMap))?.checks.get(check.roomId)?.findIndex((entry) => entry.prompt === askedWords) ?? -1;
 		return item < 0 ? check : { ...check, item };
 	};
-	const taughtIn = async (roomId: string) => submission.helped ?? taughtBefore ?? (drafted(previousMap)
-		? await taughtInOtherChat(options, home, owner, roomId, submission.at ?? now.getTime())
+	const taughtIn = async (roomId: string) => taughtBefore ?? (drafted(previousMap)
+		? await taughtInOtherChat(options, home, owner, roomId, now.getTime())
 		: options.roomLab !== undefined
-			&& (await helpRecords(options, owner, talkMaps(previousMap, home, roomId), roomId)).some((record) => taughtElsewhere(record, conversationId, now.toISOString())));
+			&& (await helpRecords(options, owner, talkMaps(previousMap, home, roomId), roomId)).some((record) => helpedBefore(record, now, (by) => by.startsWith(`${conversationId}/`))));
 	const later = dueAsked?.later === undefined ? {} : { later: dueAsked.later };
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',

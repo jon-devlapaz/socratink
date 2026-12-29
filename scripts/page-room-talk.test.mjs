@@ -277,7 +277,7 @@ describe('a later check after practice, in a room from the learner\'s page', () 
 			assert.deepEqual(await openVisit(kept.store, visit, home, 'page-1', at(19)), { linked: true, mode: 'practice' });
 			const id = `${owner}:later`;
 			await openVisit(kept.store, id, home, 'page-1', at(33));
-			const sent = pageSnapshot({ text: answer, step: await dueCheckStep(kept.store, id, at(33)), reply: 'Yes.' });
+			const sent = pageSnapshot({ text: answer, at: at(33).getTime(), step: await dueCheckStep(kept.store, id, at(33)), reply: 'Yes.' });
 			await noteRoomHelp({ ...kept, conversationId: id, snapshot: sent, submissionId: '1', now: at(33) });
 			await judge(kept, visit, chatted, '1', 33.1);
 			await judge(kept, id, sent, '1', 33.2);
@@ -355,7 +355,7 @@ describe('help under one id of a learner who signed in, in a room from the learn
 			const kept = { ...await stores(), learnerIds: both };
 			const id = `${user}:later`;
 			await openVisit(kept.store, id, home, 'page-1', at(30));
-			const sent = pageSnapshot({ text: answer, step: await dueCheckStep(kept.store, id, at(30)), reply: 'Yes.' });
+			const sent = pageSnapshot({ text: answer, at: at(30).getTime(), step: await dueCheckStep(kept.store, id, at(30)), reply: 'Yes.' });
 			const turns = [...sitting, explained];
 			const round = async (hour) => { turns.push(over); await judge(kept, home, pageSnapshot(...turns), String(turns.length), hour); };
 			for (const hour of talks.filter((each) => each < 30)) await round(hour);
@@ -371,7 +371,7 @@ describe('help under one id of a learner who signed in, in a room from the learn
 			const kept = { ...await stores(), learnerIds: both };
 			const id = `${user}:later`;
 			await openVisit(kept.store, id, home, 'page-1', at(30));
-			const sent = pageSnapshot({ text: answer, step: await dueCheckStep(kept.store, id, at(30)), reply: 'Yes.' });
+			const sent = pageSnapshot({ text: answer, at: at(30).getTime(), step: await dueCheckStep(kept.store, id, at(30)), reply: 'Yes.' });
 			const turns = [...sitting, explained];
 			const round = async (hour) => { turns.push(over); await judge(kept, home, pageSnapshot(...turns), String(turns.length), hour); };
 			if (before) await round(29);
@@ -593,14 +593,14 @@ describe('the same page line in two chats', () => {
 });
 
 describe('the notes a room keeps', () => {
-	it('stay for the 12 hours that help counts, up to 200, and then fall back to the last 8', async () => {
+	it('are the last 200, however old, since a grade can come days late', async () => {
 		const kept = await stores({ day: false });
 		const note = (index, hour) => noteRoomTalk(kept.roomLab, owner, home, 'page-1', 'Why?', { text: 'Salt pulls it.', revealed: false }, at(hour), `${home}/${index}`);
 		const talk = async () => (await kept.roomLab.read(owner, home, 'page-1')).record.talk.map((entry) => Number(entry.by.split('/')[1]));
 		for (let index = 1; index <= 230; index += 1) await note(index, index / 60);
 		assert.deepEqual(await talk(), Array.from({ length: 200 }, (_, index) => index + 31));
 		await note(231, 40);
-		assert.deepEqual(await talk(), [224, 225, 226, 227, 228, 229, 230, 231]);
+		assert.deepEqual(await talk(), Array.from({ length: 200 }, (_, index) => index + 32));
 	});
 });
 
@@ -622,7 +622,7 @@ describe('a help note that lost its write to another tab', () => {
 			const other = (hour) => noteRoomTalk(kept.roomLab, owner, home, 'page-1', 'Why?', { text: 'Salt pulls it.', revealed: false }, at(hour), `${visit}/${hour}`);
 			if (before) await other(29);
 			await openVisit(kept.store, id, home, 'page-1', at(30));
-			const sent = pageSnapshot({ text: answer, step: await dueCheckStep(kept.store, id, at(30)), reply: 'Yes.' });
+			const sent = pageSnapshot({ text: answer, at: at(30).getTime(), step: await dueCheckStep(kept.store, id, at(30)), reply: 'Yes.' });
 			await noteRoomHelp({ ...kept, roomLab: lost(kept.roomLab, 2), conversationId: id, snapshot: sent, submissionId: '1', now: at(30) });
 			assert.equal(await taughtAt(kept), before ? at(29).toISOString() : undefined, 'its note in the room lost');
 			await other(30.05);

@@ -48,63 +48,34 @@ export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, ow
 		// One note for each message: a second pass for the same reply moves nothing.
 		if (by !== undefined && noted) return true;
 		if (!later && noted) return true;
-		const talk = noted ? record.talk : [...keptTalk(record.talk ?? [], at), { by: by!, at: at.toISOString(), ...(record.taughtAt ? { before: record.taughtAt } : {}) }];
+		const talk = noted ? record.talk : withTalk(record.talk, by!, at);
 		if (await lab.write(owner, mapId, roomId, { ...record, ...(later ? { taughtAt: at.toISOString() } : {}), ...(talk ? { talk } : {}) }, version, at)) return true;
 	}
 	return false;
 }
 
-/** The earlier notes a room keeps beside a new one: each from the hours that help counts, since a dropped one hides which
- * help came first, and always the last few, for a grade that comes later than that. At most `talkMost` in all (about 35 KB),
- * a message every four minutes for those 12 hours. */
-const keptTalk = (talk: NonNullable<LabRecord['talk']>, at: Date) => talk
-	.filter((entry, index) => index > talk.length - talkFew || at.getTime() - Date.parse(entry.at) < spacedClearMs).slice(1 - talkMost);
-const talkFew = 8;
+/** A room keeps its last notes (about 25 KB), however old, since a grade can come days after its answer was sent. */
 const talkMost = 200;
+export const withTalk = (talk: LabRecord['talk'], by: string, at: Date) => [...talk ?? [], { by, at: at.toISOString() }].slice(-talkMost);
 
-/** Whether the room had recent help before the reply to this message, in its records under each of the learner's ids. A
- * reply noted for the message says what came before it in each record that holds the note; in another record, any help up
- * to that reply counts and later help does not. A note that lost its first write is stored later in one record than in
- * another, so the earliest one says when the reply came. With no such note, each record's help time is read as it stands. */
-export function taughtBeforeTalk(records: LabRecord[], by: string, at: string): boolean {
-	const isOwn = (entry: { by: string }) => entry.by === by;
-	const [own] = records.flatMap((record) => record.talk?.find(isOwn) ?? []).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
-	if (!own) return records.some((record) => taughtRecently(record, at));
-	return records.some((record) => {
-		const talk = record.talk ?? [];
-		const index = talk.findIndex(isOwn);
-		const times = index < 0 ? [record.taughtAt] : [talk[index]!.before];
-		return [...times, ...talk.slice(0, index < 0 ? undefined : index).flatMap((entry) => [entry.at, entry.before])]
-			.some((taughtAt) => taughtRecently({ ...record, taughtAt }, own.at));
-	});
-}
+/** When the room gave help, by its notes and its latest help time. `own` names the notes to set aside: the reply to the answer being graded, or every
+ * reply of its own conversation, whose grades read them in the transcript (a hint on one written question does not make the next one there helped). */
+const helpTimes = ({ taughtAt, talk = [] }: LabRecord, own: (by: string) => boolean) => [
+	...talk.filter((entry) => !own(entry.by)).map((entry) => entry.at),
+	...(taughtAt && !talk.some((entry) => entry.at === taughtAt) ? [taughtAt] : [])];
+const counts = (taughtAt: string, at: number) => at >= Date.parse(taughtAt) && at - Date.parse(taughtAt) < spacedClearMs;
 
-/** Whether the room had recent help from outside this conversation. Help noted from this conversation's own replies
- * is in its transcript, where its grades already read it (help turns, stopped replies), so it is set aside here: a
- * hint on one written question does not make the next one in the same chat helped. */
-export function taughtElsewhere(record: LabRecord, conversationId: string, at: string): boolean {
-	return taughtRecently(withoutOwnTalk(record, conversationId), at);
-}
+/** Whether the room had recent help when an answer was sent. Help that came later never counts. */
+export const helpedBefore = (record: LabRecord, sent: Date, own: (by: string) => boolean): boolean =>
+	helpTimes(record, own).some((taughtAt) => counts(taughtAt, sent.getTime()));
 
-/** When the recent help that `taughtElsewhere` finds stops counting, in milliseconds; undefined when there is none. */
+/** When the recent help from outside this conversation stops counting, in milliseconds; undefined when there is none. */
 export function helpEndsAt(record: LabRecord, conversationId: string, at: string): number | undefined {
-	const { taughtAt } = withoutOwnTalk(record, conversationId);
-	return taughtAt && taughtRecently({ ...record, taughtAt }, at) ? Date.parse(taughtAt) + spacedClearMs : undefined;
+	const recent = helpTimes(record, (by) => by.startsWith(`${conversationId}/`)).filter((taughtAt) => counts(taughtAt, Date.parse(at)));
+	return recent.length ? Math.max(...recent.map((taughtAt) => Date.parse(taughtAt))) + spacedClearMs : undefined;
 }
 
-function withoutOwnTalk(record: LabRecord, conversationId: string): LabRecord {
-	let taughtAt = record.taughtAt;
-	for (const entry of [...(record.talk ?? [])].reverse()) {
-		if (entry.at === taughtAt && entry.by.startsWith(`${conversationId}/`)) taughtAt = entry.before;
-	}
-	return { ...record, taughtAt };
-}
-
-export function taughtRecently(record: LabRecord, at: string): boolean {
-	if (!record.taughtAt) return false;
-	const elapsed = Date.parse(at) - Date.parse(record.taughtAt);
-	return elapsed >= 0 && elapsed < spacedClearMs;
-}
+export const taughtRecently = (record: LabRecord, at: string): boolean => record.taughtAt !== undefined && counts(record.taughtAt, Date.parse(at));
 
 /** One hand-in time for the whole try, even if the learner left the paper open overnight.
  * A door is a new session, outside the last chat's few-turn reveal window. Map credit still

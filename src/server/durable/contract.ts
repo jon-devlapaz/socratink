@@ -29,8 +29,6 @@ export type InputData = { requestId: string; selection?: ModelSelection; revealC
 	handover?: true;
 	/** The short tutor answers this message (short-tutor.ts). Its visit to a library room opened on it. */
 	short?: true;
-	/** Whether the room had recent help from another chat when this answer was sent (skill-map-judge.ts helpedAtSend). */
-	helped?: boolean;
 	/** The line of that page the goal in this message rests on (page-goals.ts lineOnPage). It is the answer key, so it is never sent back to the browser. */
 	goalLine?: string;
 	/** The engine looked for that line itself, for a goal the learner typed (goal-pick.ts), whether or not it found one. */
@@ -65,8 +63,6 @@ type Submission = { id: string; text: string; outcome?: Outcome; error?: string;
 	short?: true;
 	/** What the grader made of it before the short tutor replied (short-tutor.ts). Never sent to a browser. */
 	mark?: RoomMark;
-	/** For credit alone, never sent to a browser: its room had recent help from another chat when it was sent. */
-	helped?: boolean;
 	/** For credit alone, never sent to a browser: when the learner sent it, in milliseconds. */
 	at?: number;
 	/** For credit alone, never sent to a browser: the tutor's note that was cut from this finished reply took its first paragraph. */

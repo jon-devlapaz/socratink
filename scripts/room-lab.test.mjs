@@ -905,8 +905,8 @@ test('a right answer on a later check stays the learner’s own when its grade a
 	const { maps, post, checks } = await liveDoor(t);
 	const chat = `${owner}:late-grade`;
 	await maps.linkMap(chat, home, room.roomId);
-	const first = { id: 'first', outcome: 'completed', text: 'What matters is what happens next.', step: laterCheck };
-	const why = { id: 'why', outcome: 'completed', text: 'Why is that?', step: { kind: 'room-over', roomTitle: room.title } };
+	const first = { id: 'first', at: start, outcome: 'completed', text: 'What matters is what happens next.', step: laterCheck };
+	const why = { id: 'why', at: start + 20_000, outcome: 'completed', text: 'Why is that?', step: { kind: 'room-over', roomTitle: room.title } };
 	const messages = [{ role: 'assistant', submissionId: 'first', text: 'Right.' }, { role: 'assistant', submissionId: 'why', text: 'Because the view counts only results.' }];
 	const judge = (submissionId, at, complete, catchUp = false) => judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(at), submissionId, catchUp, complete,
 		snapshot: { submissions: submissionId === 'first' && !catchUp ? [first] : [first, why], messages: submissionId === 'first' && !catchUp ? messages.slice(0, 1) : messages } });
@@ -928,7 +928,7 @@ test('a later check answered right after a hint in another chat stays helped whe
 		snapshot: { submissions: [{ id: 'hint', outcome: 'completed', text: 'Hint please', step: laterHelp }], messages: [{ role: 'assistant', submissionId: 'hint', text: 'Look at what the view counts.' }] } });
 	const chat = `${owner}:then-answer`;
 	await maps.linkMap(chat, home, room.roomId);
-	const snapshot = answered('first', 'What matters is what happens next.');
+	const answer = answered('first', 'What matters is what happens next.'), snapshot = { ...answer, submissions: answer.submissions.map((entry) => ({ ...entry, at: start + 60_000 })) };
 	await assert.rejects(judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(start + 60_000), submissionId: 'first', snapshot, complete: async () => { throw new Error('provider 500'); } }));
 	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(start + 13 * 3_600_000), submissionId: 'first', snapshot, catchUp: true, complete: async () => JSON.stringify(rightOnOwn) });
 	const [check] = await checks();

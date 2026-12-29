@@ -468,8 +468,10 @@ function stillHelped(reveals: readonly RoomReveal[], checks: readonly Check[], c
 	const anotherRoomBetween = (reveal: RoomReveal) => checks.some((other) => other.roomId !== check.roomId
 		&& other.turn > reveal.turn && other.turn < check.turn);
 	const laterSitting = (reveal: RoomReveal) => reveal.at !== undefined && Date.parse(check.at) - Date.parse(reveal.at) >= spacedClearMs;
+	// Turns order one chat. Across chats a lower turn can be the later one, and help that came after an answer never reached it.
+	const cameLater = (reveal: RoomReveal) => reveal.at !== undefined && Date.parse(reveal.at) > Date.parse(check.at);
 	// A reveal at turn t is in the reply to answer t, so it can only help later answers.
-	return reveals.some((reveal) => reveal.roomId === check.roomId && reveal.turn < check.turn
+	return reveals.some((reveal) => reveal.roomId === check.roomId && reveal.turn < check.turn && !cameLater(reveal)
 		&& (reveal.turn >= check.turn - recentRevealTurns || !(anotherRoomBetween(reveal) || laterSitting(reveal))));
 }
 
