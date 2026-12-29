@@ -72,6 +72,8 @@ export function mountAskAgainRoute(app: Hono, { store, snapshot, now = () => new
 			return c.json({ kept: null });
 		}
 		if (kept) return c.json({ kept: shown(kept) });
+		// Its help would be traced to this chat, not to the room the first question came from, and that room would give credit for it.
+		if (againId(id)) return invalid('A question asked here can\'t be kept.');
 		const question = typeof body?.question === 'string' ? body.question.replace(/\s+/gu, ' ').trim() : '';
 		if (!question || question.length > maxAgainLength) return invalid(`Write a question of up to ${maxAgainLength} characters.`);
 		if (!mayReturnOn(body?.back, at.getTime())) return invalid('Name the day it comes back.');

@@ -264,6 +264,14 @@ test('a question that is back can be let go from the first screen, and a press t
 	assert.deepEqual(server.kept, {});
 });
 
+test('a question typed while another is back is not offered', async (t) => {
+	const { page } = await onChat(t, [waits(-1)], { cardHistory: { ...history, messages: [said('user', 'why does the valve matter here?'), said('assistant', 'It lets the water move.')] } });
+	await page.getByRole('button', { name: `From memory: ${asked}` }).click();
+	await expect(page.getByText('It lets the water move.')).toBeVisible();
+	await page.waitForTimeout(500);
+	await expect(parts(page).offer).toHaveCount(0);
+});
+
 test('the question and the answer stay on their card beside the feedback', async (t) => {
 	const { page } = await onChat(t, [waits(-1)], { cardHistory: { ...history, messages: [said('user', 'Ice takes more room.'), said('assistant', 'It does. The water behind it is squeezed.')] } });
 	await page.getByRole('button', { name: `From memory: ${asked}` }).click();

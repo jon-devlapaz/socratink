@@ -1,16 +1,16 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { maxAgainLength, ownQuestion, returnsToday } from '../learning/ask-again.ts';
+import { againId, maxAgainLength, ownQuestion, returnsToday } from '../learning/ask-again.ts';
 import type { DisplayedTurn } from './chat-turns.ts';
 import { cantTell, fetchKept, keepQuestion, keepSlipWords, readKept, slipWords, undoQuestion, type Kept } from './client/ask-again.ts';
 
 const when = 'On your first screen in three days';
 const oneLine = (words: string) => words.replace(/\s+/gu, ' ').trim();
 
-/** The offer under a learner's turn, once the reply to it is on screen. A press on a card holds no question of theirs. */
+/** The offer under a learner's turn, once the reply to it is on screen. A press on a card holds no question of theirs. None in the chat of a question that is back: that comes back once. */
 export function askAgainUnder(item: DisplayedTurn, conversationId: string | undefined, answeredBy: string | undefined) {
 	const own = item.role === 'You' && !item.learnerKind && !item.cardHelp && !item.cardAnswer ? ownQuestion(item.shownText ?? item.text) : undefined;
-	return own && conversationId && answeredBy ? <AskAgain key={answeredBy} conversationId={conversationId} submissionId={answeredBy} question={own} /> : null;
+	return own && conversationId && !againId(conversationId) && answeredBy ? <AskAgain key={answeredBy} conversationId={conversationId} submissionId={answeredBy} question={own} /> : null;
 }
 
 /** The quiet offer under a question of the learner's own: keep it, and Socratink asks it back once, three days on. Nothing happens unless they

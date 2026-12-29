@@ -94,6 +94,15 @@ test('only a message in this chat can be kept, with words of a sensible length',
 	await store.close();
 });
 
+test('a question asked while another is back can\'t be kept, so what is said about it always counts as help where it began', async () => {
+	const store = createSqliteRoomLabStore(':memory:');
+	const card = `${owner}:again-row-1`;
+	const { call } = routes({ store, snapshots: { [card]: chat } });
+	assert.equal((await call('PUT', card, { submissionId: '8', question: pipes, back })).status, 400);
+	assert.deepEqual((await call('GET', card)).body, { kept: {} });
+	await store.close();
+});
+
 test('a kept question waits until its own chat has an answer, then never again, and follows a guest who signs in', async () => {
 	const store = createSqliteRoomLabStore(':memory:');
 	const snapshots = { [home]: chat };
@@ -125,7 +134,8 @@ test('the tutor is not asked to speak again after its reply to a returned questi
 	const says = 'Ice takes more room than water. What would a glass bottle do?';
 	const mark = { calls: 'mark_reveal', input: { kind: 'full_answer' } };
 	// Asked again, it wrote a line to itself under the reply (tried on the preview, 2026-12-29).
-	for (const [script, rounds] of [[[{ says, ...mark }], 1], [[says], 1], [[mark, says], 2]]) await engineFixture({ script: [...script, 'Nothing more to add.'], judge: () => '{}' }, async ({ options, requests, settle }) => {
+	const bold = 'Ice takes more room than water. **What would a glass bottle do?**';
+	for (const [script, rounds] of [[[{ says, ...mark }], 1], [[{ says: bold, ...mark }], 1], [[says], 1], [[mark, says], 2]]) await engineFixture({ script: [...script, 'Nothing more to add.'], judge: () => '{}' }, async ({ options, requests, settle }) => {
 		const engine = await openEngine({ ...options, askedAgain: async () => ({ question: pipes, from: { conversationId: home, submissionId: '8' } }) });
 		try {
 			const card = `${owner}:again-row-1`;
@@ -133,7 +143,7 @@ test('the tutor is not asked to speak again after its reply to a returned questi
 			await settle();
 			assert.equal(requests.length, rounds);
 			// What they are told is the feedback, so it never waits behind See it.
-			assert.equal((await engine.snapshot(card)).messages.at(-1).text, says);
+			assert.equal((await engine.snapshot(card)).messages.at(-1).text, script[0].says ?? says);
 		} finally { await engine.close(); }
 	});
 });
