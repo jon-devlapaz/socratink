@@ -252,7 +252,6 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 					...(error instanceof Error ? { 'error.type': error.name, 'socratink.error': error.message } : {}) });
 			};
 			const grader = await jobOf(id, 'grader', target);
-			const drafter = await jobOf(id, 'drafter', target);
 			// An answer marked before its reply is stored from the words that made that mark, so the record is what the tutor was told. One that came
 			// too late to be told is not asked for twice.
 			const { mark } = snapshot.submissions[at]!;
@@ -260,7 +259,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 			if (said !== undefined) grader.complete = async () => said;
 			if (mark) Object.assign(facts, { 'socratink.mark.told': mark.result ?? (mark.skipped ? 'skipped' : 'none'), 'socratink.mark.wait_ms': mark.ms });
 			const { store, learnerIds } = await (learner ??= learnerOfConversation(base, id, options.learnerIds));
-			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, ...grader, drafter,
+			const attempt = () => judgeSubmission({ store, learnerIds, roomLab: options.roomLab, ...grader,
 				conversationId: id, snapshot, submissionId: target, catchUp, readChat, why: (found) => { Object.assign(facts, found); } });
 			await attempt().catch(attempt).then((judged) => log(judged), (error: unknown) => log({ error: true }, error));
 		};

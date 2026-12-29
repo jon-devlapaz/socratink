@@ -406,7 +406,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					</div>
 					{railMap && <MapRail map={railMap.view} news={railMap.news} ready={newMap} onOpen={openMap} />}
 				</header>
-				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'drawing' : 'off'}>
+				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'none' : 'off'}>
 					<RoomCheck.Provider value={roomCheck}>
 					<PageRoom.Provider value={Boolean(railMap && loneRoom(railMap.view))}>
 					<ConversationLayout {...content}

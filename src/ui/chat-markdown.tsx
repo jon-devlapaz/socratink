@@ -4,16 +4,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { endsOnExplain } from '../learning/learner-text.ts';
 import type { RevealDefinition } from '../reveal.ts';
 import { RevealMark } from './reveal-mark.tsx';
-import { isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref, splitQuestion, type InlineNode, type MarkdownBlock } from './chat-markdown-parse.ts';
+import { isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref, splitQuestion, tutorMapIdeas, type InlineNode, type MarkdownBlock } from './chat-markdown-parse.ts';
 
 /** Opens this conversation's skill map. Set once the app has drawn one: the tutor's own text map then
  * gives way to a link to it, so the learner sees one map, not two that disagree (#290 decision 3).
- * 'drawing' while skill maps are on and this conversation's map is not drawn yet: the text map gives way
- * to a line that says so, because its "3/5" levels are the tutor's own and the app map shows no level
- * (mastery scope, 2026-12-11, founder: "Hide it in the app"). 'off' while skill maps are off: the text
- * map is then the only map, and stays. No `undefined`: "not drawn yet" was once passed as nothing, and the
- * tutor's levels showed. */
-export const OpenSkillMap = createContext<(() => void) | 'drawing' | 'off'>('off');
+ * 'none' while skill maps are on and this conversation has no map: the text map becomes a list of the ideas it names. Its
+ * "3/5" levels are the tutor's own and the app shows no level (mastery scope, 2026-12-11, founder: "Hide it in the app"). 'off' while skill
+ * maps are off: the text map is then the only map, and stays. */
+export const OpenSkillMap = createContext<(() => void) | 'none' | 'off'>('off');
 
 /** `asks` sets the closing question apart, ruled above and below (DESIGN.md), so the learner sees what to
  * answer. A page room's written question is set apart whole, under a hint too: code wrote it (withWrittenEnding).
@@ -40,9 +38,8 @@ function Block({ block }: { block: MarkdownBlock }) {
 		case 'paragraph': return <p>{inline(block.text)}</p>;
 		case 'heading': return createElement(`h${block.level}`, null, inline(block.text));
 		case 'code': return openMap && openMap !== 'off' && isTutorSkillMap(block.text)
-			? <p className="turn-map-link">{openMap === 'drawing'
-				? 'Drawing your map. It opens here once it is ready.'
-				: <Button type="button" variant="link" className="turn-map-open" onClick={openMap}>Open your map</Button>}</p>
+			? openMap === 'none' ? <ul>{tutorMapIdeas(block.text).filter(Boolean).map((idea) => <li key={idea}>{idea}</li>)}</ul>
+				: <p className="turn-map-link"><Button type="button" variant="link" className="turn-map-open" onClick={openMap}>Open your map</Button></p>
 			: <CodeBlock key={block.text} text={block.text} language={block.language} />;
 		case 'blockquote': return <blockquote><p>{inline(block.text)}</p></blockquote>;
 		case 'list': {

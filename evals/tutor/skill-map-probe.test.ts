@@ -6,21 +6,9 @@ import { cardOf } from './checks.ts';
 import { runEval } from './run.ts';
 import type { Turn } from './scenarios.ts';
 import { createSqliteSkillMapStore } from '../../src/server/skill-map-store.ts';
-import { probeAnswers, probeScenario, readConversation, summarizeProbe, type ProbeConversation } from './skill-map-probe.ts';
+import { probeAnswers, probeScenario, readConversation, saveProbeMaps, summarizeProbe, type ProbeConversation } from './skill-map-probe.ts';
 
-const mapReply = JSON.stringify({
-	goal: 'Write recursive functions',
-	rooms: [
-		{ id: 'base-case', title: 'Base case', canDo: 'Name when a recursion stops' },
-		{ id: 'call-stack', title: 'Call stack', canDo: 'Trace the calls a recursion makes' },
-		{ id: 'recursive-step', title: 'Recursive step', canDo: 'Shrink a problem toward the base case' },
-		{ id: 'write-recursion', title: 'Write a recursion', canDo: 'Write and defend a recursive function', goal: true },
-	],
-	doors: [{ from: 'base-case', to: 'recursive-step' }, { from: 'call-stack', to: 'recursive-step' }, { from: 'recursive-step', to: 'write-recursion' }],
-});
-
-/** A fake model: the tutor asks one question, and its second reply (after the first answer) also shows its skill map,
- * which is when the engine draws a map (#290 slice 3); map calls get a map; grade calls call every answer correct. */
+/** A fake model: the tutor asks one question, and its second reply (after the first answer) also shows its text map; grade calls call every answer correct. */
 async function withModel<T>(run: (url: string) => Promise<T>): Promise<T> {
 	let tutorReplies = 0;
 	const question = 'What makes a recursion stop?';
@@ -33,7 +21,6 @@ async function withModel<T>(run: (url: string) => Promise<T>): Promise<T> {
 		const prompt = typeof last === 'string' ? last : Array.isArray(last) ? last.map((part: { text?: string }) => part.text ?? '').join('') : '';
 		const tutor = () => (tutorReplies += 1) === 2 ? mapReplyText : question;
 		const reply = messages.length !== 1 ? tutor()
-			: prompt.startsWith('You plan') ? mapReply
 			: prompt.startsWith('You grade') ? JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' })
 			: tutor();
 		response.writeHead(200, { 'content-type': 'text/event-stream' });
@@ -55,18 +42,18 @@ async function withModel<T>(run: (url: string) => Promise<T>): Promise<T> {
 test('the probe reads the map and checks the engine stored, each beside its answer', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
 	try {
+		await saveProbeMaps(store, 1);
 		const results = await withModel((baseUrl) => runEval({ scenarios: [probeScenario()], runs: 1, skillMap: store,
 			resolveModel: async () => ({ provider: 'jon-local', modelId: 'fake', apiKey: 'fake', baseUrl, contextWindow: 128000, maxTokens: 4096 }),
 			turnTimeoutMs: 20_000 }));
 		assert.equal(results[0]!.turns.length, probeAnswers.length + 1);
 		assert.ok(results[0]!.turns.slice(2).every((turn) => turn.judged), 'each answer is graded before the next message goes');
 		const conversation = await readConversation(store, results[0]!);
-		assert.equal(conversation.map?.rooms.length, 4, 'the engine drew a map once the tutor showed its skill map');
-		assert.deepEqual(conversation.grades.map((grade) => [grade.answer, grade.graded]), [[1, false], [2, true], [3, true], [4, true], [5, true]],
-			'answer 1 ends the diagnostic: the draft places it instead of grading it, and this draft placed nothing');
+		assert.equal(conversation.map?.rooms.length, 4, 'the map it was given, and no other');
+		assert.deepEqual(conversation.grades.map((grade) => [grade.answer, grade.graded]), [[1, true], [2, true], [3, true], [4, true], [5, true]]);
 		assert.ok(conversation.grades.every((grade) => grade.question.includes('What makes a recursion stop?')));
 		const summary = summarizeProbe([conversation]);
-		assert.deepEqual([summary.maps, summary.answers, summary.graded, summary.agreed], [1, 5, 4, 1], 'answers 1 and 4 are correct; only 4 is graded');
+		assert.deepEqual([summary.maps, summary.answers, summary.graded, summary.agreed], [1, 5, 5, 2], 'answers 1 and 4 are correct');
 	} finally { await store.close(); }
 });
 

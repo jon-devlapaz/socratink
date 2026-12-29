@@ -22,16 +22,13 @@ test('the tutor\'s text map never re-draws a curated map', async () => {
 	try {
 		await storedTypedStart(store, id);
 		const textMap = 'Good start.\n\n```text\nTopic: recursion\nbase case       [####......]  2/5\ncall stack      [##........]  1/5\n```\n\nWhat does factorial(1) return?';
-		const drafted = JSON.stringify({ goal: 'Recursion', rooms: [{ id: 'a', title: 'A', canDo: 'Do A' }, { id: 'b', title: 'B', canDo: 'Do B', goal: true }],
-			doors: [{ from: 'a', to: 'b' }], placements: [] });
 		const grade = JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
-		const complete = async (prompt) => prompt.startsWith('You plan a skill map') ? drafted : grade;
+		const complete = async () => grade;
 		const turns = [['I want to learn recursion.', firstQuestion], ['It must check n == 0, or it never stops.', textMap]];
 		const snapshot = { revision: 1, submissions: turns.map(([text], index) => ({ id: String(index + 1), text, outcome: 'completed' })),
 			messages: turns.flatMap(([text, reply], index) => [{ role: 'user', submissionId: String(index + 1), text },
 				{ role: 'assistant', submissionId: String(index + 1), text: reply }]) };
 		const judged = await judgeSubmission({ store, complete, conversationId: id, snapshot, submissionId: '2' });
-		assert.notEqual(judged.map, 'redrawn');
 		assert.equal(judged.grade, 'recorded', 'the answer to the fixed question is graded on the curated map');
 		assert.ok(isCurated(await store.latestMap(id, [owner])));
 	} finally { await store.close(); }
