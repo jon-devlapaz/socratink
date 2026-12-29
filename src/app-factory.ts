@@ -21,6 +21,7 @@ import { mountFeedbackRoute } from './server/feedback-route.ts';
 import { reportFailure } from './server/logging.ts';
 import { logPlacementRefusals } from './server/placement-route.ts';
 import type { RoomLabStore } from './server/room-lab-store.ts';
+import type { HelpSources } from './server/room-help.ts';
 import { mountMapListRoute } from './server/skill-map-route.ts';
 import type { OpenGoalSource } from './server/open-goal.ts';
 import type { SkillMapStore } from './server/skill-map-store.ts';
@@ -29,6 +30,8 @@ import type { Inference } from './inference/index.ts';
 const sessionSecret = resolveSessionSecret(process.env);
 const authDb = getAuthDb();
 const conversationIndex = createConversationIndex(resolveAuthStoreTarget(process.env));
+/** The learner's chats that took a message since a time, for the reads that look for help (room-help.ts). */
+export const recentChats: NonNullable<HelpSources['recentChats']> = (ownerIds, since) => conversationIndex.since(ownerIds, since);
 const authConfig = resolveAuthConfig(process.env);
 const chatRateLimiter = createRateLimiter({
 	windowMs: chatRateLimitWindowMs,
@@ -37,10 +40,10 @@ const chatRateLimiter = createRateLimiter({
 
 /** The app always passes `skillMap` (src/app.ts); tests may leave it out, and then `/api/maps` answers 404.
  * The app always passes `mountLibrary` too; without it `/api/library` answers 404.
- * `roomLab` is the room help the grades read, so Home can warn before a check that help reaches.
+ * `roomLab` and `readChat` are the room help the grades read, so Home can warn before a check that help reaches.
  * With `peek`, the map list can also name a page goal left before its map; the app passes it only with page rooms on. */
 export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operatorStatus'> & Partial<Pick<Inference, 'tutorModels'>>, skillMap?: SkillMapStore,
-	mountLibrary?: (app: Hono) => void, peek?: OpenGoalSource['peek'], roomLab?: RoomLabStore) {
+	mountLibrary?: (app: Hono) => void, peek?: OpenGoalSource['peek'], roomLab?: RoomLabStore, readChat?: HelpSources['readChat']) {
 	const app = new Hono();
 	app.onError((_error, context) => {
 		reportFailure('request_failed');
@@ -81,7 +84,7 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 		requireChatSession({ secret: sessionSecret, rateLimiter: chatRateLimiter, authDb }),
 	);
 	mountConversationHistory(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, index: conversationIndex, skillMap });
-	mountMapListRoute(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, store: skillMap, roomLab,
+	mountMapListRoute(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, store: skillMap, roomLab, chats: { readChat, recentChats },
 		goals: peek && { index: conversationIndex, peek } });
 	mountLibrary?.(app);
 

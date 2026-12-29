@@ -12,6 +12,7 @@ import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
 import { engineFixture, explainStep, pageGoal, pageLine, pageMap, pageText, roomAsk, sentinel } from './page-room-fixture.mjs';
+import { helpFor } from './saved-chats-fixture.mjs';
 
 // Failure case: a learner types a goal in their own words with a page, and the chat has no room; or it gets one whose key is not
 // on the page, changes between two sends, reaches the browser, or costs the learner their message when the look-up fails.
@@ -293,15 +294,20 @@ describe('where the picked line goes', () => {
 		assert.deepEqual(notes[0], notes[1]);
 	});
 
-	it('its replies are noted as help for the goal and the line, and for the goal alone when there is no line', async () => {
+	it('its replies are help for other chats on the goal and on the line, and on the goal alone when there is no line', async () => {
 		for (const [pick, kept] of [[quoting(pageLine), true], [() => '{"none":true}', false]]) {
-			const keys = [];
-			const lab = createSqliteRoomLabStore(':memory:');
-			const roomLab = { read: lab.read, write: (...note) => { keys.push(note[1]); return lab.write(...note); } };
-			await sitting({ pick, roomLab }, async ({ send }) => { await send(pageGoal, { page }); });
-			await lab.close();
-			assert.ok(keys.some((key) => key.startsWith('page-goal:')));
-			assert.equal(keys.some((key) => key.startsWith('page-line:')), kept);
+			const roomLab = createSqliteRoomLabStore(':memory:');
+			await sitting({ pick, roomLab }, async ({ send, store, engine }) => {
+				await send(pageGoal, { page });
+				const owner = id.split(':')[0];
+				const helped = async (name, map) => {
+					await store.saveMap(`${owner}:${name}`, map);
+					return (await helpFor({ store, roomLab, readChat: engine().readChat, chats: [id] }, `${owner}:${name}`, 'page-1')).length;
+				};
+				assert.equal(await helped('goal', pageMap({ line: 'Another line of another page.' })), 1);
+				assert.equal(await helped('line', pageMap({ goal: 'Say when a plant stands firm' })), kept ? 1 : 0);
+			});
+			await roomLab.close();
 		}
 	});
 });

@@ -56,9 +56,8 @@ export type LabRecord = {
 	home?: string;
 	handedIn?: { day: string; at: string };
 	taughtAt?: string;
-	/** The recent chat replies noted as help (door-checks.ts noteRoomTalk, which bounds them): which message each answered, when, and the
-	 * help time before it, so the reply to an answer is never read as help on that same answer, however late it is graded. */
-	talk?: { by: string; at: string; before?: string }[];
+	/** When the door's tutor helped (door-checks.ts, which bounds them). Older records also hold chat replies, `by` a message. */
+	talk?: { by: string; at: string }[];
 	teach?: { turns: StoredTurn[]; worked: number[] };
 };
 /** What the page gets: no key idea, no mark, the learner's own words on a question they just missed, and the door's questions only while a try is in progress. */

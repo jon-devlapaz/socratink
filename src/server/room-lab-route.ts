@@ -5,7 +5,8 @@ import { userIdFromConversationId } from '../config/session.ts';
 import { curatedHomeId } from '../learning/placement-view.ts';
 import { doorOpen, doorResult, doorSet, gradeDoorAnswer, labRoom, labView, noAttempt, sessionTurn, teachReply, type Converse, type LabRecord } from '../learning/room-lab.ts';
 import { acceptedDay, serverDay } from '../learning/room-lab-day.ts';
-import { doorMap, saveDoorChecks, taughtRecently } from './door-checks.ts';
+import { doorMap, doorHelp, saveDoorChecks, withDoorHelp } from './door-checks.ts';
+import { roomHelp, type HelpSources } from './room-help.ts';
 import type { SkillMapStore } from './skill-map-store.ts';
 import { copiesQuestion, saysDontKnow, type Complete } from '../learning/skill-map-grader.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
@@ -28,6 +29,8 @@ type RoomLabOptions = {
 	store: RoomLabStore;
 	maps?: SkillMapStore;
 	aliasesOf?: (owner: string) => Promise<string[]>;
+	/** The learner's chats, where help for this room may have been given too (room-help.ts). */
+	chats?: Pick<HelpSources, 'readChat' | 'recentChats'>;
 	modelFor: (conversationId: string, tutor?: Tutor) => Promise<{ complete: Complete; converse: Converse; model: string }>;
 	/** Previews only: the page may name any day (`?day=`), may start the room over, and guests may use the room. */
 	standIn?: boolean;
@@ -63,6 +66,13 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 		const model = () => options.modelFor(id, body.tutor as Tutor | undefined);
 		const at = [owner, room.mapId, room.roomId] as const;
 		const { record, version } = await store.read(...at);
+		/** Whether the door's tutor or one of the learner's chats had helped with this room by then. Unsure counts as helped. */
+		const helpedBy = async (sent: Date) => {
+			if (standIn || !options.maps || !options.chats) return doorHelp(record, sent).length > 0;
+			const read = async () => (await roomHelp({ store: options.maps!, conversationId: id, roomLab: store, ...options.chats, learnerIds: [owner, ...await options.aliasesOf?.(owner) ?? []] },
+				{ map: room.curated.map, home: target?.home ?? curatedHomeId(owner, room.mapId), roomId: room.roomId }, sent, () => false)).length > 0;
+			return read().catch(read).catch(() => true);
+		};
 		// Pin the selected map when the try starts. A preview never reads or writes the ledger.
 		const targetFor = (saved: LabRecord) => !standIn && options.maps && (!saved.door || saved.home)
 			? doorMap(options.maps, owner, room, saved.door ? saved.home : body.from, options.aliasesOf) : undefined;
@@ -131,7 +141,7 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 				if (!graded) return c.json({ unchecked: true });
 				given = graded;
 			}
-			if (taughtRecently(record, submitted)) given.afterTutor = true;
+			if (await helpedBy(new Date(submitted))) given.afterTutor = true;
 			const answers = [...record.door, given];
 			if (answers.length < set.length) return commit({ ...record, door: answers });
 			const paper = { ...record, door: answers, handedIn: { day, at: submitted } };
@@ -163,7 +173,7 @@ export function mountRoomLabRoute(app: Hono, options: RoomLabOptions) {
 			const session = teach;
 			const reply = await within((async () => teachReply((await model()).converse, room, last.gaps, session.turns.map(sessionTurn), session.worked))(), options.teachWithinMs ?? teachWithinMs);
 			if (!reply) return c.json({ unchecked: true });
-			return commit({ ...record, ...(!standIn && { taughtAt: new Date().toISOString() }), teach: { turns: [...session.turns, { who: 'tutor', text: reply.text, cards: reply.cards }], worked: reply.worked } }, from);
+			return commit({ ...(standIn ? record : withDoorHelp(record, new Date())), teach: { turns: [...session.turns, { who: 'tutor', text: reply.text, cards: reply.cards }], worked: reply.worked } }, from);
 		}
 		return invalid(c, 'Unknown action.');
 	});

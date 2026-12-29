@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { deriveMap, helpInForce } from '../src/learning/skill-map.ts';
-import { judgeSubmission } from '../src/server/skill-map-judge.ts';
+import { helpFor, judgeSubmission, savedChats } from './saved-chats-fixture.mjs';
 import { dueCheckStep } from '../src/server/due-check.ts';
 import { Hono } from 'hono';
 import { doorOpen, doorResult, doorSet, gradeDoorAnswer, labRoom, teachReply } from '../src/learning/room-lab.ts';
@@ -152,9 +152,9 @@ test('a tutor that says nothing and shows nothing gives no reply, and its tool r
 	assert.deepEqual((await teachReply(two.converse, room, gaps, [], [])).cards, [{ kind: 'question', text: 'Second?' }], 'one question a reply');
 });
 
-function lab(model, { maps, aliasesOf, standIn = true, registered = true, store = createSqliteRoomLabStore(':memory:') } = {}) {
+function lab(model, { maps, chats, aliasesOf, standIn = true, registered = true, store = createSqliteRoomLabStore(':memory:') } = {}) {
 	const app = new Hono();
-	mountRoomLabRoute(app, { store, maps, aliasesOf, standIn, registered: async () => registered, modelFor: async () => model, gradeWithinMs: 200, teachWithinMs: 200 });
+	mountRoomLabRoute(app, { store, maps, chats, aliasesOf, standIn, registered: async () => registered, modelFor: async () => model, gradeWithinMs: 200, teachWithinMs: 200 });
 	const post = (body, to = id) => app.request(`/${encodeURIComponent(to)}/room-lab`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ map: 'utilitarianism', room: 'consequences', day: '2026-12-16', ...body }) });
 	return Object.assign(post, { store, json: async (body, to) => (await post(body, to)).json() });
@@ -405,7 +405,7 @@ async function liveDoor(t, { saved = home, standIn = false, registered = true, c
 	t.mock.timers.enable({ apis: ['Date'], now: start });
 	const maps = createSqliteSkillMapStore(':memory:');
 	if (saved) await maps.saveMap(saved, room.curated.map);
-	const post = lab({ complete, model: 'test-model', converse: scripted().converse }, { maps, standIn, registered, aliasesOf: async () => ['old'] });
+	const post = lab({ complete, model: 'test-model', converse: scripted().converse }, { maps, chats: savedChats(maps), standIn, registered, aliasesOf: async () => ['old'] });
 	t.after(async () => { await maps.close(); await post.store.close(); });
 	const send = (body) => post.json({ day: serverDay(), ...body });
 	const checks = (id = home) => maps.mapChecks(id, [owner, 'old']);
@@ -722,7 +722,7 @@ test('tutor talk in a finished room is help for that room’s check a minute lat
 	assert.deepEqual([later.aided, later.unprompted], [false, true]);
 	// A grade that catches up later must not move the time of the help.
 	await talk('ask', 'Why do only the results matter?', start + 13 * 3_600_000, true);
-	assert.equal((await post.store.read(owner, room.mapId, room.roomId)).record.taughtAt, new Date(start).toISOString());
+	assert.equal((await helpFor({ store: maps, roomLab: post.store }, home, room.roomId))[0].at, new Date(start).toISOString());
 });
 
 test('asking for the map in a finished room is not help', async (t) => {
@@ -766,8 +766,8 @@ for (const [name, step, outcome, helped] of [
 	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[helped, !helped]]);
 });
 
-test('help in a finished room keeps a door try in progress as it is', async (t) => {
-	const { maps, post, send } = await liveDoor(t);
+test('help in a finished room keeps a door try in progress, and counts for its next answer', async (t) => {
+	const { maps, post, send, checks } = await liveDoor(t);
 	await send({ action: 'step' });
 	await send({ ...right, question: 0, attempt: 0 });
 	const done = `${owner}:finished-room`;
@@ -775,7 +775,8 @@ test('help in a finished room keeps a door try in progress as it is', async (t) 
 	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: done, complete: async () => '', submissionId: 'ask', snapshot: afterRoom('ask', 'Why?') });
 	const { record } = await post.store.read(owner, room.mapId, room.roomId);
 	assert.equal(record.door.length, 1);
-	assert.ok(record.taughtAt);
+	await send({ ...right, question: 1, attempt: 0 });
+	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[false, true], [true, false]]);
 });
 
 test('a hint on a later check, then a fresh chat a minute later: the help follows the learner there', async (t) => {
@@ -905,8 +906,8 @@ test('a right answer on a later check stays the learner’s own when its grade a
 	const { maps, post, checks } = await liveDoor(t);
 	const chat = `${owner}:late-grade`;
 	await maps.linkMap(chat, home, room.roomId);
-	const first = { id: 'first', outcome: 'completed', text: 'What matters is what happens next.', step: laterCheck };
-	const why = { id: 'why', outcome: 'completed', text: 'Why is that?', step: { kind: 'room-over', roomTitle: room.title } };
+	const first = { id: 'first', at: start, outcome: 'completed', text: 'What matters is what happens next.', step: laterCheck };
+	const why = { id: 'why', at: start + 20_000, outcome: 'completed', text: 'Why is that?', step: { kind: 'room-over', roomTitle: room.title } };
 	const messages = [{ role: 'assistant', submissionId: 'first', text: 'Right.' }, { role: 'assistant', submissionId: 'why', text: 'Because the view counts only results.' }];
 	const judge = (submissionId, at, complete, catchUp = false) => judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(at), submissionId, catchUp, complete,
 		snapshot: { submissions: submissionId === 'first' && !catchUp ? [first] : [first, why], messages: submissionId === 'first' && !catchUp ? messages.slice(0, 1) : messages } });
@@ -928,7 +929,7 @@ test('a later check answered right after a hint in another chat stays helped whe
 		snapshot: { submissions: [{ id: 'hint', outcome: 'completed', text: 'Hint please', step: laterHelp }], messages: [{ role: 'assistant', submissionId: 'hint', text: 'Look at what the view counts.' }] } });
 	const chat = `${owner}:then-answer`;
 	await maps.linkMap(chat, home, room.roomId);
-	const snapshot = answered('first', 'What matters is what happens next.');
+	const answer = answered('first', 'What matters is what happens next.'), snapshot = { ...answer, submissions: answer.submissions.map((entry) => ({ ...entry, at: start + 60_000 })) };
 	await assert.rejects(judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(start + 60_000), submissionId: 'first', snapshot, complete: async () => { throw new Error('provider 500'); } }));
 	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(start + 13 * 3_600_000), submissionId: 'first', snapshot, catchUp: true, complete: async () => JSON.stringify(rightOnOwn) });
 	const [check] = await checks();
@@ -948,20 +949,15 @@ test('a second try of the same grade after a provider failure does not take its 
 	assert.deepEqual([check.later, check.aided, check.unprompted], [0, false, true]);
 });
 
-test('a help note that could not be written is written by the next try, so a fresh chat still counts as helped', async (t) => {
+test('help that cannot be read when a fresh chat is graded counts as helped, and the grade is kept', async (t) => {
 	const { maps, post, checks } = await liveDoor(t);
-	const chat = `${owner}:write-fault`;
-	await maps.linkMap(chat, home, room.roomId);
-	let faults = 1;
-	const lab = { read: post.store.read, write: (...args) => { if (faults-- > 0) throw new Error('storage fault'); return post.store.write(...args); } };
-	const attempt = () => judgeSubmission({ store: maps, roomLab: lab, conversationId: chat, now: new Date(start), submissionId: 'tell', complete: async () => JSON.stringify({ skip: true }),
-		snapshot: { submissions: [{ id: 'tell', outcome: 'completed', text: 'just tell me', step: laterCheck }], messages: [{ role: 'assistant', submissionId: 'tell', text: 'Only what happens next counts.' }] } });
-	await attempt().catch(attempt);
-	await freshAnswer(maps, post.store, 'after-fault', start + 60_000);
+	await freshAnswer(maps, { read: async () => { throw new Error('storage fault'); } }, 'in-the-fault', start);
 	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[true, false]]);
+	await freshAnswer(maps, post.store, 'after-it', start + 13 * 3_600_000, { ...laterCheck, later: 1 });
+	assert.deepEqual((await checks()).filter((check) => check.later === 1).map((check) => [check.aided, check.unprompted]), [[false, true]]);
 });
 
-test('a door hand-in keeps the help notes, so a late grade after the door still knows its own reply', async (t) => {
+test('a late grade after a door hand-in still knows its own reply', async (t) => {
 	const { maps, post, send, checks } = await liveDoor(t);
 	const chat = `${owner}:before-door`;
 	await maps.linkMap(chat, home, room.roomId);
@@ -974,7 +970,6 @@ test('a door hand-in keeps the help notes, so a late grade after the door still 
 	await send({ ...right, question: 1, attempt: 0 });
 	const { record } = await post.store.read(owner, room.mapId, room.roomId);
 	assert.equal(record.tries.length, 1, 'the paper was handed in');
-	assert.equal(record.talk?.length, 1);
 	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: chat, now: new Date(now.getTime() + 60_000), submissionId: 'first', snapshot, catchUp: true, complete: async () => JSON.stringify(rightOnOwn) });
 	const late = (await checks()).find((check) => check.later === 0);
 	assert.deepEqual([late.aided, late.unprompted], [false, true]);

@@ -7,7 +7,7 @@ import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { practiceQueue } from '../src/learning/practice-queue.ts';
 import { roomOver, stepNote, withWrittenEnding, writtenEnding } from '../src/learning/step.ts';
 import { conversationOpening, roomNextStep, roomOpeningStep, roomStartStep } from '../src/server/room-start.ts';
-import { judgeSubmission } from '../src/server/skill-map-judge.ts';
+import { helpFor, judgeSubmission } from './saved-chats-fixture.mjs';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
@@ -238,7 +238,7 @@ test('a typed topic that names a library map walks its first room\'s written que
 			turns.push(sent('w1', 'Why is that?', over));
 			messages.push({ role: 'user', submissionId: 'w1', text: 'Why is that?' }, { role: 'assistant', submissionId: 'w1', text: 'Because the calls must stop somewhere.' });
 			await judgeSubmission({ store: made, roomLab, complete: grader({}), conversationId: typed, snapshot: { revision: 9, submissions: turns, messages }, submissionId: 'w1', now: day(1, 14) });
-			assert.equal((await roomLab.read(owner, curated.id, roomId)).record.taughtAt, day(1, 14).toISOString());
+			assert.deepEqual((await helpFor({ store: made, roomLab }, typed, roomId)).at(-1), { by: `${typed}/w1`, at: day(1, 14).toISOString() });
 		} finally { await roomLab.close(); }
 	} finally { await made.close(); }
 });
@@ -318,7 +318,7 @@ test('a stopped reply that showed words in a room is help for that room; one sto
 			const snapshot = { submissions: [sent('t0', 'I want to learn recursion', opened), { ...sent('h1', 'Can I get a hint?', step), outcome: 'aborted' }],
 				messages: [{ role: 'assistant', submissionId: 't0', text: written[0].prompt }, { role: 'assistant', submissionId: 'h1', text }] };
 			await judgeSubmission({ store: made, roomLab, complete: grader({}), conversationId: typed, snapshot, submissionId: 'h1', now: day(1, 9) });
-			assert.equal((await roomLab.read(owner, curated.id, roomId)).record.taughtAt, helps ? day(1, 9).toISOString() : undefined);
+			assert.deepEqual(await helpFor({ store: made, roomLab }, typed, roomId), helps ? [{ by: `${typed}/h1`, at: day(1, 9).toISOString() }] : []);
 		} finally { await roomLab.close(); await made.close(); }
 	}
 });

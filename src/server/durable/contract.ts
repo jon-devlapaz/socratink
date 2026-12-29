@@ -6,6 +6,7 @@ import type { PickDrop } from '../../learning/page-goals.ts';
 import type { SentPage } from './learner-page.ts';
 import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
 import type { Judged } from '../skill-map-judge.ts';
+import type { HelpSources } from '../room-help.ts';
 import type { RoomLabStore } from '../room-lab-store.ts';
 import type { LearnerIds } from '../learner-ids.ts';
 import type { SkillMapStore } from '../skill-map-store.ts';
@@ -103,8 +104,9 @@ export type EngineOptions = {
 	skillMap?: SkillMapStore;
 	/** Every id of a conversation's learner now; each send and each grade reads the map under these, resolved once (learner-ids.ts). */
 	learnerIds?: LearnerIds;
-	/** Live only: tutor replies after a missed door are help on that room. */
-	roomLab?: Pick<RoomLabStore, 'read' | 'write'>;
+	/** Live only: with it, help the learner had elsewhere reaches a room's answer (room-help.ts). */
+	roomLab?: Pick<RoomLabStore, 'read'>;
+	recentChats?: HelpSources['recentChats'];
 	/** On in the app: a visit to a library room the learner picked opens on its written questions (room-start.ts). */
 	curatedMaps?: boolean;
 	/** A goal read from the learner's own page keeps its page line and becomes a one-room map (page-room.ts). Needs `curatedMaps`. Off when absent. */
@@ -138,4 +140,6 @@ export type Engine = {
 };
 /** The engine as it is opened, with the read that only looks. `snapshot` starts an unfinished reply again; `peek` gives
  * the stored chat as it is: it never recovers a message, never calls a model and writes nothing. */
-export type OpenedEngine = Engine & { peek: Engine['snapshot'] };
+export type OpenedEngine = Engine & { peek: Engine['snapshot'];
+	/** `peek` with what only a grade needs to know (projection.ts `forCredit`). */
+	readChat: Engine['snapshot'] };

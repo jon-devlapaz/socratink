@@ -14,6 +14,7 @@ import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { chunk, finish, until } from './durable-engine-fixture.mjs';
 import { pageMap } from './page-room-fixture.mjs';
+import { helpFor } from './saved-chats-fixture.mjs';
 
 // Jon, 2026-12-29: library rooms get the short tutor on Opus 5.6 (experiments/2026-12-29-short-tutor.md). It goes by the app's mark, so the mark
 // must exist before the reply, and code must do what the other tutor's tools did: keep a question open, and record help.
@@ -324,11 +325,11 @@ test('a guess beside "I don\'t know" or "just tell me" is a try, to the tutor, t
 });
 
 test('asking for the map is no help unless the reply teaches', async () => {
-	for (const [reply, help] of [['Tap Map.', undefined], [`${'The function calls itself again and never gets to an end. '.repeat(8)}`, true]]) await visit(async ({ say, says, lab }) => {
+	for (const [reply, help] of [['Tap Map.', undefined], [`${'The function calls itself again and never gets to an end. '.repeat(8)}`, true]]) await visit(async ({ say, says, lab, store, engine }) => {
 		says.room = reply;
 		const { state } = await say('show my map');
 		assert.equal(state.messages.at(-1).data?.reveal, undefined);
-		assert.equal(Boolean((await lab.read(owner, 'recursion', roomId)).record.taughtAt), Boolean(help));
+		assert.equal((await helpFor({ store, roomLab: lab, readChat: engine.readChat, chats: [`${owner}:room`] }, home, roomId)).length, help ? 1 : 0);
 	});
 });
 

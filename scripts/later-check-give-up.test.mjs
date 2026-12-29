@@ -6,7 +6,7 @@ import { mapView } from '../src/learning/skill-map-view.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { dueAnswerOrHelp } from '../src/server/room-start.ts';
-import { judgeSubmission } from '../src/server/skill-map-judge.ts';
+import { judgeSubmission } from './saved-chats-fixture.mjs';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 
 // Failure case: at a library room's later check from memory the learner says "just tell me". The chat shows the check as

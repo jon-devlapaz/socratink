@@ -1,6 +1,6 @@
 import { waitUntil } from '@vercel/functions';
 import { Hono, type Context } from 'hono';
-import { createApp } from './app-factory.ts';
+import { createApp, recentChats } from './app-factory.ts';
 import { getAuthDb } from './server/auth-runtime.ts';
 import { resolveSessionSecret } from './config/session.ts';
 import { readSession } from './server/session.ts';
@@ -42,9 +42,10 @@ const standIn = process.env.VERCEL_ENV !== 'production';
 const pageRooms: boolean = true;
 // The room help the grades read. The map list and a check's opening read the same, so they never say what a grade will not do.
 const roomHelp = standIn ? undefined : roomLab;
-const engine = await openEngine({ target, roomLab: roomHelp, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, learnerIds, logJudged, curatedMaps: true, pageRooms, trace,
+const engine = await openEngine({ target, roomLab: roomHelp, recentChats, resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, learnerIds, logJudged, curatedMaps: true, pageRooms, trace,
 	// The short tutor in library rooms (short-tutor.ts). Unset the setting and the next message goes to the other tutor.
 	roomTutor: Boolean(process.env.SOCRATINK_ROOM_TUTOR_MODEL?.trim()) });
+const chats = { readChat: engine.readChat, recentChats };
 const chat = new Hono();
 
 async function registeredLearner(context: Context) {
@@ -58,7 +59,7 @@ async function sessionPeople(context: Context): Promise<string[]> {
 }
 mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId), { store: roomLab, learner: registeredLearner }, engine, sessionPeople);
 mountJournalRoute(chat, skillMap, engine, Date.now, sessionPeople, revisions);
-mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, roomLab: roomHelp, learnerIds, modelFor: async (id, tutor) => {
+mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, roomLab: roomHelp, chats, learnerIds, modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor), 'grader');
 	return { complete: completeWith(config, { store: trace, conversationId: id, operation: 'placement' }), model: config.modelId };
 } });
@@ -69,7 +70,7 @@ mountGauntletRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeW
 mountGoalsRoute(chat, { modelFor: async (id, tutor, signal) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor)), undefined, signal) }) });
 // The room lab (door test + teach agent, room-lab-route.ts) uses the learner's tutor model. Its tries live in
 // socratink_room_lab (room-lab-store.ts). Stand-in days, "start over" and guests are for previews, never production.
-mountRoomLabRoute(chat, { store: roomLab, maps: skillMap, standIn, aliasesOf: (owner) => getAuthDb().findAliases(owner),
+mountRoomLabRoute(chat, { store: roomLab, maps: skillMap, chats, standIn, aliasesOf: (owner) => getAuthDb().findAliases(owner),
 	registered: async (context) => Boolean(await registeredLearner(context)), modelFor: async (id, tutor) => {
 	const config = await inference.resolveModel(id, await inference.selection(tutor));
 	const scope = { store: trace, conversationId: id, operation: 'room_lab' } as const;
@@ -77,4 +78,4 @@ mountRoomLabRoute(chat, { store: roomLab, maps: skillMap, standIn, aliasesOf: (o
 } });
 mountBrowserBridge(chat, engine, inference.selection);
 
-export default createApp(chat, inference, skillMap, mountLibraryRoute, pageRooms ? engine.peek : undefined, roomHelp);
+export default createApp(chat, inference, skillMap, mountLibraryRoute, pageRooms ? engine.peek : undefined, roomHelp, engine.readChat);

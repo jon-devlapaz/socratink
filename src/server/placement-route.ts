@@ -12,7 +12,7 @@ import { logPlacement } from './logging.ts';
 import { conversationOpening } from './room-start.ts';
 import type { LearnerIds } from './learner-ids.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
-import { roomHelpUntil } from './skill-map-judge.ts';
+import { roomHelpUntil, type HelpSources } from './room-help.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** The library and placement for curated maps (always on since 2026-12-08). Code owns placement: the
@@ -35,6 +35,8 @@ type PlacementOptions = {
 	snapshot?: Engine['snapshot'];
 	/** The room help the grades read, and every id of the learner it is kept under, so a check says when it will count as with help. */
 	roomLab?: RoomLabStore;
+	/** How a grade finds the help a learner had, so the opening says the same (room-help.ts). */
+	chats?: Pick<HelpSources, 'readChat' | 'recentChats'>;
 	learnerIds?: LearnerIds;
 	now?: () => Date;
 };
@@ -55,7 +57,7 @@ export function mountPlacementRoute(app: Hono, options: PlacementOptions) {
 		const { roomLab, learnerIds } = options;
 		const helpUntil = async (home: string, roomId: string) => {
 			const owner = userIdFromConversationId(id)!;
-			return roomHelpUntil({ roomLab, learnerIds: await learnerIds?.(owner) ?? [owner], map: await store.latestMap(home, mapOwners(owner, home)), home, roomId,
+			return roomHelpUntil({ store, ...options.chats, roomLab, learnerIds: await learnerIds?.(owner) ?? [owner], map: await store.latestMap(home, mapOwners(owner, home)), home, roomId,
 				conversationId: id, now: options.now?.() });
 		};
 		return c.json({ opening: await conversationOpening(store, id, { ...options, ...(roomLab && { helpUntil }) }) ?? null });

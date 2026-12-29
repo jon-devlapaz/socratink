@@ -69,6 +69,8 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 		if (tool && slot.output) tool.output = slot.output;
 	}
 	settleShortTurns(snapshot);
+	// The short tutor's help is marked by code, and the page shows that reply while it runs.
+	for (const { submissionId, tools: used } of snapshot.messages) if (used?.some((tool) => tool.name === revealToolName)) anyMark.add(submissionId);
 	// Before anything reads a reply, so chat, stream, journal and practice cards all get the same words. The stored record keeps the note.
 	const keyed = new Map(snapshot.submissions.filter(({ step, short }) => !short && holdsKey(step)).map((entry) => [entry.id, entry]));
 	const opened = new Set<ProductMessage>();
