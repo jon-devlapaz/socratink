@@ -64,8 +64,8 @@ export function productRegistry(readState: () => Promise<Snapshot>, earlierWork:
 						control: { terminate: triedCorrection(earlier, ruleFor(entries).correction) },
 					};
 					// The learner's own words asked for the answer, so the reveal they got was requested,
-					// whether or not the tutor set the flag (#133). So did keeping a question to be asked again.
-					if (call.name === revealToolName && !result.isError && (isReturned(entries) || allowsAnswer(learnerText(entries)))) {
+					// whether or not the tutor set the flag (#133).
+					if (call.name === revealToolName && !result.isError && allowsAnswer(learnerText(entries))) {
 						const details = result.details as { reveal?: object[] } | undefined;
 						result = { ...result, details: { ...details,
 							reveal: (details?.reveal ?? []).map((reveal) => ({ ...reveal, requested: true })) } };

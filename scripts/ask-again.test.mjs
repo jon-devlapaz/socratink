@@ -131,10 +131,8 @@ test('the tutor is not asked to speak again after its reply to a returned questi
 			await engine.submit(card, 'I don’t know yet', undefined, undefined, undefined, pipes);
 			await settle();
 			assert.equal(requests.length, rounds);
-			const reply = (await engine.snapshot(card)).messages.at(-1);
-			assert.equal(reply.text, says);
-			// They asked to be asked again, so what they are told is never held behind See it.
-			assert.deepEqual(reply.data?.reveal?.map(({ requested }) => requested) ?? [], script.length === 1 && script[0] === says ? [] : [true]);
+			// What they are told is the feedback, so it never waits behind See it.
+			assert.equal((await engine.snapshot(card)).messages.at(-1).text, says);
 		} finally { await engine.close(); }
 	});
 });

@@ -338,8 +338,9 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
  * answers got only that card). And for the answer to the last written question of a sitting: the room ends under that
  * reply (run 50395792518: 49 of 120 wrong last answers got only that card). And for the reply that ends on a page goal's
  * explain question: a kept reply would hide the question that the next message is stored against. And for the answer
- * after a repair: they have tried twice, so the explanation shows (run 52030888914: 5 of 5 second misses got only that card). */
-export const keepsRevealBack = (step: Step | undefined): boolean => step?.kind !== 'room-over' && step?.kind !== 'room-ask' && !writtenDue(step)
+ * after a repair: they have tried twice, so the explanation shows (run 52030888914: 5 of 5 second misses got only that card).
+ * And for the answer to a question they kept: "I don't know yet" got only that card on the preview (2026-12-29). */
+export const keepsRevealBack = (step: Step | undefined): boolean => step?.kind !== 'room-over' && step?.kind !== 'room-ask' && step?.kind !== 'asked-again' && !writtenDue(step)
 	&& !((step?.kind === 'room-next' || step?.kind === 'room-start') && (endsSitting(step) || step.repair === 'used'));
 
 /** After the written questions ran out the tutor may ask a question of its own. Code labels it, above the question
