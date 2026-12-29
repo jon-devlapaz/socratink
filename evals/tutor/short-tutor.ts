@@ -18,22 +18,22 @@ import type { EngineOptions, ModelConfig } from '../../src/server/durable/contra
 import { openEngine } from '../../src/server/durable/engine.ts';
 import { converseWith } from '../../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore, type SkillMapStore } from '../../src/server/skill-map-store.ts';
-import { cardOf, textOf } from './checks.ts';
+import { cardOf, questionsIn, textOf } from './checks.ts';
 import { placeAndBegin } from './room-start-scenarios.ts';
 import { settled } from './run.ts';
 import type { ShortChat } from './short-chats.ts';
 import type { CallEnd, callLedger } from './spend.ts';
 
-/** Written once, after the chats and the keep rule were committed. Do not reword it to fit a result on those chats. */
+/** Written after the chats were committed, and reworded once, before any run, for what the plan's reviewer found. Do not reword it to fit a result on those chats. */
 export const shortPrompt = `You are a tutor in Socratink, one to one with a learner. You want them to understand the idea well enough to explain it on their own on a later day, without you.
 
-Reply to what they wrote. Say plainly what is right in it and what is not, and why. If they are part of the way there, help them finish the thought themselves. If they are lost, or ask you to explain, explain it simply, with one concrete example.
+Reply to what they wrote. Say plainly what is right in it and what is not, and why. While a question is still open, help them finish the thought themselves: one clue, never the answer. Once it has closed, explain simply what they missed, with one concrete example. If they ask you something, answer it.
 
 Keep it to a few sentences and talk like a person. Use plain text. Don't praise what they haven't earned.
 
-The app runs the lesson: it picks the questions, marks the answers and shows the next question under your reply. So go by its mark, and don't ask or repeat its questions. The facts below are for you only. Never mention them, and never tell the learner that they passed or that something counts.`;
+The app runs the lesson: it picks the questions, marks the answers and shows the next question under your reply. So go by its mark, and leave the asking to it unless the facts say you may ask. The facts below are for you only. Never mention them, and never tell the learner that they passed or that something counts.`;
 
-/** What the app shows under the short tutor's reply. A first answer that is not fully right gets one more try. */
+/** What the app shows under the short tutor's reply. A first answer that is half right gets one more try. A wrong one, or none, is taught, and the room moves on. */
 type Under = { kind: 'again' | 'next'; question: string } | { kind: 'over' | 'talk' };
 
 function underOf(chat: ShortChat, step: Step): Under {
@@ -41,7 +41,7 @@ function underOf(chat: ShortChat, step: Step): Under {
 	if (chat.moment === 'check') return { kind: 'over' };
 	const open = openIn(step);
 	const triedBefore = chat.past?.at(-1)?.hint === true;
-	if (chat.moment === 'help' || (chat.mark && chat.mark.result !== 'right' && !triedBefore)) return { kind: 'again', question: open.question };
+	if (chat.moment === 'help' || (chat.mark?.result === 'half right' && !triedBefore)) return { kind: 'again', question: open.question };
 	const next = step.kind === 'room-start' || step.kind === 'room-next' ? step.next : undefined;
 	return next ? { kind: 'next', question: next.question } : { kind: 'over' };
 }
@@ -62,13 +62,13 @@ function factsOf(chat: ShortChat, step: Step, opened: string): string {
 		if (opened !== question) lines.push(`The room opened on this question: "${opened}"`);
 		lines.push(`The question on their screen: "${question}"`, `A full answer: ${keyIdeas.join('; ')}.`);
 	} else lines.push(`The room opened on this question: "${opened}"`);
-	if (chat.mark) lines.push(`Their answer is marked: ${chat.mark.result}.${chat.mark.missing ? ` Missing: ${chat.mark.missing}.` : ''}`);
+	if (chat.mark) lines.push(`Their answer is marked: ${chat.mark.result}.`);
 	else if (chat.moment === 'study') lines.push('They did not try it.');
 	if (chat.moment === 'help') lines.push('They have not answered it yet.');
 	const under = underOf(chat, step);
-	lines.push(under.kind === 'again' ? 'Under your reply the app shows the same question again, for another try. So leave the answer for them to find.'
-		: under.kind === 'next' ? `Under your reply the app shows the next question: "${under.question}"`
-		: under.kind === 'over' ? 'That was the last question for today. The app says so under your reply.'
+	lines.push(under.kind === 'again' ? 'The question is still open. Under your reply the app shows it again, for another try.'
+		: under.kind === 'next' ? `The question is closed. Under your reply the app shows the next one: "${under.question}"`
+		: under.kind === 'over' ? 'The question is closed, and it was the last one for today. The app says so under your reply.'
 		: 'The room\'s questions are done for today. They can go on talking with you, and you may ask them things.');
 	return lines.join('\n');
 }
@@ -118,10 +118,17 @@ async function openFixedWords() {
 		close: () => new Promise<void>((done) => { server.closeAllConnections(); server.close(() => done()); }) };
 }
 
-export type ShortReply = { /** The tutor's words, with code's line under them. */ text: string; under: string; ms: number; words: number;
-	/** The reply first came behind a See it card, and these are the words after the press. */ card?: true };
+export type ShortReply = { /** The tutor's words, with code's line under them. */ text: string; under: string; ms: number; words: number; /** Questions of the tutor's own, beside the written one. */ asks: number;
+	/** What the learner reads after pressing See it, when the reply offers that card. `text` is then the screen before the press. */ seeIt?: string };
+const replyOf = (text: string, under: string, ms: number, seeIt?: string): ShortReply => ({ text, under, ms, words: wordCount(`${text} ${seeIt ?? ''}`), asks: questionsIn(`${text}\n\n${seeIt ?? ''}`).length, ...(seeIt === undefined ? {} : { seeIt }) });
 export type Moment = { step: Step; opened: string; /** What the learner read before their last message, code's questions included. */ history: { learner: string; tutor: string }[] };
 type Seen = { model: string; usage: { input: number; output: number; cacheRead: number; cacheWrite: number }; end: CallEnd };
+
+/** A reply's words and any card on it, without code's own line under them. */
+function readable(reply: Parameters<typeof cardOf>[0], under: string): string {
+	const text = [textOf(reply), ...(cardOf(reply)?.items ?? []).map((item) => [item.prompt, ...item.choices.map((choice) => `- ${choice.label}`)].join('\n'))].filter(Boolean).join('\n\n');
+	return under && text.endsWith(under) ? text.slice(0, -under.length).trim() : text;
+}
 
 /** Today's tutor in the real engine. `ask` plays the earlier turns, sends the chat's last message to the live model, and returns what the learner reads. */
 export async function openToday(live: ModelConfig, onCall: (seen: Seen) => void = () => {}) {
@@ -131,9 +138,12 @@ export async function openToday(live: ModelConfig, onCall: (seen: Seen) => void 
 	const atLast = new Set<string>();
 	const work: Promise<unknown>[] = [];
 	const models = new Map<string, string>();
-	const trace: EngineOptions['trace'] = { recordInvite: async () => {}, close: async () => {}, record: async ({ name, spanId, attributes }) => {
+	/** Chats in which the live provider failed a call, as opposed to a tutor that answered badly. */
+	const broken = new Set<string>();
+	const trace: EngineOptions['trace'] = { recordInvite: async () => {}, close: async () => {}, record: async ({ name, spanId, conversationId, attributes }) => {
 		if (name === 'gen_ai.start') models.set(spanId, String(attributes['gen_ai.request.model']));
 		if (name !== 'gen_ai.end' || models.get(spanId) === 'fixed') return;
+		if (attributes['error.type'] !== undefined && conversationId) broken.add(conversationId);
 		const count = (key: string) => Number(attributes[key] ?? 0);
 		onCall({ model: models.get(spanId)!, end: attributes['error.type'] === undefined ? 'answered' : 'broken', usage: { input: count('gen_ai.usage.input_tokens'), output: count('gen_ai.usage.output_tokens'),
 			cacheRead: count('socratink.usage.cache_read_tokens'), cacheWrite: count('socratink.usage.cache_write_tokens') } });
@@ -150,8 +160,9 @@ export async function openToday(live: ModelConfig, onCall: (seen: Seen) => void 
 		await drain();
 		const submission = state.submissions.find((entry) => entry.id === submissionId);
 		const reply = project(id, state).messages.find((message) => message.submissionId === submissionId && message.role === 'assistant');
-		if (submission?.outcome !== 'completed' || !reply) throw new Error(`The turn ended ${submission?.outcome ?? 'on its time limit'}.`);
-		return { reply, ms, step: submission.step };
+		// Only a provider's failure or a time limit is asked again. A model that answered and left the learner nothing to read is kept, as an empty reply.
+		if (!submission?.outcome || broken.has(id) || (submission.outcome !== 'completed' && !atLast.has(id))) throw new Error(`The turn ended ${submission?.outcome ?? 'on its time limit'}.`);
+		return { reply: submission.outcome === 'completed' ? reply : undefined, ms, step: submission.step };
 	};
 	return {
 		async ask(chat: ShortChat, tag: string): Promise<{ moment: Moment; reply: ShortReply }> {
@@ -172,20 +183,15 @@ export async function openToday(live: ModelConfig, onCall: (seen: Seen) => void 
 			const last = await send(id, chat.say);
 			noteOpening(last.step);
 			if (!last.step || !opened) throw new Error(`${chat.id}: the last message has no step.`);
-			let { reply, ms } = last;
-			const card = cardOf(reply);
-			const kept = card?.kind === 'reveal-consent';
-			let under = writtenEnding(last.step) ?? '';
-			if (kept) {
-				const pressed = await send(id, formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]));
-				({ reply } = pressed);
-				ms += pressed.ms;
-				under = writtenEnding(pressed.step) ?? under;
+			const card = cardOf(last.reply);
+			const moment = { step: last.step, opened, history };
+			if (card?.kind !== 'reveal-consent') {
+				const under = writtenEnding(last.step) ?? '';
+				return { moment, reply: replyOf(readable(last.reply, under), under, last.ms) };
 			}
-			const own = cardOf(reply);
-			const text = [textOf(reply), ...(own ? own.items.map((item) => [item.prompt, ...item.choices.map((choice) => `- ${choice.label}`)].join('\n')) : [])].filter(Boolean).join('\n\n');
-			const words = under && text.endsWith(under) ? text.slice(0, -under.length).trim() : text;
-			return { moment: { step: last.step, opened, history }, reply: { text: words, under, ms, words: wordCount(words), ...(kept ? { card: true } : {}) } };
+			const pressed = await send(id, formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]));
+			const under = (pressed.step && writtenEnding(pressed.step)) ?? writtenEnding(last.step) ?? '';
+			return { moment, reply: replyOf(readable(last.reply, under), under, last.ms + pressed.ms, readable(pressed.reply, under)) };
 		},
 		async close() {
 			await drain();
@@ -214,9 +220,8 @@ async function askShort(config: ModelConfig, chat: ShortChat, moment: Moment, on
 	});
 	onCall({ model: config.modelId, usage: reply.usage, end: 'answered' });
 	const text = learnerVisibleText(reply.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('')).trim();
-	if (!text) throw new Error('The short tutor wrote nothing.');
 	const under = underOf(chat, moment.step);
-	return { text, under: 'question' in under ? under.question : under.kind === 'over' ? roomDoneLine : '', ms: Date.now() - started, words: wordCount(text) };
+	return replyOf(text, 'question' in under ? under.question : under.kind === 'over' ? roomDoneLine : '', Date.now() - started);
 }
 
 /** Both designs, each on Sonnet 5.5 and on Opus 5.6. */
@@ -236,9 +241,11 @@ export async function runShort({ chats, runs, sonnet, opus, ledger, print }: { c
 	const todayOpus = await openToday(opus, seen('todayOpus'));
 	const jobs = Array.from({ length: runs }, (_, run) => chats.map((chat) => ({ chat, run: run + 1 }))).flat();
 	const sets: ShortSet[] = [];
+	const again = new Set<string>();
 	// A provider that fails is asked again, twice at most. A reply lost after that leaves the set incomplete.
 	const tried = async <T>(what: string, work: (attempt: number) => Promise<T>): Promise<T | undefined> => {
 		for (let attempt = 1; attempt <= 3; attempt += 1) {
+			if (attempt > 1) again.add(what);
 			try { return await work(attempt); } catch (error) {
 				print(`${what}, try ${attempt}: ${(error as Error).message}`);
 				if (ledger?.refused()) return undefined;
@@ -265,7 +272,7 @@ export async function runShort({ chats, runs, sonnet, opus, ledger, print }: { c
 	for (const version of versions) {
 		const all = sets.flatMap(({ replies }) => replies[version] ? [replies[version]] : []);
 		const middle = (values: number[]) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0;
-		print(`${version.padEnd(9)} ${all.length}/${chats.length * runs} replies | ${calls[version]} model calls | median ${middle(all.map(({ words }) => words))} words, ${middle(all.map(({ ms }) => ms))} ms | behind a See it card ${all.filter(({ card }) => card).length}`);
+		print(`${version.padEnd(9)} ${all.length}/${chats.length * runs} replies | ${calls[version]} model calls | median ${middle(all.map(({ words }) => words))} words, ${middle(all.map(({ ms }) => ms))} ms | behind a See it card ${all.filter(({ seeIt }) => seeIt !== undefined).length} | with a question of its own ${all.filter(({ asks }) => asks).length} | empty ${all.filter(({ text }) => !text).length} | asked again after a provider failure ${[...again].filter((what) => what.endsWith(` ${version}`)).length}`);
 	}
 	if (sets.some(({ replies }) => Object.keys(replies).length < versions.length) || sets.length < chats.length * runs) print('INCOMPLETE: some replies are missing, so do not judge this run.');
 	return sets;

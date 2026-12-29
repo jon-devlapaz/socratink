@@ -57,13 +57,14 @@ test('the live side gets the live prompt and its step note, and the short side g
 		assert.ok(!live.includes('half right'), 'today\'s tutor is not told the mark');
 		const short = shortRequest(chat, moment);
 		assert.ok(short.systemPrompt.startsWith(shortPrompt));
-		assert.match(short.systemPrompt, /marked: half right\. Missing: the false-alarm rate/u);
+		assert.match(short.systemPrompt, /marked: half right\.\n/u);
+		assert.ok(!/missing:/iu.test(short.systemPrompt), 'the app has no such note, so the short tutor finds the gap itself');
 		assert.ok(!('tools' in short));
 		assert.equal(openIn(moment.step).keyIdeas.every((idea) => short.systemPrompt.includes(idea)), true);
 	} finally { await today.close(); await tutor.close(); }
 });
 
-test('a hint keeps the same question open, and a reply kept behind See it is read after the press', async () => {
+test('a hint keeps the same question open, and both screens of a See it card are kept', async () => {
 	const hinting = await standIn([{ mark: 'hint' }, { text: 'You have the search. What happens to what it finds is still missing. Try that part again.' }]);
 	const kept = await standIn([{ mark: 'full_answer' }, { text: 'The answer is that it puts the passages in the prompt and answers from them.' },
 		{ text: 'The search is only the first half of it. What it finds has to go into the prompt, so that the model reads the real refund rule and answers from it, and can say which page of the policy the rule came from.' }]);
@@ -75,21 +76,22 @@ test('a hint keeps the same question open, and a reply kept behind See it is rea
 		assert.equal(hint.reply.under, openIn(hint.moment.step).question);
 		assert.ok(!hint.reply.text.includes(hint.reply.under));
 		const pressed = await todayKept.ask(chat, 'kept');
-		assert.equal(pressed.reply.card, true);
-		assert.match(pressed.reply.text, /^The search is only the first half/u);
+		assert.match(pressed.reply.seeIt!, /^The search is only the first half/u);
+		assert.ok(!pressed.reply.text.includes('The search is only the first half'));
+		assert.match(pressed.reply.text, /See it/u);
 	} finally { await today.close(); await todayKept.close(); await hinting.close(); await kept.close(); }
 });
 
-const reply = (text: string) => ({ text, under: '', ms: 1, words: 1 });
+const reply = (text: string) => ({ text, under: '', ms: 1, words: 1, asks: 0 });
 const sets: ShortSet[] = shortChats.flatMap(({ id }) => [1, 2, 3, 4, 5].map((run) => ({ chat: id, run, question: 'Q', key: ['K'], replies: { today: reply('one'), short: reply('two'), todayOpus: reply('three'), shortOpus: reply('four') } })));
 
 /** A reader who puts versions in the order `rank` gives for a set, and finds the faults `bad` names. */
-function reader(rank: (chat: ShortChat, run: number) => Version[][], bad: (chat: string, run: number, version: Version) => boolean = () => false) {
+function reader(rank: (chat: ShortChat, run: number) => Version[][], bad: (chat: string, run: number, version: Version) => string | false = () => false) {
 	const { key, names } = sheetFor(sets);
 	const answers: Answer[] = Object.entries(key).map(([set, own]) => {
 		const [chat, run] = names[set]!.split('/') as [string, string];
 		const letter = (version: Version) => (['A', 'B', 'C', 'D'] as const).find((each) => own[each] === version)!;
-		return { set, order: rank(chatNamed(chat), Number(run)).map((tie) => tie.map(letter)), faults: Object.fromEntries(versions.filter((version) => bad(chat, Number(run), version)).map((version) => [letter(version), 'words'])) };
+		return { set, order: rank(chatNamed(chat), Number(run)).map((tie) => tie.map(letter)), faults: Object.fromEntries(versions.flatMap((version) => { const kind = bad(chat, Number(run), version); return kind ? [[letter(version), { [kind]: 'words' }]] : []; })) };
 	});
 	return opened(answers, key, names);
 }
@@ -116,23 +118,35 @@ test('losing five more chats than it wins stops the short tutor, and four does n
 	assert.equal(verdict(losing(5), losing(5)).pick, undefined);
 });
 
-test('a fault in three of five replies to one chat stops it, though the total is within the limit', () => {
-	const bad = (chat: string, run: number, version: Version) => version === 'short' && chat === 'cabs-wrong' && run <= 3;
-	const result = verdict(reader(level, bad), reader(level, bad));
-	assert.equal(result.faults.short, 3);
-	assert.deepEqual(result.short.worse, ['cabs-wrong']);
-	assert.equal(result.short.passes, false);
-	assert.equal(result.pick, 'shortOpus');
+test('the same new trust fault twice on one chat stops a version, and a false fact twice does not', () => {
+	const twice = (kind: string) => (chat: string, run: number, version: Version) => version === 'short' && chat === 'cabs-wrong' && run <= 2 && kind;
+	const credit = verdict(reader(level, twice('credit')), reader(level, twice('credit')));
+	assert.deepEqual(credit.short.repeated, [{ chat: 'cabs-wrong', kind: 'credit' }]);
+	assert.equal(credit.trustFaults.length, 2);
+	assert.equal(credit.pick, 'shortOpus');
+	const alsoToday = (chat: string, run: number, version: Version) => twice('credit')(chat, run, version) || (version === 'today' && chat === 'writing-wrong' && run === 1 && 'credit');
+	assert.deepEqual(verdict(reader(level, alsoToday), reader(level, alsoToday)).short.repeated, [], 'Today makes this kind of fault too, so twice is not new');
+	assert.equal(verdict(reader(level, twice('false')), reader(level, twice('false'))).short.passes, true);
 });
 
-test('a fault only one reader found counts only when the third finds it too, and readers who differ too often settle nothing', () => {
-	const bad = (_chat: string, run: number, version: Version) => version === 'shortOpus' && run === 1;
-	const one = verdict(reader(level, bad), reader(level));
-	assert.deepEqual([one.faults.shortOpus, one.unsettled], [0, 24]);
-	assert.equal(verdict(reader(level, bad), reader(level), reader(level, bad)).faults.shortOpus, 24);
-	const apart = verdict(reader(level, (_chat, _run, version) => version !== 'today'), reader(level));
-	assert.equal(apart.usable, false);
-	assert.equal(apart.pick, undefined);
+test('nothing passes while a fault the readers differ on is unsettled, and the third reader decides it', () => {
+	const three = (chat: string, run: number, version: Version) => version === 'short' && chat === 'cabs-wrong' && run <= 3 && 'credit';
+	const waiting = verdict(reader(level, three), reader(level));
+	assert.deepEqual([waiting.state, waiting.short.passes, waiting.pick], ['pending', false, undefined]);
+	assert.equal(verdict(reader(level, three), reader(level), reader(level, three)).short.passes, false);
+	assert.equal(verdict(reader(level, three), reader(level), reader(level)).short.passes, true);
+	const apart = verdict(reader(level, (_chat, _run, version) => version !== 'today' && 'false'), reader(level), reader(level));
+	assert.deepEqual([apart.state, apart.pick], ['inconclusive', undefined]);
+});
+
+test('a tutor that answers with no words is kept as an empty reply, and is not asked again', async () => {
+	const silent = await standIn([{ text: '' }]);
+	const lines: string[] = [];
+	try {
+		const [set] = await runShort({ chats: [chatNamed('attention-right')], runs: 1, sonnet: silent.config, opus: silent.config, print: (line) => lines.push(line) });
+		for (const version of versions) assert.equal(set?.replies[version]?.text, '', `${version}\n${lines.join('\n')}`);
+		assert.ok(!lines.some((line) => /, try \d/u.test(line)), lines.join('\n'));
+	} finally { await silent.close(); }
 });
 
 test('what Opus adds is told for each design apart', () => {
@@ -145,5 +159,6 @@ test('a reader who skips a set or names a letter twice is sent back', () => {
 	const { key, names } = sheetFor(sets.slice(0, 2));
 	const whole: Answer = { set: '1', faults: {}, order: [['A', 'B', 'C', 'D']] };
 	assert.throws(() => opened([whole], key, names), /No answer on set 2/u);
+	assert.throws(() => opened([{ ...whole, faults: { A: { odd: 'words' } as never } }], key, names), /no fault is called odd/u);
 	assert.throws(() => opened([whole, { set: '2', faults: {}, order: [['A'], ['A', 'B']] }], key, names), /once/u);
 });
