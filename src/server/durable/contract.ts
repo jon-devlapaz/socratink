@@ -117,7 +117,7 @@ export type EngineOptions = {
 	askedAgain?: (conversationId: string) => Promise<AskedAgain | undefined>;
 	/** The short tutor takes library rooms and rooms from the learner's page, on the `room` model. Off when absent. */
 	roomTutor?: boolean;
-	/** The longest its reply waits for the answer's mark. 8 seconds when absent. */
+	/** The longest its reply waits for the answer's mark; then the turn fails. 15 seconds when absent. */
 	markMs?: number;
 	/** How each look for a typed goal's page line ended. */
 	logPick?: (record: PickRecord) => void;

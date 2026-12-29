@@ -11,6 +11,7 @@ import { openaiProvider } from '@earendil-works/pi-ai/providers/openai';
 import { appConfig } from '../../config/app.config.ts';
 import { modelRouteFromMetadata, routingFromHeaders, type ModelRouteRecord } from '../../config/model-route.ts';
 import type { ReasoningEffort } from '../../config/chat-model.ts';
+import { shortPrompt } from '../../learning/short-tutor.ts';
 import type { EngineOptions, ModelConfig, ModelSelection, TurnTokens } from './contract.ts';
 import { startCall } from '../trace-calls.ts';
 
@@ -83,19 +84,27 @@ export function conversationModels(options: EngineOptions, conversationId: strin
 		api: {
 			stream: (_model, asked, request) => {
 				const resolved = requestOptions(request);
-				const context = resolved.selected.short ? { ...asked, tools: undefined } : asked;
+				const context = resolved.selected.short ? shortOnly(asked) : asked;
 				return withRoute(operatorApi(resolved.selected.model).stream(resolved.selected.model, context, resolved.options), resolved.route, resolved.selected.config.apiKey, onTokens,
 					resolved.traced(context));
 			},
 			streamSimple: (_model, asked, request) => {
 				const resolved = requestOptions(request);
-				const context = resolved.selected.short ? { ...asked, tools: undefined } : asked;
+				const context = resolved.selected.short ? shortOnly(asked) : asked;
 				return withRoute(operatorApi(resolved.selected.model).streamSimple(resolved.selected.model, context, resolved.options), resolved.route, resolved.selected.config.apiKey, onTokens,
 					resolved.traced(context));
 			},
 		},
 	}));
 	return models;
+}
+
+/** The short tutor's request, with no tools. Pi goes on with the chat's own messages when the hook that writes this request fails (extension.ts beforeRequest),
+ * for one when the answer got no mark. Those hold the other tutor's prompt and no word on what is open, so they are never sent and the turn fails. */
+function shortOnly<Asked extends Context>(asked: Asked): Asked {
+	const system = asked.messages[0];
+	if (!(system?.role === 'system' && typeof system.content === 'string' && system.content.startsWith(shortPrompt))) throw new Error('The short tutor has no request for this message.');
+	return { ...asked, tools: undefined };
 }
 
 type OperatorModel = Model<'openai-completions'> | Model<'openai-responses'> | Model<'anthropic-messages'>;
