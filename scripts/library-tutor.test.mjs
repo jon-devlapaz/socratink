@@ -434,7 +434,8 @@ test('a guess beside "I don\'t know" on a page goal is a try, and a plain "I don
 		assert.match(sentTo().facts, /marked: half right/);
 		assert.equal(asked.grader.length, 1);
 	});
-	await ownPage(async ({ say, sentTo, asked, results }) => {
+	await ownPage(async ({ say, says, sentTo, asked, results }) => {
+		says.room = (response) => { assert.equal(asked.grader.length, 0, 'the tutor is asked before any grader'); finish(response, 'A reply.'); };
 		await say('I don\'t know');
 		assert.match(sentTo().facts, /did not try it/);
 		assert.deepEqual((await results()).map(([result]) => result), ['wrong']);
@@ -462,6 +463,32 @@ test('practice in a page room is marked for the tutor and stores nothing', () =>
 	says.grader = pageGrade('correct');
 	const practise = await open('practice', 'practice');
 	await practise('It follows the salt, so into the cell.');
+	assert.match(sentTo().facts, /marked: right/);
+	assert.equal((await results()).length, 1);
+}));
+
+test('a request that only the grader can tell from a try leaves a page visit\'s question open, and nothing of the first chat goes along', async () => {
+	for (const mode of ['due', 'practice']) await ownPage(async ({ say, says, sentTo, open, results }) => {
+		await say(answer);
+		const inVisit = await open(mode, mode);
+		if (mode === 'due') mock.timers.enable({ apis: ['Date'], now: Date.now() + 3 * 86_400_000 });
+		try {
+			says.grader = '{"skip":true}';
+			const asked = await inVisit('Can I see my page because I forgot the wording?');
+			assert.match(sentTo().facts, /They have not answered it yet\.[^]*still open/);
+			assert.ok(!sentTo().message.includes(answer));
+			assert.ok(asked.text.includes(pageGoal), 'the question is asked again');
+			assert.equal((await results()).length, 1);
+		} finally { mock.timers.reset(); }
+	});
+});
+
+test('a page goal answered in another chat first is still marked and replied to here, and stores nothing more', () => ownPage(async ({ say, says, sentTo, open, results }) => {
+	const elsewhere = await open('study', 'study');
+	await elsewhere(answer);
+	assert.equal((await results()).length, 1);
+	says.grader = pageGrade('correct');
+	assert.equal((await say('It follows the salt, so into the cell.')).outcome, 'completed');
 	assert.match(sentTo().facts, /marked: right/);
 	assert.equal((await results()).length, 1);
 }));

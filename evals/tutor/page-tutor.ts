@@ -6,6 +6,7 @@
 // chat is played with fixed words, the marks are fixed, and only the reply to the chat's last message is live.
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import { learnerVisibleText } from '../../src/learning/learner-text.ts';
 import { writtenEnding, writtenQuestion } from '../../src/learning/step.ts';
 import { formatQuestionnaireAnswers } from '../../src/questionnaire.ts';
 import { project } from '../../src/server/durable/browser-projection.ts';
@@ -28,6 +29,9 @@ const results = { right: 'correct', 'half right': 'partial', 'not right': 'wrong
 const graded = (mark: { result: keyof typeof results } | undefined) =>
 	mark ? JSON.stringify({ roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, result: results[mark.result] }) : '{"skip": true}';
 const threeDays = 3 * 24 * 60 * 60 * 1000;
+
+/** A reply as the browser shows it: without the words it hides, such as a tutor's note to itself (chat-turns.ts). */
+const shown = (reply: Parameters<typeof readable>[0], under: string) => learnerVisibleText(readable(reply, under)).trim();
 
 /** One version of the app. `ask` plays the chat's first part, sends its last message to the live model, and returns what the learner reads. */
 async function openPages(version: PageVersion, live: ModelConfig, onCall: (seen: Seen) => void = () => {}) {
@@ -111,11 +115,11 @@ async function openPages(version: PageVersion, live: ModelConfig, onCall: (seen:
 			const card = cardOf(sent.reply);
 			if (card?.kind !== 'reveal-consent') {
 				const under = writtenEnding(sent.step) ?? '';
-				return { ...seen, reply: replyOf(readable(sent.reply, under), under, sent.ms) };
+				return { ...seen, reply: replyOf(shown(sent.reply, under), under, sent.ms) };
 			}
 			const pressed = await send(own, formatQuestionnaireAnswers(card, [{ name: card.items[0]?.name ?? 'item', values: ['see-it'] }]));
 			const under = (pressed.step && writtenEnding(pressed.step)) ?? writtenEnding(sent.step) ?? '';
-			return { ...seen, reply: replyOf(readable(sent.reply, under), under, sent.ms + pressed.ms, readable(pressed.reply, under)) };
+			return { ...seen, reply: replyOf(shown(sent.reply, under), under, sent.ms + pressed.ms, shown(pressed.reply, under)) };
 		},
 		async close() {
 			await drain();

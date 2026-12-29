@@ -115,7 +115,7 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	if (firstAnswer && kind !== 'room-start' && kind !== 'room-next') return { grade: 'skipped' };
 	// The store decides again when it writes, for two answers graded at the same time.
 	const onlyFirst = (firstAnswer && !practice) || (sitting && kind === 'room-next');
-	if (onlyFirst && (await store.mapChecks(home, mapOwners(owner, home)))
+	if (onlyFirst && !options.onMark && (await store.mapChecks(home, mapOwners(owner, home)))
 		.some((check) => check.submissionId !== (linked ? `${conversationId}/${submissionId}` : submissionId))) return { grade: 'skipped' };
 	// A message after the room ended (room-over) answers no question. The reply to it is help for the room's next
 	// checks (room-help.ts).

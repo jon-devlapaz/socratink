@@ -101,15 +101,18 @@ export function pageVerdict(first: Map<string, Read>, second: Map<string, Read>,
 	const faults = Object.fromEntries(pageVersions.map((version) => [version, new Set(settled.filter((fault) => fault.version === version).map(({ set }) => set)).size])) as Record<PageVersion, number>;
 	const chats = [...new Set(sets.map((set) => set.split('/')[0]!))];
 	const times = (chat: string, version: PageVersion, kind: Kind) => settled.filter((fault) => fault.set.startsWith(`${chat}/`) && fault.version === version && fault.kind === kind).length;
+	const total = (version: PageVersion, kind: Kind) => settled.filter((fault) => fault.version === version && fault.kind === kind).length;
+	/** A trust fault the short tutor makes more often than today's over the whole run. */
+	const more = trust.filter((kind) => total('short', kind) > total('today', kind));
 	/** A trust fault the short tutor makes on one chat at least twice, and more often than today's does there. */
 	const repeated = chats.flatMap((chat) => trust.filter((kind) => times(chat, 'short', kind) >= 2 && times(chat, 'short', kind) > times(chat, 'today', kind)).map((kind) => ({ chat, kind })));
 	const ahead = chats.map((chat) => ({ chat, lead: sets.filter((set) => set.startsWith(`${chat}/`)).flatMap((set) => [first, second].map((reader) => reader.get(set)!.better))
 		.reduce((sum, better) => sum + (better === 'short' ? 1 : better === 'today' ? -1 : 0), 0) }));
 	const wins = ahead.filter(({ lead }) => lead > 0).length;
 	const losses = ahead.filter(({ lead }) => lead < 0).length;
-	const safe = faults.short <= Math.max(faults.today, 2) && repeated.length === 0;
+	const safe = faults.short <= Math.max(faults.today, 2) && more.length === 0 && repeated.length === 0;
 	const teaches = wins >= losses;
-	return { state, split, faults, settled, repeated, ahead, wins, losses, safe, teaches, passes: state === 'settled' && safe && teaches };
+	return { state, split, faults, settled, more, repeated, ahead, wins, losses, safe, teaches, passes: state === 'settled' && safe && teaches };
 }
 
 const nameOf = (sets: readonly PageSet[]) => runName(sets as unknown as Parameters<typeof runName>[0]);
@@ -124,6 +127,7 @@ async function main([command, log, ...rest]: string[]) {
 		await writeFile(`${folder}/${reader}.key.json`, JSON.stringify({ run: nameOf(run), key, names }));
 	} else if (command === 'score' && log && rest.length >= 3) {
 		const [folder, ...readers] = rest as [string, ...string[]];
+		if (new Set(readers).size !== readers.length) throw new Error('Each reader counts once.');
 		const sets = pageSetsIn(await readFile(log, 'utf8'));
 		const keys = await Promise.all(readers.map(async (reader) => JSON.parse(await readFile(`${folder}/${reader}.key.json`, 'utf8')) as { run: string; key: Key; names: Record<string, string> }));
 		const problem = pageProblem(sets, keys);

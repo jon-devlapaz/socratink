@@ -52,6 +52,17 @@ test('every chat reaches its moment in both versions, each answered by its own t
 	} finally { await tutor.close(); }
 });
 
+test('a reader sees only the words a learner would, and a reply of hidden words is empty', async () => {
+	for (const [said, seen] of [['<think>That is wrong.</think>That is right.', 'That is right.'], ['<think>All of it hidden.</think>', '']] as const) {
+		const tutor = await standIn(said);
+		try {
+			const sets = await runPages({ chats: pageChats.filter(({ id }) => id === 'keel-right'), runs: 1, sonnet: tutor.config('today'), opus: tutor.config('short'), print: () => {} });
+			assert.equal(sets[0]!.replies.short!.text, seen);
+			assert.ok(!sets[0]!.replies.today!.text.includes('<think>'));
+		} finally { await tutor.close(); }
+	}
+});
+
 test('the chats are what the plan says', () => {
 	const count = (of: (chat: typeof pageChats[number]) => boolean) => pageChats.filter(of).length;
 	assert.deepEqual([pageChats.length, new Set(pageChats.map(({ id }) => id)).size], [24, 24]);
@@ -85,7 +96,13 @@ test('the keep rule: as good passes, and worse, unsafe or unsettled does not', (
 	assert.equal(pageVerdict(one, reader()).state, 'pending');
 	assert.equal(pageVerdict(one, reader()).passes, false);
 	assert.equal(pageVerdict(one, reader(), reader()).faults.short, 0);
-	assert.equal(pageVerdict(one, reader(), one).passes, true, 'one lone fault is reported and does not stop it');
+	assert.equal(pageVerdict(one, reader(), one).passes, false, 'one trust fault more than today\'s is enough to stop it');
+	const spread = reader({ 'rent-half/1': { short: { credit: 'x' } }, 'doubt-half/2': { short: { credit: 'x' } } });
+	assert.deepEqual([pageVerdict(spread, spread).more, pageVerdict(spread, spread).passes], [['credit'], false]);
+	const same = reader({ 'rent-half/1': { short: { credit: 'x' } }, 'doubt-half/2': { today: { credit: 'x' } } });
+	assert.equal(pageVerdict(same, same).passes, true);
+	const two = reader({ 'keel-right/1': { short: { false: 'x' } }, 'rent-half/1': { short: { inside: 'x' } } });
+	assert.equal(pageVerdict(two, two).passes, true, 'up to two faults of the other kinds');
 });
 
 test('a sheet hides the versions, and answers that miss a set, or another run\'s key, are refused', () => {
