@@ -27,6 +27,7 @@ NOT SHOWN. The second draft had learned the open decisions, not Jon. The skills 
 ## Limits
 - Decisions where Jon overruled an agent were gathered on purpose: 19 of the 32. These are not everyday rates.
 - The situations are an agent's summaries, thinner than what a working agent knows.
-- The text in the repo was shortened after this run. That version is untested, and the hidden set is now used up.
+- The ten principles tested here were then cut to seven, with new rules for lines 1 and 5, and Jon agreed. That version is untested, and the hidden set is now used up.
 
-Next test: agents write down their guess before each real question to Jon. New decisions are the only unseen ones left.
+## Next test
+Before each real question to Jon, an agent writes down its guess and its recommendation, as the `design-principles` skill says. New decisions are the only unseen ones left. After 30 answered rows, compare how often the guess was right with how often the recommendation was. No extra autonomy before then, and only with Jon's yes.

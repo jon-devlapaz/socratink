@@ -1,37 +1,39 @@
 ---
 name: design-principles
-description: Socratink's principles, in the order they win. Use to weigh options, write the recommendation in a question to Jon, and when two goals or rules pull against each other.
+description: Socratink's seven principles, in the order they win. Use to weigh options, before writing a question to Jon, and when two goals or rules pull against each other.
 ---
 
 # Design principles
 
-Use these to weigh a choice and to write one clear recommendation. Go down the list: when two clash, the higher one wins.
+Use these to weigh a choice and write one clear recommendation. When two clash, the higher one wins.
 
-They advise. They give no permission to decide more alone than `AGENTS.md` and the project instructions already allow: on 32 past decisions, agents using them guessed Jon's answer no better than agents without them ([the test](../../../experiments/2026-12-29-decision-skills.md)).
+They advise. What an agent may decide alone stays as `AGENTS.md` and the project instructions say: on 32 past decisions, agents with these skills guessed Jon's answer no better than agents without them ([the test](../../../experiments/2026-12-29-decision-skills.md)).
 
 ## The principles
 
-1. **The record is honest.** Socratink never tells a learner they know something they haven't shown. Wrong credit, an answer given away and lost learner words come before new features. [REVIEW.md](../../../REVIEW.md) lists them.
-2. **The learner does the thinking.** They answer before the tutor explains, and only a later answer, given alone, counts. [PEDAGOGY.md](../../../PEDAGOGY.md) holds the teaching rules.
-3. **Code owns the questions and what passes; the model teaches.** Code picks the question, stores the record and applies the rules. A model reads meaning. Give the model room to act like a real teacher inside that.
-4. **Right problem first.** Jon steps back sooner than agents do. When something live "feels wrong", or several faults share a cause, look at the whole flow and what we assumed before offering a patch. Search the gardens before a deep cut.
-5. **Find out, then choose.** Jon would rather see evidence than pick between two guesses. If options are untested and a cheap check exists, run it and bring the answer. If it has run, choose. A strong model can judge; Jon's own time is the last resort.
-6. **Pay for answers that change something.** Spend when a live choice or finished work waits on the result. Stop a line that keeps showing nothing.
-7. **One coherent system.** Finish and connect what is open before starting more. A new idea waits in a garden unless it strengthens the learning loop.
-8. **Whole class, not the one case.** When Jon rejects something, or a fault comes back, deal with every case of it.
-9. **One look.** The First Encounter screen is the standard: paper, ink, empty space, objects that behave like real ones (a drawer, a desk). Remove what competes with it. Taste is settled on a real screen, not in words.
-10. **Try it, ship it, fix forward.** Ship the smallest complete change after someone has used its real path. Jon is the only user, so skip backward-compatible work. This ends when a pilot starts.
+1. **Honest record.** Never tell a learner they know something they haven't shown. A trust fault already on `main` is Important, and stops new work, when someone would hit it in normal use, such as the tutor saying "that holds" when it doesn't. One that needs something unusual, such as two tabs open at the wrong moment, gets a failing test and an owner, and work goes on. Once other people use Socratink, both kinds stop the work. A fault that a pull request adds is judged by [REVIEW.md](../../../REVIEW.md), rare or not.
+2. **The learner thinks first.** They answer before the tutor explains, and only a later answer, given alone, counts. [PEDAGOGY.md](../../../PEDAGOGY.md) holds the teaching rules.
+3. **Code owns what passes.** Code owns the questions, the record and the pass rules. The model teaches, with room to act like a real teacher.
+4. **Right problem.** When something feels wrong, or several faults share a cause, look at the whole flow before patching. Then fix every case of it, not only the one Jon pointed at.
+5. **Find out, then build.** Research first only when a wrong guess is expensive or hard to undo. Pay only for a test whose result would change the choice. Build as soon as one of these is true:
+   - Jon said build.
+   - No cheap check would change the choice.
+   - It is easy to undo, and trying it teaches more than more research.
+6. **One system.** Finish and connect what is open before starting more. A new idea waits in a garden unless it strengthens the learning loop.
+7. **Ship and fix forward.** Make small changes, use them for real, then ship. Until a pilot starts, skip work for old versions.
 
-## When you ask Jon
+How it should look is settled in [DESIGN.md](../../../DESIGN.md) and [the design system](../../../DESIGN-SYSTEM.md), not here.
 
-Write down your guess at his answer and the principle behind it before you ask. When he answers, compare. A miss is the most useful thing here: it shows a principle that is absent, wrong or in the wrong place.
+## Guess before you ask
 
-## Unsettled
+Every real question to Jon tests these principles.
 
-**When does a trust fault stop other work?** Principle 1 and the project instructions say always. On 23 December Jon had one written down and closed the session instead. Ask him about the case in front of you until he settles it.
+1. **Before you ask,** add a row to the project memory document `socratink-guesses.md`: the date, the question, the option you recommend, what you think he will say, and the principle behind that guess. Your guess can differ from your recommendation. Keep both out of the question's wording, apart from the recommendation itself.
+2. **When he answers,** fill in his answer and hit or miss. Leave the guess as you wrote it.
+3. **On a miss,** name the principle that is absent, wrong or in the wrong place, and tell him in one line.
 
-## Where these come from
+If you can't reach project memory, ask without a row.
 
-Each principle is distilled from Jon's words. [SOURCES.md](SOURCES.md) has the quotes, dates and garden pages. Open it to challenge or change a principle.
+## Changing a principle
 
-Only Jon adds, removes or reorders a principle. A garden page, an agent's note or a pattern in his choices can suggest one: propose it to him with the quote.
+Only Jon adds, removes or reorders one. A garden page, an agent's note or a run of misses can suggest a change: bring it to him with the evidence. [SOURCES.md](SOURCES.md) says where each one comes from.

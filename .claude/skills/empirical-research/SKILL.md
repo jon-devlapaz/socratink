@@ -10,7 +10,7 @@ Turn an idea into a tested answer: do it, don't, or not yet.
 1. **Say the claim.** Write the one sentence that must be true for this to be worth doing, and what would show it false.
 2. **Search what we know.** Use Tinkery's `search_gardens` with two or three different words, and read the main page of each garden it finds. Then read [the experiment log](../../../experiments/LOG.md) and [the teaching research](../../../research/teaching.md). Done when you can say what was already tried, decided or refused. If you can't reach the gardens, say so in your answer and go on without them.
 3. **Hold it against the principles and goals.** Use the `design-principles` and `project-goals` skills. Name the principle it serves or breaks, and the number it should move. If it breaks one, stop here and say which.
-4. **Pick the cheapest test that could prove it wrong.** Go down only when the step above can't answer:
+4. **Pick the cheapest test that could prove it wrong.** Skip to building when principle 5 says to. Otherwise go down only when the step above can't answer:
    1. Count it: past eval logs, the code, saved chats.
    2. Read outside evidence, including a study that argues against it.
    3. Have a second model attack the plan, or mark the examples blind.
