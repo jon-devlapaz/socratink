@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
-import { mapView } from '../src/learning/skill-map-view.ts';
+import { footLine, lastAnswerOf, mapView } from '../src/learning/skill-map-view.ts';
 import { helpInForce } from '../src/learning/skill-map.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
@@ -119,7 +119,10 @@ test('a correction stored a day later moves neither its answer nor the help befo
 	const second = check('two', 1, '2026-12-01T09:05:00.000Z');
 	const seen = (checks) => { const { marks, nextCheckAt } = mapView(curated.map, checks).rooms.find((entry) => entry.id === roomId); return [marks, nextCheckAt]; };
 	assert.deepEqual(seen([first, second]), [['notYetHelped', 'helped'], '2026-12-02T09:05:00.000Z']);
-	assert.deepEqual(seen([first, second, { ...first, result: 'partial', callId: 'again', at: '2026-12-02T09:00:00.000Z' }]), [['partlyHelped', 'helped'], '2026-12-02T09:05:00.000Z']);
+	const corrected = [first, second, { ...first, result: 'partial', callId: 'again', at: '2026-12-02T09:00:00.000Z' }];
+	assert.deepEqual(seen(corrected), [['partlyHelped', 'helped'], '2026-12-02T09:05:00.000Z']);
+	assert.equal(lastAnswerOf(corrected, 'home', 'home').submissionId, 'two', 'the corrected answer is not the latest');
+	assert.deepEqual(['one', 'two'].map((id) => footLine(curated.map, corrected, id, Date.parse('2026-12-02T10:00:00.000Z')).split('.')[0]), ['Last answer: partly there, with help', 'Last answer: with help']);
 });
 
 // Astra's second read of PR 753: a note lost in an outage was never written again, so the answer it gave could be copied for credit.

@@ -163,13 +163,6 @@ async function roomTalk(options: Reply): Promise<Talk | undefined> {
 		reply, known: codeWords(submission.step, goal) };
 }
 
-/** Whether a help turn on a room's open question only said where the map is, as the learner asked: it is no help with that question. Any other word is. */
-export function onlyShowedMap(submission: Snapshot['submissions'][number], reply: ProductMessage | undefined): boolean {
-	const { step, shown } = submission;
-	if (step?.kind !== 'room-help' || !asksForMap(submission.text) || submission.readBeforeCard || shown?.beforeMark || revealed(reply)) return false;
-	return [reply?.text ?? '', shown?.text ?? ''].every((text) => onlyPointsToMap(text, codeWords(step, step.roomTitle)));
-}
-
 /** What a reply's help is read from, and whether the learner could read any of it. */
 export function helpIn(reply: ProductMessage | undefined) {
 	const text = reply?.text ?? '';

@@ -415,7 +415,7 @@ const answerKey = (check: Pick<Check, 'submissionId' | 'roomId'>): string => JSO
 
 /** When each answer was given: at its first judgment. A correction is stored later, and must not move the answer or the help before it.
  * A placement question answered again is stored under the same name, but it is a new answer. */
-function answerTimes(checks: readonly Check[]): (check: Check) => string {
+export function answerTimes(checks: readonly Check[]): (check: Check) => string {
 	const given = new Map<string, string>();
 	for (const check of checks) if (!given.has(answerKey(check))) given.set(answerKey(check), check.at);
 	return (check) => check.kind === 'placement' ? check.at : given.get(answerKey(check)) ?? check.at;

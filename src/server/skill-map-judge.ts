@@ -12,7 +12,7 @@ import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type Questionn
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
 import { startCall, type CallScope } from './trace-calls.ts';
-import { helpIn, laterCheckRoom, onlyShowedMap, revealed, roomHelp, type HelpSources } from './room-help.ts';
+import { helpIn, laterCheckRoom, revealed, roomHelp, type HelpSources } from './room-help.ts';
 import { findOpening } from './room-start.ts';
 import { bareRequest, gaveUp, givesUp, onlyAsksToBeTold } from '../learning/give-up.ts';
 import type { RoomMark } from '../learning/short-tutor.ts';
@@ -129,7 +129,6 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	// failed showed nothing and does not count. And room replies that failed or that Cancel stopped: they asked nothing,
 	// but words that such a reply had already shown may have been help.
 	let helpTurns = 0;
-	let mapTurns = 0;
 	let lost = 0;
 	let partial = false;
 	let asked = index - 1;
@@ -138,9 +137,7 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 		const done = earlier.outcome === 'completed';
 		// A help turn that was stopped or failed after it had shown words was still help, and the question stayed open.
 		if (earlier.step?.kind === 'room-help') {
-			// A request for the map leaves the question open too, and is no help when the reply only says where it is.
-			if (onlyShowedMap(earlier, replyTo(earlier.id))) mapTurns += 1;
-			else if (done) helpTurns += 1;
+			if (done) helpTurns += 1;
 			else { lost += 1; partial ||= Boolean(replyTo(earlier.id)?.text.trim()); }
 		}
 		else if (!done && (earlier.step?.kind === 'room-start' || earlier.step?.kind === 'room-next' || earlier.step?.kind === 'due-check')) {
@@ -179,7 +176,7 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	// ran. A hint marked there, or an explanation at length, is help for the answer to the question (Astra's audit of PR 707:
 	// the right answer after a hint and Stop was stored as the learner's own work).
 	const lostOpeningHelped = asker?.step?.kind === 'curated-start' && snapshot.submissions.slice(0, asked).some((lost) => sawHelp(helpIn(replyTo(lost.id))));
-	const stayedOpen = (helpTurns > 0 || mapTurns > 0 || lost > 0) && submission.step?.kind === 'room-next'
+	const stayedOpen = (helpTurns > 0 || lost > 0) && submission.step?.kind === 'room-next'
 		? { text: submission.step.open.question, seenHelp: sitting || helpTurns > 0 || partial || lostOpeningHelped || askerHelped() } : undefined;
 	// The due question is the one the screen showed, whatever a help reply said since. An answer after a help turn, or
 	// after a stopped reply that had already shown words, is never the learner's own work.

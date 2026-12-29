@@ -1,6 +1,6 @@
 import { helpedFor } from './help.ts';
 import { nextCheckAt } from './check-schedule.ts';
-import { atAnswerTime, deriveMap, helpInForce, ownWords, pageRoomOf, spacedClearMs, standingChecks, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
+import { answerTimes, atAnswerTime, deriveMap, helpInForce, ownWords, pageRoomOf, spacedClearMs, standingChecks, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
 
 /** What the learner's map page shows (#290 slice 2): each room's derived state and the evidence
  * behind it. Levels stay out of the page until the grader passes its gold bar: a learner sees what
@@ -71,7 +71,8 @@ type LastAnswer = { roomId: string; submissionId: string };
  * so a late answer in a chat opened earlier sits before older ones there. Whatever shows "the latest answer" reads this,
  * and room credit follows the same clock (deriveMap); the schedule keeps the standing order. */
 function answersByTime(checks: readonly Check[]): Check[] {
-	return standingChecks(checks).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+	const given = answerTimes(checks);
+	return standingChecks(checks).sort((a, b) => Date.parse(given(a)) - Date.parse(given(b)));
 }
 
 /** The last graded answer given in `conversationId`, by the id that chat holds, while no later answer in the room replaced
