@@ -207,6 +207,7 @@ async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, en
 		...(data.hintCardFrom ? { hintCardFrom: data.hintCardFrom } : {}),
 		...(data.step ? { step: data.step } : {}),
 		...(data.short ? { short: true } : {}),
+		...(data.helped === undefined ? {} : { helped: data.helped }),
 		...(data.page ? { page: { id: data.page.id, name: data.page.name, lead } } : {}),
 		...(data.goalLine ? { goalLine: data.goalLine } : {}),
 		...(data.pick ? { pick: true } : {}),

@@ -15,11 +15,11 @@ import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type Questionn
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
 import { startCall, type CallScope } from './trace-calls.ts';
-import { helpEndsAt, noteRoomTalk, taughtBeforeTalk, taughtElsewhere } from './door-checks.ts';
+import { helpEndsAt, noteRoomTalk, taughtBeforeTalk, taughtElsewhere, taughtRecently } from './door-checks.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { findOpening } from './room-start.ts';
 import { bareRequest, gaveUp, givesUp, onlyAsksToBeTold } from '../learning/give-up.ts';
-import type { RoomMark } from '../learning/short-tutor.ts';
+import { isAnswer, type RoomMark } from '../learning/short-tutor.ts';
 import { noAttempt, roomOver, typedRoom, writtenDue, writtenEnding, type Step } from '../learning/step.ts';
 import { libraryAt, mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
@@ -89,6 +89,21 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	return gradeSubmission(options, taughtBeforeTalk(records, `${options.conversationId}/${options.submissionId}`, now.toISOString()));
 }
 
+/** Whether the room of an answer to a written question had recent help from outside its own reply, as it is sent. The engine keeps this with the message, so
+ * help read while the grade is on its way never counts and help read before never runs out, however late the grade is stored. Undefined where no such
+ * help is on record for the room (a drafted map, taughtInOtherChat). */
+export async function helpedAtSend(options: Pick<JudgeOptions, 'store' | 'roomLab' | 'learnerIds' | 'conversationId'> & { snapshot: Pick<Snapshot, 'submissions'>; step: Step }): Promise<boolean | undefined> {
+	const { store, roomLab, conversationId, snapshot, step } = options;
+	const owner = userIdFromConversationId(conversationId);
+	if (!roomLab || !owner || !isAnswer(step)) return undefined;
+	const roomId = step.kind === 'due-check' ? step.roomId : await store.linkedRoom(conversationId, [owner]) ?? typedRoom(snapshot);
+	const home = await store.mapHome(conversationId, [owner]);
+	const mapIds = roomId ? talkMaps(await store.latestMap(home, mapOwners(owner, home)), home, roomId) : [];
+	if (!roomId || !mapIds.length) return undefined;
+	const at = new Date().toISOString();
+	return (await helpRecords(options, owner, mapIds, roomId)).some((record) => step.kind === 'due-check' ? taughtRecently(record, at) : taughtElsewhere(record, conversationId, at));
+}
+
 /** Has the grader mark an answer before the reply to it, and stores nothing. The help it was given is worked out when it is stored, so no earlier grade is waited for. */
 export async function markSubmission(options: JudgeOptions & Required<Pick<JudgeOptions, 'onMark'>>): Promise<void> {
 	await gradeSubmission({ ...options, gradeWaitMs: 0 });
@@ -138,7 +153,7 @@ function pageKeys(line: string | undefined, goals: readonly string[]): string[] 
 
 /** Every reply the learner could read in a room of a library map or of their own page that answered no written question
  * is help for that room's next checks, in a fresh chat too: a hint or another move that left the question open
- * (room-help), talk after the room ended (room-over; in older chats also no step, stored when the send could not read the
+ * (room-help), feedback on an answer that told or hinted at the full one, talk after the room ended (room-over; in older chats also no step, stored when the send could not read the
  * map), any reply in a practice visit or in any other visit to a page room, the feedback on its stored first answer included, any reply in a chat that opened on a later check, any reply in the chat of a page
  * goal (for other chats on the same goal words or on a sentence of the same page line), a line found for it or not. A reply
  * that Cancel stopped or that failed after it showed words counts the same. The engine calls this when a reply first
@@ -172,14 +187,16 @@ async function roomTalk(options: TalkOptions) {
 	// The engine now stores room-over when that lookup fails (engine.ts submit).
 	const ended = kind === 'room-over' || ((kind === undefined || kind === 'recheck')
 		&& roomOver({ ...snapshot, submissions: snapshot.submissions.slice(0, index) }) !== undefined);
-	const talk = practice || kind === 'room-help' || ended;
+	const reply = snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
+	// Feedback that told an answer in full, or gave a clue, is help in another visit left open on the same question. A page goal's chat has its own rule below.
+	const told = revealed(reply) && goalMessage(snapshot) === undefined;
+	const talk = practice || kind === 'room-help' || ended || told;
 	// A goal message whose first reply still runs, or was stopped after it showed words, names its line itself.
 	const page = goalMessage(snapshot);
 	const line = linked ? undefined : submission.goalLine ?? page?.line;
 	// The goals this chat looked for a line for: one, or more when a stopped or failed goal message was sent again.
 	const picked = linked ? [] : snapshot.submissions.filter((entry) => entry.pick).map((entry) => entry.text);
 	if (!talk && !linked && !line && !picked.length) return undefined;
-	const reply = snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
 	const roomId = linked ? await store.linkedRoom(conversationId, [owner]) : typedRoom(snapshot);
 	if (roomId && (talk || linked)) {
 		const map = await store.latestMap(home, mapOwners(owner, home));
@@ -449,7 +466,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		const item = askedWords === undefined ? -1 : (curatedAtHome(home) ?? curatedForMap(previousMap))?.checks.get(check.roomId)?.findIndex((entry) => entry.prompt === askedWords) ?? -1;
 		return item < 0 ? check : { ...check, item };
 	};
-	const taughtIn = async (roomId: string) => taughtBefore ?? (drafted(previousMap)
+	const taughtIn = async (roomId: string) => submission.helped ?? taughtBefore ?? (drafted(previousMap)
 		? await taughtInOtherChat(options, home, owner, roomId, submission.at ?? now.getTime())
 		: options.roomLab !== undefined
 			&& (await helpRecords(options, owner, talkMaps(previousMap, home, roomId), roomId)).some((record) => taughtElsewhere(record, conversationId, now.toISOString())));

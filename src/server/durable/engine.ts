@@ -23,7 +23,7 @@ import { dueAnswerOrHelp, opensLibraryRoom, roomNextStep, roomOpeningStep, shown
 import { dueCheckStep } from '../due-check.ts';
 import { userIdFromConversationId } from '../../config/session.ts';
 import { createDurableStorage, type OwnedStorage, type ReadStorage } from './storage.ts';
-import { completeWith, judgeSubmission, markSubmission, noteRoomHelp, type JudgeFacts } from '../skill-map-judge.ts';
+import { completeWith, helpedAtSend, judgeSubmission, markSubmission, noteRoomHelp, type JudgeFacts } from '../skill-map-judge.ts';
 import { recordJudged } from '../trace-calls.ts';
 import { learnerOfConversation, storeForConversation } from '../learner-ids.ts';
 import { mapUseFor, type SkillMapStore } from '../skill-map-store.ts';
@@ -234,7 +234,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		await owner.root.submit({ type: 'write', entry: { kind: markKind, data: { ...mark, ms: Date.now() - started } } }, turn);
 	}
 	/** Best effort and off the turn's path: a failed map or grade call never fails the turn. A call the provider
-	 * fails is made once more. In a room, the answer before this one is graded first when it has no grade yet,
+	 * fails is made once more. In a room, an earlier answer that has no grade yet is graded first,
 	 * as after a function that stopped before its grade was stored (audit, 2026-12-15). */
 	function judge(id: string, snapshot: Snapshot, submissionId: string, base: SkillMapStore, grades: boolean) {
 		// One learner for the whole grade, catch-up included, resolved once and only when a grade call is made.
@@ -268,8 +268,11 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		// It reads only this conversation's own link and map, so it never waits on the learner lookup: a failed lookup must
 		// not lose help the learner saw, or their next answer in a fresh chat would count as their own (Astra re-audit of PR 627).
 		const noted = noteRoomHelp({ store: base, roomLab: options.roomLab, conversationId: id, snapshot, submissionId }).then(() => {}, () => {});
-		const earlier = snapshot.submissions[turn - 1];
-		const judging = !grades ? noted : noted.then(() => earlier ? one(earlier.id, turn - 1, true).catch(() => {}) : undefined).then(() => one(submissionId, turn, false))
+		// The grades that may have been lost: every answer that was marked before its reply, which asks the grader nothing, and the last one that was not.
+		const before = snapshot.submissions.slice(0, turn);
+		const last = before.findLastIndex(({ outcome, step }) => outcome === 'completed' && step?.kind !== 'room-help');
+		const owed = before.flatMap(({ outcome, mark }, at) => at === last || (outcome === 'completed' && mark?.reply !== undefined) ? [at] : []);
+		const judging = !grades ? noted : noted.then(async () => { for (const at of owed) await one(before[at]!.id, at, true).catch(() => {}); }).then(() => one(submissionId, turn, false))
 			.catch(() => { bestEffort(() => options.logJudged?.({ conversationId: id, submissionId, turn, judged: { error: true } })); });
 		const settled = judging.finally(() => { marking.delete(`${id}/${submissionId}`); });
 		bestEffort(() => options.keepAlive?.(settled));
@@ -318,8 +321,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const cardAnswer = answer && resolveCardAnswer(state, text, answer);
 				// The map as this conversation's learner has it now, resolved once for this send. Without it a first message
 				// could be graded as a lesson answer when a check is due, so that is refused like a failed due lookup.
-				const learnersMap = options.skillMap && await bounded(storeForConversation(options.skillMap, id, options.learnerIds));
-				const skillMap = learnersMap?.ok ? learnersMap.value : undefined;
+				const learnersMap = options.skillMap && await bounded(learnerOfConversation(options.skillMap, id, options.learnerIds));
+				const skillMap = learnersMap?.ok ? learnersMap.value.store : undefined;
 				// A written question or later check is on the learner's screen. Stored with no step, this message would leave it open,
 				// and the next one would be graded against it (#658). So a map that could not be read refuses the message.
 				const writtenOpen = options.curatedMaps === true && (openDueCheck(state) ?? openFixedQuestion(state)) !== undefined;
@@ -353,9 +356,11 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				if (opensLibrary && !opensLibrary.ok) report('room_tutor_lookup_failed', { conversationId: id });
 				// One tutor for the whole visit: the one its first message had. With the setting off, the next message goes to the other tutor.
 				const short = options.roomTutor === true && step !== undefined && (state.submissions[0]?.short ?? (opensLibrary?.ok && opensLibrary.value));
+				// Unread, it is worked out when the grade is stored.
+				const helped = step && learnersMap?.ok ? await bounded(helpedAtSend({ ...learnersMap.value, roomLab: options.roomLab, conversationId: id, snapshot: state, step })) : undefined;
 				const input = { type: 'input', content: `${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
 										entry: { kind: inputKind, data: { requestId, ...(short ? { short: true as const } : keepsRevealBack(step) ? { revealConsent: true as const } : {}),
-						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use?.ok && use.value ? { use: use.value } : {}),
+						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(helped?.ok && helped.value !== undefined ? { helped: helped.value } : {}), ...(use?.ok && use.value ? { use: use.value } : {}),
 						...(told?.ok && told.value ? { handover: true as const } : {}),
 						...(sentPage ? { page: { id: sentPage.id, name: sentPage.name, length: sentPage.lead.length } } : {}), ...(keyLine ? { goalLine: keyLine } : {}), ...(found ? { pick: true as const } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
