@@ -13,7 +13,7 @@ import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { Hono } from 'hono';
 import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { conversationOpening } from '../src/server/room-start.ts';
-import { judgeSubmission } from '../src/server/skill-map-judge.ts';
+import { helpFor, judgeSubmission } from './saved-chats-fixture.mjs';
 import { learnerIdsFrom, storeForConversation } from '../src/server/learner-ids.ts';
 import { mapOwners } from '../src/server/skill-map-store.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
@@ -132,7 +132,7 @@ test('the tutor reply in a practice visit is help for the room: a check soon aft
 		await visitMode(store, visit, home, roomId, day(9, 9));
 		const replied = { ...snapshot, messages: [...snapshot.messages, { role: 'assistant', submissionId: 'first', text: 'Right: each call waits for the one it made.' }] };
 		assert.deepEqual(await judgeSubmission({ store, roomLab, complete: grader({}), conversationId: visit, snapshot: replied, submissionId: 'first', now: day(9, 9) }), { grade: 'practice' });
-		assert.equal((await roomLab.read(owner, curated.id, roomId)).record?.taughtAt, day(9, 9).toISOString());
+		assert.deepEqual(await helpFor({ store, roomLab }, home, roomId), [{ by: `${visit}/first`, at: day(9, 9).toISOString() }]);
 		// The check, two hours later, in its own visit: a right answer is stored as helped.
 		const check = `${owner}:check-2`;
 		assert.equal(await visitMode(store, check, home, roomId, day(9, 11)), 'due');

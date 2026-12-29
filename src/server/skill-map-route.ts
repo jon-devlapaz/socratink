@@ -14,7 +14,7 @@ import type { Engine } from './durable/contract.ts';
 import { openGoalSoon, type OpenGoalSource } from './open-goal.ts';
 import { roomDay } from './room-lab-route.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
-import { roomHelpUntil } from './skill-map-judge.ts';
+import { roomHelpUntil, type HelpSources } from './room-help.ts';
 import { openRoomConversation, roomOpening } from './room-start.ts';
 import type { RateLimiter } from './rate-limit.ts';
 import { mapOwners, readableOwners, wholeMapHere, type SkillMapStore } from './skill-map-store.ts';
@@ -29,7 +29,7 @@ const isCardHome = (mapConversationId: string): boolean => mapConversationId.end
 export function mountMapListRoute(app: Hono, options: { secret: string; rateLimiter: RateLimiter; authDb: AuthDb;
 	store: SkillMapStore | undefined; goals?: OpenGoalSource;
 	/** The room help the grades read, so Home can say before a check that it will count as with help. */
-	roomLab?: RoomLabStore }) {
+	roomLab?: RoomLabStore; chats?: Pick<HelpSources, 'readChat' | 'recentChats'> }) {
 	app.get(appConfig.mapsPath, async (c) => {
 		const { store } = options;
 		if (!store) return c.json({ error: { type: 'not_found', message: 'API route not found.' } }, 404);
@@ -44,7 +44,7 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
 		const listed = maps.filter((map) => !isCardHome(map.id));
 		// Home's line stands for the check that has waited longest: only that one says whether it will count.
 		const first = readyToCheck(listed)[0];
-		const helpedUntil = first && options.roomLab && await roomHelpUntil({ roomLab: options.roomLab, learnerIds: owners, map: await store.latestMap(first.mapId, owners), home: first.mapId, roomId: first.id });
+		const helpedUntil = first && options.roomLab && await roomHelpUntil({ store, ...options.chats, roomLab: options.roomLab, learnerIds: owners, map: await store.latestMap(first.mapId, owners), home: first.mapId, roomId: first.id });
 		const due = helpedUntil && listed.find((map) => map.id === first.mapId)?.due.find((room) => room.id === first.id);
 		if (due) due.helpedUntil = helpedUntil;
 		return c.json({ maps: listed, ...(open && { open }) });

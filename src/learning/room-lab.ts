@@ -56,7 +56,7 @@ export type LabRecord = {
 	home?: string;
 	handedIn?: { day: string; at: string };
 	taughtAt?: string;
-	/** The replies noted as help (door-checks.ts, which bounds them): which message each answered, and when that message was sent. */
+	/** When the door's tutor helped (door-checks.ts, which bounds them). Older records also hold chat replies, `by` a message. */
 	talk?: { by: string; at: string }[];
 	teach?: { turns: StoredTurn[]; worked: number[] };
 };

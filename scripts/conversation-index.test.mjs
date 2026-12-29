@@ -62,6 +62,20 @@ for (const [name, open] of backends) {
 		await index.close();
 	});
 
+	test(`${name}: finds every chat of the given owners with a message since a time, however many`, { skip }, async () => {
+		const index = open();
+		const [learner, alias] = [`since-${name}`, `since-guest-${name}`];
+		await index.recordAdmitted(`${learner}:old`, 'Too old', at(1));
+		await index.recordAdmitted(`${alias}:edge`, 'Just in time', at(2));
+		await index.recordAdmitted(`since-other-${name}:theirs`, 'Someone else', at(3));
+		for (let minute = 0; minute < conversationListLimit + 3; minute += 1) await index.recordAdmitted(`${learner}:bulk-${minute}`, 'Mine', at(10 + minute));
+		const found = await index.since([learner, alias], at(2));
+		assert.equal(found.length, conversationListLimit + 4);
+		assert.equal(found.at(-1), `${alias}:edge`);
+		assert.deepEqual(await index.since([], at(0)), []);
+		await index.close();
+	});
+
 	test(`${name}: blank text and ids without an owner record nothing`, { skip }, async () => {
 		const index = open();
 		await index.recordAdmitted(`blank-${name}:one`, '   ', at(1));

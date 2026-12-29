@@ -15,7 +15,7 @@ import { mountPlacementRoute } from '../src/server/placement-route.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { mintSessionUserId } from '../src/server/session.ts';
-import { judgeSubmission } from '../src/server/skill-map-judge.ts';
+import { judgeSubmission, savedChats } from './saved-chats-fixture.mjs';
 import { mountMapListRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
@@ -105,7 +105,7 @@ test('the server gives that time to Home and to the check, and nothing of the he
 	const { store, roomLab, home, talk, close } = await answeredRoom(owner);
 	const dueRoom = async (lab = roomLab) => {
 		const app = new Hono();
-		mountMapListRoute(app, { secret, rateLimiter: createRateLimiter({ windowMs: 1_000, max: 120 }), authDb, store, roomLab: lab });
+		mountMapListRoute(app, { secret, rateLimiter: createRateLimiter({ windowMs: 1_000, max: 120 }), authDb, store, roomLab: lab, chats: savedChats(store) });
 		return (await (await app.request(appConfig.mapsPath, { headers: { cookie } })).json()).maps[0].due[0];
 	};
 	try {
@@ -120,7 +120,7 @@ test('the server gives that time to Home and to the check, and nothing of the he
 		await openVisit(store, check, home, room.roomId, at(60));
 		const openingWith = async (lab) => {
 			const chat = new Hono();
-			mountPlacementRoute(chat, { store, roomLab: lab, now: () => at(60), modelFor: async () => { throw new Error('no model call'); } });
+			mountPlacementRoute(chat, { store, roomLab: lab, chats: savedChats(store), now: () => at(60), modelFor: async () => { throw new Error('no model call'); } });
 			return (await (await chat.request(`/${encodeURIComponent(check)}/opening`)).json()).opening;
 		};
 		const opening = await openingWith(roomLab);

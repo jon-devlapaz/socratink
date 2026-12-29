@@ -10,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { createSqliteTraceStore, traceRow } from '../src/server/trace-store.ts';
+import { helpFor } from './saved-chats-fixture.mjs';
 
 const id = 'learner-engine:one';
 const owners = ['learner-engine'];
@@ -475,7 +476,7 @@ test('a hint is help for the next check in a fresh chat even when the grade\'s l
 		await dueRoom(() => generous, async ({ engine, store, home, say, post, settle }) => {
 			await say('Can I get a hint?');
 			assert.equal(lookups, 2, 'the send looked the learner up, and the lookup for its grade failed');
-			assert.ok((await roomLab.read(owners[0], 'recursion', 'base-case')).record.taughtAt, 'the hint is noted for the room');
+			assert.equal((await helpFor({ store, roomLab, readChat: engine.readChat, chats: (await store.mapLinks(home, owners)).map((link) => link.conversationId) }, home, 'base-case')).length, 1, 'the hint is help for the room');
 			const fresh = `${owners[0]}:fresh`;
 			await store.linkMap(fresh, home, 'base-case');
 			const response = await post(fresh, { kind: 'user', body: 'It stops when it reaches the base case, where the function answers without calling itself.' });

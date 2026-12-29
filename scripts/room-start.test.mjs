@@ -8,6 +8,7 @@ import { mapView } from '../src/learning/skill-map-view.ts';
 import { stepNote } from '../src/learning/step.ts';
 import { conversationOpening, roomOpening, roomStartStep } from '../src/server/room-start.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
+import { helpFor } from './saved-chats-fixture.mjs';
 
 // Failure case: a learner places on a curated map, begins a room, and the tutor opens with its own
 // "a few questions to see what you already know" diagnostic, re-asking what placement just asked
@@ -824,7 +825,7 @@ test('after See it, a reply that only points to the kept reply is sent back for 
 // Astra's audit of PR 622 (2026-12-19), finding 3: the help a room reply gave was noted only after the grade of the
 // answer before it, which can take seconds; in that gap a fresh chat could answer the same question as the learner's
 // own. And a reply that Cancel stopped after showing words was never noted outside a later check.
-test('help a room reply gave is noted before a slow grade of the answer before it, and a stopped reply that showed words is noted too', async () => {
+test('help a room reply gave counts before a slow grade of the answer before it, and a stopped reply that showed words counts too', async () => {
 	const { fixture, chunk, finish, until } = await import('./durable-engine-fixture.mjs');
 	const { openEngine } = await import('../src/server/durable/engine.ts');
 	const { createSqliteRoomLabStore } = await import('../src/server/room-lab-store.ts');
@@ -835,9 +836,9 @@ test('help a room reply gave is noted before a slow grade of the answer before i
 		const grading = (messages) => messages.length === 1 && /^You (plan|grade)/.test(String(messages[0].content));
 		const tutorAt = (count) => until(async () => requests.flatMap((messages, index) => grading(messages) ? [] : [index]), (found) => found.length >= count)
 			.then((found) => found[count - 1]);
-		const talk = async () => (await roomLab.read(owner, curated.id, roomId)).record.talk?.map((entry) => entry.by.split('/').at(-1)) ?? [];
+		const talk = async () => (await helpFor({ store, roomLab, readChat: engine.readChat, chats: [`${owner}:room-noted`] }, home, roomId)).map((entry) => entry.by.split('/').at(-1));
 		const roomId = curated.map.rooms[3].id;
-		// The grade call and the note both come while the turn before is still closing, so the chat can be busy a moment longer.
+		// The grade call comes while the turn before is still closing, so the chat can be busy a moment longer.
 		const submitNext = (id, text) => until(() => engine.submit(id, text)
 			.catch((error) => { if (error.name !== 'DurableBusyError') throw error; }), Boolean);
 		try {
@@ -852,7 +853,7 @@ test('help a room reply gave is noted before a slow grade of the answer before i
 			// The hint is help: the tutor is asked once to mark it, and ends with no text.
 			finish(responses[await tutorAt(3)], '');
 			await until(talk, (by) => by.includes(String(hint)));
-			assert.ok(!(await store.checks(id, [owner])).some((check) => check.submissionId === String(answer)), 'noted while the grade before it was still out');
+			assert.ok(!(await store.checks(id, [owner])).some((check) => check.submissionId === String(answer)), 'help while the grade before it was still out');
 			const stopped = await submitNext(id, 'Another hint, please?');
 			chunk(responses[await tutorAt(4)], { content: 'Look at the list you are given. ' });
 			await until(() => engine.snapshot(id), (value) => value.messages.at(-1)?.text.includes('Look at the list'));

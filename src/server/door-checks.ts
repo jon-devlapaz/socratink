@@ -1,10 +1,8 @@
-import type { RoomLabStore } from './room-lab-store.ts';
 import { conversationBelongsToUser } from '../config/session.ts';
 import { curatedForMap } from '../learning/curated-maps.ts';
 import { curatedHomeId, curatedHomeTopic } from '../learning/placement-view.ts';
 import type { LabRecord, LabRoom } from '../learning/room-lab.ts';
 import { recordCheck, spacedClearMs, type SkillMap } from '../learning/skill-map.ts';
-import { asksForMap, onlyPointsToMap, sawHelp } from '../learning/seen-help.ts';
 import { doorTurnGap, mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** A door can come from a library copy, a typed topic or a guest map kept after sign-in.
@@ -19,63 +17,24 @@ export async function doorMap(store: SkillMapStore, owner: string, room: LabRoom
 	return { store, home, owners, map };
 }
 
-/** A tutor reply is help, not an answer. Mark subsequent checks in this sitting, never the miss before it. */
-/** A tutor reply to talk in a room. `known` is set for a room from the learner's own page: the words of the reply that they had already.
- * `live` is set while the reply still runs. */
-type RoomReply = { text: string; revealed: boolean; known?: readonly string[]; live?: boolean };
-
-/** Whether the reply to a map request taught. In a room from the learner's page any words beyond where the map is count.
- * In a library room only a marked or long reply does, so a short explanation there is not seen. */
-const taught = (reply: RoomReply) => sawHelp(reply) || (reply.known !== undefined && !onlyPointsToMap(reply.text, reply.known));
-
-/** What a reply that still runs has said for certain: its finished sentences. Half a sentence may yet be a question or a
- * line that points to the map. The learner's own words can stop halfway too, so each sentence of them is known by itself. */
-const finished = (reply: RoomReply): RoomReply => ({ ...reply, text: reply.text.replace(/[^.!?\n]*$/, ''),
-	known: reply.known?.flatMap((words) => [words, ...words.split(/[.!?\n]+/)]) });
-
-/** The tutor's reply to a message in a finished room (step room-over) is help for that room's next checks, in a
- * chat or at the door: it is stored where the door tutor stores its own (`taughtAt`). Uncertain talk counts as
- * help; a bare request for the map does not, unless its reply taught. A second tab may write first, so the write is tried twice.
- * False when it is worth another look: a reply to a map request still runs and has not taught so far, or both writes lost. */
-export async function noteRoomTalk(lab: Pick<RoomLabStore, 'read' | 'write'>, owner: string, mapId: string, roomId: string, asked: string, reply: RoomReply, at: Date,
-	/** The learner message this reply answered, when its own grade must not read the reply as earlier help. */
-	by?: string): Promise<boolean> {
-	if (asksForMap(asked) && !taught(reply.live ? finished(reply) : reply)) return !reply.live;
-	for (let attempt = 0; attempt < 2; attempt += 1) {
-		const { record, version } = await lab.read(owner, mapId, roomId);
-		const later = !record.taughtAt || Date.parse(record.taughtAt) < at.getTime();
-		const noted = by === undefined || record.talk?.some((entry) => entry.by === by);
-		// One note for each message: a second pass for the same reply moves nothing.
-		if (by !== undefined && noted) return true;
-		if (!later && noted) return true;
-		const talk = noted ? record.talk : withTalk(record.talk, by!, at);
-		if (await lab.write(owner, mapId, roomId, { ...record, ...(later ? { taughtAt: at.toISOString() } : {}), ...(talk ? { talk } : {}) }, version, at)) return true;
-	}
-	return false;
+/** The door tutor's replies are help for its room, kept in the room's record. The latest time is kept beside them for records from before that. */
+const doorNotes = ({ taughtAt, talk = [] }: LabRecord) => {
+	const own = talk.filter((entry) => entry.by === 'door').map((entry) => entry.at);
+	// A time with another note beside it was a chat's, and chats are read themselves (room-help.ts).
+	return taughtAt && !talk.some((entry) => entry.at === taughtAt) ? [...own, taughtAt] : own;
+};
+const doorMost = 200;
+export function withDoorHelp(record: LabRecord, at: Date): LabRecord {
+	const notes = [...doorNotes(record), at.toISOString()].slice(-doorMost);
+	return { ...record, taughtAt: at.toISOString(), talk: notes.map((time) => ({ by: 'door', at: time })) };
 }
 
-/** A room keeps its last notes (about 25 KB), however old, since a grade can come days after its answer was sent. */
-const talkMost = 200;
-export const withTalk = (talk: LabRecord['talk'], by: string, at: Date) => [...talk ?? [], { by, at: at.toISOString() }].slice(-talkMost);
-
-/** When the room gave help, by its notes and its latest help time. `own` names the notes to set aside: the reply to the answer being graded, or every
- * reply of its own conversation, whose grades read them in the transcript (a hint on one written question does not make the next one there helped). */
-const helpTimes = ({ taughtAt, talk = [] }: LabRecord, own: (by: string) => boolean) => [
-	...talk.filter((entry) => !own(entry.by)).map((entry) => entry.at),
-	...(taughtAt && !talk.some((entry) => entry.at === taughtAt) ? [taughtAt] : [])];
-const counts = (taughtAt: string, at: number) => at >= Date.parse(taughtAt) && at - Date.parse(taughtAt) < spacedClearMs;
-
-/** Whether the room had recent help when an answer was sent. Help that came later never counts. */
-export const helpedBefore = (record: LabRecord, sent: Date, own: (by: string) => boolean): boolean =>
-	helpTimes(record, own).some((taughtAt) => counts(taughtAt, sent.getTime()));
-
-/** When the recent help from outside this conversation stops counting, in milliseconds; undefined when there is none. */
-export function helpEndsAt(record: LabRecord, conversationId: string, at: string): number | undefined {
-	const recent = helpTimes(record, (by) => by.startsWith(`${conversationId}/`)).filter((taughtAt) => counts(taughtAt, Date.parse(at)));
-	return recent.length ? Math.max(...recent.map((taughtAt) => Date.parse(taughtAt))) + spacedClearMs : undefined;
+/** The door tutor's help that still counted at `at`. Notes that go back no further than `at` in a full record may have lost some, and unsure is help. */
+export function doorHelp(record: LabRecord, at: Date): Date[] {
+	const times = doorNotes(record).map((time) => new Date(time));
+	if (times.length >= doorMost && times.every((time) => time > at)) return [at];
+	return times.filter((time) => time <= at && at.getTime() - time.getTime() < spacedClearMs);
 }
-
-export const taughtRecently = (record: LabRecord, at: string): boolean => record.taughtAt !== undefined && counts(record.taughtAt, Date.parse(at));
 
 /** One hand-in time for the whole try, even if the learner left the paper open overnight.
  * A door is a new session, outside the last chat's few-turn reveal window. Map credit still

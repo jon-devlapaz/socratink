@@ -12,6 +12,8 @@ export interface ConversationIndex {
 	recordAdmitted(conversationId: string, text: string, at?: Date): Promise<void>;
 	/** Newest first, for a learner and their guest aliases. */
 	list(ownerIds: readonly string[]): Promise<ConversationSummary[]>;
+	/** Every chat of theirs whose last message came at `at` or later, newest first. */
+	since(ownerIds: readonly string[], at: Date): Promise<string[]>;
 	close(): Promise<void>;
 }
 
@@ -32,6 +34,8 @@ VALUES ($1, $2, $3, $4, $4)
 ON CONFLICT (id) DO UPDATE SET updated_at = EXCLUDED.updated_at`;
 const POSTGRES_LIST_SQL = `SELECT id, title, updated_at FROM socratink_conversations
 WHERE owner_user_id = ANY($1::text[]) ORDER BY updated_at DESC LIMIT $2`;
+const POSTGRES_SINCE_SQL = `SELECT id FROM socratink_conversations
+WHERE owner_user_id = ANY($1::text[]) AND updated_at >= $2 ORDER BY updated_at DESC`;
 
 const SQLITE_RECORD_SQL = `INSERT INTO socratink_conversations (id, owner_user_id, title, created_at, updated_at)
 VALUES (?1, ?2, ?3, ?4, ?4)
@@ -67,6 +71,11 @@ export function createPostgresConversationIndex(client: AuthPgClient): Conversat
 			const result = await client.query(POSTGRES_LIST_SQL, [ownerIds, conversationListLimit]);
 			return result.rows.map(summary);
 		},
+		async since(ownerIds, at) {
+			if (ownerIds.length === 0) return [];
+			await ensure();
+			return (await client.query(POSTGRES_SINCE_SQL, [ownerIds, at.toISOString()])).rows.map((row) => (row as { id: string }).id);
+		},
 		async close() { await client.end(); },
 	};
 }
@@ -86,6 +95,11 @@ export function createSqliteConversationIndex(filename: string): ConversationInd
 			return database.prepare(`SELECT id, title, updated_at FROM socratink_conversations
 				WHERE owner_user_id IN (${owners}) ORDER BY updated_at DESC LIMIT ?`)
 				.all(...ownerIds, conversationListLimit).map(summary);
+		},
+		async since(ownerIds, at) {
+			if (ownerIds.length === 0) return [];
+			return database.prepare(`SELECT id FROM socratink_conversations WHERE owner_user_id IN (${ownerIds.map(() => '?').join(', ')}) AND updated_at >= ?
+				ORDER BY updated_at DESC`).all(...ownerIds, at.toISOString()).map((row) => (row as { id: string }).id);
 		},
 		async close() { database.close(); },
 	};

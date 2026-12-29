@@ -9,9 +9,11 @@ import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { helpInForce } from '../src/learning/skill-map.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
+import { doorHelp, withDoorHelp } from '../src/server/door-checks.ts';
+import { roomHelp } from '../src/server/room-help.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
-import { finish, until } from './durable-engine-fixture.mjs';
+import { chunk, finish, until } from './durable-engine-fixture.mjs';
 
 const owner = 'learner-credit';
 const home = curatedHomeId(owner, 'recursion');
@@ -39,7 +41,7 @@ async function visits(play, { due = false, modes = {} } = {}) {
 	const store = createSqliteSkillMapStore(join(directory, 'maps.sqlite'));
 	const lab = createSqliteRoomLabStore(join(directory, 'lab.sqlite'));
 	// What the engine reads and writes help through, so a test can hold or fail it.
-	const door = { read: (...at) => lab.read(...at), write: (...at) => lab.write(...at) };
+	const door = { read: (...at) => lab.read(...at) };
 	const engine = await openEngine({ target: { kind: 'sqlite', filename: join(directory, 'pi.sqlite') }, skillMap: store, roomLab: door, curatedMaps: true, roomTutor: true,
 		keepAlive: (promise) => { work.push(promise); },
 		resolveModel: async (_id, _selection, role) => ({ provider: 'jon-local', modelId: role ?? 'tutor', apiKey: 'none', contextWindow: 128_000, maxTokens: 4096,
@@ -65,56 +67,75 @@ async function visits(play, { due = false, modes = {} } = {}) {
 	}
 }
 
-test('help read in another chat after an answer was sent does not make that answer helped', () => visits(async ({ says, send, ended, settle, checks, door, lab }) => {
+const words = ({ aided, unprompted }) => [aided, unprompted];
+const ownWork = [false, true];
+const helped = [true, false];
+
+test('help read in another chat after an answer was sent does not make that answer helped', () => visits(async ({ says, send, ended, settle, checks }) => {
 	let late;
 	says.room = (response) => { late = response; };
-	// Whatever could not be read as it was sent changes nothing.
-	door.read = async () => { throw new Error('down'); };
 	const sent = await send('a', 'An answer of my own.');
-	door.read = (...at) => lab.read(...at);
 	await until(async () => late, Boolean);
 	says.room = 'It stops because of the base case.';
 	await ended('b', await send('b', 'Can I get a hint?'));
-	// Not settle: that would wait for the first chat's reply, still held open here.
-	await until(async () => (await lab.read(owner, 'recursion', roomId))?.record?.taughtAt, Boolean);
 	finish(late, 'A reply.');
 	await ended('a', sent); await settle();
-	assert.deepEqual((await checks('a')).map(({ aided, unprompted }) => [aided, unprompted]), [[false, true]]);
+	assert.deepEqual((await checks('a')).map(words), [ownWork]);
 }));
 
-test('help counts by when it was given, though its note is stored after the next answer was sent', async (t) => {
-	for (const due of [false, true]) await t.test(due ? 'later check' : 'study', () => visits(async ({ says, send, say, ended, settle, checks, door, lab, engine, chat }) => {
-		let release;
-		const held = new Promise((resolve) => { release = resolve; });
-		door.write = async (...at) => { await held; return lab.write(...at); };
-		says.room = 'It stops because of the base case.';
+test('help on the screen of one chat counts for an answer in another, though its reply still runs', async (t) => {
+	for (const due of [false, true]) await t.test(due ? 'later check' : 'study', () => visits(async ({ says, send, ended, checks, engine, chat }) => {
+		let open;
+		says.room = (response) => { open = response; chunk(response, { content: 'It stops because of the base case. ' }); };
 		const hint = await send('a', 'Can I get a hint?');
 		await until(() => engine.snapshot(chat('a')), ({ messages }) => messages.some((message) => message.role === 'assistant' && message.submissionId === hint && message.text));
-		let late;
-		says.room = (response) => { late = response; };
+		says.room = 'A reply.';
 		const sent = await send('b', 'It stops because of the base case.');
-		await until(async () => late, Boolean);
-		assert.equal((await lab.read(owner, 'recursion', roomId)).record.taughtAt, undefined);
-		release();
-		await until(async () => (await lab.read(owner, 'recursion', roomId)).record.taughtAt, Boolean);
-		finish(late, 'A reply.');
-		await ended('b', sent); await settle();
-		assert.deepEqual((await checks('b')).map(({ submissionId, aided, unprompted }) => [submissionId, aided, unprompted]), [[sent, true, false]]);
+		await ended('b', sent);
+		const stored = await until(() => checks('b'), (found) => found.length);
+		finish(open, 'That is all.');
+		assert.deepEqual(stored.map((check) => [check.submissionId, ...words(check)]), [[sent, ...helped]]);
 	}, { due }));
 });
 
-test('a grade that cannot read the room\'s help is not stored, and is right once it can', () => visits(async ({ says, say, checks, door, lab }) => {
-	await say('b', 'Can I get a hint?');
+// Astra's second read of PR 753: a note lost in an outage was never written again, so the answer it gave could be copied for credit.
+test('help shown while storage was down is found once it is back', () => visits(async ({ says, say, checks, door, lab }) => {
 	door.read = async () => { throw new Error('down'); };
-	const copied = await say('a', 'A copied answer.');
-	assert.deepEqual(await checks('a'), []);
+	says.grader = graded('wrong');
+	says.room = 'It stops because the base case returns without calling itself.';
+	await say('a', 'It returns 0.');
 	door.read = (...at) => lab.read(...at);
-	await say('a', 'Another answer.');
-	assert.deepEqual((await checks('a')).filter(({ submissionId }) => submissionId === copied).map(({ aided, unprompted }) => [aided, unprompted]), [[true, false]]);
+	says.grader = graded('correct');
+	await say('b', 'It stops because the base case returns without calling itself.');
+	assert.deepEqual((await checks('b')).map(words), [helped]);
 }));
 
+test('an answer whose help cannot be read is stored as helped', () => visits(async ({ say, checks, door }) => {
+	door.read = async () => { throw new Error('down'); };
+	await say('a', 'An answer of my own.');
+	assert.deepEqual((await checks('a')).map(words), [helped]);
+}));
+
+test('help whose send time is lost still counts', () => visits(async ({ say, store, lab, engine, chat }) => {
+	await say('a', 'Can I get a hint?');
+	const readChat = async (id) => { const saved = await engine.readChat(id); return { ...saved, submissions: saved.submissions.map(({ at: _at, ...entry }) => entry) }; };
+	const found = await roomHelp({ store, conversationId: chat('b'), roomLab: lab, readChat }, { map: curated.map, home, roomId }, new Date(), () => false);
+	assert.equal(found.length, 1);
+}));
+
+test('help from the door before its record kept a list still counts after more of it', () => {
+	const at = (minutes) => new Date(Date.UTC(2026, 11, 29, 9, minutes));
+	const old = { tries: [], taughtAt: at(0).toISOString() };
+	assert.deepEqual(doorHelp(withDoorHelp(old, at(10)), at(5)), [at(0)]);
+	// A full list that starts after the answer may have lost what came before it.
+	let full = old;
+	for (let minute = 1; minute <= 250; minute += 1) full = withDoorHelp(full, at(minute));
+	assert.equal(full.talk.length, 200);
+	assert.equal(doorHelp(full, at(5)).length, 1);
+});
+
 test('an answer keeps the help it had when it was sent, however late its grade is stored', () => visits(async ({ says, say, checks, store, lab, engine, chat }) => {
-	const grade = async (name, submissionId) => judgeSubmission({ store, roomLab: lab, conversationId: chat(name), snapshot: await engine.snapshot(chat(name)), submissionId,
+	const grade = async (name, submissionId) => judgeSubmission({ store, roomLab: lab, readChat: engine.readChat, conversationId: chat(name), snapshot: await engine.snapshot(chat(name)), submissionId,
 		catchUp: true, now: new Date(Date.now() + 13 * 3_600_000), complete: async () => graded('correct') });
 	says.grader = undefined;
 	const own = await say('a', 'An answer of my own.');
