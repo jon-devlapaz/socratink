@@ -32,6 +32,7 @@ import { unwindBackSteps } from './client/back-steps.ts';
 import { mountChatDraft, openQuestionDraft, practiceStart, roomStart, takeHomeDraft, keepDraftsForSignIn } from './client/chat-draft.ts';
 import { fetchOpening } from './client/discovery.ts';
 import { homeScreenEvent } from './discovery.tsx';
+import { asksForMap, MapAsk } from './map-ask.tsx';
 import { RoomOpening } from './room-opening.tsx';
 import type { ConversationOpening as Opening } from '../server/room-start.ts';
 import { mountUnsentWork } from './client/unsent-work.ts';
@@ -192,6 +193,8 @@ export function mountChatSurface(options: Readonly<{
 	let history: ReactNode = null;
 	let visibleTurns: ReactNode = null;
 	let status: ReactNode = null;
+	/** How often the learner asked for the map since their last message: the app answers under the chat, until they write on. */
+	let mapAsks = 0;
 	let questionActive = false;
 	/** What the map held when the room's ending landed live, for the replies after it (RoomFoot). */
 	const endingLanded: EndingLanded = {};
@@ -230,6 +233,7 @@ export function mountChatSurface(options: Readonly<{
 			/> : status}
 			{turns.at(-1)?.role === 'You' && roomEnded(turns) && <div className="turn">
 				<RoomFoot after landed={endingLanded} room={roomShown()?.roomTitle} practice={typeof opening === 'object' && opening.mode === 'practice'} /></div>}
+			{mapAsks > 0 && <MapAsk key={`map-ask-${mapAsks}`} />}
 		</>;
 		flushSync(() => options.onTranscriptChange({ history, active, questionActive, endedBy: roomEnding(turns)?.submissionId, room: roomShown()?.roomTitle }));
 	}
@@ -563,6 +567,7 @@ export function mountChatSurface(options: Readonly<{
 		const page = pressed.withPage ? tray.page() : undefined;
 		const goalLine = page ? pageGoals.lineFor(page.id, text) : undefined;
 		if (!retryOf) lastSendTyped = source.kind === 'composer';
+		mapAsks = 0;
 		liveTools.length = 0;
 		quietToolIds.clear();
 		liveTextShown = false;
@@ -699,6 +704,13 @@ export function mountChatSurface(options: Readonly<{
 		if (goal && !elements.button.disabled) takeGoal(goal);
 		const text = input.value.trim();
 		if (!text || composerClosed()) return;
+		if (!onHome() && asksForMap(text)) {
+			input.value = '';
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			mapAsks += 1;
+			renderTranscript();
+			return;
+		}
 		// The tutor is told the screen showed the room's question, so nothing is sent before it has.
 		if (mark && opening !== 'none' && typeof opening !== 'object' && turns.length === 0) return;
 		await sendMessage(text, { kind: 'composer' });

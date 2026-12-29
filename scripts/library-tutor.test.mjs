@@ -324,14 +324,12 @@ test('a guess beside "I don\'t know" or "just tell me" is a try, to the tutor, t
 	}
 });
 
-test('asking for the map is no help unless the reply teaches', async () => {
-	for (const [reply, help] of [['Tap Map.', undefined], [`${'The function calls itself again and never gets to an end. '.repeat(8)}`, true]]) await visit(async ({ say, says, lab, store, engine }) => {
-		says.room = reply;
-		const { state } = await say('show my map');
-		assert.equal(state.messages.at(-1).data?.reveal, undefined);
-		assert.equal((await helpFor({ store, roomLab: lab, readChat: engine.readChat, chats: [`${owner}:room`] }, home, roomId)).length, help ? 1 : 0);
-	});
-});
+test('any reply that leaves the question open is a hint, a request for the map included', () => visit(async ({ say, says, lab, store, engine }) => {
+	says.room = 'Tap Map.';
+	const { state } = await say('show my map');
+	assert.deepEqual(state.messages.at(-1).data?.reveal?.map(({ kind }) => kind), ['hint']);
+	assert.equal((await helpFor({ store, roomLab: lab, readChat: engine.readChat, chats: [`${owner}:room`] }, home, roomId)).length, 1);
+}));
 
 test('a visit keeps the tutor it opened with, and switching the short tutor off takes effect on the next message', () => visit(async ({ say, asked, restart }) => {
 	await restart({ roomTutor: false });

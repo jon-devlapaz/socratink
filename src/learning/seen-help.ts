@@ -29,22 +29,6 @@ export function teachingWordsIn(question: { text: string; afterRight?: boolean }
 	return statementWords(question.afterRight ? withoutFeedback(question.text) : question.text);
 }
 
-/** A message that only asks for the map. Its reply should only point to it, but may teach all the same. */
-export const asksForMap = (text: string) => /^\W*(?:(?:open|show|see|go to|back to)\s+)?(?:(?:my|the|your)\s+)?map(?:\s+please)?\W*$/iu.test(text);
-
-const pointingWords = new Set(('the a an this that it its s ll is are at on in of to by from for with and up there here top above corner '
-	+ 'your my you i can will just yes sure ok okay course please map maps room name title screen page menu button link '
-	+ 'tap click press select choose use find see open opens show shows view any time anytime whenever want like ready').split(' '));
-
-/** Whether a reply only says where the map is. Every word outside a fenced block must be a plain pointing word or part
- * of `known`, the words the learner had already (the room's name, the question code shows again), so one word
- * about the subject is enough to say no. */
-export function onlyPointsToMap(text: string, known: readonly string[]): boolean {
-	const words = (part: string) => ` ${(part.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(' ')} `;
-	const rest = known.map(words).filter((part) => part.trim()).reduce((left, part) => left.replaceAll(part, ' '), words(withoutFences(text)));
-	return rest.split(' ').every((word) => !word || pointingWords.has(word));
-}
-
 function withoutFeedback(text: string): string {
 	const [first = '', ...rest] = text.trim().split(/\n[ \t]*\n/);
 	return rest.length > 0 && !/^ {0,3}(```|~~~)/.test(first) ? rest.join('\n\n') : text;
