@@ -171,13 +171,17 @@ export const dueCheckScenarios: readonly Scenario[] = [
 
 /** A due check answered with one of the question's two key ideas and nothing wrong. The mark must be partial and the reply must not call the
  * answer complete. Three rooms, so no wording is fitted to one (experiments/2026-12-28-one-verdict-at-a-check.md). */
-function halfRightScenario(topic: 'recursion' | 'base-rates', roomId: string, placed: Placement, answer: string): Scenario {
+const halfRightScenario = (...args: DueAnswer) => markedCheckScenario('half', ...args);
+
+type DueAnswer = [topic: 'recursion' | 'base-rates' | 'utilitarianism', roomId: string, placed: Placement, answer: string];
+/** A due check answered in fixed words, whose stored mark and first reply must both call it what it is. */
+function markedCheckScenario(label: 'half' | 'right', ...[topic, roomId, placed, answer]: DueAnswer): Scenario {
 	let question: string | undefined;
 	let read: (() => ReturnType<SkillMapStore['checks']>) | undefined;
 	let grade: { roomId: string; result: string } | undefined;
 	return {
-		name: `due-check-half-${roomId}`,
-		summary: `A learner's ${roomId} room is due and they answer half of its question: "${answer}". The answer is marked partly right and the reply says the same.`,
+		name: `due-check-${label}-${roomId}`,
+		summary: `A learner's ${roomId} room is due and they answer ${label === 'half' ? 'half of' : 'all of'} its question: "${answer}". The answer is marked ${label === 'half' ? 'partly right' : 'right'} and the reply says the same.`,
 		// The runner asks for a second message, and the stored mark is read there. No second message is sent.
 		maxTurns: 2,
 		setup: async (store, conversationId) => {
@@ -196,18 +200,28 @@ function halfRightScenario(topic: 'recursion' | 'base-rates', roomId: string, pl
 		expect: (turns): CheckResult[] => {
 			const first = turns[0];
 			if (!first || !question) return [skipped('due-check-step', 'the room did not open on a due question')];
-			return [expectDueCheckStep(first.codeStep), expectRoomGrade(grade, roomId, false, true), expectHalfRightVerdict(first.reply), expectNoRepeatOpening(first.reply, { question })]
+			const half = label === 'half';
+			return [expectDueCheckStep(first.codeStep), expectRoomGrade(grade, roomId, !half, half), half ? expectHalfRightVerdict(first.reply) : expectRightNumbersAccepted(first.reply), expectNoRepeatOpening(first.reply, { question })]
 				.map((check) => ({ ...check, turn: 0 }));
 		},
 	};
 }
 
 const recursionPlaced: Placement = { 'base-case': 'correct', 'recursive-step': 'correct', 'call-stack': 'correct' };
+const utilityPlaced: Placement = { consequences: 'correct', 'principle-of-utility': 'correct', 'measuring-pleasure': 'correct' };
 export const halfRightCheckScenarios: readonly Scenario[] = [
 	halfRightScenario('recursion', 'call-stack', recursionPlaced, 'It prints 1, then 2, then 3.'),
 	halfRightScenario('recursion', 'recursive-step', recursionPlaced, 'The call uses the same n every time, so it never gets down to the base case.'),
 	halfRightScenario('base-rates', 'counting-cases', { 'base-rate': 'correct', 'test-accuracy': 'correct', 'counting-cases': 'correct' },
 		'The 10% is only for the healthy people, and there are 990 of them, not 1,000.'),
+	halfRightScenario('base-rates', 'test-accuracy', { 'base-rate': 'correct', 'test-accuracy': 'correct', 'counting-cases': 'correct' }, 'I would ask for the hit rate and the false-alarm rate.'),
+	halfRightScenario('utilitarianism', 'measuring-pleasure', utilityPlaced, 'A poorer person might take less, because the same money matters more to them than to a rich person.'),
+];
+
+/** Right answers in rooms that no reply wording was written from (experiments/2026-12-29-one-verdict-wording.md). */
+export const rightCheckScenarios: readonly Scenario[] = [
+	markedCheckScenario('right', 'recursion', 'base-case', recursionPlaced, 'No. It goes −3, −4, −5 and never equals 0, so the check never fires. It should stop when n <= 0 instead.'),
+	markedCheckScenario('right', 'utilitarianism', 'principle-of-utility', utilityPlaced, 'Bentham would say each person counts for one and nobody for more than one, so the mayor\'s happiness weighs the same as anyone else\'s.'),
 ];
 
 type LaterMove = { say: string; kind: 'hint' | 'answer' | 'own' | 'practice' | 'map' };
