@@ -155,17 +155,17 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	}, [session, libraryAnswer]);
 	// The transcript repaints its settled turns when a turn starts, settles or is restored, not per streamed word.
 	// The map keeps changing after it is drawn (each answer is judged beside the tutor), so keep looking.
+	const takeMap = (id: string, found: Awaited<ReturnType<typeof fetchSkillMap>>) => {
+		if (found !== 'off') setMapsOn(true);
+		rememberMapStrip(id, Boolean(found && found !== 'off'));
+		if (found && found !== 'off' && map === 'none') setMapSeen(mapKnown(found.id, id, mapWasSeen));
+		if (found && found !== 'off') setRailMap((before) => railAfterRead(before, found, content.endedBy));
+		if (found) setMap(found === 'off' ? 'off' : 'shown');
+	};
 	useEffect(() => {
 		if (!session || map === 'off') return;
 		let active = true;
-		const look = () => fetchSkillMap(session.conversationId).then((found) => {
-			if (!active) return;
-			if (found !== 'off') setMapsOn(true);
-			rememberMapStrip(session.conversationId, Boolean(found && found !== 'off'));
-			if (found && found !== 'off' && map === 'none') setMapSeen(mapKnown(found.id, session.conversationId, mapWasSeen));
-			if (found && found !== 'off') setRailMap((before) => railAfterRead(before, found, content.endedBy));
-			if (found) setMap(found === 'off' ? 'off' : 'shown');
-		}, () => {});
+		const look = () => fetchSkillMap(session.conversationId).then((found) => { if (active) takeMap(session.conversationId, found); }, () => {});
 		void look();
 		const again = mapLookAgainMs.map((ms) => setTimeout(look, ms));
 		return () => {
@@ -411,7 +411,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					<RoomCheck.Provider value={roomCheck}>
 					<PageRoom.Provider value={Boolean(railMap && loneRoom(railMap.view))}>
 					<ConversationLayout {...content}
-						mapAnswer={content.mapAsks ? <MapAnswer key={content.mapAsks} conversationId={session?.conversationId} hasMap={hasMap} onOpen={openMap} /> : undefined}
+						mapAnswer={content.mapAsks && session ? <MapAnswer key={content.mapAsks} conversationId={session.conversationId} hasMap={hasMap} onRead={(found) => takeMap(session.conversationId, found)} onOpen={openMap} /> : undefined}
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} owned={ownsAll ? undefined : owned} userId={session.user.userId} onBegin={begin} away={awayFromHome}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
 							next={myMaps.length > 0 || openGoal ? <HomeNext away={awayFromHome} maps={myMaps} open={openGoal} onOpenGoal={goTo} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} /> : undefined}
