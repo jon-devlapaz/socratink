@@ -22,7 +22,7 @@ export async function waitingQuestions({ store, peek }: { store: RoomLabStore; p
 		if (!kept) continue;
 		let answered = false;
 		for (const each of owners) answered ||= (await peek(`${each}:${againChatName(kept.id)}`)).submissions.some(({ outcome }) => outcome === 'completed');
-		if (!answered) waiting.push({ id: kept.id, question: kept.question, at: kept.at, back: kept.back });
+		if (!answered) waiting.push(kept);
 	}
 	return waiting.sort((a, b) => a.at.localeCompare(b.at));
 }

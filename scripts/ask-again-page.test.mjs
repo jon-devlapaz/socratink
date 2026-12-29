@@ -10,7 +10,7 @@ const asked = 'why do metal pipes burst when water freezes?';
 const said = (role, text) => ({ id: role, role, display: 'visible', submissionId: 'one', parts: [{ type: 'text', text, state: 'done' }] });
 const history = { v: 1, conversationId: chat, messages: [said('user', asked), said('assistant', 'What do you think happens?')], settlements: [{ submissionId: 'one', outcome: 'completed' }] };
 const dayFrom = (days) => new Date(Date.now() + days * 86_400_000).toLocaleDateString('sv-SE');
-const waits = (days) => ({ id: 'q1', question: asked, at: new Date().toISOString(), back: dayFrom(days) });
+const waits = (days) => ({ id: 'q1', conversationId: chat, submissionId: 'one', question: asked, at: new Date().toISOString(), back: dayFrom(days) });
 
 /** The app open on a chat that holds the learner's question. `waiting`: what the server says they kept. */
 async function onChat(t, waiting = [], { maps = [], turns = history, cardHistory } = {}) {
@@ -241,6 +241,27 @@ test('a question that is back stands beside the line to the learner\'s map, not 
 	const { page } = await onChat(t, [waits(-1)], { maps });
 	await expect(page.getByRole('button', { name: `From memory: ${asked}` })).toBeVisible();
 	await expect(page.getByRole('button', { name: /^Continue Base case/ })).toBeVisible();
+});
+
+test('a question that is back can be let go from the first screen, and a press that failed says so', async (t) => {
+	const { page, writes, server } = await onChat(t, [waits(-1)]);
+	server.kept.one = { id: 'q1', question: asked, back: dayFrom(-1) };
+	const line = page.getByRole('button', { name: `From memory: ${asked}` });
+	const drop = page.getByRole('button', { name: /^Don’t ask me this/ });
+	await expect(line).toBeVisible();
+	server.storesThenFails = true;
+	await drop.click();
+	await expect(page.getByRole('alert')).toContainText('Couldn’t tell if that went through');
+	await expect(line).toBeVisible();
+	server.storesThenFails = false;
+	await drop.click();
+	const said = page.getByText('You won’t be asked this again.');
+	await expect(said).toBeFocused();
+	await expect(line).toHaveCount(0);
+	await expect(drop).toHaveCount(0);
+	const gone = ['DELETE', { submissionId: 'one', id: 'q1' }];
+	assert.deepEqual(writes, [gone, gone]);
+	assert.deepEqual(server.kept, {});
 });
 
 test('the question and the answer stay on their card beside the feedback', async (t) => {

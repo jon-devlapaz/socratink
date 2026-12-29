@@ -60,7 +60,8 @@ test('a kept question is stored as edited and stays so until it is taken back, t
 	// Another tab that still shows the offer: the words and the day stay, and it is told what is kept.
 	assert.deepEqual((await call('PUT', home, { submissionId: '8', question: 'Why do pipes burst?', back: '2027-01-02' })).body.kept, first);
 	const waiting = () => waitingQuestions({ store, peek: snapshot }, [owner]);
-	assert.deepEqual(await waiting(), [{ ...first, at: saved.toISOString() }]);
+	// It names the message it was kept from, which is what the first screen needs to let it go.
+	assert.deepEqual(await waiting(), [{ ...first, at: saved.toISOString(), conversationId: home, submissionId: '8' }]);
 	assert.deepEqual((await call('DELETE', home, { submissionId: '8', id: first.id })).body, { kept: null });
 	assert.equal(await kept(), undefined);
 	assert.deepEqual(await waiting(), []);

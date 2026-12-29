@@ -4,8 +4,8 @@ import { asksForAnswer, asksForHint, saysNoIdea } from './mark-reveal.ts';
  * Practice only: nothing here is graded, and no map or room is made. */
 const againAfterDays = 3;
 export const maxAgainLength = 300;
-/** A question that waits: the learner's words, when they kept it, and the day it comes back (backOn). */
-export type WaitingQuestion = { id: string; question: string; at: string; back: string };
+/** A question that waits: the learner's words, when they kept it, the day it comes back (backOn), and the message it was kept from. */
+export type WaitingQuestion = { id: string; question: string; at: string; back: string; conversationId: string; submissionId: string };
 
 const lead = /^(?:(?:wait|so|ok|okay|but|and|hmm+|oh|um+|well|then|also|now)\b[\s,.…-]*)+/iu;
 const asks = /^(?:why|how|what|when|where|who|whose|which|is|are|was|were|do|does|did|can|could|would|will|should|has|have)(?:['’]\w+)?\s/iu;

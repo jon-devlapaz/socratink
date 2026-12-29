@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { maxAgainLength, ownQuestion, returnsToday } from '../learning/ask-again.ts';
 import type { DisplayedTurn } from './chat-turns.ts';
-import { fetchKept, keepQuestion, keepSlipWords, readKept, slipWords, undoQuestion, type Kept } from './client/ask-again.ts';
+import { cantTell, fetchKept, keepQuestion, keepSlipWords, readKept, slipWords, undoQuestion, type Kept } from './client/ask-again.ts';
 
 const when = 'On your first screen in three days';
 const oneLine = (words: string) => words.replace(/\s+/gu, ' ').trim();
@@ -80,7 +80,7 @@ function AskAgain({ conversationId, submissionId, question }: { conversationId: 
 	};
 	if (state === 'reading' || (kept && returnsToday(kept.back, Date.now()))) return null;
 	const busy = state === 'busy';
-	const failed = state === 'failed' && <p className="ask-again-failed" role="alert">Couldn’t tell if that went through. Check your connection and try again.</p>;
+	const failed = state === 'failed' && <p className="ask-again-failed" role="alert">{cantTell}</p>;
 	if (open) return <form className="ask-again-slip" onSubmit={(event) => { event.preventDefault(); if (words.trim()) void store(() => keepQuestion(conversationId, submissionId, words), words); }}
 		onKeyDown={(event) => { if (event.key === 'Escape') cancel(); }}>
 		<label htmlFor={id}>{when}</label>

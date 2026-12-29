@@ -3,6 +3,8 @@ import { backOn } from '../../learning/ask-again.ts';
 
 /** `id` is new each time a question is kept, so Undo takes back only the one this page shows. `back`: the day it returns. */
 export type Kept = { id: string; question: string; back: string };
+/** No answer came to a Save, an Undo or a question let go: it may be stored all the same. */
+export const cantTell = 'Couldn’t tell if that went through. Check your connection and try again.';
 const path = (conversationId: string) => `${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/again`;
 
 const reading = new Map<string, Promise<Record<string, Kept>>>();

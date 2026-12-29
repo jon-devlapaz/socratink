@@ -95,3 +95,8 @@
 .home-next-error {
 	color: var(--error);
 }
+
+/* Lets a question that is back go (ask-again.css has the key's look). */
+.home-next .home-next-drop {
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
+}
