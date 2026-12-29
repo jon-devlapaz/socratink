@@ -1,34 +1,30 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { cantTell } from './client/ask-again.ts';
 
-/** What the ending of a chat about a goal from the learner's own page offers: to put it on their map, or to take it back until its first
- * check is answered. `press` does the one that shows, and throws when nothing changed. Unset in every other chat. */
-export const Keep = createContext<{ kept: boolean; press: () => Promise<void> } | undefined>(undefined);
+/** Puts this chat's goal, from the learner's own page, on their map. It throws when nothing changed. Unset once it is there, and in every other chat. */
+export const Keep = createContext<(() => Promise<void>) | undefined>(undefined);
 
-/** The one question before a page goal goes on the map (Jon, 2026-12-29: nothing the learner did not agree to). Unpressed, there is no map and
- * no check, and nothing asks again. */
+/** The one question before a page goal goes on the map (Jon, 2026-12-29: nothing the learner did not agree to). Unpressed, it is on no map and
+ * has no check to come, and nothing asks again. */
 export function KeepOnMap() {
 	const keep = useContext(Keep);
-	const [state, setState] = useState<'rest' | 'busy' | 'failed'>('rest');
-	const key = useRef<HTMLButtonElement>(null);
-	const focusKey = useRef(false);
-	const kept = keep?.kept;
-	useEffect(() => { if (state === 'rest' && focusKey.current) { focusKey.current = false; key.current?.focus({ preventScroll: true }); } }, [state, kept]);
+	const [state, setState] = useState<'rest' | 'busy' | 'failed' | 'kept'>('rest');
+	const said = useRef<HTMLParagraphElement>(null);
+	// The button that had the focus is gone, so the words that took its place get it.
+	useEffect(() => { if (state === 'kept') said.current?.focus({ preventScroll: true }); }, [state]);
+	if (state === 'kept') return <div className="keep-on-map"><p ref={said} role="status" tabIndex={-1}>On your map.</p></div>;
 	if (!keep) return null;
 	const press = async () => {
 		if (state === 'busy') return;
 		setState('busy');
 		try {
-			await keep.press();
-			focusKey.current = true;
-			setState('rest');
+			await keep();
+			setState('kept');
 		} catch { setState('failed'); }
 	};
-	const button = { type: 'button', ref: key, className: 'ask-again-key', 'aria-busy': state === 'busy' || undefined, onClick: () => void press() } as const;
 	return <div className="keep-on-map">
-		{kept ? <><span role="status">On your map.</span>{' '}<button key="undo" {...button} aria-label="Undo: take this off my map">Undo</button></>
-			: <><button key="keep" {...button} aria-describedby="keep-on-map-why">Keep this on my map</button>
-				<p id="keep-on-map-why">I’ll ask you again tomorrow, then less often. Right answers on your own count.</p></>}
+		<button type="button" className="ask-again-key" aria-busy={state === 'busy' || undefined} aria-describedby="keep-on-map-why" onClick={() => void press()}>Keep this on my map</button>
+		<p id="keep-on-map-why">I’ll ask you again tomorrow, then less often. Right answers on your own count.</p>
 		{state === 'failed' && <p className="ask-again-failed" role="alert">{cantTell}</p>}
 	</div>;
 }

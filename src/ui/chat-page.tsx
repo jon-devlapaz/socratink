@@ -29,7 +29,7 @@ import type { MapsAsked } from './client/home-first.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { useStillWanted } from './still-wanted.ts';
 import { randomId } from './client/random-id.ts';
-import { fetchHomeMaps, changeKept, fetchSkillMap, readChatMap, linkSkillMap, rememberMapStrip } from './client/skill-map.ts';
+import { fetchHomeMaps, keepOnMap, fetchSkillMap, readChatMap, linkSkillMap, rememberMapStrip } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
 import type { SessionUser } from './session.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
@@ -76,7 +76,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const [railMap, setRailMap] = useState<RailMap>();
 	/** This chat works on a goal from the learner's own page that is not on their map: its ending offers to keep it. */
 	const [unkept, setUnkept] = useState(false);
-	/** Counts the presses of Keep and Undo, so a read of the map that began before one never shows what was there then. */
+	/** Counts the presses of Keep, so a read of the map that began before one never shows what was there then. */
 	const [keepPress, setKeepPress] = useState(0);
 	// Any answer but 'off' means the server keeps skill maps, so "Your maps" can show.
 	const [mapsOn, setMapsOn] = useState(false);
@@ -174,8 +174,6 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	};
 	const takeRead = (id: string, { found, unkept: waits }: Awaited<ReturnType<typeof readChatMap>>) => {
 		setUnkept(waits);
-		// Taken back: the map leaves the page as it came.
-		if (waits) { setRailMap(undefined); setMap('none'); }
 		takeMap(id, found);
 	};
 	useEffect(() => {
@@ -189,16 +187,15 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			again.forEach(clearTimeout);
 		};
 	}, [session, content.history, content.endedBy, map, keepPress]);
-	const kept = railMap?.view.kept;
-	/** Keeps this chat's goal on the learner's map or takes it back, then shows what is stored, not what was pressed. */
+	/** Keeps this chat's goal on the learner's map, then shows what is stored, not what was pressed. */
 	const pressKeep = async () => {
 		if (!session) return;
 		setKeepPress((count) => count + 1);
-		await changeKept(session.conversationId, kept).catch(() => undefined); // guard-ok: hidden-failure: the map is read next, and the line under the button says so when it did not change
+		await keepOnMap(session.conversationId).catch(() => undefined); // guard-ok: hidden-failure: the map is read next, and the line under the button says so when it did not change
 		const read = await readChatMap(session.conversationId);
 		takeRead(session.conversationId, read);
 		setKeepPress((count) => count + 1);
-		if (read.unkept !== Boolean(kept)) throw new Error('The map did not change.');
+		if (read.unkept) throw new Error('The map did not change.');
 	};
 	// Start over locks once an answer is sent (here, or in another tab and restored here). News belongs to one
 	// answer, so the last answer's news leaves the rail until the new answer's grade lands.
@@ -449,7 +446,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'none' : 'off'}>
 					<RoomCheck.Provider value={roomCheck}>
 					<PageRoom.Provider value={unkept || Boolean(railMap && loneRoom(railMap.view))}>
-					<Keep.Provider value={unkept || kept ? { kept: !unkept, press: pressKeep } : undefined}>
+					<Keep.Provider value={unkept ? pressKeep : undefined}>
 					<ConversationLayout {...content}
 						mapAnswer={content.mapAsks && session ? <MapAnswer key={content.mapAsks} conversationId={session.conversationId} hasMap={hasMap} onRead={(found) => takeMap(session.conversationId, found)} onOpen={openMap} /> : undefined}
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} owned={ownsAll ? undefined : owned} userId={session.user.userId} onBegin={begin} away={awayFromHome}

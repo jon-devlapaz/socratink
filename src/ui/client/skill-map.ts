@@ -19,11 +19,9 @@ export async function readChatMap(conversationId: string, whole = false): Promis
 	return { found: body.map && body.lastAnswer ? { ...body.map, lastAnswer: body.lastAnswer } : body.map, unkept: body.unkept === true };
 }
 
-/** Puts the goal of this chat on the learner's map, or with `kept`, the press it names, takes it back. It throws when no answer came, and then
- * it may be stored all the same: read the map after it. */
-export async function changeKept(conversationId: string, kept?: string): Promise<void> {
-	await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/map/keep`, { method: kept ? 'DELETE' : 'PUT', credentials: 'same-origin',
-		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(kept ? { kept } : {}), signal: AbortSignal.timeout(10_000) });
+/** Puts the goal of this chat on the learner's map. It throws when no answer came, and then it may be stored all the same: read the map after it. */
+export async function keepOnMap(conversationId: string): Promise<void> {
+	await fetch(`${appConfig.chatAgentPath}/${encodeURIComponent(conversationId)}/map/keep`, { method: 'PUT', credentials: 'same-origin', signal: AbortSignal.timeout(10_000) });
 }
 
 /** Starts the new conversation `conversationId` on the map of `from`, at `roomId`, keeping `use` (where the learner

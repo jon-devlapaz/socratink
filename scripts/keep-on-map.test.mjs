@@ -61,7 +61,6 @@ describe('a goal from the learner\'s page goes on their map only when they keep 
 		assert.equal(status, 200);
 		assert.deepEqual(await checks(), before, 'the press changes no answer');
 		const { map } = await call('GET', 'map');
-		assert.equal(map.kept, kept);
 		assert.deepEqual([map.rooms[0].marks, map.rooms[0].nextCheckAt], [['first'], new Date(Date.parse(kept) + 24 * hour).toISOString()]);
 		assert.deepEqual([...await store.drawnMaps([id], [owner])], [id]);
 		assert.deepEqual((await list()).map((row) => [row.due.length, row.next.title]), [[0, pageGoal]]);
@@ -84,42 +83,30 @@ describe('a goal from the learner\'s page goes on their map only when they keep 
 		assert.deepEqual(await call('GET', 'map'), { status: 200, map: null, unkept: true });
 		await store.saveMap(id, { ...pageMap(), version: 2 });
 		assert.equal((await call('PUT', 'map/keep')).status, 404);
-		assert.equal((await call('DELETE', 'map/keep', {})).status, 404);
-		assert.equal('kept' in (await call('GET', 'map')).map, false);
 	}));
 
 	it('two presses at once, or one sent again, keep one room and start its day once', () => sitting({}, async ({ clock, answered, call, list }) => {
 		await answered();
-		await Promise.all([call('PUT', 'map/keep'), call('PUT', 'map/keep')]);
-		const { map: { kept } } = await call('GET', 'map');
+		const [{ kept }, other] = await Promise.all([call('PUT', 'map/keep'), call('PUT', 'map/keep')]);
+		assert.equal(other.kept, kept);
 		clock.now = new Date(Date.now() + 3 * hour);
 		assert.deepEqual(await call('PUT', 'map/keep'), { status: 200, kept });
 		assert.equal((await list()).length, 1);
 	}));
 
-	it('Undo takes it back whole, and a tab left open on an older press can\'t undo a newer one', () => sitting({}, async ({ clock, answered, call, list }) => {
+	it('a press that comes late changes nothing, also once its first check is answered or the map is archived', () => sitting({}, async ({ store, clock, answered, call, checks }) => {
 		await answered();
 		const { kept } = await call('PUT', 'map/keep');
-		assert.deepEqual(await call('DELETE', 'map/keep', { kept }), { status: 200, kept: null });
-		assert.deepEqual(await list(Date.now() + 90 * 24 * hour), []);
-		assert.deepEqual(await call('GET', 'map'), { status: 200, map: null, unkept: true });
-		clock.now = new Date(Date.now() + hour);
-		const again = await call('PUT', 'map/keep');
-		assert.equal((await call('DELETE', 'map/keep', { kept })).status, 409);
-		assert.equal((await call('GET', 'map')).map.kept, again.kept);
-	}));
-
-	it('once its first check is answered there is no Undo', () => sitting({}, async ({ store, answered, call }) => {
-		await answered();
-		const { kept } = await call('PUT', 'map/keep');
-		const visit = `${owner}:v`;
 		const next = new Date(Date.parse(kept) + 25 * hour);
-		await openVisit(store, visit, id, 'page-1', next);
-		await store.recordCheck(visit, { roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, seenHelp: false, result: 'correct', response: 'free', later: 0,
+		await openVisit(store, `${owner}:v`, id, 'page-1', next);
+		await store.recordCheck(`${owner}:v`, { roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, seenHelp: false, result: 'correct', response: 'free', later: 0,
 			submissionId: 's', callId: 'grade-s', turn: 0, at: next.toISOString() });
-		assert.equal('kept' in (await call('GET', 'map')).map, false);
-		assert.equal((await call('DELETE', 'map/keep', { kept })).status, 409);
-		assert.equal((await store.listMaps([owner])).length, 1);
+		await store.saveMapName(id, { archived: true });
+		const before = [await call('GET', 'map'), await checks()];
+		clock.now = new Date(Date.parse(kept) + 30 * hour);
+		assert.deepEqual(await call('PUT', 'map/keep'), { status: 200, kept });
+		assert.deepEqual([await call('GET', 'map'), await checks()], before);
+		assert.equal((await store.listMaps([owner]))[0].archived, true);
 	}));
 
 	it('an answer whose grade was lost can be kept too, and its check still comes', () => sitting({ judge: () => undefined }, async ({ answered, call, list, checks }) => {

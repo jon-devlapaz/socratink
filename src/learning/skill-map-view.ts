@@ -60,8 +60,6 @@ export type MapView = {
 	/** `from` is required by `to`. */
 	doors: { from: string; to: string }[];
 	otherBranches: string[];
-	/** When the learner kept this chat's goal on their map, while they can still take it back (set by the map route, keep-route.ts). */
-	kept?: string;
 	/** The last answer of the conversation that read the map, while it is still its room's latest. The map route sends it
 	 * beside the map, which every conversation of the map shares, and the page puts it here (fetchSkillMap). */
 	lastAnswer?: LastAnswer;

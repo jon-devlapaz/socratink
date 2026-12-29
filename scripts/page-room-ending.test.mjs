@@ -37,7 +37,7 @@ async function openChat(t, { kind, map = pageMap(), messages, graded = true, hel
 		const [id, ...rest] = url.pathname.slice(appConfig.chatAgentPath.length + 1).split('/').map(decodeURIComponent);
 		if (rest.join('/') === 'map/keep') {
 			const { lost } = keep;
-			if (lost !== 'before') keep.kept = route.request().method() === 'PUT' ? new Date().toISOString() : null;
+			if (lost !== 'before') keep.kept = new Date().toISOString();
 			return lost ? route.abort() : route.fulfill({ json: { kept: keep.kept } });
 		}
 		if (rest.join('/') === 'map') {
@@ -45,7 +45,7 @@ async function openChat(t, { kind, map = pageMap(), messages, graded = true, hel
 			if (keep && !keep.kept) return route.fulfill({ json: { map: null, unkept: true } });
 			const view = mapView(map, []);
 			const rooms = view.rooms.map((room, index) => index ? { ...room, here: false } : { ...room, here: true, ...(graded && { nextCheckAt: at, lastTried: new Date().toISOString().slice(0, 16) }) });
-			return route.fulfill({ json: { map: { ...view, id, ...(keep && { kept: keep.kept }), rooms: lastAnswer ? rooms.map((room) => ({ ...room, marks, visited: true, helped: marks.at(-1) !== 'own', ...(marks.at(-1) === 'own' && { toClear: { ...room.toClear, answersLeft: 2 } }) })) : rooms }, ...(lastAnswer && { lastAnswer }) } });
+			return route.fulfill({ json: { map: { ...view, id, rooms: lastAnswer ? rooms.map((room) => ({ ...room, marks, visited: true, helped: marks.at(-1) !== 'own', ...(marks.at(-1) === 'own' && { toClear: { ...room.toClear, answersLeft: 2 } }) })) : rooms }, ...(lastAnswer && { lastAnswer }) } });
 		}
 		const snapshot = { v: 1, conversationId: id, settlements, messages };
 		if (route.request().method() === 'POST' && !rest.length) {
@@ -307,7 +307,7 @@ for (const [name, move] of [
 
 // Jon, 2026-12-29: nothing the learner did not agree to. Failure case: the goal is on the map before they press, or the page says that a press
 // worked, or did nothing, without knowing which.
-test('the ending of a goal not on the map offers to keep it, in view, and Undo takes it back', async (t) => {
+test('the ending of a goal not on the map offers to keep it, in view, and says when it is there', async (t) => {
 	const { page } = await openChat(t, { kind: 'registered', messages: ended(feedback), keep: {} });
 	const offer = page.getByRole('button', { name: 'Keep this on my map' });
 	await offer.waitFor();
@@ -315,24 +315,21 @@ test('the ending of a goal not on the map offers to keep it, in view, and Undo t
 	assert.ok((await offer.boundingBox()).y + 44 <= (await measure(page)).view.bottom, 'the offer shows without a scroll');
 	assert.equal(await page.locator('#room-done-map').count(), 0, 'no map yet');
 	await offer.press('Enter');
-	const undo = page.getByRole('button', { name: 'Undo: take this off my map' });
-	await undo.waitFor();
+	const said = page.getByText('On your map.', { exact: true });
+	await said.waitFor();
 	await page.locator('#room-done-map').waitFor();
-	assert.equal(await undo.evaluate((key) => key === document.activeElement), true, 'the focus stays on the line');
-	await undo.press('Enter');
-	await offer.waitFor();
-	assert.equal(await page.locator('#room-done-map').count(), 0, 'the map is off the page again');
+	assert.equal(await said.evaluate((words) => words === document.activeElement), true, 'the focus stays on the line');
+	assert.equal(await offer.count(), 0, 'not asked again');
 });
 
 test('a press whose answer was lost shows what is stored: kept, or still not', async (t) => {
-	const keep = { lost: 'after' };
+	const keep = { lost: 'before' };
 	const { page } = await openChat(t, { kind: 'registered', messages: ended(feedback), keep });
 	const offer = page.getByRole('button', { name: 'Keep this on my map' });
 	await offer.click();
-	const undo = page.getByRole('button', { name: 'Undo: take this off my map' });
-	await undo.waitFor();
-	keep.lost = 'before';
-	await undo.click();
 	await page.getByRole('alert').filter({ hasText: 'Couldn’t tell if that went through.' }).waitFor();
-	assert.equal(await undo.count(), 1);
+	keep.lost = 'after';
+	await offer.click();
+	await page.getByText('On your map.', { exact: true }).waitFor();
+	assert.equal(await page.getByRole('alert').filter({ hasText: 'Couldn’t tell' }).count(), 0);
 });

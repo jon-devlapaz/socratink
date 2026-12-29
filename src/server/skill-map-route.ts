@@ -15,7 +15,7 @@ import { openGoalSoon, type OpenGoalSource } from './open-goal.ts';
 import { roomDay } from './room-lab-route.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { roomHelpUntil, type HelpSources } from './room-help.ts';
-import { mayUndo, mountKeepRoute } from './keep-route.ts';
+import { mountKeepRoute } from './keep-route.ts';
 import { openRoomConversation, roomOpening } from './room-start.ts';
 import { reportFailure } from './logging.ts';
 import { againId, type WaitingQuestion } from '../learning/ask-again.ts';
@@ -141,8 +141,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 					: doorOpen([last], today) ? 'again' : 'missed';
 			}
 		}
-		return c.json({ map: { ...view, id: home, ...(title && { title }), ...(library && { course: library.course, field: library.field, hook: library.hook }),
-			...(home === id && map.kept && mayUndo(checks) && { kept: map.kept }) }, ...(lastAnswer && { lastAnswer }) });
+		return c.json({ map: { ...view, id: home, ...(title && { title }), ...(library && { course: library.course, field: library.field, hook: library.hook }) }, ...(lastAnswer && { lastAnswer }) });
 	});
 	if (store && chat) mountKeepRoute(app, store, chat);
 	// Practice this room: start the new conversation `:id` on the map of conversation `from`, at a room.

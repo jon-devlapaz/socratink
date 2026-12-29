@@ -57,14 +57,14 @@
 	line-height: var(--leading-normal);
 }
 
-/* The offer itself, not its Undo. */
-.keep-on-map > .ask-again-key[aria-describedby] {
+.keep-on-map > .ask-again-key {
 	color: var(--ink);
 	font-size: calc(var(--text-base) * var(--type-scale, 1));
 }
 
 .keep-on-map > p {
 	margin: 0;
+	outline: none;
 }
 
 /* Its place in Earlier steps, on the page's own width: a long word breaks there too. */
