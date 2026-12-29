@@ -3,12 +3,15 @@ import { againId, ownQuestion, returnsToday } from '../learning/ask-again.ts';
 import type { DisplayedTurn } from './chat-turns.ts';
 import { cantTell, fetchKept, keepQuestion, readKept, undoQuestion, type Kept } from './client/ask-again.ts';
 
-/** The offer under a learner's turn, once the reply to it is on screen. A press on a card holds no question of theirs. None in the chat of a question that is back: that comes back once. */
-export function askAgainUnder(item: DisplayedTurn, conversationId: string | undefined, answeredBy: string | undefined) {
+/** Holds the offer's place until it can show, so it never pushes the learner's words up as the reply lands. */
+const place = <div className="ask-again" data-waiting aria-hidden="true" />;
+
+/** The offer under a learner's turn, once the reply to it is on screen; until then its place, when `coming`. A press on a card holds no question of theirs. None in the chat of a question that is back: that comes back once. */
+export function askAgainUnder(item: DisplayedTurn, conversationId: string | undefined, answeredBy: string | undefined, coming = false) {
 	const said = item.shownText ?? item.text;
 	const own = item.role === 'You' && !item.learnerKind && !item.cardHelp && !item.cardAnswer ? ownQuestion(said) : undefined;
-	return own && conversationId && !againId(conversationId) && answeredBy
-		? <AskAgain key={answeredBy} conversationId={conversationId} submissionId={answeredBy} question={own} part={own !== said.trim()} /> : null;
+	if (!own || !conversationId || againId(conversationId)) return null;
+	return answeredBy ? <AskAgain key={answeredBy} conversationId={conversationId} submissionId={answeredBy} question={own} part={own !== said.trim()} /> : coming ? place : null;
 }
 
 /** The quiet offer under a question of the learner's own: one press keeps it as they typed it, and Socratink asks it back once, three days on. Undo
@@ -41,7 +44,8 @@ function AskAgain({ conversationId, submissionId, question, part }: { conversati
 		focusKey.current = true;
 		setState('rest');
 	};
-	if (state === 'reading' || (kept && returnsToday(kept.back, Date.now()))) return null;
+	if (state === 'reading') return place;
+	if (kept && returnsToday(kept.back, Date.now())) return null;
 	const button = { type: 'button', ref: key, className: 'ask-again-key', 'aria-busy': state === 'busy' || undefined, onClick: () => void press() } as const;
 	return <div className="ask-again">
 		{kept ? <><span role="status">{part && `“${kept.question}” `}{part ? 'on' : 'On'} your first screen in three days</span>{' '}

@@ -198,3 +198,26 @@ test('the question and the answer stay on their card beside the feedback', async
 	const [above, below] = await Promise.all([page.locator('#active-turn > section').boundingBox(), answer.boundingBox()]);
 	assert.ok(Math.abs(above.y + above.height - below.y) < 1.5 && Math.abs(above.x - below.x) < 1, `one sheet: ${JSON.stringify([above, below])}`);
 });
+
+// The composer-rest journey on PR 758, 2026-12-29: the offer came as the reply settled and pushed the learner's words up 48px.
+test('the offer has its place before the reply lands and before the read answers, so the learner\'s words never move for it', async (t) => {
+	const turns = { ...history };
+	const { page } = await onChat(t, [], { turns });
+	await expect(parts(page).offer).toBeVisible();
+	Object.assign(turns, { messages: history.messages.slice(0, 1), settlements: [] });
+	await page.reload();
+	const words = page.locator('#active-turn > .turn.you');
+	const tall = async () => Math.round((await words.boundingBox()).height);
+	await expect(words).toContainText(asked);
+	const waitingForReply = await tall();
+	Object.assign(turns, history);
+	let release;
+	const held = new Promise((done) => { release = done; });
+	await page.route(/\/again$/, async (route) => { await held; await route.fallback(); });
+	await page.reload();
+	await expect(page.getByText('What do you think happens?')).toBeVisible();
+	const waitingForRead = await tall();
+	release();
+	await expect(parts(page).offer).toBeVisible();
+	assert.deepEqual([waitingForReply, waitingForRead], [await tall(), await tall()]);
+});

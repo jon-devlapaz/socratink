@@ -10,6 +10,10 @@
 	line-height: var(--leading-normal);
 }
 
+.ask-again[data-waiting] {
+	min-height: var(--tap);
+}
+
 .ask-again-key {
 	min-height: var(--tap);
 	padding: 0;
