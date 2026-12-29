@@ -101,7 +101,9 @@ export function productRegistry(readState: () => Promise<Snapshot>, earlierWork:
 					// Socratink shows the next question under this reply, so a failed card ends the turn as a working one does.
 					// Sent back, the tutor wrote its whole reply again (eval run 51911340202). A card the learner asked for help on is still owed.
 					const unneededCard = invalidQuestion && !input?.cardHelp && !hintSourceId && writtenEnding(step) !== undefined && learnerVisibleText(replySoFar(entries)).trim() !== '';
-					const terminate = !owesFloor && (hasQuestion || (invalidQuestion && corrections(earlier).length > 0) || correctedReveal || unneededCard);
+					// A returned question's reply is whole once it has asked its closing question. Marked after that and asked to go on, the tutor wrote a line to itself under it.
+					const returnedWhole = isReturned(entries) && calls.every((round) => round.name === revealToolName) && learnerVisibleText(replySoFar(entries)).trimEnd().endsWith('?');
+					const terminate = !owesFloor && (hasQuestion || returnedWhole || (invalidQuestion && corrections(earlier).length > 0) || correctedReveal || unneededCard);
 					// One line for the round: every call of it runs this hook.
 					if (terminate && call.id === calls.at(-1)?.id) logResent(entries, step);
 					const help = input?.cardHelp && hasQuestion && call.name === 'present_question' && !result.isError
@@ -139,8 +141,7 @@ export function productRegistry(readState: () => Promise<Snapshot>, earlierWork:
 				},
 				beforeProviderRequest: async ({ payload }, api, context) => {
 					// OpenAI's word form. The model here is a placeholder, so provider.ts fits it to the API that is called.
-					const entries = await currentInputEntries(api, context);
-					if (!isTryOnceMore(entries) && !isReturned(entries)) return;
+					if (!isTryOnceMore(await currentInputEntries(api, context))) return;
 					return { payload: { ...(payload as object), tool_choice: 'none' } };
 				},
 				onYield: async (answer, api, context) => {
@@ -219,8 +220,7 @@ function isTryOnceMore(entries: readonly EntryRecord[]): boolean {
 	return inputData(entries[0])?.tryOnceMore === true;
 }
 
-/** The answer to a question the learner kept. Every reply to it counts as help whether or not it is marked (room-help.ts), so the tutor has no
- * tool to call and nothing is sent back: asked for more after a finished reply, it wrote a line to itself under it. */
+/** The answer to a question the learner kept. Every reply to it counts as help, marked or not (room-help.ts), so it is never sent back for a mark. */
 function isReturned(entries: readonly EntryRecord[]): boolean {
 	return inputData(entries[0])?.step?.kind === 'asked-again';
 }

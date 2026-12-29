@@ -120,19 +120,21 @@ test('the tutor is told the question and to say what fits and what is missing, w
 	assert.match(note, /nothing left out or wrong .*covers the question/);
 });
 
-test('the reply to a returned question is written in one go: no tool to call, and nothing sent back to the tutor', () => engineFixture({ script: ['The answer is that ice takes more room.', 'Never asked for.'], judge: () => '{}' }, async ({ options, requests, settle }) => {
-	const from = { conversationId: home, submissionId: '8' };
-	const engine = await openEngine({ ...options, askedAgain: async () => ({ question: pipes, from }) });
-	try {
-		const card = `${owner}:again-row-1`;
-		await engine.submit(card, 'I don’t know yet', undefined, undefined, undefined, pipes);
-		await settle();
-		// Asked to mark or fix a finished reply, the tutor writes a line to itself under it (tried on the preview, 2026-12-29).
-		assert.equal(requests.length, 1);
-		assert.equal(JSON.parse(requests[0]).tool_choice, 'none');
-		assert.equal((await engine.snapshot(card)).messages.at(-1).text, 'The answer is that ice takes more room.');
-	} finally { await engine.close(); }
-}));
+test('the tutor is not asked to speak again after its reply to a returned question, marked or not', async () => {
+	const says = 'Ice takes more room than water. What would a glass bottle do?';
+	const mark = { calls: 'mark_reveal', input: { kind: 'partial' } };
+	// Asked again, it wrote a line to itself under the reply (tried on the preview, 2026-12-29).
+	for (const [script, rounds] of [[[{ says, ...mark }], 1], [[says], 1], [[mark, says], 2]]) await engineFixture({ script: [...script, 'Nothing more to add.'], judge: () => '{}' }, async ({ options, requests, settle }) => {
+		const engine = await openEngine({ ...options, askedAgain: async () => ({ question: pipes, from: { conversationId: home, submissionId: '8' } }) });
+		try {
+			const card = `${owner}:again-row-1`;
+			await engine.submit(card, 'I don’t know yet', undefined, undefined, undefined, pipes);
+			await settle();
+			assert.equal(requests.length, rounds);
+			assert.equal((await engine.snapshot(card)).messages.at(-1).text, says);
+		} finally { await engine.close(); }
+	});
+});
 
 test('the answer in a kept question\'s chat goes to the tutor with that question, and stores no credit', () => engineFixture({ script: ['Good start.', 'More.'], judge: () => '{}' }, async ({ options, requests, settle }) => {
 	const lab = createSqliteRoomLabStore(':memory:');
