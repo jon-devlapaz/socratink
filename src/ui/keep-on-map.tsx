@@ -10,8 +10,13 @@ export function KeepOnMap() {
 	const keep = useContext(Keep);
 	const [state, setState] = useState<'rest' | 'busy' | 'failed' | 'kept'>('rest');
 	const said = useRef<HTMLParagraphElement>(null);
-	// The button that had the focus is gone, so the words that took its place get it.
-	useEffect(() => { if (state === 'kept') said.current?.focus({ preventScroll: true }); }, [state]);
+	// The button that had the focus is gone, so the words that took its place get it. The map takes room at the top of the view, so they are brought
+	// into view when that pushed them out, and nothing moves when they can be read.
+	useEffect(() => {
+		if (state !== 'kept') return;
+		said.current?.focus({ preventScroll: true });
+		said.current?.scrollIntoView({ block: 'nearest' });
+	}, [state]);
 	if (state === 'kept') return <div className="keep-on-map"><p ref={said} role="status" tabIndex={-1}>On your map.</p></div>;
 	if (!keep) return null;
 	const press = async () => {

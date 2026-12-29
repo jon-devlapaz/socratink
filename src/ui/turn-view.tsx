@@ -133,7 +133,7 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} asks={!questionnaire} />
 			: <>{item.page && <PageName name={item.page} />}<p hidden={!shown} className={action ? 'turn-action' : undefined}>
 				{action || !inkFrom ? shown : <InkedWords text={shown} reply={inkFrom} drawn={inkDrawn} />}</p></>}
-		{askAgainUnder(item, conversationId, answeredBy)}
+		{askAgainUnder(item, conversationId, answeredBy, !item.stopped)}
 		{item.tools && <ToolList calls={item.tools} />}
 		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
 		{/* Practice said so only in its opening, which folds away after the first answer (Fable audit, 2026-12-19). */}
@@ -177,10 +177,11 @@ export function RoomFoot({ after, dealt, landed, room, practice }: RoomFootProps
 	const guestLine = checkAt?.guest && <p className="turn-room-guest">
 		<a href="/login.html" onClick={() => keepDraftsForSignIn()}>Sign in to keep this map.</a> Until then it is only in this browser, and clearing cookies loses it.</p>;
 	return <>
+		{/* First, so what a press did is said where the button was: the lines below come with the map. */}
+		<KeepOnMap />
 		{!after && !practice && checkAt?.earned && <p className="turn-room-earned">{checkAt.earned}</p>}
 		{/* Said once: what a pass earned, above, already says how much is left to clear the room. */}
 		{checkAt && <p className="turn-room-check"><span className="turn-room-check-room">{checkAt.title}</span> · {checkAt.uncleared && (after || practice || !checkAt.earned) && 'Not cleared yet. '}Check from memory {checkTimeWords(checkAt.at, Date.now())}, on Home.</p>}
-		<KeepOnMap />
 		{!pageRoom && guestLine}
 		{typeof openMap === 'function' && <p className="turn-map-link">
 			<Button type="button" variant="link" className="turn-map-open" id="room-done-map" onClick={openMap}>Open your map</Button></p>}

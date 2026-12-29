@@ -10,6 +10,10 @@
 	line-height: var(--leading-normal);
 }
 
+.ask-again[data-waiting] {
+	min-height: var(--tap);
+}
+
 .ask-again-key {
 	min-height: var(--tap);
 	padding: 0;
@@ -63,6 +67,8 @@
 }
 
 .keep-on-map > p {
+	/* Brought into view clear of the fade at the foot of the transcript. */
+	scroll-margin-block: var(--space-4);
 	margin: 0;
 	outline: none;
 }
