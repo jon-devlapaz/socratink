@@ -152,9 +152,9 @@ test('a tutor that says nothing and shows nothing gives no reply, and its tool r
 	assert.deepEqual((await teachReply(two.converse, room, gaps, [], [])).cards, [{ kind: 'question', text: 'Second?' }], 'one question a reply');
 });
 
-function lab(model, { maps, aliasesOf, standIn = true, registered = true, store = createSqliteRoomLabStore(':memory:') } = {}) {
+function lab(model, { maps, chats, aliasesOf, standIn = true, registered = true, store = createSqliteRoomLabStore(':memory:') } = {}) {
 	const app = new Hono();
-	mountRoomLabRoute(app, { store, maps, aliasesOf, standIn, registered: async () => registered, modelFor: async () => model, gradeWithinMs: 200, teachWithinMs: 200 });
+	mountRoomLabRoute(app, { store, maps, chats, aliasesOf, standIn, registered: async () => registered, modelFor: async () => model, gradeWithinMs: 200, teachWithinMs: 200 });
 	const post = (body, to = id) => app.request(`/${encodeURIComponent(to)}/room-lab`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ map: 'utilitarianism', room: 'consequences', day: '2026-12-16', ...body }) });
 	return Object.assign(post, { store, json: async (body, to) => (await post(body, to)).json() });
@@ -766,8 +766,8 @@ for (const [name, step, outcome, helped] of [
 	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[helped, !helped]]);
 });
 
-test('help in a finished room keeps a door try in progress as it is', async (t) => {
-	const { maps, post, send } = await liveDoor(t);
+test('help in a finished room keeps a door try in progress, and counts for its next answer', async (t) => {
+	const { maps, post, send, checks } = await liveDoor(t);
 	await send({ action: 'step' });
 	await send({ ...right, question: 0, attempt: 0 });
 	const done = `${owner}:finished-room`;
@@ -775,7 +775,8 @@ test('help in a finished room keeps a door try in progress as it is', async (t) 
 	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: done, complete: async () => '', submissionId: 'ask', snapshot: afterRoom('ask', 'Why?') });
 	const { record } = await post.store.read(owner, room.mapId, room.roomId);
 	assert.equal(record.door.length, 1);
-	assert.equal((await helpFor({ store: maps, roomLab: post.store }, home, room.roomId)).length, 1);
+	await send({ ...right, question: 1, attempt: 0 });
+	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[false, true], [true, false]]);
 });
 
 test('a hint on a later check, then a fresh chat a minute later: the help follows the learner there', async (t) => {

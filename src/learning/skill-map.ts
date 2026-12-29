@@ -194,7 +194,7 @@ export function recordCheck(input: unknown, context: {
 	const helpedRooms = [check.roomId]; // a list, as check:structure allows this one read of the raw signal by its text
 	const aided = check.aided || helpedRooms.some((id) => revealedWithin(context.reveals, id, context.turn, aidedTurns));
 	const unprompted = check.unprompted && check.response === 'free'
-		&& !revealedWithin(helpOnRooms(context.reveals, latestJudgments(context.checks)), check.roomId, context.turn, recentRevealTurns)
+		&& !revealedWithin(helpOnRooms(context.reveals, latestJudgments(context.checks), answerTimes(context.checks)), check.roomId, context.turn, recentRevealTurns)
 		&& !revealedWithin(context.reveals, check.roomId, context.turn, aidedTurns);
 	const early = !deriveMap(context.map, context.checks, context.reveals).rooms.find((room) => room.id === check.roomId)!.open;
 	return { ok: true, value: { ...check, aided, unprompted,
@@ -274,16 +274,15 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 	let here: string | undefined;
 	const effective = standingChecks(checks)
 		.filter((check) => progress.has(check.roomId));
-	const help = helpOnRooms(reveals, effective);
+	const given = answerTimes(checks);
+	const help = helpOnRooms(reveals, effective, given);
 	for (const check of effective) {
 		if (!trail.some((visit) => visit.roomId === check.roomId)) trail.push({ roomId: check.roomId, early: check.early });
 		here = check.roomId;
 	}
 	// Credit follows the clock: a chat opened earlier keeps its lower turns, so by turn a miss there today would come before
 	// last week's answers in a newer chat. Which help reached an answer still goes by turn. A correction keeps its answer's time.
-	const given = new Map<string, string>();
-	for (const check of checks) if (!given.has(answerKey(check))) given.set(answerKey(check), check.at);
-	for (const check of [...effective].sort((a, b) => Date.parse(given.get(answerKey(a))!) - Date.parse(given.get(answerKey(b))!))) {
+	for (const check of [...effective].sort((a, b) => Date.parse(given(a)) - Date.parse(given(b)))) {
 		const room = progress.get(check.roomId)!;
 		const helped = helpedFor('roomCredit', check);
 		if (helped) {
@@ -291,10 +290,10 @@ export function deriveMap(map: SkillMap, checks: readonly Check[], reveals: read
 			if (check.helpFrom !== 'reading') room.otherHelp = true;
 		}
 		noteMisconception(room, check);
-		const unhelped = check.kind !== 'placement' && !reachedByHelp(help, effective, check);
+		const unhelped = check.kind !== 'placement' && !reachedByHelp(help, effective, check, given);
 		const counts = unhelped && ownWords(check);
 		if (counts) room.lastChecked = check.at;
-		step(room, { ...check, at: given.get(answerKey(check))! }, counts, unhelped);
+		step(room, { ...check, at: given(check) }, counts, unhelped);
 		if (!isCleared(room, map)) room.earnedClear = false;
 		else if (!check.early) room.earnedClear = true;
 		// A room answered early clears when the rooms before it do. From then on a miss elsewhere does not take that back.
@@ -414,6 +413,20 @@ function toClearOf({ id }: Room, room: Progress, map: SkillMap, open: boolean): 
 
 const answerKey = (check: Pick<Check, 'submissionId' | 'roomId'>): string => JSON.stringify([check.submissionId, check.roomId]);
 
+/** When each answer was given: at its first judgment. A correction is stored later, and must not move the answer or the help before it.
+ * A placement question answered again is stored under the same name, but it is a new answer. */
+function answerTimes(checks: readonly Check[]): (check: Check) => string {
+	const given = new Map<string, string>();
+	for (const check of checks) if (!given.has(answerKey(check))) given.set(answerKey(check), check.at);
+	return (check) => check.kind === 'placement' ? check.at : given.get(answerKey(check)) ?? check.at;
+}
+
+/** The same checks, each dated by when its answer was given. */
+export function atAnswerTime(checks: readonly Check[]): Check[] {
+	const given = answerTimes(checks);
+	return checks.map((check) => given(check) === check.at ? check : { ...check, at: given(check) });
+}
+
 /** The checks that stand: a later judgment of the same submission and room replaces the earlier one. */
 export function latestJudgments(checks: readonly Check[]): Check[] {
 	const latest = new Map<string, Check>();
@@ -440,10 +453,10 @@ export const ownWords = (check: Pick<Check, 'kind' | 'response' | 'reasoned'>): 
  * and each aided answer as help on its room, all in the turn before the answer, which is where the help
  * was given. Stored checks carry the reveal rooms, so a caller that passes no reveals, such as the map
  * page, still sees them. */
-function helpOnRooms(reveals: readonly RoomReveal[], checks: readonly Check[]): RoomReveal[] {
+function helpOnRooms(reveals: readonly RoomReveal[], checks: readonly Check[], given: (check: Check) => string): RoomReveal[] {
 	return [...reveals.filter((reveal) => reveal.roomId !== undefined),
-		...checks.flatMap((check) => check.helpRoomId === undefined ? [] : [{ roomId: check.helpRoomId, turn: check.turn - 1, at: check.at }]),
-		...checks.filter((check) => helpedFor('roomCredit', check)).map((check) => ({ roomId: check.roomId, turn: check.turn - 1, at: check.at }))];
+		...checks.flatMap((check) => check.helpRoomId === undefined ? [] : [{ roomId: check.helpRoomId, turn: check.turn - 1, at: given(check) }]),
+		...checks.filter((check) => helpedFor('roomCredit', check)).map((check) => ({ roomId: check.roomId, turn: check.turn - 1, at: given(check) }))];
 }
 
 /** One verdict for each standing answer: did help reach it. Its own help (the grader's judgment, the tutor's mark,
@@ -452,24 +465,25 @@ function helpOnRooms(reveals: readonly RoomReveal[], checks: readonly Check[]): 
  * not count (audit, 2026-12-15). `onMap` leaves out checks on rooms the map no longer has, as `deriveMap` does. */
 export function helpInForce(checks: readonly Check[], onMap: (roomId: string) => boolean = () => true): (check: Check) => boolean {
 	const effective = standingChecks(checks).filter((check) => onMap(check.roomId));
-	const help = helpOnRooms([], effective);
-	const reached = new Set(effective.filter((check) => reachedByHelp(help, effective, check)));
+	const given = answerTimes(checks);
+	const help = helpOnRooms([], effective, given);
+	const reached = new Set(effective.filter((check) => reachedByHelp(help, effective, check, given)));
 	return (check) => reached.has(check) || helpedFor('roomCredit', check);
 }
 
-function reachedByHelp(help: readonly RoomReveal[], effective: readonly Check[], check: Check): boolean {
-	return helpedFor('roomCredit', check) || stillHelped(help, effective, check);
+function reachedByHelp(help: readonly RoomReveal[], effective: readonly Check[], check: Check, given: (check: Check) => string): boolean {
+	return helpedFor('roomCredit', check) || stillHelped(help, effective, check, Date.parse(given(check)));
 }
 
 /** Help on a room holds for the next few turns. Past those it holds until a question on another room comes
  * between, or until a later sitting: an answer from memory on a later day is the learner's own (PEDAGOGY.md
  * rule 6), also when they studied no other room in between, as on a due check of the only room they began. */
-function stillHelped(reveals: readonly RoomReveal[], checks: readonly Check[], check: Check): boolean {
+function stillHelped(reveals: readonly RoomReveal[], checks: readonly Check[], check: Check, answered: number): boolean {
 	const anotherRoomBetween = (reveal: RoomReveal) => checks.some((other) => other.roomId !== check.roomId
 		&& other.turn > reveal.turn && other.turn < check.turn);
-	const laterSitting = (reveal: RoomReveal) => reveal.at !== undefined && Date.parse(check.at) - Date.parse(reveal.at) >= spacedClearMs;
+	const laterSitting = (reveal: RoomReveal) => reveal.at !== undefined && answered - Date.parse(reveal.at) >= spacedClearMs;
 	// Turns order one chat. Across chats a lower turn can be the later one, and help that came after an answer never reached it.
-	const cameLater = (reveal: RoomReveal) => reveal.at !== undefined && Date.parse(reveal.at) > Date.parse(check.at);
+	const cameLater = (reveal: RoomReveal) => reveal.at !== undefined && Date.parse(reveal.at) > answered;
 	// A reveal at turn t is in the reply to answer t, so it can only help later answers.
 	return reveals.some((reveal) => reveal.roomId === check.roomId && reveal.turn < check.turn && !cameLater(reveal)
 		&& (reveal.turn >= check.turn - recentRevealTurns || !(anotherRoomBetween(reveal) || laterSitting(reveal))));

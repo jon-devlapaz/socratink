@@ -137,7 +137,8 @@ async function roomTalk(options: Reply): Promise<Talk | undefined> {
 		&& roomOver({ ...snapshot, submissions: snapshot.submissions.slice(0, index) }) !== undefined);
 	const reply = snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
 	// Feedback that told an answer in full, or gave a clue, is help in another visit left open on the same question. A page goal's chat has its own rule below.
-	const told = revealed(reply) && goalMessage(snapshot) === undefined;
+	// So is an answer that showed before the tutor marked it: the finished reply is a See it card by then, and holds no such words (late-mark.ts).
+	const told = (revealed(reply) || submission.readBeforeCard === true || submission.shown?.beforeMark === true) && goalMessage(snapshot) === undefined;
 	const talk = practice || kind === 'room-help' || ended || told;
 	// A goal message whose first reply still runs, or was stopped after it showed words, names its line itself.
 	const page = goalMessage(snapshot);
@@ -160,6 +161,13 @@ async function roomTalk(options: Reply): Promise<Talk | undefined> {
 	const goal = line ? page?.goal ?? submission.text : picked.at(-1);
 	return goal === undefined ? undefined : { mapIds: pageKeys(line, [goal, ...picked]), roomId: pageRoomId,
 		reply, known: codeWords(submission.step, goal) };
+}
+
+/** Whether a help turn on a room's open question only said where the map is, as the learner asked: it is no help with that question. Any other word is. */
+export function onlyShowedMap(submission: Snapshot['submissions'][number], reply: ProductMessage | undefined): boolean {
+	const { step, shown } = submission;
+	if (step?.kind !== 'room-help' || !asksForMap(submission.text) || submission.readBeforeCard || shown?.beforeMark || revealed(reply)) return false;
+	return [reply?.text ?? '', shown?.text ?? ''].every((text) => onlyPointsToMap(text, codeWords(step, step.roomTitle)));
 }
 
 /** What a reply's help is read from, and whether the learner could read any of it. */

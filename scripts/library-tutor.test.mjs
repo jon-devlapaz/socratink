@@ -5,7 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
-import { roomDoneLine } from '../src/learning/learner-text.ts';
+import { laterHelpLine, roomDoneLine } from '../src/learning/learner-text.ts';
+import { helpOf } from '../src/learning/help.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { shortPrompt } from '../src/learning/short-tutor.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
@@ -322,6 +323,16 @@ test('a guess beside "I don\'t know" or "just tell me" is a try, to the tutor, t
 			assert.deepEqual([stored, dontKnow], [result, undefined]);
 		});
 	}
+});
+
+test('asking for the map before an answer in the same visit takes no credit from it, unless the reply says more', async (t) => {
+	for (const due of [false, true]) for (const [reply, helped] of [['Tap Map.', false], ['Tap Map. It never gets to an end.', true]]) await t.test(`${due ? 'later check' : 'study'}: ${reply}`, () => visit(async ({ say, says, checks }) => {
+		says.room = reply;
+		assert.equal((await say('show my map')).text.includes(laterHelpLine), due && helped);
+		says.room = 'A reply.';
+		await say('An answer of my own.');
+		assert.equal(helpOf((await checks()).at(-1)) !== 'own', helped);
+	}, { due, ...(due && { mode: 'due' }) }));
 });
 
 test('asking for the map is no help unless the reply teaches', async () => {

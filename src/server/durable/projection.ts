@@ -13,6 +13,7 @@ import { revealToolName } from '../../reveal.ts';
 import { helpOf, markedStep, type RoomMark } from '../../learning/short-tutor.ts';
 import { holdsKey, nextQuestion, seeItRetryBody, upToNextQuestion, withRepairAsked, withWrittenEnding, writtenEnding } from '../../learning/step.ts';
 import { withRevealConsent } from './reveal-consent.ts';
+import { onlyShowedMap } from '../room-help.ts';
 import { answerMark, noteReadAnswers, noteShown, wroteWords, type AnswerMark } from './late-mark.ts';
 import { projectCardHints, withoutRestoredQuestion } from './card-hint.ts';
 import { splitPage } from './learner-page.ts';
@@ -111,7 +112,7 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 	for (const submission of projected.submissions) {
 		if (!submission.step) continue;
 		const reply = projected.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
-		if (reply) reply.text = submission.outcome === 'completed' ? withWrittenEnding(reply.text, submission.step, Boolean(reply.data?.questionnaire?.length))
+		if (reply) reply.text = submission.outcome === 'completed' ? withWrittenEnding(reply.text, submission.step, Boolean(reply.data?.questionnaire?.length), !onlyShowedMap(submission, reply))
 			: upToNextQuestion(reply.text, submission.step);
 	}
 	withoutRestoredQuestion(projected, hintCards);

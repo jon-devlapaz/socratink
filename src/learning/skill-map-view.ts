@@ -1,6 +1,6 @@
 import { helpedFor } from './help.ts';
 import { nextCheckAt } from './check-schedule.ts';
-import { deriveMap, helpInForce, ownWords, pageRoomOf, spacedClearMs, standingChecks, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
+import { atAnswerTime, deriveMap, helpInForce, ownWords, pageRoomOf, spacedClearMs, standingChecks, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
 
 /** What the learner's map page shows (#290 slice 2): each room's derived state and the evidence
  * behind it. Levels stay out of the page until the grader passes its gold bar: a learner sees what
@@ -159,7 +159,8 @@ export function startedRoom(checks: readonly Check[], starts: readonly RoomStart
 
 /** `here` names the room a conversation started from this map is in (skill-map-route.ts). Without it,
  * "here" is the room of the map's latest answer. */
-export function mapView(map: SkillMap, checks: readonly Check[], here?: string): MapView {
+export function mapView(map: SkillMap, stored: readonly Check[], here?: string): MapView {
+	const checks = atAnswerTime(stored);
 	const derived = deriveMap(map, checks, []);
 	const hereId = here && map.rooms.some((room) => room.id === here) ? here : derived.here;
 	const standing = standingChecks(checks);

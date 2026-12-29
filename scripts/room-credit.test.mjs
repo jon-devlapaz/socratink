@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
+import { mapView } from '../src/learning/skill-map-view.ts';
 import { helpInForce } from '../src/learning/skill-map.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
@@ -13,7 +14,7 @@ import { doorHelp, withDoorHelp } from '../src/server/door-checks.ts';
 import { roomHelp } from '../src/server/room-help.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
-import { chunk, finish, until } from './durable-engine-fixture.mjs';
+import { chunk, finish, finishTool, until } from './durable-engine-fixture.mjs';
 
 const owner = 'learner-credit';
 const home = curatedHomeId(owner, 'recursion');
@@ -22,10 +23,10 @@ const roomId = curated.map.rooms[3].id;
 const graded = (result) => JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result });
 
 /** Several visits to one library room at once, each a chat of its own on one engine. */
-async function visits(play, { due = false, modes = {} } = {}) {
+async function visits(play, { due = false, modes = {}, roomTutor = true } = {}) {
 	const directory = await mkdtemp(join(tmpdir(), 'socratink-room-credit-'));
-	const says = { room: 'A reply.', grader: graded('correct') };
-	const asked = { room: [], grader: [] };
+	const says = { room: 'A reply.', tutor: 'A reply.', grader: graded('correct') };
+	const asked = { room: [], tutor: [], grader: [] };
 	const server = createServer(async (request, response) => {
 		let body = '';
 		for await (const part of request) body += part;
@@ -42,7 +43,7 @@ async function visits(play, { due = false, modes = {} } = {}) {
 	const lab = createSqliteRoomLabStore(join(directory, 'lab.sqlite'));
 	// What the engine reads and writes help through, so a test can hold or fail it.
 	const door = { read: (...at) => lab.read(...at) };
-	const engine = await openEngine({ target: { kind: 'sqlite', filename: join(directory, 'pi.sqlite') }, skillMap: store, roomLab: door, curatedMaps: true, roomTutor: true,
+	const engine = await openEngine({ target: { kind: 'sqlite', filename: join(directory, 'pi.sqlite') }, skillMap: store, roomLab: door, curatedMaps: true, roomTutor,
 		keepAlive: (promise) => { work.push(promise); },
 		resolveModel: async (_id, _selection, role) => ({ provider: 'jon-local', modelId: role ?? 'tutor', apiKey: 'none', contextWindow: 128_000, maxTokens: 4096,
 			baseUrl: `http://127.0.0.1:${server.address().port}/${role ?? 'tutor'}/v1` }) });
@@ -96,6 +97,29 @@ test('help on the screen of one chat counts for an answer in another, though its
 		finish(open, 'That is all.');
 		assert.deepEqual(stored.map((check) => [check.submissionId, ...words(check)]), [[sent, ...helped]]);
 	}, { due }));
+});
+
+// Astra's third read of PR 753: the finished reply is a See it card and no longer holds the words the learner read.
+test('an answer that showed before it went behind a See it card is help in another chat', () => visits(async ({ says, say, checks }) => {
+	says.grader = graded('wrong');
+	says.tutor = (response) => {
+		says.tutor = 'A reply.';
+		chunk(response, { content: 'It never gets to zero because n keeps increasing.' });
+		finishTool(response, 'mark_reveal', { kind: 'full_answer' }, 'late');
+	};
+	await say('a', 'It returns 0.');
+	says.grader = graded('correct');
+	await say('b', 'It never gets to zero because n keeps increasing.');
+	assert.deepEqual((await checks('b')).map(words), [helped]);
+}, { roomTutor: false }));
+
+test('a correction stored a day later moves neither its answer nor the help before the next one', () => {
+	const check = (submissionId, turn, at, more) => ({ roomId, kind: 'recall', response: 'free', unprompted: true, aided: false, result: 'correct', submissionId, callId: `${submissionId}-${at}`, turn, at, ...more });
+	const first = check('one', 0, '2026-12-01T09:00:00.000Z', { aided: true, unprompted: false, result: 'wrong' });
+	const second = check('two', 1, '2026-12-01T09:05:00.000Z');
+	const seen = (checks) => { const { marks, nextCheckAt } = mapView(curated.map, checks).rooms.find((entry) => entry.id === roomId); return [marks, nextCheckAt]; };
+	assert.deepEqual(seen([first, second]), [['notYetHelped', 'helped'], '2026-12-02T09:05:00.000Z']);
+	assert.deepEqual(seen([first, second, { ...first, result: 'partial', callId: 'again', at: '2026-12-02T09:00:00.000Z' }]), [['partlyHelped', 'helped'], '2026-12-02T09:05:00.000Z']);
 });
 
 // Astra's second read of PR 753: a note lost in an outage was never written again, so the answer it gave could be copied for credit.

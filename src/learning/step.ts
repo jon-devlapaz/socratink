@@ -303,7 +303,7 @@ export function upToNextQuestion(text: string, step: Step | undefined): string {
 /** A room reply as the learner reads it: the tutor's feedback, then the room's next written question, word for word,
  * or the room's fixed ending. Code adds it, so no reply can change it or put words after it (runs 49613693899 and
  * 49622620089: 1 reply in 20 did). A copy the tutor wrote anyway is dropped, with what followed it (upToNextQuestion holds that back). */
-export function withWrittenEnding(text: string, step: Step | undefined, card = false): string {
+export function withWrittenEnding(text: string, step: Step | undefined, card = false, helped = true): string {
 	if (step?.kind === 'room-over') return withPracticeLabel(text, card);
 	const ending = writtenEnding(step);
 	if (!ending) return text;
@@ -311,8 +311,8 @@ export function withWrittenEnding(text: string, step: Step | undefined, card = f
 	// graded on that question's key. Code shows the whole opening, so the learner sees exactly that one question,
 	// whatever the reply wrote (Astra's audits of PR 622, 2026-12-19: a question in other words showed beside it).
 	if (step?.kind === 'curated-start') return `${typedStartLead}\n\n${ending}`;
-	// After help on a later check the learner may still answer, and is told what that answer is worth.
-	const shown = step?.kind === 'room-help' && step.due ? `${laterHelpLine}\n\n${ending}` : ending;
+	// After help on a later check the learner may still answer, and is told what that answer is worth. Where the map is was no help.
+	const shown = step?.kind === 'room-help' && step.due && helped ? `${laterHelpLine}\n\n${ending}` : ending;
 	// A reply that asked only on a card, which goes (projection.ts), still shows the written question. A reply kept behind
 	// the See it card shows that card alone.
 	if (!text.trim()) return card ? text : shown;
