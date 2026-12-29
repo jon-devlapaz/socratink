@@ -9,11 +9,14 @@ import type { Judged } from '../skill-map-judge.ts';
 import type { RoomLabStore } from '../room-lab-store.ts';
 import type { LearnerIds } from '../learner-ids.ts';
 import type { SkillMapStore } from '../skill-map-store.ts';
+import type { RoomMark } from '../../learning/short-tutor.ts';
 import type { Step } from '../../learning/step.ts';
 import type { TraceStore } from '../trace-store.ts';
 import type { ProviderError } from './provider.ts';
 
 export const inputKind = 'socratink.input';
+/** Follows the message it marks, before the reply. It holds no words the tutor reads as chat. */
+export const markKind = 'socratink.mark';
 
 export type ModelSelection = { provider: string; modelId: string };
 export type CardHelp = CardHelpAction & { target: string };
@@ -24,6 +27,8 @@ export type InputData = { requestId: string; selection?: ModelSelection; revealC
 	page?: SentPage;
 	/** The tutor reads what came before the room ahead of this message (room-handover.ts). It is read again for each request and never stored here. */
 	handover?: true;
+	/** The short tutor answers this message (short-tutor.ts). Its visit to a library room opened on it. */
+	short?: true;
 	/** The line of that page the goal in this message rests on (page-goals.ts lineOnPage). It is the answer key, so it is never sent back to the browser. */
 	goalLine?: string;
 	/** The engine looked for that line itself, for a goal the learner typed (goal-pick.ts), whether or not it found one. */
@@ -42,8 +47,8 @@ export type ModelConfig = ModelSelection & {
 	/** Set when the model is called through OpenAI's Responses API or Anthropic's Messages API. */
 	api?: ModelApi; reasoningEffort?: ReasoningEffort;
 };
-/** The jobs that can have a model of their own: grading answers, and drawing a map from a chat. */
-export type ModelRole = 'grader' | 'drafter';
+/** The jobs that can have a model of their own: grading answers, drawing a map from a chat, and tutoring in a library room. */
+export type ModelRole = 'grader' | 'drafter' | 'room';
 /** Tokens of every model call in one turn. `input` excludes the cached counts; `output` includes `reasoning`. */
 export type TurnTokens = { input: number; output: number; cacheRead: number; cacheWrite: number; reasoning: number };
 type Outcome = 'completed' | 'failed' | 'aborted';
@@ -55,6 +60,9 @@ export type ProductMessage = {
 	data?: Record<string, unknown[]>; tools?: ProductTool[]; metadata?: { socratink?: ModelRouteRecord; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { id: string; name: string } };
 };
 type Submission = { id: string; text: string; outcome?: Outcome; error?: string; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string; step?: Step;
+	short?: true;
+	/** What the grader made of it before the short tutor replied (short-tutor.ts). Never sent to a browser. */
+	mark?: RoomMark;
 	/** For credit alone, never sent to a browser: when the learner sent it, in milliseconds. */
 	at?: number;
 	/** For credit alone, never sent to a browser: the tutor's note that was cut from this finished reply took its first paragraph. */
@@ -86,7 +94,7 @@ export type EngineOptions = {
 	/** `role` names a job beside the tutor's that may run on its own model. */
 	resolveModel: (conversationId: string, selection?: ModelSelection, role?: ModelRole) => Promise<ModelConfig>;
 	keepAlive?: (promise: Promise<void>) => void;
-	report?: (category: 'submission_failed' | 'submission_recovery' | 'repeated_send' | 'tool_text_hidden' | 'question_round_hidden' | 'due_lookup_failed' | 'room_handover_failed', detail: FailureDetail) => void;
+	report?: (category: 'submission_failed' | 'submission_recovery' | 'repeated_send' | 'tool_text_hidden' | 'question_round_hidden' | 'due_lookup_failed' | 'room_handover_failed' | 'room_mark_failed' | 'room_tutor_lookup_failed', detail: FailureDetail) => void;
 	logTurn?: (turn: TurnRecord) => void;
 	executionMs?: number;
 	/** How long a first message waits for its goal's page line (goal-pick.ts). 5 seconds when absent. */
@@ -101,6 +109,10 @@ export type EngineOptions = {
 	curatedMaps?: boolean;
 	/** A goal read from the learner's own page keeps its page line and becomes a one-room map (page-room.ts). Needs `curatedMaps`. Off when absent. */
 	pageRooms?: boolean;
+	/** The short tutor takes visits to library rooms, on the `room` model. Off when absent. */
+	roomTutor?: boolean;
+	/** The longest its reply waits for the answer's mark. 8 seconds when absent. */
+	markMs?: number;
 	/** How each look for a typed goal's page line ended. */
 	logPick?: (record: PickRecord) => void;
 	/** What judging did with one turn: a map drawn or skipped, a grade stored, skipped or failed. */

@@ -166,3 +166,16 @@ Found on the way:
 - One of today's 120 replies was empty (`doctor-side-question`, run 5). The cause is not traced.
 - The printed call counts for today's design are too high, because the harness counted its own free local calls. Fixed after the run, with a failing test first. No reply or judgment changes.
 - Two of Today on Opus's replies were asked again after a provider error, though the app had already recovered. Those two second replies were the ones judged. Short on Opus was asked again once, after a connection error. The harness now keeps a completed reply.
+
+## Decision
+Jon, 2026-12-29, 04:55 and 04:56 UTC: he skipped the blind try ("so which is better? speak plainly i dont want to try anything") and, told that the short tutor on Opus 5.6 did better, asked for it in library rooms ("yes please do so elegantly and expertly and verify it is designed perfectly"). So the plan's last step, his own pick between unnamed replies, did not happen.
+
+Three Opus 5.6 learners took the try in his place. Their picks (today's, short, no difference) were 0/9/0, 1/7/0 and 0/12/1. That is weak evidence: they are the same model as the short tutor, and they picked the second reply 22 of 29 times.
+
+**What was built:** `src/learning/short-tutor.ts`, on when `SOCRATINK_ROOM_TUTOR_MODEL` is set. A test holds the app's request equal to the tested one in all 24 chats. First chats, typed topics' first room, rooms from a learner's own page and maps keep the other tutor.
+
+**What the live tutor does that this test did not cover:**
+- It goes by the real grader's marks, which are sometimes wrong.
+- With no mark within 8 seconds it is told to give no verdict and the full answer. No model has been tested on that fact.
+- Practice visits use it too. Their request has the same facts as a study answer.
+- After a right answer, 8 of its 25 replies here held 60 or more words of teaching, against 0 of 25 for today's tutor. By the app's rule that counts as help on the next question, so fewer answers in the same sitting will count as the learner's own. Later checks are not affected.

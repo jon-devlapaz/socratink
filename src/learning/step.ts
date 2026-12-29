@@ -77,6 +77,8 @@ type Sent = { id: string; text?: string; outcome?: string; step?: Step; goalLine
 export type StepState = { messages: readonly Reply[]; submissions: readonly Sent[] };
 /** What the learner did with the message being submitted now. */
 export type StepInput = { text: string; cardHelp?: unknown; tryOnceMore?: boolean;
+	/** The short tutor answers it (short-tutor.ts): only the grade says whether a guess beside "I don't know" is a try. */
+	short?: boolean;
 	/** The learner pressed See it on the card that keeps the last reply back (reveal-consent.ts). */
 	seeIt?: boolean;
 	/** The message carries a page of the learner's own, which starts no typed topic (engine.ts openingStep). */
@@ -123,6 +125,13 @@ function ownMove(input: StepInput): boolean {
 /** The written question a room step's message answered. */
 function answered(step: Extract<Step, { kind: 'room-start' | 'room-next' }>): FixedQuestion {
 	return step.kind === 'room-next' ? step.open : { question: step.question, keyIdeas: step.keyIdeas };
+}
+
+/** The written question a step's message is about, with its key: the one it answers, or the one that help leaves open. */
+export function writtenQuestion(step: Step | undefined): FixedQuestion | undefined {
+	if (step?.kind === 'room-start' || step?.kind === 'room-next') return answered(step);
+	const due = writtenDue(step);
+	return step?.kind === 'room-help' ? step.open : due && { question: due.question, keyIdeas: due.keyIdeas };
 }
 
 /** The step as its finished reply left it: a first answer whose reply marked only a hint was asked for one repair. */

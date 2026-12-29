@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import type { ModelConfig } from '../../src/server/durable/contract.ts';
+import { openEngine } from '../../src/server/durable/engine.ts';
+import { createSqliteSkillMapStore } from '../../src/server/skill-map-store.ts';
+import { settled } from './run.ts';
+import { shortPrompt } from '../../src/learning/short-tutor.ts';
 import { shortChats, type ShortChat } from './short-chats.ts';
 import { opened, readProblem, runName, setName, setsIn, sheetFor, verdict, type Answer } from './short-read.ts';
-import { openIn, runShort, shortPrompt, shortRequest, openToday, versions, type ShortSet, type Version } from './short-tutor.ts';
+import { openIn, openRoom, runShort, shortRequest, openToday, versions, type ShortSet, type Version } from './short-tutor.ts';
 
 /** A model on this machine that sends the given rounds, one a request, and then the last one again. */
 async function standIn(rounds: ({ text: string } | { mark: string })[]) {
@@ -64,6 +71,49 @@ test('the live side gets the live prompt and its step note, and the short side g
 		assert.ok(!('tools' in short));
 		assert.equal(openIn(moment.step).keyIdeas.every((idea) => short.systemPrompt.includes(idea)), true);
 	} finally { await today.close(); await tutor.close(); }
+});
+
+// The paid test judged these requests. If the app sends a library room anything else, that test says nothing about it.
+test('the app sends the short tutor the request that was tested, in all 24 chats', async () => {
+	const tutor = await standIn([{ text: 'Your answer covers part of the idea.' }]);
+	const today = await openToday(tutor.config);
+	const directory = await mkdtemp(join(tmpdir(), 'socratink-short-live-'));
+	const store = createSqliteSkillMapStore(join(directory, 'maps.sqlite'));
+	const says = { room: '', grader: '' };
+	let sent: { role: string; content: unknown }[] = [];
+	const server = createServer(async (request, response) => {
+		let body = '';
+		for await (const chunk of request) body += chunk;
+		const job = request.url!.split('/')[1] as keyof typeof says;
+		if (job === 'room') sent = JSON.parse(body).messages;
+		response.writeHead(200, { 'content-type': 'text/event-stream' });
+		const emit = (delta: object, finish_reason: string | null) => response.write(`data: ${JSON.stringify({ id: 's', model: 's', choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
+		emit({ role: 'assistant', content: says[job] }, null);
+		emit({}, 'stop');
+		response.end('data: [DONE]\n\n');
+	});
+	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+	const work: Promise<unknown>[] = [];
+	const engine = await openEngine({ target: { kind: 'sqlite', filename: join(directory, 'pi.sqlite') }, skillMap: store, curatedMaps: true, roomTutor: true, keepAlive: (promise) => { work.push(promise); },
+		resolveModel: async (_id, _selection, role) => ({ ...tutor.config, baseUrl: `http://127.0.0.1:${(server.address() as { port: number }).port}/${role ?? 'tutor'}/v1` }) });
+	const results = { right: 'correct', 'half right': 'partial', 'not right': 'wrong' };
+	try {
+		for (const chat of shortChats) {
+			const id = `live-${chat.id}:room`;
+			await openRoom(store, id, chat);
+			for (const turn of [...chat.past ?? [], { learner: chat.say, tutor: 'The reply.', mark: chat.mark }]) {
+				says.room = turn.tutor;
+				says.grader = turn.mark ? JSON.stringify({ roomId: chat.room, kind: 'recall', unprompted: true, aided: false, helpRoomId: chat.room, result: results[turn.mark.result] }) : '{"skip": true}';
+				await settled(engine, id, await engine.submit(id, turn.learner), 20_000);
+				for (let seen = -1; seen !== work.length;) { seen = work.length; await Promise.allSettled(work); }
+			}
+			const tested = shortRequest(chat, (await today.ask(chat, 'live')).moment);
+			assert.deepEqual(sent.map(({ content }) => content), [tested.systemPrompt, tested.messages[0]!.content], chat.id);
+		}
+	} finally {
+		await engine.close(); await store.close(); await today.close(); await tutor.close();
+		server.closeAllConnections(); await new Promise((done) => server.close(done)); await rm(directory, { recursive: true, force: true });
+	}
 });
 
 test('a hint keeps the same question open, and both screens of a See it card are kept', async () => {

@@ -29,6 +29,9 @@ export function teachingWordsIn(question: { text: string; afterRight?: boolean }
 	return statementWords(question.afterRight ? withoutFeedback(question.text) : question.text);
 }
 
+/** A message that only asks for the map. Its reply should only point to it, but may teach all the same. */
+export const asksForMap = (text: string) => /^\W*(?:(?:open|show|see|go to|back to)\s+)?(?:(?:my|the|your)\s+)?map(?:\s+please)?\W*$/iu.test(text);
+
 const pointingWords = new Set(('the a an this that it its s ll is are at on in of to by from for with and up there here top above corner '
 	+ 'your my you i can will just yes sure ok okay course please map maps room name title screen page menu button link '
 	+ 'tap click press select choose use find see open opens show shows view any time anytime whenever want like ready').split(' '));

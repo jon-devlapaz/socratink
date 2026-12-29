@@ -5,6 +5,7 @@ import { asksExplain, goalMessage, guessStep } from '../learning/page-room.ts';
 import { practiceQueue } from '../learning/practice-queue.ts';
 import { drawPageRoom, pageRoomId, pageRoomOf } from '../learning/skill-map.ts';
 import { asksOwnQuestion, isNonAnswer, mayAskOwnQuestion, offQuestion } from '../learning/skill-map-grader.ts';
+import { givesUp } from '../learning/give-up.ts';
 import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, repairFor, roomOver, typedRoom, unopenedStart, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine } from './durable/contract.ts';
@@ -187,6 +188,16 @@ export function shownQuestion(step: Step | undefined): string | undefined {
 	return step?.kind === 'due-check' || step?.kind === 'room-start' ? step.question : step?.kind === 'room-help' ? step.open.question : undefined;
 }
 
+/** Whether this visit opened on a written question of a library map. */
+export async function opensLibraryRoom(store: SkillMapStore, conversationId: string, step: Step | undefined): Promise<boolean> {
+	const owner = userIdFromConversationId(conversationId);
+	const asks = step?.kind === 'room-start' || writtenDue(step) !== undefined || step?.kind === 'room-help';
+	const roomId = owner && asks ? await store.linkedRoom(conversationId, [owner]) : undefined;
+	if (!owner || !roomId) return false;
+	const home = await store.mapHome(conversationId, [owner]);
+	return (await libraryAt(store, home, mapOwners(owner, home)))?.checks.has(roomId) === true;
+}
+
 /** The step for the first message in a begun room: the answer to its opening question, or help that leaves that question open. */
 export async function roomOpeningStep(store: SkillMapStore, conversationId: string, input: StepInput, shownReading?: string): Promise<Step | undefined> {
 	const start = await roomStartStep(store, conversationId, shownReading);
@@ -282,5 +293,5 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	// So does a message that code can tell is not an answer: a bare "ok", a short request, a question of the learner's own.
 	if (leavesOpen(input)) return { kind: 'room-help', roomTitle: room.title, open };
 	return { kind: 'room-next', roomTitle: room.title, open, ...(after?.question && after.keyIdeas ? { next: { question: after.question, keyIdeas: after.keyIdeas } } : {}),
-		...(noAttempt(input) ? { noAttempt: true as const } : practice ? {} : repairFor(state, open)) };
+		...(noAttempt(input) && (!input.short || givesUp(input.text)) ? { noAttempt: true as const } : practice ? {} : repairFor(state, open)) };
 }

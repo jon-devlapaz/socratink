@@ -86,7 +86,7 @@ test('operator transport preserves keys, limits, live route headers and persiste
 		};
 		const options: EngineOptions = { target: { kind: 'sqlite', filename: ':memory:' }, resolveModel: async (id) => configs[id]! };
 		const responses = await Promise.all(Object.keys(configs).map(async (id) => {
-			const models = conversationModels(options, id, async () => configs[id]);
+			const models = conversationModels(options, id, async () => ({ selection: configs[id] }));
 			const model = models.getModel(modelRef.provider, modelRef.modelId)!;
 			const stream = models.streamSimple(model, { messages: [{ role: 'user', content: 'Synthetic prompt.', timestamp: 0 }] });
 			let liveRoute = false;
@@ -162,7 +162,7 @@ test('reflected credentials are removed from live failures, route headers and re
 	}
 	try {
 		for (failure of failures) {
-			const models = conversationModels({ ...options, resolveModel: async () => config }, 'learner:failure', async () => config);
+			const models = conversationModels({ ...options, resolveModel: async () => config }, 'learner:failure', async () => ({ selection: config }));
 			const stream = models.streamSimple(models.getModel(modelRef.provider, modelRef.modelId)!, { messages: [] }, { maxRetries: 0 });
 			for await (const event of stream) assertNoKey(event);
 			const message = await stream.result();
@@ -172,7 +172,7 @@ test('reflected credentials are removed from live failures, route headers and re
 			assert(message.errorMessage?.includes(failure.message), 'non-secret failure details remain available for retry classification');
 		}
 		success = true;
-		const models = conversationModels(options, 'learner:route', async () => config);
+		const models = conversationModels(options, 'learner:route', async () => ({ selection: config }));
 		const stream = models.streamSimple(models.getModel(modelRef.provider, modelRef.modelId)!, { messages: [] });
 		for await (const event of stream) assertNoKey(event);
 		const message = await stream.result();

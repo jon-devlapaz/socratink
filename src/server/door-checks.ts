@@ -4,7 +4,7 @@ import { curatedForMap } from '../learning/curated-maps.ts';
 import { curatedHomeId, curatedHomeTopic } from '../learning/placement-view.ts';
 import type { LabRecord, LabRoom } from '../learning/room-lab.ts';
 import { recordCheck, spacedClearMs, type SkillMap } from '../learning/skill-map.ts';
-import { onlyPointsToMap, sawHelp } from '../learning/seen-help.ts';
+import { asksForMap, onlyPointsToMap, sawHelp } from '../learning/seen-help.ts';
 import { doorTurnGap, mapOwners, type SkillMapStore } from './skill-map-store.ts';
 
 /** A door can come from a library copy, a typed topic or a guest map kept after sign-in.
@@ -20,9 +20,6 @@ export async function doorMap(store: SkillMapStore, owner: string, room: LabRoom
 }
 
 /** A tutor reply is help, not an answer. Mark subsequent checks in this sitting, never the miss before it. */
-/** A message that only asks for the map. Its reply should only point to it, but may teach all the same (taught). */
-const asksForMap = (text: string) => /^\W*(?:(?:open|show|see|go to|back to)\s+)?(?:(?:my|the|your)\s+)?map(?:\s+please)?\W*$/iu.test(text);
-
 /** A tutor reply to talk in a room. `known` is set for a room from the learner's own page: the words of the reply that they had already.
  * `live` is set while the reply still runs. */
 type RoomReply = { text: string; revealed: boolean; known?: readonly string[]; live?: boolean };
