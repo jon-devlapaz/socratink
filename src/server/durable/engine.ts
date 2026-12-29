@@ -215,7 +215,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 		const mark = await awaitWithContext(inTime, turn).catch((error: unknown) => { stopped.abort(); throw error; }).finally(() => clearTimeout(timer));
 		await owner.root.submit({ type: 'write', entry: { kind: markKind, data: { ...mark, ms: Date.now() - started } } }, turn);
 	}
-	/** Best effort and off the turn's path: a failed map or grade call never fails the turn. A call the provider
+	/** Best effort and off the turn's path: a map or grade call that fails here never fails the turn (only `markFirst`, before the reply, does). A call the provider
 	 * fails is made once more. In a room, an earlier answer that has no grade yet is graded first,
 	 * as after a function that stopped before its grade was stored (audit, 2026-12-15). */
 	function judge(id: string, snapshot: Snapshot, submissionId: string, base: SkillMapStore) {

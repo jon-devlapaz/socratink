@@ -136,6 +136,7 @@ test('with no mark in time there is no reply: nothing is told or stored, the que
 		const stopped = await ended(sent);
 		assert.equal(stopped.outcome, 'failed');
 		assert.equal(asked.room.length, 0, 'the tutor is not asked');
+		assert.equal(asked.grader.length, 1, 'one wait, not two');
 		assert.ok(!stopped.text);
 		assert.ok(reports.includes('room_mark_failed'));
 		finish(waiting, late);
@@ -492,6 +493,29 @@ test('a page goal answered in another chat first is still marked and replied to 
 	assert.match(sentTo().facts, /marked: right/);
 	assert.equal((await results()).length, 1);
 }));
+
+test('with no mark in time a page visit gives no reply either: nothing is told or stored, and the question takes the next answer', async () => {
+	for (const mode of [undefined, 'due', 'practice']) for (const late of [pageGrade('correct'), '{"skip":true}']) await ownPage(async ({ say, says, asked, open, results, settle }) => {
+		if (mode) await say(answer);
+		const answerIn = mode ? await open(mode, mode) : say;
+		if (mode === 'due') mock.timers.enable({ apis: ['Date'], now: Date.now() + 3 * 86_400_000 });
+		try {
+			const before = await results(), replies = asked.room.length, others = asked.tutor.length;
+			let waiting;
+			says.grader = (response) => { waiting = response; };
+			const stopped = await answerIn('Can I see my page because I forgot the wording?');
+			assert.equal(stopped.outcome, 'failed');
+			assert.ok(!stopped.text);
+			assert.deepEqual([asked.room.length, asked.tutor.length], [replies, others], 'no tutor is asked');
+			finish(waiting, late);
+			await settle();
+			assert.deepEqual(await results(), before);
+			says.grader = pageGrade('correct');
+			assert.equal((await answerIn('It follows the salt, so into the cell.')).outcome, 'completed');
+			assert.deepEqual((await results()).slice(before.length).map(([result]) => result), mode === 'practice' ? [] : ['correct']);
+		} finally { mock.timers.reset(); }
+	}, { markMs: 50 });
+});
 
 test('a page goal keeps the other tutor when the short one is off', () => ownPage(async ({ say, asked }) => {
 	await say(answer);
