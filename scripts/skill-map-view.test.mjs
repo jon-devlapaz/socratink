@@ -519,6 +519,20 @@ test('a wrong or partly right answer after help says so, and keeps the help', ()
 	assert.equal(evidenceSentence(['notYetHelped'], true), '1 answer: 1 not there yet, after the reading.');
 });
 
+// Someone who says they don't know gave no answer, so nothing may say how close their answer was (live check, 2026-12-29).
+test('after "I don\'t know yet" the map says so, helped or not, and never "not there yet"', () => {
+	const gave = { roomId: 'base-case', result: 'wrong', dontKnow: true };
+	const before = mapView(map, []);
+	for (const aided of [true, false]) {
+		const after = mapView(map, checksFor([{ ...gave, aided }]));
+		assert.deepEqual(room(after, 'base-case').marks, ['unknown']);
+		assert.deepEqual(mapNews(before, after), { roomId: 'base-case', text: 'Last answer: didn’t know yet' });
+	}
+	const both = mapView(map, checksFor([{ roomId: 'base-case' }, { ...gave, aided: true }]));
+	assert.equal(evidenceSentence(room(both, 'base-case').marks), '2 answers: 1 on your own, 1 didn’t know yet.');
+	assert.deepEqual(room(mapView(map, checksFor([{ ...gave, kind: 'placement' }])), 'base-case').marks, ['placedNew'], 'a starting question keeps its own words');
+});
+
 test('a room shows one mark per standing answer, in plain words', () => {
 	const view = mapView(map, checksFor([
 		{ roomId: 'base-case' },
@@ -649,7 +663,7 @@ test('a page room\'s later checks keep their words', () => {
 	assert.deepEqual(mapNews(pageAfter({}), pageAfter({}, { result: 'partial' })), { roomId: 'page-1', text: 'Last answer: partly there, with help' });
 	assert.deepEqual(mapNews(pageAfter({}), pageAfter({}, {})), { roomId: 'page-1', text: 'Last answer: with help' });
 	assert.deepEqual(mapNews(pageAfter({}), pageAfter({}, { result: 'wrong', dontKnow: true })),
-		{ roomId: 'page-1', text: 'Last answer: not there yet, with help' });
+		{ roomId: 'page-1', text: 'Last answer: didn’t know yet' });
 });
 
 test('only a page room is marked as one, and its view never holds the page line', () => {

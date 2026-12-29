@@ -224,7 +224,7 @@ for (const viewport of [desktop, phone]) {
 		await expect(step).toHaveCount(0);
 		await expect(practiceNow).toHaveClass(/maps-primary/u);
 		await fits();
-		await expect(page.locator('#skill-map-answers')).toContainText('2 not there yet');
+		await expect(page.locator('#skill-map-answers')).toContainText('2 didn’t know yet');
 		assert.deepEqual((await maps.mapChecks(home, [userId])).map(({ roomId, result, dontKnow }) => [roomId, result, dontKnow]), [
 			['principle-of-utility', 'correct', undefined], ['principle-of-utility', 'correct', undefined],
 			['consequences', 'wrong', true], ['consequences', 'wrong', true],

@@ -12,7 +12,7 @@ import { answerTimes, atAnswerTime, deriveMap, helpInForce, ownWords, pageRoomOf
 /** Placement answers set where a room starts and never count toward clearing (skill-map.ts). */
 export const placementMarks: ReadonlySet<Mark> = new Set(['placed', 'placedPartly', 'placedNew']);
 
-export type Mark = 'own' | 'picked' | 'placed' | 'placedPartly' | 'placedNew' | 'partly' | 'partlyHelped' | 'helped' | 'notYet' | 'notYetHelped' | 'first';
+export type Mark = 'own' | 'picked' | 'placed' | 'placedPartly' | 'placedNew' | 'partly' | 'partlyHelped' | 'helped' | 'notYet' | 'notYetHelped' | 'unknown' | 'first';
 
 type RoomView = {
 	/** The door verdict. Only individual answers can move the steps to clear. */
@@ -206,6 +206,8 @@ export function firstAnswerOf(answers: readonly Check[]): Check | undefined {
  * count never reads "on your own". A partial or wrong answer keeps its own word unless the help was its own; then it
  * says the miss first and keeps the help, so it never reads as right with help (prod walk, 2026-12-19, Jon's pick). */
 export function markOf(check: Check, helped: boolean): Mark {
+	// "I don't know" is no answer, so its mark says nothing of how close one was or of help. A starting question says "new at the start" below.
+	if (check.dontKnow && check.kind !== 'placement') return 'unknown';
 	if (helpedFor('mark', check)) return check.result === 'correct' ? 'helped' : check.result === 'partial' ? 'partlyHelped' : 'notYetHelped';
 	// A right card pick with no sound reason earns no credit either (`ownWords`), so it reads as a pick (dogfood, 2026-12-22).
 	// A right placement answer only sets where the room starts; it never counts toward clearing (skill-map.ts), so it
@@ -218,7 +220,7 @@ export function markOf(check: Check, helped: boolean): Mark {
 
 export const markWords: Record<Mark, string> = { own: 'on your own', picked: 'picked right', placed: 'right at the start', placedPartly: 'partly there at the start',
 	placedNew: 'new at the start', partly: 'partly there', partlyHelped: 'partly there, with help', helped: 'with help',
-	notYet: 'not there yet', notYetHelped: 'not there yet, with help', first: 'first answer' };
+	notYet: 'not there yet', notYetHelped: 'not there yet, with help', unknown: 'didn’t know yet', first: 'first answer' };
 
 /** A mark's words in one room: where the room's only help was its assigned reading, a helped answer reads
  * "after the reading", as the room's Help row does (#497), so the strip, the counts and the row agree. */
@@ -263,7 +265,7 @@ export function evidenceSentence(marks: readonly Mark[] | undefined, helpWasRead
 
 /** The counts alone, such as "2 on your own, 1 with help", for the room details beside the marks. */
 export function evidenceCounts(marks: readonly Mark[], helpWasReading?: boolean): string {
-	const counts = (['own', 'picked', 'partly', 'partlyHelped', 'helped', 'notYet', 'notYetHelped', 'first', 'placed', 'placedPartly', 'placedNew'] as const).flatMap((mark) => {
+	const counts = (['own', 'picked', 'partly', 'partlyHelped', 'helped', 'notYet', 'notYetHelped', 'unknown', 'first', 'placed', 'placedPartly', 'placedNew'] as const).flatMap((mark) => {
 		const count = marks.filter((each) => each === mark).length;
 		return count ? [`${count} ${markWord(mark, helpWasReading)}`] : [];
 	});
