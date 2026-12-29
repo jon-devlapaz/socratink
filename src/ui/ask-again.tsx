@@ -6,7 +6,7 @@ import { cantTell, fetchKept, keepQuestion, readKept, undoQuestion, type Kept } 
 /** Holds the offer's place until it can show, so it never pushes the learner's words up as the reply lands. */
 const place = <div className="ask-again" data-waiting aria-hidden="true" />;
 
-/** The offer under a learner's turn, once the reply to it is on screen; until then its place, when `coming`. A press on a card holds no question of theirs. None in the chat of a question that is back: that comes back once. */
+/** The offer under a learner's turn, once the reply to it is on screen; until then its place, while that reply is `coming`. A press on a card holds no question of theirs. None in the chat of a question that is back: that comes back once. */
 export function askAgainUnder(item: DisplayedTurn, conversationId: string | undefined, answeredBy: string | undefined, coming = false) {
 	const said = item.shownText ?? item.text;
 	const own = item.role === 'You' && !item.learnerKind && !item.cardHelp && !item.cardAnswer ? ownQuestion(said) : undefined;
@@ -44,8 +44,8 @@ function AskAgain({ conversationId, submissionId, question, part }: { conversati
 		focusKey.current = true;
 		setState('rest');
 	};
-	if (state === 'reading') return place;
-	if (kept && returnsToday(kept.back, Date.now())) return null;
+	// Back already, it is asked elsewhere, so nothing is offered here.
+	if (state === 'reading' || (kept && returnsToday(kept.back, Date.now()))) return place;
 	const button = { type: 'button', ref: key, className: 'ask-again-key', 'aria-busy': state === 'busy' || undefined, onClick: () => void press() } as const;
 	return <div className="ask-again">
 		{kept ? <><span role="status">{part && `“${kept.question}” `}{part ? 'on' : 'On'} your first screen in three days</span>{' '}

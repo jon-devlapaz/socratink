@@ -133,7 +133,7 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} asks={!questionnaire} />
 			: <>{item.page && <PageName name={item.page} />}<p hidden={!shown} className={action ? 'turn-action' : undefined}>
 				{action || !inkFrom ? shown : <InkedWords text={shown} reply={inkFrom} drawn={inkDrawn} />}</p></>}
-		{askAgainUnder(item, conversationId, answeredBy, true)}
+		{askAgainUnder(item, conversationId, answeredBy, !item.stopped)}
 		{item.tools && <ToolList calls={item.tools} />}
 		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
 		{/* Practice said so only in its opening, which folds away after the first answer (Fable audit, 2026-12-19). */}

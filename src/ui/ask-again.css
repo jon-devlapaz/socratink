@@ -67,6 +67,8 @@
 }
 
 .keep-on-map > p {
+	/* Brought into view clear of the fade at the foot of the transcript. */
+	scroll-margin-block: var(--space-4);
 	margin: 0;
 	outline: none;
 }

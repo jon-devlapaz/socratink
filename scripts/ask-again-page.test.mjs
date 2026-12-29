@@ -206,18 +206,51 @@ test('the offer has its place before the reply lands and before the read answers
 	await expect(parts(page).offer).toBeVisible();
 	Object.assign(turns, { messages: history.messages.slice(0, 1), settlements: [] });
 	await page.reload();
-	const words = page.locator('#active-turn > .turn.you');
-	const tall = async () => Math.round((await words.boundingBox()).height);
-	await expect(words).toContainText(asked);
-	const waitingForReply = await tall();
+	const turn = page.locator('#active-turn > .turn.you');
+	const words = turn.getByText(asked);
+	await expect(words).toBeVisible();
+	const waitingForReply = Math.round((await turn.boundingBox()).height);
 	Object.assign(turns, history);
 	let release;
 	const held = new Promise((done) => { release = done; });
 	await page.route(/\/again$/, async (route) => { await held; await route.fallback(); });
 	await page.reload();
 	await expect(page.getByText('What do you think happens?')).toBeVisible();
-	const waitingForRead = await tall();
+	const waitingForRead = Math.round((await words.boundingBox()).y);
 	release();
 	await expect(parts(page).offer).toBeVisible();
-	assert.deepEqual([waitingForReply, waitingForRead], [await tall(), await tall()]);
+	assert.equal(Math.round((await words.boundingBox()).y), waitingForRead, 'the words stay where they were');
+	assert.equal(Math.round((await turn.boundingBox()).height), waitingForReply);
 });
+
+// Astra's first read of PR 759: the place went away when the read said that the question is back already, so the words moved down 48px.
+test('a question that is back already leaves the learner\'s words where they were', async (t) => {
+	const { page, server } = await onChat(t);
+	await expect(parts(page).offer).toBeVisible();
+	server.kept.one = { id: 'q1', question: asked, back: dayFrom(0) };
+	let release;
+	const held = new Promise((done) => { release = done; });
+	await page.route(/\/again$/, async (route) => { await held; await route.fallback(); });
+	await page.reload();
+	const words = page.locator('#active-turn > .turn.you').getByText(asked);
+	await expect(page.getByText('What do you think happens?')).toBeVisible();
+	const before = Math.round((await words.boundingBox()).y);
+	const read = page.waitForResponse(/\/again$/);
+	release();
+	await read;
+	await page.waitForTimeout(300);
+	await expect(parts(page).offer).toHaveCount(0);
+	assert.equal(Math.round((await words.boundingBox()).y), before);
+});
+
+for (const outcome of ['aborted', 'failed']) {
+	test(`a question whose reply never came keeps no empty place (${outcome})`, async (t) => {
+		const turns = { ...history };
+		const { page } = await onChat(t, [], { turns });
+		await expect(parts(page).offer).toBeVisible();
+		Object.assign(turns, { messages: history.messages.slice(0, 1), settlements: [{ submissionId: 'one', outcome }] });
+		await page.reload();
+		await expect(page.locator('#active-turn > .turn.you').getByText(asked)).toBeVisible();
+		await expect(page.locator('.ask-again')).toHaveCount(0);
+	});
+}

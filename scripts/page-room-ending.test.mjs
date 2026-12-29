@@ -323,11 +323,19 @@ test('the ending of a goal not on the map offers to keep it, in view, and says w
 });
 
 // Live walk with the real tutor, 2026-12-29: after a reply that fills a phone, the line that says so came under two new ones, out of view.
-test('after a long reply the words that it is on the map show where the button was', async (t) => {
+for (const [where, reach] of [
+	['at the end', (page) => wheel(page, 5000)],
+	// Astra's first read of PR 759: the learner stops as soon as the whole button shows, and the map then takes 46px off the top of the view.
+	['as soon as the button shows', (page) => page.evaluate(() => {
+		const scroller = document.querySelector('.active-scroll');
+		scroller.scrollTop += document.querySelector('.keep-on-map > button').getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom + 4;
+	})],
+]) test(`after a long reply the words that it is on the map can be read: pressed ${where}`, async (t) => {
 	const { page } = await openChat(t, { kind: 'guest', messages: ended(`${feedback}\n\n${more}`), keep: {} });
 	const offer = page.getByRole('button', { name: 'Keep this on my map' });
 	await offer.waitFor();
-	await wheel(page, 5000);
+	await page.waitForTimeout(400);
+	await reach(page);
 	await page.waitForTimeout(200);
 	await offer.click();
 	const said = page.getByText('On your map.', { exact: true });
