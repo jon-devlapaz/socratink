@@ -50,7 +50,7 @@ test('a question comes back on the third day after it was kept, on the date its 
 	assert.equal(returnsToday(back, local(45, 6)), true);
 });
 
-test('a kept question is stored as edited and stays so until it is taken back, then a new one starts afresh', async () => {
+test('a kept question is stored and stays so until it is taken back, then a new one starts afresh', async () => {
 	const store = createSqliteRoomLabStore(':memory:');
 	const { call, snapshot } = routes({ store, snapshots: { [home]: chat } });
 	const kept = async () => (await call('GET', home)).body.kept[8];
@@ -62,14 +62,13 @@ test('a kept question is stored as edited and stays so until it is taken back, t
 	const waiting = () => waitingQuestions({ store, peek: snapshot }, [owner]);
 	// It names the message it was kept from, which is what the first screen needs to let it go.
 	assert.deepEqual(await waiting(), [{ ...first, at: saved.toISOString(), conversationId: home, submissionId: '8' }]);
-	assert.deepEqual((await call('DELETE', home, { submissionId: '8', id: first.id })).body, { kept: null });
+	assert.deepEqual((await call('DELETE', home, { submissionId: '8' })).body, { kept: null });
 	assert.equal(await kept(), undefined);
 	assert.deepEqual(await waiting(), []);
 	const second = (await call('PUT', home, { submissionId: '8', question: 'Why do pipes burst?', back })).body.kept;
 	assert.notEqual(second.id, first.id);
-	// A tab still showing the first one: its Undo leaves the second, and its card asks nothing.
-	assert.deepEqual((await call('DELETE', home, { submissionId: '8', id: first.id })).body.kept, second);
 	assert.deepEqual(await kept(), second);
+	// A card left open on the first one asks nothing.
 	assert.equal(await askedAgain(store, `${owner}:again-${first.id}`, async (user) => [user]), undefined);
 	await store.close();
 });

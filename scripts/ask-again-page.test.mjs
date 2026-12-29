@@ -30,8 +30,7 @@ async function onChat(t, waiting = [], { maps = [], turns = history, cardHistory
 		const body = request.postDataJSON();
 		writes.push([request.method(), body]);
 		if (request.method() === 'DELETE') {
-			// As the server does: a page that shows an older one takes nothing back.
-			if (kept[body.submissionId]?.id === body.id) delete kept[body.submissionId];
+			delete kept[body.submissionId];
 			return server.storesThenFails ? route.fulfill({ status: 500, json: {} }) : route.fulfill({ json: { kept: kept[body.submissionId] ?? null } });
 		}
 		// `storesThenFails`: the row was written and the answer to it was lost.
@@ -42,32 +41,27 @@ async function onChat(t, waiting = [], { maps = [], turns = history, cardHistory
 	await app.page.reload();
 	return { ...app, writes, server, card };
 }
-const parts = (page) => ({ offer: page.getByRole('button', { name: 'Ask me this again' }), slip: page.getByLabel('On your first screen in three days'),
-	save: page.getByRole('button', { name: 'Save', exact: true }), cancel: page.getByRole('button', { name: 'Cancel', exact: true }), undo: page.getByRole('button', { name: /^Undo/ }) });
+const parts = (page) => ({ offer: page.getByRole('button', { name: 'Ask me this again' }), undo: page.getByRole('button', { name: /^Undo/ }), line: page.getByText('On your first screen in three days') });
 
-test('the learner keeps their own question in their own words, and can take it back', async (t) => {
-	const { page, writes, server } = await onChat(t);
-	const offer = page.getByRole('button', { name: 'Ask me this again' });
-	const slip = page.getByLabel('On your first screen in three days');
+test('one press keeps the learner\'s own question as they typed it, and one takes it back', async (t) => {
+	const { page, writes } = await onChat(t);
+	const { offer, undo, line } = parts(page);
+	await expect(offer).toBeVisible();
+	assert.deepEqual(writes, [], 'nothing is kept before the press');
 	await offer.click();
-	await expect(slip).toBeFocused();
-	await expect(slip).toHaveValue(asked);
-	await slip.press('Escape');
+	await expect(line).toBeVisible();
+	await expect(undo).toBeFocused();
+	await undo.click();
 	await expect(offer).toBeFocused();
-	assert.deepEqual(writes, [], 'nothing is kept before Save');
+	assert.deepEqual(writes, [['PUT', { submissionId: 'one', question: asked, back: dayFrom(3) }], ['DELETE', { submissionId: 'one' }]]);
+});
+
+test('when they wrote more than the question, the line names what comes back', async (t) => {
+	const { page, server } = await onChat(t, [], { turns: { ...history, messages: [said('user', `My sink burst last night. ${asked}`), history.messages[1]] } });
+	const { offer } = parts(page);
 	await offer.click();
-	await slip.fill('Why do pipes burst in a frost?');
-	server.fails = true;
-	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(page.getByRole('alert')).toContainText('Couldn’t tell if that went through');
-	await expect(slip).toHaveValue('Why do pipes burst in a frost?');
-	server.fails = false;
-	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(page.getByText('On your first screen in three days')).toBeVisible();
-	await page.getByRole('button', { name: /^Undo/ }).click();
-	await expect(offer).toBeFocused();
-	const save = ['PUT', { submissionId: 'one', question: 'Why do pipes burst in a frost?', back: dayFrom(3) }];
-	assert.deepEqual(writes, [save, save, ['DELETE', { submissionId: 'one', id: 'row-1' }]]);
+	await expect(page.getByText(`“${asked}” on your first screen in three days`)).toBeVisible();
+	assert.equal(server.kept.one.question, asked);
 });
 
 test('a kept question is one line on the first screen after three days, and opens on a card with nothing cut off', async (t) => {
@@ -109,27 +103,11 @@ test('when what was kept can\'t be read, nothing is offered, so a second Save ca
 	await expect(offer).toHaveCount(0);
 });
 
-test('Cancel and Escape wait for a Save that is on its way, so the slip never says no to a question that is kept', async (t) => {
+test('a press whose answer was lost shows what is kept', async (t) => {
 	const { page, server } = await onChat(t);
-	const { offer, slip, save, cancel, undo } = parts(page);
-	let answer;
-	server.holds = new Promise((done) => { answer = done; });
-	await offer.click();
-	await save.click();
-	await expect(cancel).toBeDisabled();
-	await slip.press('Escape');
-	await expect(slip).toBeVisible();
-	answer();
-	await expect(undo).toBeVisible();
-	await expect(offer).toHaveCount(0);
-});
-
-test('a Save or an Undo whose answer was lost shows what is kept', async (t) => {
-	const { page, server } = await onChat(t);
-	const { offer, save, undo } = parts(page);
+	const { offer, undo } = parts(page);
 	server.storesThenFails = true;
 	await offer.click();
-	await save.click();
 	await expect(undo).toBeVisible();
 	await expect(page.getByRole('alert')).toHaveCount(0);
 	await undo.click();
@@ -137,100 +115,38 @@ test('a Save or an Undo whose answer was lost shows what is kept', async (t) => 
 	await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('with no connection after Save the slip says it can\'t tell, and Cancel looks again', async (t) => {
+test('with no connection after the press it says it can\'t tell, and the next press shows what is kept', async (t) => {
 	const { page, server } = await onChat(t);
-	const { offer, slip, save, cancel, undo } = parts(page);
+	const { offer, undo } = parts(page);
 	server.storesThenFails = true;
 	server.cutOff = true;
 	await offer.click();
-	await slip.fill('Why do pipes burst in a frost?');
-	await save.click();
 	await expect(page.getByRole('alert')).toContainText('Couldn’t tell if that went through');
-	await expect(slip).toHaveValue('Why do pipes burst in a frost?');
-	server.cutOff = false;
-	await cancel.click();
+	await expect(offer).toBeVisible();
+	server.storesThenFails = server.cutOff = false;
+	await offer.click();
 	await expect(undo).toBeVisible();
-	await expect(offer).toHaveCount(0);
+	await expect(page.getByRole('alert')).toHaveCount(0);
+	assert.equal(Object.keys(server.kept).length, 1);
 });
 
-test('when another tab kept the question first, the words written here stay until the learner chooses', async (t) => {
+test('Undo takes the question back when another tab kept it again since', async (t) => {
 	const { page, server } = await onChat(t);
-	const { offer, slip, save, undo } = parts(page);
+	const { offer, undo } = parts(page);
 	await offer.click();
-	await slip.fill('My other words?');
-	server.kept.one = { id: 'row-9', question: 'The first words?', back: dayFrom(3) };
-	await save.click();
-	const told = page.getByText('Another tab kept this: “The first words?”');
-	await expect(told).toBeVisible();
-	await page.reload();
-	await expect(told).toBeVisible();
-	await undo.click();
-	await expect(slip).toHaveValue('My other words?');
-	await save.click();
-	await expect(told).toHaveCount(0);
-	assert.equal(server.kept.one.question, 'My other words?');
-});
-
-test('the learner can leave the question another tab kept, and their own words go', async (t) => {
-	const { page, server } = await onChat(t);
-	const { offer, slip, save, undo } = parts(page);
-	await offer.click();
-	await slip.fill('My other words?');
-	server.kept.one = { id: 'row-9', question: 'The first words?', back: dayFrom(3) };
-	await save.click();
-	await page.getByRole('button', { name: 'Keep that one' }).click();
-	await expect(undo).toBeFocused();
-	await expect(page.getByRole('button', { name: 'Keep that one' })).toHaveCount(0);
+	await expect(undo).toBeVisible();
+	server.kept.one = { ...server.kept.one, id: 'row-9' };
 	await undo.click();
 	await expect(offer).toBeVisible();
 	assert.deepEqual(server.kept, {});
-});
-
-test('Undo on a question that another tab has since replaced takes nothing back, and names the one kept now', async (t) => {
-	const { page, server } = await onChat(t);
-	const { offer, save, undo } = parts(page);
-	await offer.click();
-	await save.click();
-	server.kept.one = { id: 'row-9', question: 'The newer words?', back: dayFrom(3) };
-	await undo.click();
-	await expect(page.getByText('Another tab kept this: “The newer words?”')).toBeVisible();
-	assert.equal(server.kept.one.id, 'row-9');
-	await undo.click();
-	await expect(offer).toBeVisible();
-	assert.deepEqual(server.kept, {});
-});
-
-test('a reload with a slip open stays on its chat when another question is back', async (t) => {
-	const { page } = await onChat(t, [waits(1)]);
-	const { offer, slip } = parts(page);
-	await offer.click();
-	await slip.fill('Why do pipes burst in a frost?');
-	await page.route((url) => url.pathname === appConfig.mapsPath, (route) => route.fulfill({ json: { maps: [], waiting: [waits(-1)] } }));
-	await page.reload();
-	await expect(slip).toHaveValue('Why do pipes burst in a frost?');
-});
-
-test('words on an open slip are there after leaving the chat, and Cancel lets them go', async (t) => {
-	const { page } = await onChat(t);
-	const { offer, slip, cancel } = parts(page);
-	await offer.click();
-	await slip.fill('Why do pipes burst in a frost?');
-	await page.reload();
-	await expect(slip).toHaveValue('Why do pipes burst in a frost?');
-	await cancel.click();
-	await page.reload();
-	await expect(offer).toBeVisible();
-	await offer.click();
-	await expect(slip).toHaveValue(asked);
 });
 
 test('in Earlier steps a question can still be kept and taken back', async (t) => {
 	const later = [{ ...said('user', 'It bursts.'), id: 'u2', submissionId: 'two' }, { ...said('assistant', 'Close.'), id: 'a2', submissionId: 'two' }];
 	const { page, writes } = await onChat(t, [], { turns: { ...history, messages: [...history.messages, ...later], settlements: [...history.settlements, { submissionId: 'two', outcome: 'completed' }] } });
-	const { offer, save, undo } = parts(page);
+	const { offer, undo } = parts(page);
 	await page.locator('#trail-toggle').click();
 	await offer.click();
-	await save.click();
 	await undo.click();
 	await expect(offer).toBeVisible();
 	assert.deepEqual(writes.map(([method, { submissionId }]) => [method, submissionId]), [['PUT', 'one'], ['DELETE', 'one']]);
@@ -259,7 +175,7 @@ test('a question that is back can be let go from the first screen, and a press t
 	await expect(said).toBeFocused();
 	await expect(line).toHaveCount(0);
 	await expect(drop).toHaveCount(0);
-	const gone = ['DELETE', { submissionId: 'one', id: 'q1' }];
+	const gone = ['DELETE', { submissionId: 'one' }];
 	assert.deepEqual(writes, [gone, gone]);
 	assert.deepEqual(server.kept, {});
 });

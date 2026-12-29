@@ -290,8 +290,8 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		return goTo(next);
 	};
 	/** The learner lets a question that is back go, as Undo does in its chat. Another that is back waits for the next visit, so a second tap can't take it too. */
-	const dropAgain = async ({ id, conversationId, submissionId }: WaitingQuestion) => {
-		await undoQuestion(conversationId, submissionId, id);
+	const dropAgain = async ({ conversationId, submissionId }: WaitingQuestion) => {
+		await undoQuestion(conversationId, submissionId);
 		setWaiting('dropped');
 	};
 	const openListedMap = (id: string) => {

@@ -9,7 +9,7 @@ import type { RoomLabStore } from './room-lab-store.ts';
 /** The rows of `socratink_room_lab` that hold kept questions, one for each message, instead of a library room. */
 const keptUnder = 'asked-again';
 const rowOf = (conversationId: string, submissionId: string) => createHash('sha256').update(`${conversationId}/${submissionId}`).digest('hex').slice(0, 24);
-/** Each time a question is kept it gets an id of its own, `<row>-<random>`. So one taken back and kept again is new, and a page left open on the old one can't answer it, undo it or stop it coming back. */
+/** Each time a question is kept it gets an id of its own, `<row>-<random>`. So one taken back and kept again is new, and a page left open on the old one can't answer it or stop it coming back. */
 const newId = (row: string) => `${row}-${randomUUID().slice(0, 8)}`;
 type Kept = NonNullable<LabRecord['kept']>;
 const shown = ({ id, question, back }: Kept) => ({ id, question, back });
@@ -40,8 +40,8 @@ export async function askedAgain(store: Pick<RoomLabStore, 'read'>, conversation
 	return undefined;
 }
 
-/** `/:id/again`: what the learner kept from one chat. GET lists it by message, PUT keeps the question of a message as they edited it, DELETE is Undo.
- * A question that is kept stays as it is until it is undone, so no other tab can change its words or start its days over.
+/** `/:id/again`: what the learner kept from one chat. GET lists it by message, PUT keeps the question of a message, DELETE takes it back.
+ * A question that is kept stays as it is until it is taken back, so no other tab can start its days over.
  * The chat router has already checked that the chat is this learner's. */
 export function mountAskAgainRoute(app: Hono, { store, snapshot, now = () => new Date() }: { store: RoomLabStore; snapshot: Engine['snapshot']; now?: () => Date }) {
 	const path = '/:id/again';
@@ -55,7 +55,7 @@ export function mountAskAgainRoute(app: Hono, { store, snapshot, now = () => new
 		c.header('Cache-Control', 'no-store');
 		const id = c.req.param('id');
 		const owner = userIdFromConversationId(id)!;
-		const body = await c.req.json().catch(() => undefined) as { submissionId?: unknown; question?: unknown; back?: unknown; id?: unknown } | undefined;
+		const body = await c.req.json().catch(() => undefined) as { submissionId?: unknown; question?: unknown; back?: unknown } | undefined;
 		const submissionId = body?.submissionId;
 		const invalid = (message: string) => c.json({ error: { type: 'invalid', message } }, 400);
 		if (typeof submissionId !== 'string') return invalid('Name one of your messages.');
@@ -66,8 +66,6 @@ export function mountAskAgainRoute(app: Hono, { store, snapshot, now = () => new
 		// Another tab wrote between the read and this: the learner is asked to look again.
 		const changed = () => c.json({ error: { type: 'conflict', message: 'That changed in another tab. Try again.' } }, 409);
 		if (c.req.method === 'DELETE') {
-			// Only the one this page shows: an old tab does not undo what was kept since.
-			if (kept && kept.id !== body?.id) return c.json({ kept: shown(kept) });
 			if (kept && !await store.write(owner, keptUnder, row, { tries: [] }, version, at)) return changed();
 			return c.json({ kept: null });
 		}
