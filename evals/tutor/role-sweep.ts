@@ -28,7 +28,9 @@ import { againstLine, creditLine, drafterGroups, helpItems, losesRightGrade, pai
 import type { ScenarioResult } from './run.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
 import { gradeGold, loadGold, unseenDirectory, type GoldConversation } from './skill-map-gold.ts';
-import { budget, LimitReached, paying, prices, probeBound } from './spend.ts';
+import { shortChats } from './short-chats.ts';
+import { runShort, versions } from './short-tutor.ts';
+import { budget, callLedger, LimitReached, paying, prices, probeBound } from './spend.ts';
 
 const efforts = ['low', 'medium', 'high'];
 const roles = ['grader', 'help', 'drafter', 'tutor'] as const;
@@ -46,8 +48,12 @@ const pack = ['first-turn-diagnostic', 'i-dont-know-is-marked', 'hint-is-marked'
 	'room-script-help-language-models', 'room-repair-half-language-models', 'room-repair-wrong-recursion', 'room-repair-slip-base-rates',
 	'due-check-right-base-rates', 'due-check-wrong-base-rates', 'later-check-hint-first-base-rates'];
 
+/** Names the short prompt test (short-tutor.ts) in place of scenarios. It has chats of its own. */
+const shortTutor = 'short-tutor';
+
 /** The tutor job's scenarios: `pack` (the guards and the list above), `guards`, or names. */
 export function parseScenarios(text: string): string[] {
+	if (text.trim() === shortTutor) return [shortTutor];
 	const guards = allScenarios.filter((scenario) => scenario.guard).map(({ name }) => name);
 	const names = text.trim() === 'pack' ? [...new Set([...guards, ...pack])] : text.trim() === 'guards' ? guards : text.split(',').map((name) => name.trim()).filter(Boolean);
 	const unknown = names.filter((name) => !allScenarios.some((scenario) => scenario.name === name));
@@ -203,11 +209,33 @@ async function runTutor(setup: Setup, scenarios: readonly string[], runs: number
 	return { log, run: JSON.parse(await readFile(`${directory}/${file}`, 'utf8')) as TutorRun };
 }
 
+/** `--only short-tutor`: a short prompt on Sonnet and on Opus beside today's tutor on both (short-tutor.ts), not a sweep. */
+async function runShortTutor(wanted: readonly Role[], setups: readonly Setup[], runs: number, limit: number, paid: boolean) {
+	if (wanted.join() !== 'tutor' || setups.map(({ name }) => name).join() !== 'claude-sonnet-5-5@low,claude-opus-5-6@low') throw new Error('The short tutor test runs with --roles tutor --setups claude-sonnet-5-5@low,claude-opus-5-6@low.');
+	if (!Number.isInteger(runs) || runs < 1 || runs > 5 || !(limit > 0 && limit <= mostDollars)) throw new Error(`Give 1 to 5 runs and a limit of at most $${mostDollars}.`);
+	console.log(`Paid test: ${shortChats.length} chats x ${runs} run(s) x ${versions.length} versions, at most $${limit}.`);
+	if (!paid) {
+		console.log('This calls real models. Add --live to run it.');
+		process.exit(2);
+	}
+	const [sonnet, opus] = setups.map((setup) => configFor(setup, process.env)) as [ModelConfig, ModelConfig];
+	const ledger = callLedger(limit);
+	const send = globalThis.fetch;
+	const gated = ledger.gate(send);
+	// The model on this machine that plays the earlier turns costs nothing.
+	globalThis.fetch = (input, init) => (String(input instanceof Request ? input.url : input).startsWith('http://127.0.0.1:') ? send : gated)(input, init);
+	const sets = await runShort({ chats: shortChats, runs, sonnet, opus, ledger, print: (line) => console.log(scrub(line)) });
+	console.log(`Spent at most $${ledger.spent().toFixed(2)} of $${limit}.${ledger.refused() ? ' THE LIMIT STOPPED A CALL.' : ''}`);
+	await mkdir('.cache/tutor-eval', { recursive: true });
+	await writeFile('.cache/tutor-eval/role-sweep.json', scrub(JSON.stringify({ sets, spent: ledger.spent() })));
+}
+
 async function main() {
 	const { values } = parseArgs({ options: { live: { type: 'boolean', default: false }, roles: { type: 'string', default: 'grader,drafter' },
 		setups: { type: 'string', default: 'all' }, runs: { type: 'string', default: '1' }, set: { type: 'string', default: 'gold' }, only: { type: 'string', default: 'pack' }, 'max-dollars': { type: 'string', default: '25' } } });
 	const wanted = parseRoles(values.roles);
 	const setups = parseSetups(values.setups);
+	if (values.only.trim() === shortTutor) return runShortTutor(wanted, setups, Number(values.runs), Number(values['max-dollars']), values.live);
 	const scenarios = wanted.includes('tutor') ? parseScenarios(values.only) : [];
 	const runs = Number(values.runs);
 	const limit = Number(values['max-dollars']);
