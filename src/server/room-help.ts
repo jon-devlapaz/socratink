@@ -57,6 +57,22 @@ export async function roomHelp(sources: HelpSources & Asker, room: HelpRoom, at:
 	}
 	return found;
 }
+
+/** The message a returned question was first kept from, as its first answer stored it. */
+const keptFrom = ({ submissions }: Snapshot) => submissions.map(({ step }) => step?.kind === 'asked-again' ? step.from : undefined).find(Boolean);
+
+/** Whether a question kept in one of `chats` came back in the hours before `at` that help counts, and the tutor said something to the answer. */
+export async function returnedHelp({ recentChats, readChat }: HelpSources, ids: readonly string[], chats: ReadonlySet<string>, at: Date): Promise<boolean> {
+	if (!readChat) return false;
+	for (const chat of await recentChats?.(ids, new Date(at.getTime() - spacedClearMs)) ?? []) {
+		if (!againId(chat)) continue;
+		const snapshot = await readChat(chat);
+		const from = keptFrom(snapshot);
+		if (from && chats.has(from.conversationId) && snapshot.submissions.some((entry) => helpCounts(entry.at ?? at.getTime(), at)
+			&& wasRead(entry, replyTo({ snapshot, submissionId: entry.id })))) return true;
+	}
+	return false;
+}
 const helpCounts = (sent: number, at: Date) => sent <= at.getTime() && at.getTime() - sent < spacedClearMs;
 
 /** When the help for a room stops counting for its check, as an ISO time: what the grade reads, so what the learner is told before the check is
@@ -74,14 +90,18 @@ async function wasHelp(options: Reply, mapIds: readonly string[], roomId: string
 	const later = await laterCheckRoom(options);
 	const talk: Talk | undefined = later ? { mapIds: talkMaps(later), roomId: later.roomId, reply: replyTo(options) } : await roomTalk(options);
 	if (!talk || talk.roomId !== roomId || !talk.mapIds.some((id) => mapIds.includes(id))) return false;
+	return wasRead(submission, talk.reply);
+}
+/** Whether the learner could read any words of a message's reply. */
+function wasRead(submission: Snapshot['submissions'][number], message: ProductMessage | undefined): boolean {
 	const { shown } = submission;
 	// Words that showed while the reply ran can be missing from the finished one. The page shows none of a held reply until it ends.
 	const early = shown && !shown.held && (shown.beforeMark || shown.text.trim() !== '');
-	const reply = helpIn(talk.reply);
+	const reply = helpIn(message);
 	if (shown?.held && !submission.outcome) return false;
 	return reply.visible || early === true;
 }
-const replyTo = ({ snapshot, submissionId }: Reply) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submissionId);
+const replyTo = ({ snapshot, submissionId }: Pick<Reply, 'snapshot' | 'submissionId'>) => snapshot.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submissionId);
 
 /** What names a room across a learner's chats: the library map's own, or for a room from the learner's page its
  * home conversation, its page line and its goal. A drafted map's rooms have none (taughtInOtherChat). */
@@ -113,7 +133,7 @@ function pageKeys(line: string | undefined, goals: readonly string[]): string[] 
 async function roomTalk(options: Reply, always = false): Promise<Talk | undefined> {
 	const { snapshot, conversationId, store, readChat } = options;
 	if (againId(conversationId)) {
-		const from = snapshot.submissions.map(({ step }) => step?.kind === 'asked-again' ? step.from : undefined).find(Boolean);
+		const from = keptFrom(snapshot);
 		const asked = from && await roomTalk({ store, readChat, ...from, snapshot: await readChat(from.conversationId) }, true);
 		return asked && { ...asked, reply: replyTo(options) };
 	}

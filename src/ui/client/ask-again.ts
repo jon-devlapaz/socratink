@@ -12,7 +12,8 @@ export function fetchKept(conversationId: string): Promise<Record<string, Kept>>
 	reading.set(conversationId, read);
 	return read;
 }
-async function readKept(conversationId: string): Promise<Record<string, Kept>> {
+/** As `fetchKept`, but never shares a read that began earlier: what a write whose answer was lost needs. */
+export async function readKept(conversationId: string): Promise<Record<string, Kept>> {
 	const response = await fetch(path(conversationId), { cache: 'no-store', credentials: 'same-origin', signal: AbortSignal.timeout(10_000) });
 	if (!response.ok) throw new Error(`Your kept questions could not load (${response.status}).`);
 	const { kept } = await response.json() as { kept?: Record<string, Kept> };
@@ -20,7 +21,7 @@ async function readKept(conversationId: string): Promise<Record<string, Kept>> {
 	return kept;
 }
 
-/** Keeps a message's question. Gives what is kept, which is what another tab kept first when one did. Throws when nothing was stored. */
+/** Keeps a message's question. Gives what is kept, which is what another tab kept first when one did. Throws when no answer came, and then it may be stored all the same. */
 export const keepQuestion = (conversationId: string, submissionId: string, question: string) => write(conversationId, 'PUT', { submissionId, question, back: backOn(Date.now()) });
 /** Takes back the question kept as `id`. Gives what is kept now: nothing, unless another tab kept it again. */
 export const undoQuestion = (conversationId: string, submissionId: string, id: string) => write(conversationId, 'DELETE', { submissionId, id });

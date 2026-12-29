@@ -24,12 +24,16 @@ async function onChat(t, waiting = [], { maps = [], turns = history, cardHistory
 	await app.context.route((url) => url.pathname === appConfig.mapsPath, (route) => route.fulfill({ json: { maps, waiting } }));
 	await app.context.route(/\/again$/, async (route) => {
 		const request = route.request();
-		if (request.method() === 'GET' && server.readFails) return route.fulfill({ status: 500, json: {} });
+		if (request.method() === 'GET' && (server.readFails || (server.cutOff && writes.length))) return route.fulfill({ status: 500, json: {} });
 		if (request.method() === 'GET') return route.fulfill({ json: { kept } });
 		await server.holds;
 		const body = request.postDataJSON();
 		writes.push([request.method(), body]);
-		if (request.method() === 'DELETE') { delete kept[body.submissionId]; return route.fulfill({ json: { kept: null } }); }
+		if (request.method() === 'DELETE') {
+			// As the server does: a page that shows an older one takes nothing back.
+			if (kept[body.submissionId]?.id === body.id) delete kept[body.submissionId];
+			return server.storesThenFails ? route.fulfill({ status: 500, json: {} }) : route.fulfill({ json: { kept: kept[body.submissionId] ?? null } });
+		}
 		// `storesThenFails`: the row was written and the answer to it was lost.
 		if (!server.fails) kept[body.submissionId] ??= { id: `row-${made += 1}`, question: body.question, back: body.back };
 		if (server.fails || server.storesThenFails) return route.fulfill({ status: 500, json: {} });
@@ -55,7 +59,7 @@ test('the learner keeps their own question in their own words, and can take it b
 	await slip.fill('Why do pipes burst in a frost?');
 	server.fails = true;
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(page.getByRole('alert')).toContainText('That was not saved');
+	await expect(page.getByRole('alert')).toContainText('Couldn’t tell if that went through');
 	await expect(slip).toHaveValue('Why do pipes burst in a frost?');
 	server.fails = false;
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -120,28 +124,90 @@ test('Cancel and Escape wait for a Save that is on its way, so the slip never sa
 	await expect(offer).toHaveCount(0);
 });
 
-test('Cancel after a Save whose answer was lost shows that the question is kept', async (t) => {
+test('a Save or an Undo whose answer was lost shows what is kept', async (t) => {
 	const { page, server } = await onChat(t);
-	const { offer, save, cancel, undo } = parts(page);
+	const { offer, save, undo } = parts(page);
 	server.storesThenFails = true;
 	await offer.click();
 	await save.click();
-	await expect(page.getByRole('alert')).toContainText('That was not saved');
+	await expect(undo).toBeVisible();
+	await expect(page.getByRole('alert')).toHaveCount(0);
+	await undo.click();
+	await expect(offer).toBeVisible();
+	await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('with no connection after Save the slip says it can\'t tell, and Cancel looks again', async (t) => {
+	const { page, server } = await onChat(t);
+	const { offer, slip, save, cancel, undo } = parts(page);
+	server.storesThenFails = true;
+	server.cutOff = true;
+	await offer.click();
+	await slip.fill('Why do pipes burst in a frost?');
+	await save.click();
+	await expect(page.getByRole('alert')).toContainText('Couldn’t tell if that went through');
+	await expect(slip).toHaveValue('Why do pipes burst in a frost?');
+	server.cutOff = false;
 	await cancel.click();
 	await expect(undo).toBeVisible();
 	await expect(offer).toHaveCount(0);
 });
 
-test('a question that another tab kept first is shown as it was kept there', async (t) => {
+test('when another tab kept the question first, the words written here stay until the learner chooses', async (t) => {
 	const { page, server } = await onChat(t);
 	const { offer, slip, save, undo } = parts(page);
 	await offer.click();
 	await slip.fill('My other words?');
 	server.kept.one = { id: 'row-9', question: 'The first words?', back: dayFrom(3) };
 	await save.click();
-	await expect(page.getByText('Another tab kept this first: “The first words?”')).toBeVisible();
+	const told = page.getByText('Another tab kept this: “The first words?”');
+	await expect(told).toBeVisible();
+	await page.reload();
+	await expect(told).toBeVisible();
+	await undo.click();
+	await expect(slip).toHaveValue('My other words?');
+	await save.click();
+	await expect(told).toHaveCount(0);
+	assert.equal(server.kept.one.question, 'My other words?');
+});
+
+test('the learner can leave the question another tab kept, and their own words go', async (t) => {
+	const { page, server } = await onChat(t);
+	const { offer, slip, save, undo } = parts(page);
+	await offer.click();
+	await slip.fill('My other words?');
+	server.kept.one = { id: 'row-9', question: 'The first words?', back: dayFrom(3) };
+	await save.click();
+	await page.getByRole('button', { name: 'Keep that one' }).click();
+	await expect(undo).toBeFocused();
+	await expect(page.getByRole('button', { name: 'Keep that one' })).toHaveCount(0);
 	await undo.click();
 	await expect(offer).toBeVisible();
+	assert.deepEqual(server.kept, {});
+});
+
+test('Undo on a question that another tab has since replaced takes nothing back, and names the one kept now', async (t) => {
+	const { page, server } = await onChat(t);
+	const { offer, save, undo } = parts(page);
+	await offer.click();
+	await save.click();
+	server.kept.one = { id: 'row-9', question: 'The newer words?', back: dayFrom(3) };
+	await undo.click();
+	await expect(page.getByText('Another tab kept this: “The newer words?”')).toBeVisible();
+	assert.equal(server.kept.one.id, 'row-9');
+	await undo.click();
+	await expect(offer).toBeVisible();
+	assert.deepEqual(server.kept, {});
+});
+
+test('a reload with a slip open stays on its chat when another question is back', async (t) => {
+	const { page } = await onChat(t, [waits(1)]);
+	const { offer, slip } = parts(page);
+	await offer.click();
+	await slip.fill('Why do pipes burst in a frost?');
+	await page.route((url) => url.pathname === appConfig.mapsPath, (route) => route.fulfill({ json: { maps: [], waiting: [waits(-1)] } }));
+	await page.reload();
+	await expect(slip).toHaveValue('Why do pipes burst in a frost?');
 });
 
 test('words on an open slip are there after leaving the chat, and Cancel lets them go', async (t) => {

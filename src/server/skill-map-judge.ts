@@ -13,7 +13,7 @@ import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type Questionn
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
 import { operatorComplete } from './durable/provider.ts';
 import { startCall, type CallScope } from './trace-calls.ts';
-import { helpIn, laterCheckRoom, revealed, roomHelp, type HelpSources } from './room-help.ts';
+import { helpIn, laterCheckRoom, returnedHelp, revealed, roomHelp, type HelpSources } from './room-help.ts';
 import { findOpening } from './room-start.ts';
 import { bareRequest, gaveUp, givesUp, onlyAsksToBeTold } from '../learning/give-up.ts';
 import type { RoomMark } from '../learning/short-tutor.ts';
@@ -329,11 +329,15 @@ const drafted = (map: SkillMap) => curatedForMap(map) === undefined && pageRoomO
  * from the chats themselves when an answer is graded, by the rule each chat's own answers are read by, so no copy can drift.
  * `asked` is when the answer was sent: a grade can come much later. A chat that cannot be read twice counts as help, since unsure
  * does, and the grade is kept. */
-async function taughtInOtherChat({ store, readChat, conversationId }: JudgeOptions, home: string, owner: string, roomId: string, asked: number): Promise<boolean> {
+async function taughtInOtherChat(options: JudgeOptions, home: string, owner: string, roomId: string, asked: number): Promise<boolean> {
+	const { store, readChat, conversationId } = options;
 	if (!readChat) return false;
 	const links = await store.mapLinks(home, [owner]);
-	const chats = [{ conversationId: home, roomId: undefined }, ...links.filter((link) => link.roomId === roomId)]
-		.filter((chat) => chat.conversationId !== conversationId);
+	const all = [{ conversationId: home, roomId: undefined }, ...links.filter((link) => link.roomId === roomId)];
+	// A question the learner kept in one of these chats, when it came back in a chat of its own.
+	const came = () => returnedHelp(options, [...new Set([owner, ...options.learnerIds ?? []])], new Set(all.map((chat) => chat.conversationId)), new Date(asked));
+	if (await came().catch(came).catch(() => true)) return true;
+	const chats = all.filter((chat) => chat.conversationId !== conversationId);
 	return (await Promise.all(chats.map(async (chat) => {
 		const read = async () => {
 			const [snapshot, checks] = await Promise.all([readChat(chat.conversationId), store.checks(chat.conversationId, [owner])]);
