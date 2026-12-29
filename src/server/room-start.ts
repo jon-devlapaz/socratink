@@ -293,5 +293,5 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	// So does a message that code can tell is not an answer: a bare "ok", a short request, a question of the learner's own.
 	if (leavesOpen(input)) return { kind: 'room-help', roomTitle: room.title, open };
 	return { kind: 'room-next', roomTitle: room.title, open, ...(after?.question && after.keyIdeas ? { next: { question: after.question, keyIdeas: after.keyIdeas } } : {}),
-		...((state.submissions[0]?.short ? noAttempt(input) && givesUp(input.text) : noAttempt(input)) ? { noAttempt: true as const } : practice ? {} : repairFor(state, open)) };
+		...(noAttempt(input) && (!input.short || givesUp(input.text)) ? { noAttempt: true as const } : practice ? {} : repairFor(state, open)) };
 }

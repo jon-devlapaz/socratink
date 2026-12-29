@@ -462,13 +462,12 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 		...((helpTurns > 0 || sitting || firstAnswer || repaired || submission.short) && helpRoom ? { helpRoom } : {}),
 		...later });
 	// The short tutor calls no message wrong that made no try, so its record doesn't either.
-	const gave = submission.short ? givesUp(submission.text) : gaveUp(submission.text, noAttempt({ text: submission.text }));
-	if (submission.short && gave && graded.ok && !('skipped' in graded) && graded.check.result === 'wrong') {
+	if (submission.short && givesUp(submission.text) && graded.ok && !('skipped' in graded) && graded.check.result === 'wrong') {
 		const { misconception: _misconception, ...check } = graded.check;
 		graded.check = { ...check, dontKnow: true };
 	}
 	if (options.onMark) {
-		if (graded.ok) options.onMark('skipped' in graded ? gave ? { dontKnow: true } : { skipped: true }
+		if (graded.ok) options.onMark('skipped' in graded ? noAttempt({ text: submission.text }) || gaveUp(submission.text) ? { dontKnow: true } : { skipped: true }
 			: { result: graded.check.result, ...(graded.check.dontKnow ? { dontKnow: true } : {}) });
 		return {};
 	}
@@ -479,7 +478,7 @@ async function gradeSubmission(options: JudgeOptions, taughtBefore?: boolean): P
 	if ('skipped' in graded) {
 		// A drafted room's check has no number, so two chats could each store a give-up: it stores none.
 		const explained = (dueAsked?.later === undefined ? undefined : dueAsked.roomId) ?? firstRoom ?? (sitting && submission.step?.kind === 'room-next' ? written?.roomId : undefined);
-		if (!explained || !gave) return { grade: 'skipped' };
+		if (!explained || !gaveUp(submission.text, noAttempt({ text: submission.text }))) return { grade: 'skipped' };
 		// No model read this message (attempts 0). It gives a later check up only when it is nothing but the request to be told.
 		if (due && graded.attempts === 0 && !onlyAsksToBeTold(submission.text)) return { grade: 'skipped' };
 		// Day one of a page goal is always with help. A later check is helped only by what they asked for here or saw before it.

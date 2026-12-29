@@ -326,7 +326,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const writtenOpen = options.curatedMaps === true && (openDueCheck(state) ?? openFixedQuestion(state)) !== undefined;
 				if (learnersMap && !learnersMap.ok && (state.submissions.length === 0 || writtenOpen)) throw new DueLookupError();
 				const inRoom = state.submissions.length > 0 && skillMap && options.curatedMaps === true
-					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, seeIt: choseSeeIt(state, text), ownPage: sentPage !== undefined })) : undefined;
+					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, short: options.roomTutor === true && state.submissions[0]?.short === true, seeIt: choseSeeIt(state, text), ownPage: sentPage !== undefined })) : undefined;
 				if (inRoom && !inRoom.ok && writtenOpen) throw new DueLookupError();
 				const step = state.submissions.length === 0 && skillMap
 					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading, sentPage !== undefined)

@@ -287,9 +287,10 @@ test('a try with "I don\'t know" in it is marked as the answer it is', () => vis
 }));
 
 test('a longer "I don\'t know" is explained and never called wrong, and the record says the same', async () => {
-	for (const [grade, stored] of [[graded('wrong'), [['wrong', true]]], ['{"skip": true}', []]]) await visit(async ({ say, says, facts, checks }) => {
+	for (const text of ["I don't know, I've never studied this", "I don't know. I have never read any Mill, sorry", 'no idea, just tell me'])
+		for (const [grade, stored] of [[graded('wrong'), [['wrong', true]]], ['{"skip": true}', []]]) await visit(async ({ say, says, facts, checks }) => {
 		says.grader = grade;
-		const reply = await say("I don't know, I've never studied this");
+		const reply = await say(text);
 		assert.match(facts(), /They did not try it\.\nThe question is closed/u);
 		assert.ok(reply.text.endsWith(second));
 		assert.deepEqual((await checks()).map(({ result, dontKnow }) => [result, dontKnow]), stored);
@@ -297,7 +298,8 @@ test('a longer "I don\'t know" is explained and never called wrong, and the reco
 });
 
 test('a guess beside "I don\'t know" or "just tell me" is a try, to the tutor, to the record and for the second try', async () => {
-	for (const text of ['It never reaches zero since n keeps increasing. Just tell me.', "I don't know, maybe it runs out of disk space?"]) {
+	for (const text of ['It never reaches zero since n keeps increasing. Just tell me.', "I don't know, maybe it runs out of disk space?",
+		'I don’t know, is it stack overflow?', "I don't know, a stack overflow?", "I don't know, it runs out of memory", 'it loops, just tell me']) {
 		for (const [result, says_] of [['correct', 'right'], ['partial', 'half right'], ['wrong', 'not right']]) await visit(async ({ say, says, facts, checks }) => {
 			await say('One.');
 			says.grader = graded(result);

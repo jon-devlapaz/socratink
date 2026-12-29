@@ -73,10 +73,12 @@ export function holdsKey(step: Step | undefined): boolean {
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
-type Sent = { id: string; text?: string; outcome?: string; step?: Step; goalLine?: string; cardHelp?: unknown; tryOnceMore?: boolean; short?: true };
+type Sent = { id: string; text?: string; outcome?: string; step?: Step; goalLine?: string; cardHelp?: unknown; tryOnceMore?: boolean };
 export type StepState = { messages: readonly Reply[]; submissions: readonly Sent[] };
 /** What the learner did with the message being submitted now. */
 export type StepInput = { text: string; cardHelp?: unknown; tryOnceMore?: boolean;
+	/** The short tutor answers it (short-tutor.ts): only the grade says whether a guess beside "I don't know" is a try. */
+	short?: boolean;
 	/** The learner pressed See it on the card that keeps the last reply back (reveal-consent.ts). */
 	seeIt?: boolean;
 	/** The message carries a page of the learner's own, which starts no typed topic (engine.ts openingStep). */

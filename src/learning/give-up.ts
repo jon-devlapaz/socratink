@@ -1,5 +1,5 @@
 import { questionnaireAnswerPrefix } from '../questionnaire.ts';
-import { asksForAnswer, saysNoIdea } from './mark-reveal.ts';
+import { asksForAnswer } from './mark-reveal.ts';
 import { saysDontKnow } from './skill-map-grader.ts';
 
 /** Words that mark a try, or a request that is no give-up: "maybe salt", "tell me if I'm right", "don't tell me yet". */
@@ -11,20 +11,20 @@ export const bareRequest = /^\W*(?:(?:ok|okay|pls|please|just|can you|could you)
 /** The request's pattern reads letters of other scripts as punctuation, so any of those means there is more in the message. */
 export const onlyAsksToBeTold = (text: string) => bareRequest.test(text.replaceAll(',', ' ')) && !/(?![a-z0-9])[\p{L}\p{N}]/iu.test(text);
 
-const isShort = (text: string) => text.trim().split(/\s+/u).length <= 8;
-
 /** The learner gave the written question up, in words code can read: "just tell me", "I give up", "not sure". Asked only
  * about a message the grader skipped. In doubt it is an attempt: code never records "did not know" for one. */
 export function gaveUp(text: string, noAttempt = false): boolean {
 	if (saysDontKnow(text)) return true;
 	if (text.startsWith(questionnaireAnswerPrefix) || stillTrying.test(text)) return false;
-	return asksForAnswer(text) || (isShort(text) && (noAttempt || bareRequest.test(text)));
+	return asksForAnswer(text) || (text.trim().split(/\s+/u).length <= 8 && (noAttempt || bareRequest.test(text)));
 }
 
-/** Whether an answer to the short tutor is no try. The tutor, the second try and the record all go by this one rule. A guess beside the words is a
- * try: "I don't know, maybe it stops at zero?", or a sentence of their own before "just tell me". "I don't know, I've never read him" is none. */
+/** "I've never read him", "sorry": no answer to anything. */
+const noTry = /^(?:(?:i['’]?ve|i have) never (?:really )?(?:studied|learned|learnt|heard|seen|read|done|tried|used)(?: [\w'’-]+){0,4}|sorry|honestly|please|thanks)$/iu;
+
+/** Whether an answer to the short tutor is nothing but a give-up, so that no grade can make it a try. The tutor, the second try and the record all go
+ * by this one rule. Every part of the message has to say so: with any other words in it, "I don't know, is it zero?", the grader decides. */
 export function givesUp(text: string): boolean {
-	if (saysDontKnow(text) || onlyAsksToBeTold(text)) return true;
-	if (text.startsWith(questionnaireAnswerPrefix) || stillTrying.test(text)) return false;
-	return saysNoIdea(text) || (isShort(text) && asksForAnswer(text));
+	const parts = text.split(/[,.;:!?\n]+|\b(?:and|but|because|since|as)\b/iu).map((part) => part.trim()).filter(Boolean);
+	return parts.some((part) => saysDontKnow(part) || onlyAsksToBeTold(part)) && parts.every((part) => saysDontKnow(part) || onlyAsksToBeTold(part) || noTry.test(part));
 }
