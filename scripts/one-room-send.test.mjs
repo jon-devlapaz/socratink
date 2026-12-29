@@ -19,7 +19,7 @@ import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { conversationOpening } from '../src/server/room-start.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
-import { engineFixture, explainStep, pageGoal, pageLine, pageMap, pageText, roomAsk, sentinel } from './page-room-fixture.mjs';
+import { askedMap, engineFixture, explainStep, pageGoal, pageLine, pageMap, pageText, roomAsk, sentinel } from './page-room-fixture.mjs';
 
 // Failure case: a goal read from the learner's page is sent, and the room that follows is another goal's, is graded
 // against words that are not on the page, reads "on your own" on day one, or shows its key to the browser.
@@ -161,13 +161,13 @@ describe('the sitting that follows', () => {
 				assert.equal(await map(), undefined);
 				const ask = await send(second);
 				assert.equal((await reply(ask)).text, `Close.\n\n${question}`);
-				assert.deepEqual(await map(), pageMap());
+				assert.deepEqual(await map(), askedMap());
 				assert.equal((await map()).goal, pageGoal);
 				assert.deepEqual(prompts, [], 'nothing is graded or drawn before the explain answer');
 				const answer = await send(explained);
 				const over = await send('Why does salt do that?');
 				const steps = (await submissions()).map(({ step }) => step);
-				assert.deepEqual(steps, [undefined, undefined, roomAsk, explainStep, { kind: 'room-over', roomTitle: pageGoal }]);
+				assert.deepEqual(steps, [undefined, undefined, roomAsk, explainStep, { kind: 'room-over', roomTitle: pageGoal, ownPage: true }]);
 				assert.deepEqual(steps[3].open.keyIdeas, [pageLine]);
 				assert.ok((await reply(answer)).text.endsWith(roomDoneLine));
 				assert.equal((await reply(over)).text.includes(question), false);
@@ -176,7 +176,7 @@ describe('the sitting that follows', () => {
 				const stored = await checks();
 				assert.deepEqual(stored.map((check) => [check.roomId, check.submissionId, check.result, helpedFor('mark', check)]), [['page-1', answer, 'correct', true]]);
 				assert.match(footLine(await map(), stored, answer, Date.now()), /^First answer saved\. /u);
-				assert.deepEqual(await map(), pageMap());
+				assert.deepEqual(await map(), askedMap());
 			}));
 	}
 
@@ -191,7 +191,7 @@ describe('the sitting that follows', () => {
 			assert.deepEqual(sent.map(({ outcome, goalLine }) => [outcome, goalLine]),
 				[['aborted', pageLine], ['completed', otherLine], ['completed', undefined], ['completed', undefined], ['completed', undefined]]);
 			assert.ok((await reply(ask)).text.endsWith(explainQuestion(otherGoal)));
-			assert.deepEqual(await map(), pageMap({ goal: otherGoal, line: otherLine }));
+			assert.deepEqual(await map(), askedMap({ goal: otherGoal, line: otherLine }));
 			assert.deepEqual(sent[4].step.open, { question: explainQuestion(otherGoal), keyIdeas: [otherLine] });
 			const [prompt, ...more] = prompts;
 			assert.equal(more.length, 0);
@@ -219,7 +219,7 @@ describe('the sitting that follows', () => {
 			assert.deepEqual((await submissions()).map(({ outcome, goalLine, step }) => [outcome, goalLine, step?.kind]),
 				[['failed', pageLine, undefined], ['completed', pageLine, undefined], ['completed', undefined, undefined], ['completed', undefined, 'room-ask']]);
 			assert.ok((await reply(ask)).text.endsWith(question));
-			assert.deepEqual(await map(), pageMap());
+			assert.deepEqual(await map(), askedMap());
 		});
 		await sitting({ script: [{ fails: true }] }, async ({ send, submissions }) => {
 			await send(pageGoal, { page, line: pageLine });
@@ -249,8 +249,11 @@ describe('the sitting that follows', () => {
 		assert.equal(prompts.length, 1);
 		assert.deepEqual(await checks(), []);
 		assert.ok((await reply(answer)).text.endsWith(roomDoneLine));
+		assert.deepEqual(await store.listMaps([owner]), []);
+		// Kept all the same, the room has its first check the next day.
+		await store.saveMap(id, { ...await store.latestMap(id, [owner]), version: 2, kept: new Date().toISOString() });
 		const [row, ...more] = await store.listMaps([owner]);
-		assert.deepEqual([row.id, row.rooms, row.due, row.nextCheckAt, more.length], [id, 1, [], undefined, 0]);
+		assert.deepEqual([row.id, row.rooms, row.start, row.due, Date.parse(row.nextCheckAt) > Date.now() + 23 * 3_600_000, more.length], [id, 1, undefined, [], true, 0]);
 	}));
 
 	it('a lost grade is caught up once', () => {
@@ -272,8 +275,7 @@ describe('the sitting that follows', () => {
 		await send(first);
 		assert.deepEqual(await store.listMaps([owner]), []);
 		await send(second);
-		const [row, ...more] = await store.listMaps([owner]);
-		assert.deepEqual([row.title, row.rooms, row.start?.id, row.due, more.length], [pageGoal, 1, 'page-1', [], 0]);
+		assert.deepEqual(await store.listMaps([owner]), [], 'the learner has not kept it');
 	}));
 
 	const kinds = (sent) => sent.map(({ step }) => step?.kind);
@@ -289,8 +291,8 @@ describe('the sitting that follows', () => {
 			const ask = await send(second);
 			assert.ok((await reply(ask)).text.endsWith(question));
 			assert.deepEqual(kinds(await submissions()), [undefined, 'room-guess', 'room-guess', undefined, 'room-ask']);
-			assert.deepEqual(await map(), pageMap());
-			assert.deepEqual((await store.listMaps([owner])).map((row) => row.title), [pageGoal]);
+			assert.deepEqual(await map(), askedMap());
+			assert.deepEqual(await store.listMaps([owner]), [], 'the learner has not kept it');
 			assert.deepEqual(prompts, [], 'nothing is graded or drawn');
 		}));
 
@@ -301,7 +303,7 @@ describe('the sitting that follows', () => {
 		const ask = await send('idk man');
 		assert.ok((await reply(ask)).text.endsWith(question));
 		assert.deepEqual(kinds(await submissions()), [undefined, 'room-guess', undefined, 'room-guess', 'room-ask']);
-		assert.deepEqual((await store.listMaps([owner])).map((row) => row.title), [pageGoal]);
+		assert.deepEqual(await store.listMaps([owner]), [], 'the learner has not kept it');
 	}));
 
 	it('a hint before the question gets a hint, and the later answer counts as helped', () => sitting({ script: ['What do you think happens first?', 'What makes you say that?',
@@ -439,7 +441,7 @@ describe('the sitting that follows', () => {
 		await send(goal, { page, line: pageLine });
 		for (const text of [first, second]) await send(text);
 		assert.deepEqual((await submissions()).map(({ step }) => step?.kind), [undefined, undefined, 'room-ask']);
-		assert.deepEqual(await map(), pageMap({ goal }));
+		assert.deepEqual(await map(), askedMap({ goal }));
 	}));
 
 	it('a goal with line breaks cannot add a key of its own to the room, the tutor note or the grade', () => sitting({}, async ({ send, submissions, map, prompts }) => {

@@ -49,6 +49,24 @@
 	font-size: var(--text-sm);
 }
 
+/* The offer under the ending of a goal from the learner's own page (keep-on-map.tsx): the same quiet line, on the tutor's side. */
+.keep-on-map {
+	margin-top: var(--space-3);
+	color: var(--muted);
+	font-size: calc(var(--text-sm) * var(--type-scale, 1));
+	line-height: var(--leading-normal);
+}
+
+/* The offer itself, not its Undo. */
+.keep-on-map > .ask-again-key[aria-describedby] {
+	color: var(--ink);
+	font-size: calc(var(--text-base) * var(--type-scale, 1));
+}
+
+.keep-on-map > p {
+	margin: 0;
+}
+
 /* Its place in Earlier steps, on the page's own width: a long word breaks there too. */
 .again-earlier > .room-opening-question {
 	min-width: 0;

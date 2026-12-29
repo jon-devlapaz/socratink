@@ -6,7 +6,7 @@ import { earlierQuestion, keepsRevealBack, nextStep, openFixedQuestion, stepNote
 import { roomNextStep, roomOpeningStep } from '../src/server/room-start.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
-import { pageGoal, pageLine, pageMap, sentinel } from './page-room-fixture.mjs';
+import { askedMap, pageGoal, pageLine, pageMap, sentinel } from './page-room-fixture.mjs';
 
 // Failure case: a goal read from the learner's page never becomes a question they answer from memory, or it becomes one
 // for a goal they took back, too early, twice, or with its key in the tutor's hands before they wrote.
@@ -35,7 +35,7 @@ describe('the explain question of a goal from the learner\'s page', () => {
 		assert.equal(await stored(store), undefined);
 		assert.deepEqual(await roomNextStep(store, chat, talk([goalSent(), sent('a')]), plain), roomAsk);
 		const map = await stored(store);
-		assert.deepEqual(map, pageMap());
+		assert.deepEqual(map, askedMap());
 		assert.equal(map.goal, pageGoal);
 	});
 
@@ -47,7 +47,7 @@ describe('the explain question of a goal from the learner\'s page', () => {
 			const taken = goalSent('x', { text: otherGoal, goalLine: otherLine, outcome });
 			assert.equal(await roomNextStep(store, chat, talk([taken, goalSent()]), plain), undefined, outcome);
 			assert.deepEqual(await roomNextStep(store, chat, talk([taken, goalSent(), sent('a')]), plain), roomAsk, outcome);
-			assert.deepEqual(await stored(store), pageMap(), outcome);
+			assert.deepEqual(await stored(store), askedMap(), outcome);
 		}
 		const store = storeOf();
 		const taken = goalSent('x', { outcome: 'aborted' });
@@ -94,7 +94,7 @@ describe('the explain question of a goal from the learner\'s page', () => {
 	const stepUnder = async (submissions, text) => {
 		const store = storeOf();
 		const step = await roomNextStep(store, chat, talk(submissions), { text });
-		assert.deepEqual(await stored(store), step?.kind === 'room-ask' ? pageMap() : undefined, 'the room is written with the question, never before');
+		assert.deepEqual(await stored(store), step?.kind === 'room-ask' ? askedMap() : undefined, 'the room is written with the question, never before');
 		return step;
 	};
 	/** The step that brings the written question, if this message brings it. Asking for a guess, or teaching after one, does not. */
@@ -319,7 +319,7 @@ describe('the explain question of a goal from the learner\'s page', () => {
 		const helped = sent('h', { step: { kind: 'room-help', roomTitle: pageGoal, open: ask } });
 		assert.deepEqual(await next(asked([helped])), answer);
 		for (const outcome of ['failed', 'aborted']) assert.deepEqual(await next(asked([sent('b', { step: answer, outcome })])), answer, outcome);
-		const over = { kind: 'room-over', roomTitle: pageGoal };
+		const over = { kind: 'room-over', roomTitle: pageGoal, ownPage: true };
 		assert.deepEqual(await next(asked([sent('b', { step: answer })])), over);
 		assert.deepEqual(await next(asked([sent('b', { step: answer }), sent('c', { step: over })])), over);
 	});

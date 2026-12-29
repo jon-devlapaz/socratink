@@ -11,6 +11,8 @@ import type { Check } from './skill-map.ts';
  * and such a room still opens on its lesson or first question (room-start.ts). */
 
 const hour = 60 * 60 * 1000;
+/** A room the learner kept has its first check a day after the press, also when they answered long before it. */
+export const firstCheckAt = (kept: string): string => new Date(Date.parse(kept) + 24 * hour).toISOString();
 const gaps = [24 * hour, 24 * hour, 7 * 24 * hour, 30 * 24 * hour];
 
 type Answer = Pick<Check, 'at' | 'result' | 'aided' | 'seenHelp' | 'kind' | 'response' | 'reasoned'>;

@@ -13,6 +13,7 @@ const rowOf = (conversationId: string, submissionId: string) => createHash('sha2
 const newId = (row: string) => `${row}-${randomUUID().slice(0, 8)}`;
 type Kept = NonNullable<LabRecord['kept']>;
 const shown = ({ id, question, back }: Kept) => ({ id, question, back });
+export const changedElsewhere = 'That changed in another tab. Try again.';
 type LearnerIds = (owner: string) => Promise<readonly string[]>;
 
 /** The kept questions of a learner whose chat has no answer yet, oldest first. The answer in that chat is the only record that one has returned. */
@@ -64,7 +65,7 @@ export function mountAskAgainRoute(app: Hono, { store, snapshot, now = () => new
 		const kept: Kept | undefined = record.kept;
 		const at = now();
 		// Another tab wrote between the read and this: the learner is asked to look again.
-		const changed = () => c.json({ error: { type: 'conflict', message: 'That changed in another tab. Try again.' } }, 409);
+		const changed = () => c.json({ error: { type: 'conflict', message: changedElsewhere } }, 409);
 		if (c.req.method === 'DELETE') {
 			if (kept && !await store.write(owner, keptUnder, row, { tries: [] }, version, at)) return changed();
 			return c.json({ kept: null });

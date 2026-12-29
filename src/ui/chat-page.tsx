@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { feedbackToken } from '../config/feedback-client.ts';
 import { OpenSkillMap } from './chat-markdown.tsx';
+import { Keep } from './keep-on-map.tsx';
 import { PageRoom, RoomCheck } from './turn-view.tsx';
 import { ConversationLayout } from './conversation-layout.tsx';
 import { Discovery } from './discovery.tsx';
@@ -28,7 +29,7 @@ import type { MapsAsked } from './client/home-first.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { useStillWanted } from './still-wanted.ts';
 import { randomId } from './client/random-id.ts';
-import { fetchHomeMaps, fetchSkillMap, linkSkillMap, rememberMapStrip } from './client/skill-map.ts';
+import { fetchHomeMaps, changeKept, fetchSkillMap, readChatMap, linkSkillMap, rememberMapStrip } from './client/skill-map.ts';
 import type { mountChatSurface, TranscriptContent } from './chat-surface.tsx';
 import type { SessionUser } from './session.ts';
 import { conversationSwitchGuidance } from './client/conversation.ts';
@@ -73,6 +74,10 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	const hasMap = map === 'shown';
 	// The latest read of this conversation's map, for the rail beside the conversation, and what changed since the read before.
 	const [railMap, setRailMap] = useState<RailMap>();
+	/** This chat works on a goal from the learner's own page that is not on their map: its ending offers to keep it. */
+	const [unkept, setUnkept] = useState(false);
+	/** Counts the presses of Keep and Undo, so a read of the map that began before one never shows what was there then. */
+	const [keepPress, setKeepPress] = useState(0);
 	// Any answer but 'off' means the server keeps skill maps, so "Your maps" can show.
 	const [mapsOn, setMapsOn] = useState(false);
 	// A map opened from "Your maps"; otherwise the map page shows this conversation's map.
@@ -167,17 +172,34 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		if (found && found !== 'off') setRailMap((before) => railAfterRead(before, found, content.endedBy));
 		if (found) setMap(found === 'off' ? 'off' : 'shown');
 	};
+	const takeRead = (id: string, { found, unkept: waits }: Awaited<ReturnType<typeof readChatMap>>) => {
+		setUnkept(waits);
+		// Taken back: the map leaves the page as it came.
+		if (waits) { setRailMap(undefined); setMap('none'); }
+		takeMap(id, found);
+	};
 	useEffect(() => {
 		if (!session || map === 'off') return;
 		let active = true;
-		const look = () => fetchSkillMap(session.conversationId).then((found) => { if (active) takeMap(session.conversationId, found); }, () => {});
+		const look = () => readChatMap(session.conversationId).then((read) => { if (active) takeRead(session.conversationId, read); }, () => {});
 		void look();
 		const again = mapLookAgainMs.map((ms) => setTimeout(look, ms));
 		return () => {
 			active = false;
 			again.forEach(clearTimeout);
 		};
-	}, [session, content.history, content.endedBy, map]);
+	}, [session, content.history, content.endedBy, map, keepPress]);
+	const kept = railMap?.view.kept;
+	/** Keeps this chat's goal on the learner's map or takes it back, then shows what is stored, not what was pressed. */
+	const pressKeep = async () => {
+		if (!session) return;
+		setKeepPress((count) => count + 1);
+		await changeKept(session.conversationId, kept).catch(() => undefined); // guard-ok: hidden-failure: the map is read next, and the line under the button says so when it did not change
+		const read = await readChatMap(session.conversationId);
+		takeRead(session.conversationId, read);
+		setKeepPress((count) => count + 1);
+		if (read.unkept !== Boolean(kept)) throw new Error('The map did not change.');
+	};
 	// Start over locks once an answer is sent (here, or in another tab and restored here). News belongs to one
 	// answer, so the last answer's news leaves the rail until the new answer's grade lands.
 	useEffect(() => {
@@ -426,13 +448,15 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 				</header>
 				<OpenSkillMap.Provider value={hasMap ? openMap : map === 'none' && mapsOn ? 'none' : 'off'}>
 					<RoomCheck.Provider value={roomCheck}>
-					<PageRoom.Provider value={Boolean(railMap && loneRoom(railMap.view))}>
+					<PageRoom.Provider value={unkept || Boolean(railMap && loneRoom(railMap.view))}>
+					<Keep.Provider value={unkept || kept ? { kept: !unkept, press: pressKeep } : undefined}>
 					<ConversationLayout {...content}
 						mapAnswer={content.mapAsks && session ? <MapAnswer key={content.mapAsks} conversationId={session.conversationId} hasMap={hasMap} onRead={(found) => takeMap(session.conversationId, found)} onOpen={openMap} /> : undefined}
 						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} owned={ownsAll ? undefined : owned} userId={session.user.userId} onBegin={begin} away={awayFromHome}
 							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
 							next={myMaps.length > 0 || openGoal || waiting ? <HomeNext away={awayFromHome} maps={myMaps} open={openGoal} waiting={waiting} onAgain={openAgain} onDrop={dropAgain} onOpenGoal={goTo} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} /> : undefined}
 							maps={myMaps.length > 0 ? { ready: readyToCheck(myMaps).length, onOpen: (link) => { shelfLink.current = link; openDialog('maps'); } } : undefined} /> : undefined} />
+					</Keep.Provider>
 					</PageRoom.Provider>
 					</RoomCheck.Provider>
 				</OpenSkillMap.Provider>

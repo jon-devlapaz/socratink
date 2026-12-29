@@ -1,5 +1,5 @@
 import { helpedFor } from './help.ts';
-import { nextCheckAt } from './check-schedule.ts';
+import { firstCheckAt, nextCheckAt } from './check-schedule.ts';
 import { answerTimes, atAnswerTime, deriveMap, helpInForce, ownWords, pageRoomOf, spacedClearMs, standingChecks, type Check, type ClearStep, type SkillMap, type ToClear } from './skill-map.ts';
 
 /** What the learner's map page shows (#290 slice 2): each room's derived state and the evidence
@@ -60,6 +60,8 @@ export type MapView = {
 	/** `from` is required by `to`. */
 	doors: { from: string; to: string }[];
 	otherBranches: string[];
+	/** When the learner kept this chat's goal on their map, while they can still take it back (set by the map route, keep-route.ts). */
+	kept?: string;
 	/** The last answer of the conversation that read the map, while it is still its room's latest. The map route sends it
 	 * beside the map, which every conversation of the map shares, and the page puts it here (fetchSkillMap). */
 	lastAnswer?: LastAnswer;
@@ -126,7 +128,7 @@ export function listingOf(view: MapView, now: number): Pick<MapListing, 'cleared
 		.sort((a, b) => a.at.localeCompare(b.at));
 	const dueIds = new Set(due.map((room) => room.id));
 	// A map with no answers yet (a library map just added) names its first open room, so the learner can begin there.
-	const first = view.rooms.some((room) => room.visited) ? undefined : view.rooms.find((room) => room.state === 'open' && room.title && room.canDo);
+	const first = view.rooms.some((room) => room.visited || room.nextCheckAt) ? undefined : view.rooms.find((room) => room.state === 'open' && room.title && room.canDo);
 	// The next room to work in: the open room the learner is in, else the first open room. A room just answered stays
 	// workable while its later check waits, as the tutor keeps teaching in it (seen on the preview, 2026-12-13).
 	// A room the learner chose, or placement sent them to, can be one whose doors are not open yet: it is still theirs.
@@ -186,7 +188,9 @@ export function mapView(map: SkillMap, stored: readonly Check[], here?: string):
 		// The goal stays named: the learner should always see where the way leads.
 		if (state === 'fogged' && !room.goal) return shared;
 		return { ...shared, title: room.title, canDo: room.canDo, marks: answers.map((check) => check === first ? 'first' : markOf(check, helped(check))),
-			...(answers.length ? { lastTried: answers.at(-1)!.at, nextCheckAt: nextCheckAt(standing.filter((check) => check.roomId === room.id), helped) } : {}),
+			...(answers.length ? { lastTried: answers.at(-1)!.at } : {}),
+			...(answers.length || map.kept ? { nextCheckAt: [nextCheckAt(standing.filter((check) => check.roomId === room.id), helped), map.kept ? firstCheckAt(map.kept) : undefined]
+				.filter((at) => at !== undefined).sort().at(-1) } : {}),
 			...(room.toClear && state !== 'cleared' ? { toClear: room.toClear } : {}),
 			...(fromPage ? { fromPage: true } : {}) };
 	});

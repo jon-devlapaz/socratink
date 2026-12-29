@@ -217,7 +217,8 @@ export async function roomOpeningStep(store: SkillMapStore, conversationId: stri
 }
 
 /** The reply that ends on the explain question of the learner's own page goal (page-room.ts). Its one-room map is written
- * now, from the goal message, so a goal the learner took back never leaves a room. A chat that is a visit to another room,
+ * now, from the goal message, so the answer has a key to be graded on. It stays off every list, with no check to come, until the
+ * learner keeps it (keep-route.ts). A chat that is a visit to another room,
  * or that already has another map, keeps to that. Before that reply, a learner who does not know is asked for a guess and
  * taught (guessStep): that writes no map. */
 async function pageAskStep(store: SkillMapStore, conversationId: string, state: StepState, input: StepInput): Promise<Step | undefined> {
@@ -231,14 +232,14 @@ async function pageAskStep(store: SkillMapStore, conversationId: string, state: 
 	if (!map) {
 		const drawn = drawPageRoom({ ...goal, question: explainQuestion(goal.goal) });
 		if (!drawn.ok) return undefined;
-		await store.saveMap(conversationId, drawn.value);
+		await store.saveMap(conversationId, { ...drawn.value, kept: null });
 		// Another send may have saved a map first: the stored one is the chat's map.
 		map = await store.latestMap(conversationId, [owner]);
 	}
 	const page = pageRoomOf(map);
 	if (!page || map?.goal !== goal.goal) return undefined;
 	// The reply that asked the question here failed or was stopped, and the learner answered it in a visit from Home since.
-	if ((await store.mapChecks(conversationId, [owner])).length) return { kind: 'room-over', roomTitle: page.title };
+	if ((await store.mapChecks(conversationId, [owner])).length) return { kind: 'room-over', roomTitle: page.title, ownPage: true };
 	return { kind: 'room-ask', roomId: page.roomId, roomTitle: page.title, ask: { question: page.question, keyIdeas: [page.line] } };
 }
 
@@ -249,7 +250,7 @@ export function stepWithoutMap(state: StepState, input: StepInput): Step | undef
 	const over = roomOver(state);
 	// A press on the See it card under a later check's reply chooses how that reply shows: it starts no room talk.
 	const press = (input.seeIt || input.tryOnceMore) && state.submissions.some(({ step }) => writtenDue(step));
-	if (over && !press) return { kind: 'room-over', roomTitle: over };
+	if (over && !press) return { kind: 'room-over', roomTitle: over, ...(state.submissions.some(({ step }) => step?.kind === 'room-ask') ? { ownPage: true as const } : {}) };
 	return undefined;
 }
 

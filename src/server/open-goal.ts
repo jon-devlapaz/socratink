@@ -1,5 +1,6 @@
 import { beforeExplain, goalMessage, squeezed } from '../learning/page-room.ts';
 import type { OpenGoal } from '../learning/skill-map-view.ts';
+import { openFixedQuestion } from '../learning/step.ts';
 import { conversationListLimit, type ConversationIndex } from './conversation-index.ts';
 import type { OpenedEngine } from './durable/contract.ts';
 import type { SkillMapStore } from './skill-map-store.ts';
@@ -11,8 +12,8 @@ const withinMs = 1_000;
 /** `peek`, never `snapshot`: a look at a chat the learner is not in must not start its unfinished reply again. */
 export type OpenGoalSource = { index: Pick<ConversationIndex, 'list'>; peek: OpenedEngine['peek'] };
 
-/** The learner's newest chat on a goal from their page whose written question has not come yet. Its map is written only with
- * that question (room-start.ts), so until then Home has no other way back to it. Worked out from what is stored; nothing is
+/** The learner's newest chat on a goal from their page whose written question has not come yet, or still waits for its answer.
+ * It has no map the learner kept (keep-route.ts), so Home has no other way back to it. Worked out from what is stored; nothing is
  * written. `onScreen` is the conversation the page shows: other chats are read only when it is blank, which is Home.
  * Every read holds one of the few shared database connections (postgres-pool.ts) and cannot be cancelled, so they go one at
  * a time, and none starts once `late` has aborted. */
@@ -30,11 +31,14 @@ export async function openGoal(source: OpenGoalSource, maps: Pick<SkillMapStore,
 	// A full list may have left out an old chat that is on screen, so that chat's own record says whether it is blank.
 	if (rows.length >= conversationListLimit && (await source.peek(onScreen)).submissions.length > 0) return undefined;
 	const chats = rows.filter((row) => !visits.has(row.id) && !drawn.has(row.id)).slice(0, looksAt);
+	/** Goals the learner answered in a newer chat and did not keep: an older chat on the same words is not one to finish. */
+	const finished = new Set<string>();
 	look: for (const row of chats) {
 		late?.throwIfAborted();
 		const state = await source.peek(row.id).catch(() => undefined);
-		if (!state || !beforeExplain(state)) continue;
-		const { goal } = goalMessage(state)!;
+		const goal = state && goalMessage(state)?.goal;
+		if (!goal || finished.has(squeezed(goal))) continue;
+		if (!beforeExplain(state) && !openFixedQuestion(state)) { finished.add(squeezed(goal)); continue; }
 		// The same goal begun again since, in a chat that has its map, replaces this one: Home would name the goal twice, once as
 		// not finished. The list is newest first. Its titles are cut, so they pick the maps to read and the whole goal decides.
 		const since = rows.slice(0, rows.indexOf(row)).filter((each) => drawn.has(each.id) && each.title === row.title);

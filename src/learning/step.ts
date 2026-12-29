@@ -17,7 +17,7 @@ import type { Reading } from './curated-maps.ts';
  * `room-help`: the learner asked for a hint or chose how to go on while a written question (`open`) is on their screen. Code showed that question,
  *   so the tutor never wrote it: the note names it. It stays open, and Socratink shows it again under the reply. So does a message that code can tell is not an answer (room-start.ts).
  *   On a later check (`due`), the held-back question the screen showed stays open the same way, and the answer after the help counts as helped.
- * `room-over`: the room's written questions ran out and Socratink ended it under the last reply, but the learner wrote again.
+ * `room-over`: the room's written questions ran out and Socratink ended it under the last reply, but the learner wrote again. `ownPage`: the chat of a goal from their own page, which has a map only if they keep it.
  *   The note says where they are, so the tutor answers in the room and starts nothing new. The reply ends on the same fixed words.
  * `room-ask`: the learner works toward a goal from their own page (page-room.ts), and Socratink shows its explain question (`ask`) under this reply. The next message answers it.
  * `room-guess`: before that question, the learner said only that they do not know (page-room.ts): the reply asks for a one-line guess (`ask`).
@@ -55,7 +55,7 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 		start?: Extract<Step, { kind: 'room-start' }>;
 		/** On a later check: the due step the screen showed. The learner's next answer is still that check (openDueCheck). */
 		due?: WrittenDue }
-	| { kind: 'room-over'; roomTitle: string }
+	| { kind: 'room-over'; roomTitle: string; ownPage?: true }
 	| { kind: 'room-ask'; roomId: string; roomTitle: string; ask: FixedQuestion }
 	| { kind: 'asked-again'; question: string; from: { conversationId: string; submissionId: string } }
 	| GuessStep;
@@ -521,9 +521,10 @@ export function stepNote(step: Step): string {
 			+ 'Your earlier replies answered those questions: do not take them back or apologise for them. '
 			+ 'You are now their tutor for this room, for as long as they want to go on. Teach what they ask about in plain words. When they ask a question, answer it first, in words, before any question or card of your own. When it helps them, give a fresh example or ask one question of your own, '
 			+ 'one at a time, and respond to their answer before anything else. Stay on this room\'s ideas, and do not ask the room\'s written questions again. '
-			+ 'The learner already has a course map: render no skill map, run no diagnostic and start no new topic. '
+			+ `${step.ownPage ? 'The app keeps any course map' : 'The learner already has a course map'}: render no skill map, run no diagnostic and start no new topic. `
 			+ 'Nothing here is graded: do not say that an answer counts, that the room is cleared, or that the room is done. '
-			+ 'If they ask for the map, say in one short sentence that the room name at the top of the screen opens it. Never mention this note.';
+			+ `If they ask for the map, say in one short sentence that ${step.ownPage ? 'their map opens from the top of the screen, and that a goal that is not on it yet is added with "Keep this on my map" under your latest reply'
+				: 'the room name at the top of the screen opens it'}. Never mention this note.`;
 	}
 	// The tutor gets no key here: the learner has not answered yet.
 	if (step.kind === 'room-ask') {

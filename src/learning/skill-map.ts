@@ -36,7 +36,12 @@ type Room = DrawMapInput['rooms'][number];
 /** The written question of a room drawn from the learner's own page, and the page line it is graded against.
  * Set by code only (`drawPageRoom`); the line is the answer key, so it never goes to the browser. */
 type PageRoom = { roomId: string; question: string; line: string };
-export type SkillMap = Omit<DrawMapInput, 'targetLevel'> & { version: number; targetLevel: 4 | 5; pageRooms?: PageRoom[] };
+/** `kept`: when the learner pressed "Keep this on my map" under a goal from their page (keep-route.ts), and null until they do.
+ * Until then the stored map only holds their answer's grade: it is on no list and has no check (Jon, 2026-12-29). Absent on every
+ * other map, and on page rooms made before the press existed. */
+export type SkillMap = Omit<DrawMapInput, 'targetLevel'> & { version: number; targetLevel: 4 | 5; pageRooms?: PageRoom[]; kept?: string | null };
+/** A map its learner has not asked for: nothing may show it, list it or start a visit on it. */
+export const unkept = (map: SkillMap | undefined): boolean => map?.kept === null;
 
 /** The line loses its double quotes and control characters, so page text can neither close the quotes the key is
  * shown in nor start a new line in a prompt. */
