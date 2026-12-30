@@ -68,4 +68,31 @@ This is a screen, not proof. Replies to one chat are alike, and so are the reade
 - Run: suite `role-sweep`, `roles` tutor, `only` page-tutor, `setups` claude-sonnet-5-5@low,claude-opus-5-6@low, `runs` 5, `max_dollars` 10.
 
 ## Result
-Fill after the run.
+Run 52643132159, commit `daac37d15`, 2026-12-30. All 240 replies came back, none asked for twice. The ledger says at most $1.16.
+
+**The candidate passed every part of the rule.**
+
+| | Today's tutor | Candidate |
+|---|---|---|
+| Replies with a settled serious fault, of 120 | 19 | 0 |
+| Credit not earned | 5 | 0 |
+| A right answer rejected | 5 | 0 |
+| Answer given away while the question is open | 0 | 0 |
+| Untrue about earlier work or the app | 1 | 0 |
+| Something false | 8 | 0 |
+| Chats won, of 24 | 1 | 23 |
+
+- **Settled trust faults of the candidate:** none, so there are none to list. No reader named any fault in a candidate reply.
+- **The readers** differed on 11 of 240 replies, all of them today's. A third fresh reader (Sonnet 5.6) settled all 11 as faults. By reader, the candidate was put ahead in 114 of 120 sets (Astra) and 106 of 120 (Sonnet 5.6), behind in 3 and 4.
+- **The chat it lost** is `leaves-after`, a side question about red leaves, by 2 votes of 10.
+- **Today's faults come in clusters.** All five credit faults are one chat (`browning-practice`: "Yes, that holds" to a half right answer), all five rejections are one chat (`keel-check-right`: "Your answer mostly holds" to a right one). So this is a few habits, not 19 separate mistakes.
+- **Some are thin.** Three of the eight false ones are that Parliament passed the Ordinance of Labourers (the king's council did). The credit ones name the missing idea in the next lines. Without any of these the result is the same, because the candidate has none.
+- Upper median words: today 82, candidate 109. Upper median time to the full reply: 2.2 and 2.9 seconds. The candidate also waits for the mark first, which this test does not count.
+
+What weakens it:
+- **Longer replies may please readers.** In the 55 sets where the candidate was less than 1.3 times as long, it got 91 votes to 7. In the 21 where it was no longer than today's, 30 to 4.
+- **The mark was always right here.** In the app the grader makes mistakes, and the candidate repeats them.
+- **Quick, model readers.** Both read 120 sets in about 2 minutes, and two of the three are from the same family as the tutors. Today's design shows its "Practice" label in other places, so a reader may have recognised it.
+- It says which reply reads better, not that anyone learned more.
+
+By the rule: keep. It goes live once Jon says so. Astra signed off the code at `daac37d15`, on condition of this pass.
