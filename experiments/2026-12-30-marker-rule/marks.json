@@ -1,0 +1,527 @@
+[
+ {
+  "item": "1",
+  "why": "Distinguishes a helped retry from independent transfer; the invented year-long follow-up isn't needed for that distinction.",
+  "mark": "right"
+ },
+ {
+  "item": "2",
+  "why": "Contrasts correcting the missed question with tackling a later topic unaided.",
+  "mark": "right"
+ },
+ {
+  "item": "3",
+  "why": "The change from this question with help to a fresh one later alone captures both outcomes.",
+  "mark": "right"
+ },
+ {
+  "item": "4",
+  "why": "Restates the time labels without saying how to tell what the student learned.",
+  "mark": "not"
+ },
+ {
+  "item": "5",
+  "why": "Treats guided correction as proof of retention, erasing the distinction.",
+  "mark": "not"
+ },
+ {
+  "item": "6",
+  "why": "Separates resolving the current misunderstanding from independent success and identifies the next-unit check.",
+  "mark": "right"
+ },
+ {
+  "item": "7",
+  "why": "Gives a test of lasting learning but leaves immediate correction undescribed.",
+  "mark": "half"
+ },
+ {
+  "item": "8",
+  "why": "Explains the assisted fix but not how to recognize lasting understanding.",
+  "mark": "half"
+ },
+ {
+  "item": "9",
+  "why": "Assigns continued help to durable learning and independence to the quick fix, reversing the contrast.",
+  "mark": "not"
+ },
+ {
+  "item": "10",
+  "why": "The example shows why following a walkthrough proves less than succeeding alone on another topic.",
+  "mark": "right"
+ },
+ {
+  "item": "11",
+  "why": "The treaty example shows why the same answer key and error diagnosis may be unavailable.",
+  "mark": "right"
+ },
+ {
+  "item": "12",
+  "why": "Identifies checkability in maths but doesn't explain what differs in history.",
+  "mark": "half"
+ },
+ {
+  "item": "13",
+  "why": "Checkable solutions versus open arguments explains the limit independently of the mistaken student ages.",
+  "mark": "right"
+ },
+ {
+  "item": "14",
+  "why": "Names no difference in the tasks that would affect tutoring.",
+  "mark": "not"
+ },
+ {
+  "item": "15",
+  "why": "Speculates about missing dates without establishing a relevant limitation of the maths evidence.",
+  "mark": "not"
+ },
+ {
+  "item": "16",
+  "why": "Assumes transfer on the basis of difficulty instead of explaining why it might fail.",
+  "mark": "not"
+ },
+ {
+  "item": "17",
+  "why": "Explains why success with definite answers need not imply skill tutoring interpretation.",
+  "mark": "right"
+ },
+ {
+  "item": "18",
+  "why": "Identifies history's interpretive demands but doesn't relate them to what the maths trial tested.",
+  "mark": "half"
+ },
+ {
+  "item": "19",
+  "why": "The timetable claim supplies no supported reason the result would be subject-specific.",
+  "mark": "not"
+ },
+ {
+  "item": "20",
+  "why": "Shows how diagnostic choices and known misconceptions supported the tutor in ways historical arguments may not allow.",
+  "mark": "right"
+ },
+ {
+  "item": "21",
+  "why": "Explains breakthrough infection through poor antibody binding but omits the easy-spread trait.",
+  "mark": "half"
+ },
+ {
+  "item": "22",
+  "why": "The key and disguise distinguish cell entry from avoiding recognition and allow both traits together.",
+  "mark": "right"
+ },
+ {
+  "item": "23",
+  "why": "Contrasts tighter attachment to cells with weaker attachment by antibodies.",
+  "mark": "right"
+ },
+ {
+  "item": "24",
+  "why": "Correctly separates receptor binding and immune escape; Delta's origin is beside the point.",
+  "mark": "right"
+ },
+ {
+  "item": "25",
+  "why": "Describes easier cell attachment only, not antibody avoidance.",
+  "mark": "half"
+ },
+ {
+  "item": "26",
+  "why": "Different levels of danger don't identify either trait.",
+  "mark": "not"
+ },
+ {
+  "item": "27",
+  "why": "Pairs each type of binding with the corresponding effect and examples from the review.",
+  "mark": "right"
+ },
+ {
+  "item": "28",
+  "why": "Equates two distinct properties just because they can occur together.",
+  "mark": "not"
+ },
+ {
+  "item": "29",
+  "why": "Neither the cough claim nor surface survival establishes the proposed distinction.",
+  "mark": "not"
+ },
+ {
+  "item": "30",
+  "why": "Reverses the cases: the line's slope need not be known to forecast its precision.",
+  "mark": "not"
+ },
+ {
+  "item": "31",
+  "why": "All these forecasts precede measurement, including those that need no guess.",
+  "mark": "not"
+ },
+ {
+  "item": "32",
+  "why": "Names the nonlinear case but doesn't say why its forecast can vary with the chosen value.",
+  "mark": "half"
+ },
+ {
+  "item": "33",
+  "why": "Links parameter-dependent derivatives to changing precision; the attribution doesn't affect that reasoning.",
+  "mark": "right"
+ },
+ {
+  "item": "34",
+  "why": "Explains that changing sensitivity forces a choice of evaluation point, unlike line fitting.",
+  "mark": "right"
+ },
+ {
+  "item": "35",
+  "why": "Noise can reduce precision without making it depend on the assumed parameter.",
+  "mark": "not"
+ },
+ {
+  "item": "36",
+  "why": "Recognizes that precision can vary with the parameter but doesn't identify when that happens.",
+  "mark": "half"
+ },
+ {
+  "item": "37",
+  "why": "Uses constant versus changing sensitivity to explain exactly when a starting value matters.",
+  "mark": "right"
+ },
+ {
+  "item": "38",
+  "why": "Shows why parameters left in the matrix derivatives must be assigned values for the calculation.",
+  "mark": "right"
+ },
+ {
+  "item": "39",
+  "why": "Adds the personal value of purpose above the at-home alternative to the 40k wage.",
+  "mark": "right"
+ },
+ {
+  "item": "40",
+  "why": "What the government pays isn't a measure of what would persuade this worker to quit.",
+  "mark": "not"
+ },
+ {
+  "item": "41",
+  "why": "Replaces earnings and adds compensation for the meaning actually lost.",
+  "mark": "right"
+ },
+ {
+  "item": "42",
+  "why": "Equating the two options yields wages plus the cash equivalent of the net nonfinancial benefits.",
+  "mark": "right"
+ },
+ {
+  "item": "43",
+  "why": "A lot gives neither a pay baseline nor a way to determine the extra amount.",
+  "mark": "not"
+ },
+ {
+  "item": "44",
+  "why": "Adds the value of purpose beyond what is available elsewhere to current pay. The wrong date does not affect that calculation.",
+  "mark": "right"
+ },
+ {
+  "item": "45",
+  "why": "Treats losing valued work as a reason to accept less rather than demand compensation.",
+  "mark": "not"
+ },
+ {
+  "item": "46",
+  "why": "Identifies benefits to price but doesn't add the lost wages.",
+  "mark": "half"
+ },
+ {
+  "item": "47",
+  "why": "Gives the salary floor but no allowance for losing meaning.",
+  "mark": "half"
+ },
+ {
+  "item": "48",
+  "why": "Assumes benefits replace everything and explains free time rather than a populist grievance.",
+  "mark": "not"
+ },
+ {
+  "item": "49",
+  "why": "Anger alone explains neither why benefits leave a grievance nor why populists appeal.",
+  "mark": "not"
+ },
+ {
+  "item": "50",
+  "why": "Assumes a welfare bidding contest rather than explaining the attraction despite compensation.",
+  "mark": "not"
+ },
+ {
+  "item": "51",
+  "why": "The plant closure shows how lost standing survives a cheque and makes a pushed-aside message resonate.",
+  "mark": "right"
+ },
+ {
+  "item": "52",
+  "why": "Connects uncompensated status and purpose to political resentment; the Roman claim is immaterial.",
+  "mark": "right"
+ },
+ {
+  "item": "53",
+  "why": "Traces the gap left by income support through status loss to anti-establishment support.",
+  "mark": "right"
+ },
+ {
+  "item": "54",
+  "why": "Identifies the limits of cash support but doesn't connect what remains lost to populist appeal.",
+  "mark": "half"
+ },
+ {
+  "item": "55",
+  "why": "Explains how populists can channel anger over losses that wage replacement misses.",
+  "mark": "right"
+ },
+ {
+  "item": "56",
+  "why": "Identifies lost standing as a grievance distinct from income that populists directly address.",
+  "mark": "right"
+ },
+ {
+  "item": "57",
+  "why": "Identifies a cost barrier without showing its effect on the parties' ability to argue the case.",
+  "mark": "half"
+ },
+ {
+  "item": "58",
+  "why": "Explains how superior tools and experts leave the opponent unable to respond, despite misattributing the legal principle.",
+  "mark": "right"
+ },
+ {
+  "item": "59",
+  "why": "Shows how money buys an unequal ability to interpret or contest AI output.",
+  "mark": "right"
+ },
+ {
+  "item": "60",
+  "why": "The tenant example demonstrates unequal access to both case analysis and expert argument.",
+  "mark": "right"
+ },
+ {
+  "item": "61",
+  "why": "Invents an automatic income-based verdict without explaining how training would cause it.",
+  "mark": "not"
+ },
+ {
+  "item": "62",
+  "why": "Assumes equal access and denies the very imbalance at issue.",
+  "mark": "not"
+ },
+ {
+  "item": "63",
+  "why": "Connects unequal technical resources to greater influence when courts depend on experts.",
+  "mark": "right"
+ },
+ {
+  "item": "64",
+  "why": "Asserts a general advantage without any role for AI.",
+  "mark": "not"
+ },
+ {
+  "item": "65",
+  "why": "Names a serious disadvantage but doesn't explain why money affects the ability to challenge AI.",
+  "mark": "half"
+ },
+ {
+  "item": "66",
+  "why": "Identifies the unequal tools and technical support that make the contest unfair.",
+  "mark": "right"
+ },
+ {
+  "item": "67",
+  "why": "Separates settling somewhere from successfully recalling the intended memory.",
+  "mark": "right"
+ },
+ {
+  "item": "68",
+  "why": "Promises the global solution while denying convergence, reversing the guarantee.",
+  "mark": "not"
+ },
+ {
+  "item": "69",
+  "why": "Distinguishes a stable local minimum from both the target and the absolute minimum.",
+  "mark": "right"
+ },
+ {
+  "item": "70",
+  "why": "Stopping in a dip captures stability without implying the correct or deepest dip.",
+  "mark": "right"
+ },
+ {
+  "item": "71",
+  "why": "Specifies neither a guaranteed result nor a limit.",
+  "mark": "not"
+ },
+ {
+  "item": "72",
+  "why": "Gives the update conditions, fixed-point result and limits on what that point represents.",
+  "mark": "right"
+ },
+ {
+  "item": "73",
+  "why": "Confuses the mathematical energy with electricity consumption and misses the convergence distinction.",
+  "mark": "not"
+ },
+ {
+  "item": "74",
+  "why": "Describes descent to a stop but says nothing about what that endpoint might fail to achieve.",
+  "mark": "half"
+ },
+ {
+  "item": "75",
+  "why": "Correctly limits the promise to stability rather than optimality or recall; the units error doesn't change that.",
+  "mark": "right"
+ },
+ {
+  "item": "76",
+  "why": "States the recall limitation but omits the assurance of a stable endpoint.",
+  "mark": "half"
+ },
+ {
+  "item": "77",
+  "why": "Labels the behavior but gives no reason for the different choices.",
+  "mark": "not"
+ },
+ {
+  "item": "78",
+  "why": "Explains the shortcut under flawless play but not how the safe learner accounts for slips.",
+  "mark": "half"
+ },
+ {
+  "item": "79",
+  "why": "Connects actual versus maximizing next-action updates to the different values learned near the cliff.",
+  "mark": "right"
+ },
+ {
+  "item": "80",
+  "why": "Shows how counting real slips versus assuming optimal moves changes the preferred route.",
+  "mark": "right"
+ },
+ {
+  "item": "81",
+  "why": "The stumbling example explains why the shortest path appeals only when future mistakes are discounted entirely.",
+  "mark": "right"
+ },
+ {
+  "item": "82",
+  "why": "Explains how random mistakes affect one valuation but not the other; the chess aside is irrelevant.",
+  "mark": "right"
+ },
+ {
+  "item": "83",
+  "why": "Paint color has no bearing on how either learner evaluates actions.",
+  "mark": "not"
+ },
+ {
+  "item": "84",
+  "why": "Confuses speed of learning with the policy used to value future moves.",
+  "mark": "not"
+ },
+ {
+  "item": "85",
+  "why": "Assigns perfect-play assumptions to the cautious learner and actual mistakes to the edge seeker, exactly backwards.",
+  "mark": "not"
+ },
+ {
+  "item": "86",
+  "why": "Identifies the cautious learner's actual next action but omits the contrasting valuation and its effect.",
+  "mark": "half"
+ },
+ {
+  "item": "87",
+  "why": "Separating likely destinations from payoffs lets new rewards change values without relearning routes.",
+  "mark": "right"
+ },
+ {
+  "item": "88",
+  "why": "Reuses expected visits with updated rewards and notes the limitation if behavior changes.",
+  "mark": "right"
+ },
+ {
+  "item": "89",
+  "why": "Starting from scratch discards precisely the information that enables rapid adaptation.",
+  "mark": "not"
+ },
+ {
+  "item": "90",
+  "why": "The shop example recombines unchanged route knowledge with a changed incentive.",
+  "mark": "right"
+ },
+ {
+  "item": "91",
+  "why": "States the speed advantage but not how stored predictions enable recalculation.",
+  "mark": "half"
+ },
+ {
+  "item": "92",
+  "why": "Combines separately stored destinations with new rewards correctly regardless of the origin story.",
+  "mark": "right"
+ },
+ {
+  "item": "93",
+  "why": "Keeps obsolete rewards instead of reusing future-visit predictions with updated payoffs.",
+  "mark": "not"
+ },
+ {
+  "item": "94",
+  "why": "Says nothing about what is remembered or how it affects reward estimates.",
+  "mark": "not"
+ },
+ {
+  "item": "95",
+  "why": "Describes the predicted visits but not their use when rewards change.",
+  "mark": "half"
+ },
+ {
+  "item": "96",
+  "why": "Mistakes a shared choice for a law of nature; a consistent left-handed system can work.",
+  "mark": "not"
+ },
+ {
+  "item": "97",
+  "why": "Shows why overlapping physical descriptions must agree when applied together to a motor.",
+  "mark": "right"
+ },
+ {
+  "item": "98",
+  "why": "The invented payment incentive gives no physical reason for consistency.",
+  "mark": "not"
+ },
+ {
+  "item": "99",
+  "why": "Convenience alone doesn't show why independent choices could fail.",
+  "mark": "not"
+ },
+ {
+  "item": "100",
+  "why": "Denies the need for compatibility by assuming physical problems never connect.",
+  "mark": "not"
+ },
+ {
+  "item": "101",
+  "why": "Recognizes that fields are combined but leaves out what mismatched conventions would do.",
+  "mark": "half"
+ },
+ {
+  "item": "102",
+  "why": "The torque and field example establishes the inconsistency; the incorrect NASA attribution doesn't affect it.",
+  "mark": "right"
+ },
+ {
+  "item": "103",
+  "why": "Explains why incompatible handedness creates contradictions when combining parts of physics.",
+  "mark": "right"
+ },
+ {
+  "item": "104",
+  "why": "Demonstrates the need for consistency by showing how mixed rules could reverse a motor prediction.",
+  "mark": "right"
+ },
+ {
+  "item": "105",
+  "why": "Identifies a potential sign error but not why separately chosen conventions would meet in one calculation.",
+  "mark": "half"
+ }
+]

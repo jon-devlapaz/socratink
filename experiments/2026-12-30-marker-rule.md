@@ -1,6 +1,6 @@
 # A marker with a written rule, and Jev, against today's marker
 
-Date: 2026-12-30 | Owner: Jon | Status: built, not run; waits for the true marks, Jon's answer on slips and his Approve
+Date: 2026-12-30 | Owner: Jon | Status: built, not run; waits for Jon's answer on slips and his Approve
 
 ## Question
 On answers to a goal from the learner's own page, does a marker that is told what right and half right mean, or Jev asked the same thing, mark fewer fair answers down than today's marker, without letting wrong ones through?
@@ -21,7 +21,7 @@ The marker says nothing about a slip in an answer it calls right: the app refuse
 ## Material
 - To set Jev's two cuts: the 100 answers and marks of `2026-12-30-page-points.md`. They have been read, so they decide nothing else. The rule is in `fitCuts`: the first cut passes no more half-right and no more wrong ones than today's marker did (2 and 0), then marks the fewest right ones down; the second has the lowest sum of the two shares it gets wrong.
 - To decide: 99 new answers to 11 other goals (`evals/tutor/marker-rule.json`), nine a goal, written by Claude before any marker saw them: four meant as right (shortest, another route, full, and one with an unrelated wrong detail, `slip`), two as half right, three as wrong. The plan said 20 goals, but only these 11 of the goals left over are not rewordings of old ones. They come from eight of the ten documents.
-- True marks by a fresh blind reader, on a sheet that says neither the kind of an answer nor the quote, with six obvious answers mixed in. Missing one voids the read.
+- True marks by a fresh blind reader, on a sheet that says neither the kind of an answer nor the quote, with six obvious answers mixed in. Missing one voids the read. Done on 12-30 by gpt-6.3-astra (`2026-12-30-marker-rule/marks.json`): all six found; 45 right, 21 half, 33 not. One answer (`h5 slip`) held a mistake about the very thing the goal asks, so its last sentence was replaced and a second fresh reader marked it again; the two readers agreed on the other eight answers to that goal. The marks match what 98 of the 99 answers were written to be, so these are clean examples and real answers will be messier.
 
 ## Keep rule
 In code: `verdictOn`, on the new answers, for `rule` and `jev` each against `today`. The first mark counts, as in the app. An unclear answer counts the way that is worst for the new marker. Better if all hold:
@@ -32,7 +32,7 @@ In code: `verdictOn`, on the new answers, for `rule` and `jev` each against `tod
 - it marks down no more right answers in any run, and leaves no more answers unmarked;
 - it marks the case this began with right in all 3 runs.
 
-Otherwise "not shown". That is a likely result even for a better marker: in made-up runs with guessed error rates, one that cut unfair marks from 45 to 15 in 100 was kept about half the time, and one no better about 3 times in 100. The one half-right answer allowed is there for that. A wrong mark can lower a level, so it is one and no more. Nothing extra is allowed on letting bad answers through.
+Otherwise "not shown". That is a likely result even for a better marker: in made-up runs with guessed error rates, one that cut unfair marks from 45 to 15 in 100 was kept about 63 times in 100 if it never passed a bad answer, 25 if it passed as many as today's, and one no better 3 times. The one half-right answer allowed is there for that. A wrong mark can lower a level, so it is one and no more. Nothing extra is allowed on letting bad answers through. One lost call can also sink a good marker; if that rule alone fails, the result says so.
 
 If Jev's cuts can't be set (a call broke on an old answer, or no cut fits), Jev is "not shown" and `rule` is still scored. "Better" stands once the answers that would change the verdict have been settled by someone who sees neither the markers nor the reader's marks.
 
