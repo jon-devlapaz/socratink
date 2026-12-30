@@ -114,6 +114,11 @@ describe('skill map grader', () => {
 		assert.equal((await gradeAnswer(reply({ result: 'partial', misconception: null }), pageContext('It is light.'))).check?.result, 'partial');
 		assert.equal((await gradeAnswer(reply({ result: 'wrong', misconception: 'Says ice is heavier.' }), pageContext('It is heavier.'))).check?.misconception, 'Says ice is heavier.');
 		assert.ok(shapes.every((shape) => shape?.anyOf.length === 3));
+		const drafted = drawMap({ goal: 'Swim', rooms: ['page-1', 'page-2', 'page-3', 'page-4'].map((id) => ({ id, title: id, canDo: 'Say how to float', ...(id === 'page-4' ? { goal: true } : {}) })),
+			doors: [['page-1', 'page-2'], ['page-2', 'page-3'], ['page-3', 'page-4']].map(([from, to]) => ({ from, to })) }).value;
+		shapes.length = 0;
+		assert.equal((await gradeAnswer(reply({ result: 'correct' }), { ...pageContext('Breathe in.'), map: drafted })).check.by.grader, graderVersion, 'a drafted room of the same id is no page room');
+		assert.deepEqual(shapes, [undefined]);
 		shapes.length = 0;
 		await gradeAnswer(async (_prompt, shape) => { shapes.push(shape); return '{"skip": true}'; }, context('It stops at zero.'));
 		assert.deepEqual(shapes, [undefined], 'a library answer is asked for as before');
@@ -200,6 +205,8 @@ describe('skill map grader', () => {
 		}
 		for (const said of ['Is it 10%?', '10%?', 'How about the trophy?', 'What about a stack overflow?', 'Why? Because each call keeps a frame.',
 			'The text before it. Is that right?', 'What decides it is the text that comes before.', 'Is it because the odds add to 100%?',
+			// Astra, PR 766: a claim that asks for a nod was held as a side question and never marked.
+			'When salt is higher inside, water moves into the cell, correct?', 'Does that mean water moves into the cell, right?',
 			'Which word? I think trophy, since it is the thing that is too big?', `${questionnaireAnswerPrefix} b`, `${steeringPrefix} smaller step.`, 'yes', 'no']) {
 			assert.equal(asksOwnQuestion(said), false, said);
 		}

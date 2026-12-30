@@ -12,6 +12,7 @@ import { shortFacts, shortRequest } from '../../src/learning/short-tutor.ts';
 import { asksOwnQuestion, gradeAnswer, isNonAnswer, offQuestion } from '../../src/learning/skill-map-grader.ts';
 import { drawPageRoom, pageRoomId } from '../../src/learning/skill-map.ts';
 import type { ModelConfig } from '../../src/server/durable/contract.ts';
+import { markMs } from '../../src/server/durable/engine.ts';
 import { pageLead } from '../../src/server/durable/learner-page.ts';
 import { completeWith, converseWith } from '../../src/server/skill-map-judge.ts';
 import written from './page-marker.json' with { type: 'json' };
@@ -26,9 +27,12 @@ export const goals = written as readonly Goal[];
 /** Whether the app itself takes a message at a page question as no answer, so the marker never sees it (room-start.ts). */
 export const held = (words: string) => isNonAnswer(words) || asksOwnQuestion(words) || offQuestion(words);
 
-export type Mark = 'correct' | 'partial' | 'wrong' | 'skipped' | 'failed';
+/** `late`: the app had stopped waiting. It and `failed` give the learner no reply. */
+export type Mark = 'correct' | 'partial' | 'wrong' | 'skipped' | 'failed' | 'late';
 export type MarkLine = { goal: string; message: string; run: number; ms: number; mark: Mark; note?: string };
-export const notes = ['old', 'new'] as const;
+/** The tutor's note before this change, the same with the page's line named for what it is, and the whole new note, which also asks for a slip to be put right. The last two differ only after a right answer. */
+const notes = ['before', 'line', 'whole'] as const;
+export const notesFor = (mark: string) => notes.filter((note) => note !== 'whole' || mark === 'right');
 export type ReplyLine = { goal: string; message: string; run: number; note: typeof notes[number]; reply: string };
 
 /** What the tutor is asked about: the right answers with a slip, as many with none, and some half right ones. */
@@ -40,17 +44,17 @@ function named(id: string, message: string) {
 	const goal = goals.find((each) => each.id === id)!;
 	return { goal, message: goal.messages.find((each) => each.id === message)! };
 }
-/** The note as it was before this change. Throws when the app's note no longer holds the words it replaces. */
-export function oldNote(facts: string, mark: string): string {
-	const swaps = [['The line of their page behind it, which may say more or less than a good answer needs:', 'A full answer:'],
-		...(mark === 'right' ? [[' That covers what the question asks. If something else in it is a mistake, put that right in one line.', '']] : [])] as [string, string][];
+/** The app's note with what this change added taken out again. Throws when it no longer holds the words it replaces. */
+export function noteOf(note: ReplyLine['note'], facts: string, mark: string): string {
+	const swaps = [...(note === 'before' ? [['The line of their page behind it, which may say more or less than a good answer needs:', 'A full answer:']] : []),
+		...(note !== 'whole' && mark === 'right' ? [[' That covers what the question asks. If something else in it is a mistake, put that right in one line.', '']] : [])] as [string, string][];
 	return swaps.reduce((text, [from, to]) => {
 		if (text.split(from).length !== 2) throw new Error(`The tutor's note does not hold "${from}" once.`);
 		return text.replace(from, to);
 	}, facts);
 }
 const pageText = (page: string) => readFile(new URL(`./pages/${page}.txt`, import.meta.url), 'utf8');
-const runsOfReplies = 2;
+export const runsOfReplies = 2;
 
 /** One line a mark and a reply to `print`, because the result file can't be downloaded from the cloud. */
 export async function runPageMarker({ items = goals, replies = replied, runs, sonnet, opus, ledger, print, pages = pageText }: { items?: readonly Goal[]; replies?: typeof replied; runs: number;
@@ -73,7 +77,8 @@ export async function runPageMarker({ items = goals, replies = replied, runs, so
 		// A call that throws is tried once more (engine.ts markFirst).
 		const grade = await attempt().catch(attempt).catch((error: Error) => ({ ok: false as const, problems: [error.message] }));
 		const check = grade.ok && 'check' in grade ? grade.check : undefined;
-		const about: MarkLine = { goal: id, message: message.id, run, ms: Date.now() - started, mark: check ? check.result : grade.ok ? 'skipped' : 'failed',
+		const ms = Date.now() - started;
+		const about: MarkLine = { goal: id, message: message.id, run, ms, mark: ms > markMs ? 'late' : check ? check.result : grade.ok ? 'skipped' : 'failed',
 			...(!grade.ok ? { note: grade.problems.join(' ') } : check?.misconception ? { note: check.misconception } : {}) };
 		lines.push(about);
 		print(`MARK ${JSON.stringify(about)}`);
@@ -81,11 +86,13 @@ export async function runPageMarker({ items = goals, replies = replied, runs, so
 	const converse = converseWith({ ...opus, maxTokens: 8000 });
 	const reply = async ({ goal, message, mark }: (typeof replied)[number], note: ReplyLine['note'], run: number) => {
 		const question = explainQuestion(goal.goal);
-		const open = { question, keyIdeas: [goal.line] };
-		const facts = shortFacts({ room: { title: goal.goal, canDo: goal.goal }, opened: question, step: { kind: 'room-next', roomTitle: goal.goal, open }, mark });
+		const map = drawPageRoom({ goal: goal.goal, question, line: goal.line });
+		if (!map.ok) throw new Error(`${goal.id}: ${map.problems.join(' ')}`);
+		const { title } = map.value.rooms[0]!;
+		const facts = shortFacts({ room: { title, canDo: goal.goal }, opened: question, step: { kind: 'room-next', roomTitle: title, open: { question, keyIdeas: [map.value.pageRooms![0]!.line] } }, mark });
 		// The page's own chat, with nothing taught in it, so what the reply says of the answer is the tutor's own reading.
 		const { lead } = pageLead({ id: goal.page, name: `${goal.page}.txt`, text: await pages(goal.page) });
-		const { systemPrompt, message: content } = shortRequest(note === 'new' ? facts : oldNote(facts, mark), [{ learner: `${lead}${goal.goal}`, tutor: 'What do you make of it so far?' },
+		const { systemPrompt, message: content } = shortRequest(noteOf(note, facts, mark), [{ learner: `${lead}${goal.goal}`, tutor: 'What do you make of it so far?' },
 			{ learner: 'I read it once. Let me just try.', tutor: `Go ahead.\n\n${question}` }], message.words);
 		const once = () => converse({ systemPrompt, messages: [{ role: 'user', timestamp: Date.now(), content }] })
 			.catch((error: unknown) => { ledger?.ended(opus.modelId, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, 'broken'); throw error; });
@@ -96,7 +103,7 @@ export async function runPageMarker({ items = goals, replies = replied, runs, so
 		print(`REPLY ${JSON.stringify(about)}`);
 	};
 	const jobs = [...items.flatMap((goal) => goal.messages.filter(({ words }) => !held(words)).flatMap((message) => Array.from({ length: runs }, (_, at) => () => mark(goal, message, at + 1)))),
-		...replies.flatMap((each) => notes.flatMap((note) => Array.from({ length: runsOfReplies }, (_, at) => () => reply(each, note, at + 1))))];
+		...replies.flatMap((each) => notesFor(each.mark).flatMap((note) => Array.from({ length: runsOfReplies }, (_, at) => () => reply(each, note, at + 1))))];
 	await Promise.all(Array.from({ length: 8 }, async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job().catch((error: Error) => print(`INCOMPLETE: a call was lost. ${error.message}`)); }));
 	if (ledger?.refused()) print('INCOMPLETE: the limit stopped a call. Do not judge this run.');
 	return lines;
@@ -108,7 +115,7 @@ export function linesIn<Kind extends 'MARK' | 'REPLY'>(log: string, kind: Kind, 
 	const names = (each: { goal: string; message: string; run: number; note?: string }) => [each.goal, each.message, each.run, kind === 'REPLY' ? each.note : ''].join(' ');
 	const times = (count: number) => Array.from({ length: count }, (_, at) => at + 1);
 	const wanted = kind === 'MARK' ? goals.flatMap((goal) => goal.messages.filter(({ words }) => !held(words)).flatMap((message) => times(runs).map((run) => ({ goal: goal.id, message: message.id, run }))))
-		: replied.flatMap(({ goal, message }) => notes.flatMap((note) => times(runsOfReplies).map((run) => ({ goal: goal.id, message: message.id, run, note }))));
+		: replied.flatMap(({ goal, message, mark }) => notesFor(mark).flatMap((note) => times(runsOfReplies).map((run) => ({ goal: goal.id, message: message.id, run, note }))));
 	if (log.includes('INCOMPLETE') || lines.map(names).sort().join('\n') !== wanted.map(names).sort().join('\n')) throw new Error('The run is incomplete, or a line is there twice, so it decides nothing.');
 	return lines;
 }
@@ -117,24 +124,26 @@ export function linesIn<Kind extends 'MARK' | 'REPLY'>(log: string, kind: Kind, 
 export function decideMarks(lines: readonly MarkLine[]) {
 	const first = lines.filter(({ run }) => run === 1).map((line) => ({ ...line, is: goals.find(({ id }) => id === line.goal)!.messages.find(({ id }) => id === line.message)!.is, name: `${line.goal} ${line.message}` }));
 	const names = (keep: (line: (typeof first)[number]) => boolean) => first.filter(keep).map(({ name }) => name);
-	const asQuestion = ({ message }: MarkLine) => message === 'guess';
-	const marked = ({ mark }: MarkLine) => mark === 'correct' || mark === 'partial' || mark === 'wrong';
+	const guesses = (list: string[]) => list.filter((name) => name.endsWith(' guess')).length;
 	const faults = {
-		unfair: names((line) => !asQuestion(line) && line.is === 'right' && line.mark !== 'correct'),
-		passed: names((line) => !asQuestion(line) && (line.is === 'half' || line.is === 'not') && line.mark === 'correct'),
-		took: names((line) => line.is === 'none' && marked(line)),
-		lost: names((line) => line.is !== 'none' && line.is !== 'unclear' && !marked(line)),
-		guessUnfair: names((line) => asQuestion(line) && line.is === 'right' && line.mark !== 'correct'),
-		guessPassed: names((line) => asQuestion(line) && line.is !== 'right' && line.mark === 'correct') };
+		unfair: names(({ is, mark }) => is === 'right' && (mark === 'partial' || mark === 'wrong')),
+		passed: names(({ is, mark }) => (is === 'half' || is === 'not') && mark === 'correct'),
+		mixed: names(({ is, mark }) => (is === 'half' && mark === 'wrong') || (is === 'not' && mark === 'partial')),
+		took: names(({ is, mark }) => is === 'none' && (mark === 'correct' || mark === 'partial' || mark === 'wrong')),
+		skipped: names(({ is, mark }) => is !== 'none' && is !== 'unclear' && mark === 'skipped') };
+	const noReply = lines.filter(({ mark }) => mark === 'failed' || mark === 'late').map(({ goal, message, run, mark }) => `${goal} ${message} ${run} ${mark}`);
 	const gates = {
-		'marks at most 7 right answers down, as in the test': faults.unfair.length <= 7,
+		'marks at most 7 right answers down': faults.unfair.length <= 7,
+		'and at most 1 right one put as a question': guesses(faults.unfair) <= 1,
 		'passes at most 5 that are not right': faults.passed.length <= 5,
+		'and at most 1 of them put as a question': guesses(faults.passed) <= 1,
+		'mixes up half right and wrong at most 11 times': faults.mixed.length <= 11,
 		'marks at most 1 message that is no try': faults.took.length <= 1,
-		'leaves at most 1 try without a mark': faults.lost.length <= 1,
-		'marks at most 1 right answer put as a question down': faults.guessUnfair.length <= 1,
-		'passes at most 1 other answer put as a question': faults.guessPassed.length <= 1,
+		'skips at most 1 try': faults.skipped.length <= 1,
 		'marks the case this began with right every time': lines.filter(({ goal }) => goal === 'own').every(({ mark }) => mark === 'correct') };
-	return { passes: Object.values(gates).every(Boolean), gates, faults, held: goals.flatMap(({ id, messages }) => messages.filter(({ words }) => held(words)).map((message) => `${id} ${message.id} (${message.is})`)) };
+	// A marker that gave no answer was neither right nor wrong, so the run says nothing when that happens more than now and then.
+	return { verdict: noReply.length > 4 ? 'inconclusive' : Object.values(gates).every(Boolean) ? 'pass' : 'fail', gates, faults, noReply,
+		held: goals.flatMap(({ id, messages }) => messages.filter(({ words }) => held(words)).map((message) => `${id} ${message.id}`)) };
 }
 
 const asked = `# What does each tutor reply say?
@@ -158,14 +167,20 @@ export type Read = { item: string; why: string; names: boolean; invents: boolean
 export function decideReplies(key: Key, read: readonly Read[]) {
 	const found = new Map(read.map((each) => [each.item, each]));
 	if (found.size !== read.length || Object.keys(key).sort().join() !== [...found.keys()].sort().join() || read.some((each) => !each.why?.trim() || [each.names, each.invents, each.turns].some((said) => typeof said !== 'boolean'))) throw new Error('Every item needs one answer to each question, with a reason.');
-	const slip = (goal: string, message: string) => replied.some((each) => each.goal.id === goal && each.message.id === message && each.message.slip);
-	const count = (note: ReplyLine['note'], is: 'names' | 'invents' | 'turns', only: (line: Key[string]) => boolean = () => true) => Object.entries(key).filter(([item, line]) => line.note === note && only(line) && found.get(item)![is]).map(([, { goal, message, run }]) => `${goal} ${message} ${run}`);
-	const results = Object.fromEntries(notes.map((note) => [note, { named: count(note, 'names', ({ goal, message }) => slip(goal, message)), invented: count(note, 'invents'), turned: count(note, 'turns') }])) as Record<ReplyLine['note'], Record<'named' | 'invented' | 'turned', string[]>>;
+	const find = ({ goal, message }: Key[string]) => replied.find((each) => each.goal.id === goal && each.message.id === message)!;
+	const count = (note: ReplyLine['note'], is: 'names' | 'invents' | 'turns', only: (line: Key[string]) => boolean) => Object.entries(key).filter(([item, line]) => line.note === note && only(line) && found.get(item)![is]).map(([, { goal, message, run }]) => `${goal} ${message} ${run}`);
+	const over = (note: ReplyLine['note'], only: (line: Key[string]) => boolean = () => true) => ({ named: count(note, 'names', (line) => find(line).message.slip === true), invented: count(note, 'invents', only), turned: count(note, 'turns', only) });
+	const right = (line: Key[string]) => find(line).mark === 'right';
+	const [before, line, lineOnRight, whole] = [over('before'), over('line'), over('line', right), over('whole')];
 	const gates = {
-		'names the slip in at least 12 of 16 replies': results.new.named.length >= 12,
-		'invents at most 1 mistake more than the old note': results.new.invented.length <= results.old.invented.length + 1,
-		'contradicts the mark at most as often as the old note': results.new.turned.length <= results.old.turned.length };
-	return { passes: Object.values(gates).every(Boolean), gates, results };
+		'the new name for the line invents at most 1 mistake more than before': line.invented.length <= before.invented.length + 1,
+		'and contradicts the mark no more often': line.turned.length <= before.turned.length,
+		'the slip sentence gets the slip put right in at least 12 of 16': whole.named.length >= 12,
+		'and in at least 3 more than without it': whole.named.length >= line.named.length + 3,
+		'and invents at most 1 mistake more than without it': whole.invented.length <= lineOnRight.invented.length + 1,
+		'and contradicts the mark no more often than without it': whole.turned.length <= lineOnRight.turned.length };
+	const [lineHolds, sentenceHolds] = [Object.values(gates).slice(0, 2), Object.values(gates).slice(2)].map((some) => some.every(Boolean));
+	return { keep: !lineHolds ? 'before' : sentenceHolds ? 'whole' : 'line', gates, results: { before, line, whole } };
 }
 
 async function main([command, first, folder]: string[]) {

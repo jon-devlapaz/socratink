@@ -6,7 +6,7 @@ import { againId } from '../learning/ask-again.ts';
 import { gradeAnswer, isNonAnswer, type Complete } from '../learning/skill-map-grader.ts';
 import { learnerVisibleText } from '../learning/learner-text.ts';
 import { goalMessage } from '../learning/page-room.ts';
-import { pageRoomId, pageRoomOf, recordCheck, spacedClearMs, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
+import { pageRoomOf, recordCheck, spacedClearMs, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
 import { asksForAnswer, namesHint } from '../learning/mark-reveal.ts';
 import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
@@ -272,7 +272,7 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 		return read().catch(read).catch(() => true);
 	};
 	// A page goal is marked against its own question alone. The reply that asked it may teach first, and code has already counted that as help.
-	const marking = target?.roomId === pageRoomId ? askedWords ?? question.text : question.text;
+	const marking = target && pageRoomOf(previousMap, target.roomId) ? askedWords ?? question.text : question.text;
 	const later = dueAsked?.later === undefined ? {} : { later: dueAsked.later };
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
 		question: marking, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',

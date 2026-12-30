@@ -90,6 +90,13 @@ test('a tutor process sends no request that could pass its limit, and a call tha
 	await both('https://provider.test', body('claude-haiku-5-5'));
 	mixed.ended('claude-sonnet-5-5', usage, 'refused');
 	assert.ok(mixed.spent() > callBound('claude-sonnet-5-5', 'x'.repeat(9000), 16_000), 'the smaller hold goes first, and the other model keeps its own');
+	const broke = callLedger(100);
+	const pair = broke.gate(async () => new Response(''));
+	await pair('https://provider.test', body('claude-sonnet-5-5', 9000));
+	await pair('https://provider.test', body('claude-sonnet-5-5'));
+	broke.ended('claude-sonnet-5-5', { input: 0, output: 0 }, 'broken');
+	broke.ended('claude-sonnet-5-5', usage, 'answered');
+	assert.ok(broke.spent() >= callBound('claude-sonnet-5-5', body('claude-sonnet-5-5', 9000).body, 16_000), 'a cost nobody knows keeps the larger hold, since the larger call may be the one that broke');
 	await assert.rejects(both(new Request('https://provider.test', body('claude-sonnet-5-5'))), /can't be read/u);
 	await assert.rejects(both('https://provider.test', { method: 'POST', body: new Uint8Array(3) }), /can't be read/u);
 	await assert.rejects(both('https://provider.test', { method: 'POST', body: '{"model":"claude-sonnet-5-5","messages":[]}' }), /no reply limit/u);

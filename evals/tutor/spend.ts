@@ -62,7 +62,8 @@ export function budget(limit: number) {
 export type CallEnd = 'answered' | 'refused' | 'broken';
 
 /** The money of one tutor process, whose calls start inside the app's own engine. `gate` wraps fetch: no request leaves unless the
- * most it can cost still fits. `ended` settles the smallest hold of that model, so what stays held is never too little. A call that
+ * most it can cost still fits. `ended` does not say which call ended, so it settles the hold that leaves the most counted: the smallest of
+ * that model for a known cost, and the largest for a cost nobody knows. A call that
  * never reports its end keeps its hold, and `spent` counts it. */
 export function callLedger(limit: number) {
 	const spend = budget(limit);
@@ -83,10 +84,11 @@ export function callLedger(limit: number) {
 			return request(input, init);
 		},
 		ended(model: string, usage: Usage, end: CallEnd) {
-			const own = open.filter((call) => call.model === model).sort((a, b) => a.most - b.most)[0];
+			const known = end === 'refused' || (end === 'answered' && reported(usage));
+			const own = open.filter((call) => call.model === model).sort((a, b) => known ? a.most - b.most : b.most - a.most)[0];
 			if (!own) return;
 			open.splice(open.indexOf(own), 1);
-			own.settle(end === 'refused' ? 0 : end === 'answered' && reported(usage) ? dollars(model, usage) : undefined);
+			own.settle(end === 'refused' ? 0 : known ? dollars(model, usage) : undefined);
 		},
 	};
 }

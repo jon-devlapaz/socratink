@@ -1,6 +1,6 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { questionnaireAnswerPrefix } from '../questionnaire.ts';
-import { drawMap, misconceptionLimit, pageRoomId, recordCheck, type Check, type CheckSource, type RoomReveal, type SkillMap } from './skill-map.ts';
+import { drawMap, misconceptionLimit, pageRoomId, pageRoomOf, recordCheck, type Check, type CheckSource, type RoomReveal, type SkillMap } from './skill-map.ts';
 
 /** Judges one learner answer in its own model call, outside the tutor, so every answer gets a
  * judgment whether or not the tutor remembers to record one (#290 slice 2; the paid probe of a
@@ -63,12 +63,14 @@ export function isNonAnswer(answer: string, options: { askedHint?: boolean } = {
 
 const interrogative = /^(?:(?:wait|sorry|um+|hmm+|ok|okay|so|but|hold on|hang on|quick question) )*(?:what|whats|why|how|who|when|where|which|can you|could you|would you|do you mean|does that mean|is that|are you)\b/u;
 const hedgedAnswer = /\b(?:how about|what about|is that (?:right|correct|it)|am i right)\b/u;
+/** "When the salt is inside, water moves in, correct?" says something and asks for a nod. */
+const asksForNod = /[,.;:\u2013\u2014-]\s*(?:right|correct|yes|no)\W*$/iu;
 
 /** A message that only asks the tutor something: it ends on a question mark, opens on a question word and holds no
  * attempt ("Wait, what do you mean by odds here?"). A guess put as a question ("Is it 10%?", "How about the trophy?") is
  * an answer. When in doubt the message is an answer: a missed side question costs one written question, as before. */
 export function asksOwnQuestion(answer: string): boolean {
-	if (answer.startsWith(questionnaireAnswerPrefix) || answer.startsWith(steeringPrefix) || !answer.trim().endsWith('?')) return false;
+	if (answer.startsWith(questionnaireAnswerPrefix) || answer.startsWith(steeringPrefix) || !answer.trim().endsWith('?') || asksForNod.test(answer)) return false;
 	const words = normalized(answer);
 	return words.split(' ').length <= 40 && interrogative.test(words) && !attempt.test(words) && !hedgedAnswer.test(words);
 }
@@ -131,11 +133,14 @@ const pageShape = { anyOf: [object({ skip: { type: 'boolean', const: true } }),
 	object({ ...pageFields, result: { type: 'string', const: 'correct' }, slip: note }),
 	object({ ...pageFields, result: { type: 'string', enum: ['partial', 'wrong'] }, misconception: note })] };
 
+/** Whether the question is the one of a goal from the learner's own page. Its map says so, since any drafted room may have the same id. */
+const onPage = (map: SkillMap, target: GradeContext['target']) => target !== undefined && pageRoomOf(map, target.roomId) !== undefined;
+
 /** `revealed`: the tutor marked its message as a reveal, so the grader also names the room that help is about. */
 export function graderPrompt(map: SkillMap, question: string, answer: string, revealed = false, target?: GradeContext['target']): string {
 	const card = answer.startsWith(questionnaireAnswerPrefix);
 	// The line may not cover the goal, or may say more than it, so the question sets what is required (experiments/2026-12-30-three-markers.md).
-	const page = target?.roomId === pageRoomId;
+	const page = onPage(map, target);
 	const rooms = target ? map.rooms.filter((room) => room.id === target.roomId) : map.rooms;
 	return `You grade one learner answer for a tutoring app. Reply with one JSON object and nothing else.
 If the learner's message does not try to answer a question about the subject (a greeting, a request, a question of their own, a choice of topic), reply {"skip": true}.
@@ -228,7 +233,7 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 	const revealed = marked && context.helpRoom === undefined;
 	const prompt = graderPrompt(context.map, context.question, context.answer, revealed, context.target);
 	const response = context.answer.startsWith(questionnaireAnswerPrefix) ? 'card' : 'free';
-	const page = context.target?.roomId === pageRoomId;
+	const page = onPage(context.map, context.target);
 	const shape = page && response === 'free' && !revealed ? pageShape : undefined;
 	const dontKnow = context.dontKnow === true || saysDontKnow(context.answer);
 	let problems: string[] = [];

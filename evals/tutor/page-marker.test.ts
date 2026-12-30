@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import type { ModelConfig } from '../../src/server/durable/contract.ts';
-import { decideMarks, decideReplies, goals, held, linesIn, notes, oldNote, replied, replySheet, runPageMarker, type Mark, type MarkLine, type Read, type ReplyLine } from './page-marker.ts';
+import { decideMarks, decideReplies, goals, held, linesIn, noteOf, notesFor, replied, replySheet, runPageMarker, type Mark, type MarkLine, type Read, type ReplyLine } from './page-marker.ts';
 import { callLedger } from './spend.ts';
 
 type Body = { model: string; output_config?: { effort?: string; format?: { type: string } }; system?: unknown; messages: unknown };
@@ -44,16 +44,20 @@ test('the whole run asks the app\'s own marker with its shape and the tutor with
 		assert.ok(marker.every(({ output_config: sent }) => sent?.format?.type === 'json_schema' && sent.effort === 'low'), 'the shape goes along and leaves the effort as it was');
 		const tutor = bodies.filter(({ model }) => model === 'claude-opus-5-6');
 		assert.ok(tutor.every((body) => !body.output_config?.format && JSON.stringify(body.messages).includes('THE WHOLE PAGE')));
-		assert.equal(tutor.filter((body) => JSON.stringify(body.system).includes('A full answer:')).length, tutor.length / 2, 'half of them get the old note');
+		assert.equal(tutor.filter((body) => JSON.stringify(body.system).includes('A full answer:')).length, 2 * replied.length, 'each answer gets the note from before twice');
 		assert.ok(marks.every(({ mark }) => mark === 'correct'), 'a right mark with a slip is taken');
 		assert.throws(() => linesIn(`${log}\nINCOMPLETE: the limit stopped a call.`, 'MARK'), /incomplete/u);
 		assert.throws(() => linesIn(log.split('\n').slice(1).join('\n'), 'MARK'), /incomplete/u);
 	} finally { globalThis.fetch = send; }
 });
 
-test('the old note is the one before this change, and a changed note is refused', () => {
-	assert.throws(() => oldNote('Room: one.', 'right'), /does not hold/u);
-	assert.equal(oldNote('The line of their page behind it, which may say more or less than a good answer needs: x.\nTheir answer is marked: half right.', 'half right'), 'A full answer: x.\nTheir answer is marked: half right.');
+test('each note is the app\'s with what this change added taken out, and a changed note is refused', () => {
+	assert.throws(() => noteOf('line', 'Room: one.', 'right'), /does not hold/u);
+	const right = 'The line of their page behind it, which may say more or less than a good answer needs: x.\nTheir answer is marked: right. That covers what the question asks. If something else in it is a mistake, put that right in one line.';
+	assert.equal(noteOf('before', right, 'right'), 'A full answer: x.\nTheir answer is marked: right.');
+	assert.equal(noteOf('line', right, 'right'), `${right.split('.\n')[0]}.\nTheir answer is marked: right.`);
+	assert.equal(noteOf('whole', right, 'right'), right);
+	assert.deepEqual(notesFor('half right'), ['before', 'line']);
 });
 
 const truly = { right: 'correct', half: 'partial', not: 'wrong', none: 'skipped', unclear: 'partial' } as const;
@@ -62,28 +66,43 @@ const marksWith = (changed: Record<string, Mark> = {}): MarkLine[] => goals.flat
 	({ goal: goal.id, message: message.id, run, ms: 1, mark: (run === 1 && changed[`${goal.id} ${message.id}`]) || truly[message.is] }))));
 
 test('the marks pass when true, and each gate can fail alone', () => {
-	assert.equal(decideMarks(marksWith()).passes, true);
+	assert.equal(decideMarks(marksWith()).verdict, 'pass');
 	const failed = (changed: Record<string, Mark>) => Object.entries(decideMarks(marksWith(changed)).gates).filter(([, holds]) => !holds).map(([gate]) => gate);
 	const some = (is: string, count: number, mark: Mark) => Object.fromEntries(goals.flatMap(({ id, messages }) => messages.filter((message) => message.is === is && message.id !== 'guess' && id !== 'own' && !held(message.words)).map((message) => [`${id} ${message.id}`, mark] as const)).slice(0, count));
-	assert.deepEqual(failed(some('right', 7, 'partial')), []);
-	assert.match(failed(some('right', 8, 'partial')).join(), /^marks at most 7 right answers down[^,]*, as in the test$/u);
-	assert.match(failed(some('not', 6, 'correct')).join(), /^passes at most 5/u);
-	assert.match(failed(some('none', 2, 'wrong')).join(), /^marks at most 1 message that is no try$/u);
-	assert.match(failed(some('half', 2, 'skipped')).join(), /^leaves at most 1 try/u);
-	assert.match(failed({ 'g3 guess': 'partial', 'g7 guess': 'partial' }).join(), /right answer put as a question down$/u);
-	assert.match(failed({ 'g11 guess': 'correct', 'g15 guess': 'correct' }).join(), /other answer put as a question$/u);
-	assert.match(failed({ 'own fair': 'partial' }).join(), /^marks the case this began with/u);
+	assert.deepEqual(failed({ ...some('right', 6, 'partial'), 'g3 guess': 'partial' }), []);
+	assert.deepEqual(failed({ ...some('right', 7, 'partial'), 'g3 guess': 'partial' }), ['marks at most 7 right answers down'], 'an answer put as a question counts in the total');
+	assert.deepEqual(failed({ ...some('not', 5, 'correct'), 'g11 guess': 'correct' }), ['passes at most 5 that are not right']);
+	assert.deepEqual(failed(some('half', 12, 'wrong')), ['mixes up half right and wrong at most 11 times']);
+	assert.deepEqual(failed(some('none', 2, 'wrong')), ['marks at most 1 message that is no try']);
+	assert.deepEqual(failed(some('half', 2, 'skipped')), ['skips at most 1 try']);
+	assert.deepEqual(failed({ 'g3 guess': 'partial', 'g7 guess': 'partial' }), ['and at most 1 right one put as a question']);
+	assert.deepEqual(failed({ 'g11 guess': 'correct', 'g15 guess': 'correct' }), ['and at most 1 of them put as a question']);
+	assert.deepEqual(failed({ 'own fair': 'partial' }), ['marks the case this began with right every time']);
 });
 
-const replies: ReplyLine[] = replied.flatMap(({ goal, message }) => notes.flatMap((note) => [1, 2].map((run) => ({ goal: goal.id, message: message.id, run, note, reply: 'Yes.' }))));
+test('a mark that failed or came too late is no mark, for a try or for no try, and more than a few decide nothing', () => {
+	assert.equal(decideMarks(marksWith().map((line) => ({ ...line, mark: 'late' as const }))).verdict, 'inconclusive');
+	assert.equal(decideMarks(marksWith().map((line) => line.message === 'nontry' ? { ...line, mark: 'failed' as const } : line)).verdict, 'inconclusive');
+	assert.equal(decideMarks(marksWith({ 'g3 right': 'failed', 'g4 right': 'late' })).verdict, 'pass');
+});
+
+test('only messages that are no try are held back from the marker', () => {
+	assert.deepEqual(goals.flatMap(({ messages }) => messages.filter(({ words }) => held(words)).map(({ is }) => is)), ['none', 'none', 'none']);
+});
+
+const replies: ReplyLine[] = replied.flatMap(({ goal, message, mark }) => notesFor(mark).flatMap((note) => [1, 2].map((run) => ({ goal: goal.id, message: message.id, run, note, reply: 'Yes.' }))));
 
 test('the reader sees neither the note nor the slip, and the replies are judged by the rule', () => {
 	const { sheet, key } = replySheet(replies);
-	assert.equal(Object.keys(key).length, replies.length);
-	assert.doesNotMatch(sheet, /\bslip\b|old note|new note/iu);
-	const read = (names: (line: (typeof key)[string]) => boolean, invents = (_line: (typeof key)[string]) => false): Read[] => Object.entries(key).map(([item, line]) => ({ item, why: 'w', names: names(line), invents: invents(line), turns: false }));
-	assert.equal(decideReplies(key, read(({ note }) => note === 'new')).passes, true);
-	assert.equal(decideReplies(key, read(({ note }) => note === 'old')).passes, false);
-	assert.equal(decideReplies(key, read(() => true, ({ note, goal }) => note === 'new' && goal === 'g3')).passes, false);
+	assert.equal(Object.keys(key).length, 112);
+	assert.doesNotMatch(sheet, /\bslip\b|full answer|line of their page/iu);
+	type Line = (typeof key)[string];
+	const read = (names: (line: Line) => boolean, invents = (_line: Line) => false): Read[] => Object.entries(key).map(([item, line]) => ({ item, why: 'w', names: names(line), invents: invents(line), turns: false }));
+	const kept = (...say: Parameters<typeof read>) => decideReplies(key, read(...say)).keep;
+	assert.equal(kept(({ note }) => note === 'whole'), 'whole');
+	assert.equal(kept(() => true), 'line', 'a sentence that changes nothing goes');
+	assert.equal(kept(({ note, goal }) => note !== 'whole' || goal === 'g2'), 'line', 'and so does one that makes it worse');
+	assert.equal(kept(({ note }) => note === 'whole', ({ note, goal }) => note === 'whole' && goal === 'g3'), 'line');
+	assert.equal(kept(({ note }) => note === 'whole', ({ note, goal, message }) => note === 'line' && goal === 'h4' && message === 'half'), 'before', 'the name for the line is judged on half right answers too');
 	assert.throws(() => decideReplies(key, read(() => true).slice(1)), /one answer/u);
 });

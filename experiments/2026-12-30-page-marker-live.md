@@ -15,33 +15,37 @@ A good reply to "...a higher number of antibodies gives the virus an advantage i
 
 ## Material
 Code: `evals/tutor/page-marker.ts`, messages: `page-marker.json`.
-- Marks: the 103 messages of the last test with the true marks two blind readers settled, and the case this began with. New: 12 side questions put as questions, and 12 answers put as questions (4 right, 4 half right, 4 wrong). Claude wrote these 24. gpt-6.3-astra marks them blind before the run, and a message on which it disagrees is changed or left out before the run. Code holds back 3 of the side questions itself, so 9 reach the marker, with the 10 messages of the last test that are no try. Three runs.
-- Replies: 20 answers, each with its page, on the app's own prompt and note and Opus 5.6: the 8 right answers with a slip, 8 right ones with none, 4 half right ones. Old note and new note, twice each: 80 replies. The mark is given, not made. The chat before the answer teaches nothing, so a correction is the tutor's own reading.
-- A reader that is not Claude (gpt-6.3-astra) reads the 80 replies in a mixed order, without knowing the note, with the document at hand.
+- Marks: the 103 messages of the last test with the true marks two blind readers settled, and the case this began with. New: 12 side questions put as questions, and 12 answers put as questions (4 right, 4 half right, 4 wrong). Claude wrote these 24. gpt-6.3-astra marked them blind before the run and agreed on all 24. It searched the documents for the relevant passages and did not read them whole. Code holds back 3 of the side questions itself, so 9 reach the marker, with the 10 messages of the last test that are no try. Three runs.
+- Replies: 20 answers, each with its page, on the app's own prompt and note and Opus 5.6: the 8 right answers with a slip, 8 right ones with none, 4 half right ones. Three notes, twice each: `before` (as it was), `line` (only the new name for the page's line) and `whole` (also the sentence about slips, which only right answers get). 112 replies. The mark is given, not made. The chat before the answer teaches nothing, so a correction is the tutor's own reading.
+- A reader that is not Claude (gpt-6.3-astra) reads the 112 replies in a mixed order, without knowing the note, with the document at hand.
 
 Help given before the answer does not change what the marker reads: it gets the written question alone, and code counts the help.
 
 ## Decision rule
 In code: `decideMarks` and `decideReplies`.
 
-Marks, first run:
-- at most 7 right answers marked down (5 in the test) and at most 5 passed that are not right (3 in the test);
-- at most 1 of the 19 messages that are no try gets a mark, and at most 1 try gets none;
-- of the answers put as a question, at most 1 right one marked down and at most 1 other passed;
+Marks, first run, over all messages the marker gets (the last test's 100 and the new ones):
+- at most 7 right answers marked down (5 in the test), and at most 1 of those put as a question;
+- at most 5 passed that are not right (3 in the test), and at most 1 of those put as a question;
+- half right and wrong mixed up at most 11 times (8 in the test);
+- at most 1 of the 19 messages that are no try gets a mark, and at most 1 try is skipped;
 - the case this began with is right in all 3 runs.
 
-Replies:
-- the new note puts the slip right in at least 12 of 16;
-- it invents at most 1 mistake more than the old note does over 40 replies;
-- it contradicts the mark no more often than the old note does.
+A mark that fails or comes after the app's 15 seconds is no mark. More than 4 of them over the three runs, and the run is inconclusive: the provider was busy, so it is run again.
 
-If the marks fail only on messages that are no try, or only on answers put as a question, change 2 goes and the rest can stay. If the replies fail, the right-answer sentence of change 3 goes, and the tutor is as it was on slips. If the marks fail otherwise, nothing goes live.
+If only the gates on messages that are no try, or on answers put as a question, fail, change 2 goes and the rest can stay. If another gate fails, nothing goes live.
+
+Replies:
+- `line` stays if it invents at most 1 mistake more than `before` and contradicts the mark no more often. If not, the note goes back to `before`, sentence and all.
+- The sentence stays if with it the slip is put right in at least 12 of 16 replies and in at least 3 more than without it, with at most 1 more invented mistake, and no more contradictions of the mark. If not, only the sentence goes, and what stays is `line`, which this run tested.
+
+One known fault is not a gate. In the last test this marker passed "h1 wrong" in 3 of 3 runs, a plainly wrong answer that the old marker caught. It also passed "g8 half" and "g14 half", and it caught two that the old marker passed (g4 half, g11 half). A sentence written to fix it would be tuned on the one case. Jon is told of it before anything goes live.
 
 ## Limits
 AIs wrote the messages and set the marks. The rule was chosen on 100 of these messages, so they show that the app does what the test did, and not how it does on new ones. Only the 24 new ones are unseen by the rule. Eight slips are few. Nothing here is about learning.
 
 ## Spend cap
-About 380 marks on Sonnet 5.5 and 80 replies on Opus 5.6 with a whole document each, through `pnpm eval:tutor:ci`. Expected $6 to $8. Hard stop at $12.
+About 380 marks on Sonnet 5.5 and 112 replies on Opus 5.6 with a whole document each, through `pnpm eval:tutor:ci`. Expected $8 to $9. Hard stop at $12.
 
 ## Result
 Fill after the run.

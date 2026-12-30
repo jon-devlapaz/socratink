@@ -179,7 +179,8 @@ export async function roomStartStep(store: SkillMapStore, conversationId: string
 
 /** A message that leaves the written question open: a request for help, or one that code can tell is not an answer
  * (a bare "ok", a short request, a question of the learner's own, an argument about the last grade, another topic).
- * "I don't know" and "just tell me" give the question up instead. What code can't tell goes to the grader, whose skip leaves the question open too. */
+ * "I don't know" and "just tell me" give the question up instead. What code can't tell goes to the grader, whose skip leaves the question open too.
+ * Only the short tutor waits for that. A visit the other tutor answers ends there, and opened again from Home it asks its question again (pageOpening). */
 function leavesOpen(input: StepInput): boolean {
 	return asksHelp(input) || (!noAttempt(input) && (isNonAnswer(input.text) || asksOwnQuestion(input.text) || offQuestion(input.text)));
 }

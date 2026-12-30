@@ -477,7 +477,7 @@ function bestEffort(hook: () => void) {
 const openingStepMs = 2_000;
 const pickMs = 5_000;
 /** The median mark took 0.8 s, and the slowest of 45 over 4 s (experiments/2026-12-16-grade-first.md). A miss costs the learner a second send, so it waits well past that. */
-const markMs = 15_000;
+export const markMs = 15_000;
 const catchUpMost = 5;
 const sameWords = (text: string) => text.replace(/\s+/gu, ' ').trim();
 
