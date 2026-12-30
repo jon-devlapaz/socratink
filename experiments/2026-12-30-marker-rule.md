@@ -1,40 +1,48 @@
 # A marker with a written rule, and Jev, against today's marker
 
-Date: 2026-12-30 | Owner: Jon | Status: draft, for review; nothing built or run
+Date: 2026-12-30 | Owner: Jon | Status: built, not run; waits for the true marks, Jon's answer on slips and his Approve
 
 ## Question
 On answers to a goal from the learner's own page, does a marker that is told what right and half right mean, or Jev asked the same thing, mark fewer fair answers down than today's marker, without letting wrong ones through?
 
 ## Why
-Today's marker marked down 27 of 59 answers a blind reader called right (`2026-12-30-page-points.md`). A key by another model did not cure it (13 of 29). The marker's instructions never say what `correct` and `partial` mean. That this is the cause is a guess. This run tests it.
+Today's marker marked down 27 of 59 answers a blind reader called right (`2026-12-30-page-points.md`). A key by another model did not cure it (13 of 29). The marker's instructions never say what `correct` and `partial` mean. The rule changes several things at once (what the grades mean, what the quote is for, how a slip counts), so this tests the whole wording, not one cause.
 
 ## Markers
-All see the same question, answer and quote from the page, the key a page room has today.
+All see the same question, answer and quote from the page, which is what a page room marks by today. Code: `evals/tutor/marker-rule.ts`.
 - `today`: `gradeAnswer` as it is, Sonnet 5.5 at low.
-- `rule`: the same call, with these words in place of "Judge the content, not the confidence of the wording":
-  > correct: the answer does everything the question asks, in any words and by any sound route. The least a fair teacher would accept is enough. partial: it gives a needed part, and leaves out or gets wrong another needed part. wrong: it gives no needed part, or turns the explanation around. The key idea is one line of a document: use it to check the facts, not as a list of what must be said. A mistake about something the question does not ask never changes the result; name it in misconception.
-- `jev`: jev-1.16.0, two yes/no questions with the same rule: does the answer do everything the question asks; does it give a needed part and not turn the explanation around? Code: right when the first reaches its cut, half when only the second does, else wrong.
+- `rule`: the same call with two sentences of its prompt replaced (`swaps`). The quote is evidence, not a checklist. Wrong, correct and partial are each defined. A mistake about something the question does not ask never changes the result.
+- `jev`: jev-1.16.0, two yes/no questions under the same rule: does the answer fully and correctly answer the question, and does it establish at least one required part. Code: right when the first reaches its cut, else half when the second does, else wrong.
 
-The sentence on mistakes follows Jon's answer to the open card. If he says half right, it changes in all three places: `rule`, `jev` and the true marks.
+The sentence on mistakes waits for Jon's answer. If he wants a slip to cost full credit, it changes in `rule`, in `jev` and on the reader's sheet, the answers are read again, and the old answers too before they set Jev's cuts.
+
+The marker says nothing about a slip in an answer it calls right: the app refuses a right mark that carries a misconception (`src/learning/skill-map.ts`). Telling the learner about the slip needs its own change to the app, after this.
 
 ## Material
-- To set things: the 100 answers and marks of `2026-12-30-page-points.md`. They have been read, so they decide nothing. Jev's two cuts are picked on them by code, by the keep rule's order: no more passes than `today`, then fewest marked down.
-- To decide: 100 new answers to 20 other goals from run 52701563837, five a goal as before, written before any marker is run. True marks by a fresh blind reader on the same sheet, planted answers included.
+- To set Jev's two cuts: the 100 answers and marks of `2026-12-30-page-points.md`. They have been read, so they decide nothing else. The rule is in `fitCuts`: the first cut passes no more half-right and no more wrong ones than today's marker did (2 and 0), then marks the fewest right ones down; the second has the lowest sum of the two shares it gets wrong.
+- To decide: 99 new answers to 11 other goals (`evals/tutor/marker-rule.json`), nine a goal, written by Claude before any marker saw them: four meant as right (shortest, another route, full, and one with an unrelated wrong detail, `slip`), two as half right, three as wrong. The plan said 20 goals, but only these 11 of the goals left over are not rewordings of old ones. They come from eight of the ten documents.
+- True marks by a fresh blind reader, on a sheet that says neither the kind of an answer nor the quote, with six obvious answers mixed in. Missing one voids the read.
 
 ## Keep rule
-On the new answers, first mark, for `rule` and `jev` each against `today`:
-- marks down at least 5 fewer right answers, and still fewer with any one document left out;
-- passes no more half or wrong answers, in the first run or any of the 3;
-- calls at most 2 more wrong answers half right, and at most 2 more half-right ones wrong;
-- a failed, late or skipped mark counts as a right answer marked down.
+In code: `verdictOn`, on the new answers, for `rule` and `jev` each against `today`. The first mark counts, as in the app. An unclear answer counts the way that is worst for the new marker. Better if all hold:
+- it fixes at least 5 more unfair marks than it adds, and still does where both gave a mark;
+- it is still fairer with any one document left out, and without the answers that hold a slip;
+- it passes no more half-right and no more wrong answers, each on its own, over all answers and over those both marked, and no more answers that are not right in any run;
+- it calls no more half-right answers wrong or leaves them unmarked, and at most 2 more wrong ones half right;
+- it marks down no more right answers in any run, and leaves no more answers unmarked;
+- it marks the case this began with right in all 3 runs.
 
-If both hold, `rule` is the pick unless Jev marks down at least 5 fewer than it, because the app's marker also gives the note and the fields the map needs, which Jev does not. Also printed, deciding nothing: how often the two agree, and the marks when they do, to see whether a pair (Jev first, Sonnet when unsure) is worth a test of its own.
+Otherwise "not shown". "Better" stands once the answers that would change the verdict have been settled by someone who sees neither the markers nor the reader's marks.
+
+What each result can lead to:
+- `rule` better: a change to the marker's prompt for page rooms, in its own PR.
+- `jev` better: its own test of a whole marking path. Jev writes no text, and the map also needs whether the answer was helped, prompted and what kind it is, which Jev was not asked. Jev marking a learner's words in the live app is Jon's call.
 
 ## Limits
-Claude writes the answers and the rule. The rule and the reader's sheet share their meaning, so a gain shows the marker follows a stated rule, not that the rule teaches better. Academic documents, suggested goals only. Question without a tutor's reply above it. No signal on learning.
+Claude wrote the answers and the rule. The rule and the reader's sheet share one standard, so a gain shows a marker that follows it, not that the standard is right. The reader sees the whole document and the markers one quote. The kinds of answer are a hard mix, not how often learners write each. Academic documents, suggested goals only, no tutor's reply above the question. Nothing here is about learning.
 
 ## Spend cap
-Sonnet 5.5 at low (about 1,200 short marks) and Jev (about 1,200 yes/no calls), through `pnpm eval:tutor:ci`. Expected about $3. Hard stop at $6.
+Sonnet 5.5 at low (about 600 short marks) and Jev (about 1,200 yes/no calls, cents), through `pnpm eval:tutor:ci`. Expected about $2. Hard stop at $6.
 
 ## Result
 Fill after the run.

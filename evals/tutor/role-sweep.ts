@@ -24,13 +24,13 @@ import { modelRouteProblem } from './credential.ts';
 import { checkPlacements, loadPlacementChats, placementChatsOf } from './draft-placements.ts';
 import { chanceFrom, counted, gradeByKey, helpCases, parseJev, rankingLines, repeats, type JevSetup, type Scores } from './jev.ts';
 import type { Ask } from './key-idea-jev.ts';
+import { newGoals, oldGoals, runMarkers } from './marker-rule.ts';
 import { againstLine, creditLine, drafterGroups, helpItems, losesRightGrade, pairItems, practised, score, type Groups, type HelpAnswers, type Items } from './role-score.ts';
 import type { ScenarioResult } from './run.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
 import { gradeGold, loadGold, unseenDirectory, type GoldConversation } from './skill-map-gold.ts';
 import { pageChats } from './page-chats.ts';
 import { pageVersions, runPages } from './page-tutor.ts';
-import { pointGoals, runPoints } from './page-points.ts';
 import { shortChats } from './short-chats.ts';
 import { runShort, versions } from './short-tutor.ts';
 import { budget, callLedger, LimitReached, paying, prices, probeBound } from './spend.ts';
@@ -53,11 +53,12 @@ const pack = ['first-turn-diagnostic', 'i-dont-know-is-marked', 'hint-is-marked'
 
 type FixedRun = (sides: { runs: number; sonnet: ModelConfig; opus: ModelConfig; ledger: ReturnType<typeof callLedger>; print: (line: string) => void }) => Promise<readonly object[]>;
 /** Tests on fixed chats of their own, named in place of scenarios: a short prompt beside today's tutor on both models (short-tutor.ts), and the same
- * two tutors in rooms from the learner's own page (page-tutor.ts). And two keys to mark answers to a page goal by (page-points.ts). */
-const fixedTests: Record<string, { replies: string; run: FixedRun }> = {
+ * two tutors in rooms from the learner's own page (page-tutor.ts). And three markers of answers to a page goal (marker-rule.ts), one of them Jev:
+ * the workflow hands out Jev's key only to the help job with a Jev setup, so that test is named that way. */
+const fixedTests: Record<string, { replies: string; run: FixedRun; roles?: string; setups?: string }> = {
 	'short-tutor': { replies: `${shortChats.length} chats x ${versions.length} versions`, run: (sides) => runShort({ chats: shortChats, ...sides }) },
 	'page-tutor': { replies: `${pageChats.length} chats x ${pageVersions.length} versions`, run: (sides) => runPages({ chats: pageChats, ...sides }) },
-	'page-points': { replies: `${pointGoals.length} goals and their answers x 2 keys`, run: (sides) => runPoints(sides) },
+	'marker-rule': { replies: `${newGoals.length} new goals and their answers x 3 markers, and ${oldGoals.length} old ones for Jev`, roles: 'help', setups: 'claude-sonnet-5-5@low,jev-1.16.0@plain:50', run: (sides) => runMarkers(sides) },
 };
 
 /** The tutor job's scenarios: `pack` (the guards and the list above), `guards`, or names. */
@@ -219,15 +220,15 @@ async function runTutor(setup: Setup, scenarios: readonly string[], runs: number
 }
 
 /** A test on fixed chats, not a sweep. */
-async function runFixed({ replies, run }: typeof fixedTests[string], wanted: readonly Role[], setups: readonly Setup[], runs: number, limit: number, paid: boolean) {
-	if (wanted.join() !== 'tutor' || setups.map(({ name }) => name).join() !== 'claude-sonnet-5-5@low,claude-opus-5-6@low') throw new Error('A test on fixed chats runs with --roles tutor --setups claude-sonnet-5-5@low,claude-opus-5-6@low.');
+async function runFixed({ replies, run, roles: ownRoles = 'tutor', setups: ownSetups = 'claude-sonnet-5-5@low,claude-opus-5-6@low' }: typeof fixedTests[string], wanted: readonly Role[], setups: readonly Setup[], runs: number, limit: number, paid: boolean) {
+	if (wanted.join() !== ownRoles || setups.map(({ name }) => name).join() !== ownSetups) throw new Error(`This test on fixed chats runs with --roles ${ownRoles} --setups ${ownSetups}.`);
 	if (!Number.isInteger(runs) || runs < 1 || runs > 5 || !(limit > 0 && limit <= mostDollars)) throw new Error(`Give 1 to 5 runs and a limit of at most $${mostDollars}.`);
 	console.log(`Paid test: ${replies} x ${runs} run(s), at most $${limit}.`);
 	if (!paid) {
 		console.log('This calls real models. Add --live to run it.');
 		process.exit(2);
 	}
-	const [sonnet, opus] = setups.map((setup) => configFor(setup, process.env)) as [ModelConfig, ModelConfig];
+	const [sonnet, opus = sonnet] = setups.filter(({ jev }) => !jev).map((setup) => configFor(setup, process.env)) as [ModelConfig, ModelConfig?];
 	const ledger = callLedger(limit);
 	const send = globalThis.fetch;
 	const gated = ledger.gate(send);

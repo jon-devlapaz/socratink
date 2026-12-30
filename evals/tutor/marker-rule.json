@@ -1,0 +1,189 @@
+[
+	{
+		"id": "h1",
+		"page": "ai-tutoring-trial",
+		"goal": "Tell apart fixing a mistake now from learning that lasts",
+		"line": "Of course, the critical question is whether these guided successes (the opportunity to remediate mistakes and resolve misconceptions) reflect durable learning (the ability to solve a new problem without any assistance).",
+		"answers": {
+			"min": "Fixing it now means you get this question right after help. Lasting means you can do a new one later on your own.",
+			"other": "If someone walks me through the sum I just got wrong and I get it, that only shows the help worked. If I meet a different problem in the next topic with nobody there and still manage, then I learned something.",
+			"full": "Fixing a mistake is clearing up the one misunderstanding, usually with a tutor right there. Lasting learning shows when you solve a new problem without any help. The study checked the second by looking at the first question of the next unit.",
+			"slip": "Getting the same question right with a tutor's help is the quick fix. Solving a fresh one alone is learning that lasted. The study tested that by calling students back a year later.",
+			"half1": "Fixing a mistake now is when the tutor helps you see what you got wrong and you correct it.",
+			"half2": "Learning that lasts is when you can still do it on a new problem without help.",
+			"vague": "One is short term and the other is long term.",
+			"twist": "Once a student has fixed the mistake with the tutor, that is the proof the learning will last, so they come to the same thing.",
+			"wrong": "Lasting learning is when the tutor stays with you until every question is right. Fixing a mistake is when you do it alone."
+		}
+	},
+	{
+		"id": "h2",
+		"page": "ai-tutoring-trial",
+		"goal": "Explain why a math-only AI tutoring result may not fit history",
+		"line": "In part, LearnLM's strong performance reflects the nature of the inputs that we provided to it: questions with precise answers, discrete incorrect responses, and validated explanations of why students might have veered off the right path.",
+		"answers": {
+			"min": "Maths has clear right answers. History is about interpreting and arguing, so doing well in one doesn't show it would do well in the other.",
+			"other": "The AI was handed the exact answer and why the kid probably went wrong. You can't hand it that for \"was the treaty fair?\", there isn't one answer to check against.",
+			"full": "In the trial the tutor got questions with precise answers, set wrong answers and known reasons for each mistake. History deals in ambiguity and argument and doesn't come with that structure, so the result is thin evidence there.",
+			"slip": "Maths problems can be checked, history questions are open and depend on argument, so the result might not carry over. Also the trial was done with university students.",
+			"half1": "In maths there is one right answer and the AI can check it.",
+			"half2": "History is full of interpretation and argument.",
+			"vague": "Because they are different subjects and AI is better at some than others.",
+			"twist": "Maths is harder than history, so if the AI can teach maths it can surely teach history too.",
+			"wrong": "Because history has far more facts to remember, and the AI hasn't stored enough dates."
+		}
+	},
+	{
+		"id": "h3",
+		"page": "covid-evolution-review",
+		"goal": "Tell apart variants that spread easily from those that dodge antibodies",
+		"line": "Note that the variant Lambda is not only as infectious as the Delta, but also capable of disrupting many antibodies, and thus, is potentially more dangerous than all other WHO-named variants.",
+		"answers": {
+			"min": "Some bind to our cells more tightly so they infect more easily. Others change so that antibodies can't grab them, so vaccines work less well on them.",
+			"other": "Think of a key and a guard. One kind has a better key for the cell's door. The other has a disguise so the guard, your antibodies, doesn't recognise it. Lambda is said to have both.",
+			"full": "Spreading easily comes from stronger binding to ACE2, like Delta, the most infectious. Dodging comes from mutations that disrupt antibody binding, like Beta and Gamma, which break through vaccines more.",
+			"slip": "The easy spreaders hold on to the cell receptor better. The dodgers have changed the spot that antibodies stick to, so they get past immunity. Delta was first found in Brazil.",
+			"half1": "Easy spreaders are the ones that stick better to our cells.",
+			"half2": "The ones that dodge antibodies can infect people who are vaccinated, because the antibodies don't hold on to them any more.",
+			"vague": "Some variants are more dangerous than others in different ways.",
+			"twist": "They're the same ones. If a variant binds the cell better, that is exactly what lets it dodge antibodies.",
+			"wrong": "Easy spreaders make people cough more, and the antibody dodgers live longer on surfaces."
+		}
+	},
+	{
+		"id": "h4",
+		"page": "fisher-matrix",
+		"goal": "Understand when a forecast depends on a guessed starting value and why",
+		"line": "If the precision depends on the parameter values, you must make your guess for what they are-you must declare your fiducial model -and forecast based on that.",
+		"answers": {
+			"min": "When how the data respond to a parameter depends on that parameter's own value. Then you have to assume a value to work out the precision. For a straight line you don't.",
+			"other": "If the model is linear in the thing you want, its slope is the same everywhere, so no guess needed. With something like exp(-x/x0) the sensitivity changes with x0, so you can't say how well you'd measure x0 without picking one.",
+			"full": "The matrix is built from derivatives of the observables with respect to the parameters. If those derivatives still contain the parameters, which happens for non-linear models, you declare a fiducial model and forecast from that. Linear models drop out of this.",
+			"slip": "It depends on a guess when the derivatives still have the parameter in them, as with an exponential. The precision then changes with the true value, so you pick one. The Fisher matrix was invented by Einstein.",
+			"half1": "It happens when the model isn't linear, like an exponential.",
+			"half2": "You need to assume a value for the parameter because the precision depends on what it is.",
+			"vague": "You need a guess because you haven't done the experiment yet.",
+			"twist": "It depends on the guess for a straight line, because there you need to know the slope before you can say how well you'd measure it. For curves it doesn't matter.",
+			"wrong": "It depends on the guess when the measurements are very noisy, because noise hides the real value."
+		}
+	},
+	{
+		"id": "h5",
+		"page": "what-is-work-for",
+		"goal": "Work out how much pay someone would need to quit a job they find meaningful",
+		"line": "For instance, to voluntarily leave their occupation, an intrinsically motivated worker (βI ≫ 0) might demand a transfer T ∗ that exceeds their current salary M by an intrinsic premium,",
+		"answers": {
+			"min": "Their salary plus extra to make up for the meaning they'd lose by not working there.",
+			"other": "Say I earn 40k and love it. 40k only covers the money. I'd also want whatever the purpose is worth to me over what I'd get at home, so 40k plus that. If I only worked for the money, 40k would do.",
+			"full": "Set the value of working equal to the value of not working. The payment comes out as current pay plus a premium: how much more purpose, community and status the job gives than life without it, turned into money.",
+			"slip": "Current pay plus a premium for the purpose the job gives beyond what they'd find outside work. For someone who works only for pay the premium is about zero. The paper finds everybody would need exactly double.",
+			"half1": "At least their current salary.",
+			"half2": "You'd have to put a money value on the purpose and belonging the job gives them.",
+			"vague": "It would need to be a lot, because they like their job.",
+			"twist": "Less than their salary, because someone who finds meaning in things needs less money to be happy.",
+			"wrong": "Whatever the unemployment benefit is in their country, because that is what the government pays people who don't work."
+		}
+	},
+	{
+		"id": "h6",
+		"page": "what-is-work-for",
+		"goal": "Explain why job loss can push people toward populism even with welfare support",
+		"line": "A worker whose job is changed by AI might maintain their employment and receive compensatory government welfare transfers while simultaneously experiencing significant feelings of eroded status, and the loss of the non-pecuniary value of their work.",
+		"answers": {
+			"min": "Welfare replaces the pay but not the status or purpose the job gave them. They still feel that loss, and it can turn into anger that populists pick up.",
+			"other": "My uncle got his benefits when the plant closed. It wasn't the money. He used to be somebody there. When a party says people like you were pushed aside, that lands, and a cheque doesn't answer it.",
+			"full": "Work gives identity, purpose, community and standing as well as income. A transfer covers only the income, so an uncompensated loss remains, and that felt loss of status can feed support for anti-establishment parties.",
+			"slip": "Benefits make up for the wages but not for the lost status and purpose, so people stay aggrieved and drift to populist parties. This was first shown in ancient Rome.",
+			"half1": "Welfare only replaces the money, not the other things a job gives you.",
+			"half2": "People who lose their jobs feel they've lost their standing, and populist parties speak to that.",
+			"vague": "Because people are angry when they lose their job.",
+			"twist": "Because welfare gives people everything the job did, so they have free time to get into politics.",
+			"wrong": "Because populist parties promise higher welfare payments than the other parties, and people want more money."
+		}
+	},
+	{
+		"id": "h7",
+		"page": "ai-judges-chapter",
+		"goal": "Understand how AI tools could unfairly tilt a trial toward wealthier parties",
+		"line": "AI-based tools may enhance efficiency and accessibility for certain parties-such as the state, well-resourced companies, or individuals with high levels of technological literacy. Yet, they can simultaneously create barriers for others",
+		"answers": {
+			"min": "Rich parties can pay for better AI tools and the experts who understand them. The other side can't, so the fight isn't even.",
+			"other": "Imagine a big company against a tenant. The company has software that finds every weak point and a computer expert to argue about the algorithm. The tenant has neither and maybe doesn't get what the software said. Same court, not the same chance.",
+			"full": "Equality of arms means neither side is put at a serious disadvantage. AI helps those with money and technical know-how, and as systems get complex courts lean on experts that wealthier parties can reach more easily, so the balance goes.",
+			"slip": "Whoever has money gets the better tools and the computer experts, and the other side can't match or challenge that. That breaks equality of arms, which is a rule from the Olympic charter.",
+			"half1": "Good AI tools and experts cost money.",
+			"half2": "The poorer side can't check or challenge what the AI says.",
+			"vague": "Rich people always have an advantage in court.",
+			"twist": "AI tools make trials fairer for poor people because the software is the same for everyone, so money stops mattering.",
+			"wrong": "Because the AI is trained by rich companies, it reads the names of the parties and rules for whoever earns more."
+		}
+	},
+	{
+		"id": "h8",
+		"page": "hopfield-chapter",
+		"goal": "Tell apart what energy descent guarantees from what it does not",
+		"line": "Convergence means arrival at a local minimum, not necessarily the desired memory or the global minimum.",
+		"answers": {
+			"min": "It guarantees the network settles somewhere stable. It doesn't guarantee that's the memory you wanted.",
+			"other": "Like a ball rolling downhill. It will stop in some dip. It might be the wrong dip, and not the deepest one either.",
+			"full": "With symmetric weights and one unit updated at a time, the energy never goes up, so the network ends at a fixed point, a local minimum. That need not be the desired memory or the global minimum.",
+			"slip": "It promises the network stops at a stable state, since energy can only go down. It doesn't promise the right memory or the lowest energy of all. The energy is measured in calories.",
+			"half1": "It guarantees that the energy keeps going down until the network stops changing.",
+			"half2": "It doesn't guarantee you end up at the memory you wanted.",
+			"vague": "It guarantees some things but not everything, it depends on the network.",
+			"twist": "It guarantees you reach the lowest energy there is, which is the stored memory. What it doesn't guarantee is that the network ever stops.",
+			"wrong": "It guarantees the network uses less electricity with each step. It doesn't guarantee it will be fast."
+		}
+	},
+	{
+		"id": "h9",
+		"page": "rl-for-neuroscience",
+		"goal": "Explain why a learner that plays safe differs from one that assumes perfect play",
+		"line": "The Q-learning agent learns to move right above the cliff, because this is the optimal thing to do under the assumption that subsequent actions are also optimal.",
+		"answers": {
+			"min": "One learns from the moves it will really make, slips included, so it stays away from the cliff. The other learns as if its next moves will all be the best ones, so it walks right along the edge.",
+			"other": "If I know I stumble now and then, I don't walk on the edge. If I plan as if I never stumble, the edge is just the shortest way. The two learners differ in which of those they count on.",
+			"full": "SARSA updates with the value of the action it actually takes next, so the odd random step off the cliff lowers the value of states near it. Q-learning updates with the best next action, so those states look fine and it takes the edge path.",
+			"slip": "The safe one counts its own random mistakes when it learns what a move is worth, so the edge looks bad. The other assumes the best move comes next, so the edge looks fine. Both were first tried on chess.",
+			"half1": "The one that assumes perfect play walks right next to the cliff because that's the best route if you never slip.",
+			"half2": "The safe one learns from what it really does next, including its random mistakes.",
+			"vague": "One is careful and the other takes risks.",
+			"twist": "The safe one assumes it will always make the best move next, which is why it keeps away from the cliff. The other one learns from its mistakes, so it goes along the edge.",
+			"wrong": "The safe one has a slower learning rate, so it needs more time to reach the goal."
+		}
+	},
+	{
+		"id": "h10",
+		"page": "rl-for-neuroscience",
+		"goal": "Understand how remembering where states lead lets you adapt when rewards change",
+		"line": "The flexibility of the successor representation arises when the reward structure of the environment changes, r → r′.",
+		"answers": {
+			"min": "You've stored where each place tends to lead, apart from what's worth getting there. If the rewards change, you just put in the new ones and get the new values without learning it all again.",
+			"other": "I know which streets lead to which shops. If the bakery moves its sale to another shop, I don't have to relearn the streets. I combine the same map of where I end up with the new prize.",
+			"full": "The successor representation keeps the expected future visits to each state separate from the reward of each state. Value is one times the other, so with new rewards you reuse the visits and recompute at once. It isn't perfect, because the best policy may change too.",
+			"slip": "Where you'll end up is stored on its own, so when rewards change you multiply it by the new rewards and have new values straight away. The idea came from studying honeybees in space.",
+			"half1": "You remember which states you'll probably visit later from each state.",
+			"half2": "When the rewards change you can work out the new values quickly without learning everything again.",
+			"vague": "Remembering things helps you adapt to change.",
+			"twist": "You remember how much reward each state gave, so when the rewards change you keep using those old amounts and they still work.",
+			"wrong": "When rewards change, you forget where states lead and start exploring again from nothing, and that makes you flexible."
+		}
+	},
+	{
+		"id": "h11",
+		"page": "right-hand-rule-history",
+		"goal": "Defend why physics conventions must be shared, not chosen freely per problem",
+		"line": "though proofs in mathematics can employ and interchange whatever assumptions and definitions are most suitable for each problem at hand, conventions in physics are interconnected and guided by observation.",
+		"answers": {
+			"min": "Because the parts of physics connect. If one part uses one handedness and another part uses the other, they contradict each other when you put them together.",
+			"other": "Take a motor. You need torque and the magnetic field in the same calculation. If I picked right hand for one and left hand for the other, I'd get it turning the wrong way.",
+			"full": "In maths you can pick whatever definitions suit the problem. In physics, mechanics and electrodynamics overlap and describe the same phenomena, so separate conventions would make the system inconsistent, for example when analysing motors.",
+			"slip": "Different areas of physics meet in the same problem, like torque and magnetic field in a motor, so mixed conventions give contradictions. That's why NASA decided on the right hand.",
+			"half1": "Because different areas of physics overlap and are used together.",
+			"half2": "If people use different conventions you can get the wrong sign in your answer.",
+			"vague": "Because it's easier when everyone does it the same way.",
+			"twist": "They don't really need to be shared. Each problem is separate, so any choice works as long as the maths is right, and that's what makes them conventions.",
+			"wrong": "Because nature itself is right-handed, so the left-handed choice would break the laws of physics."
+		}
+	}
+]

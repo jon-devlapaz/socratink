@@ -2,6 +2,8 @@
 
 Date: 2026-12-30 | Owner: Jon | Status: run on 12-30, points not shown to be better, not kept
 
+The runner and its tests were removed once this was decided. They are in git at 016577d76.
+
 ## Question
 In a room from the learner's own page, does a key made of one to four points stop fair answers being marked down, without letting wrong ones through?
 
@@ -11,7 +13,7 @@ The key today is one quote from the page. It can hold more than the goal asks, o
 ## Base and candidate
 Both use the app's own marker (`gradeAnswer`, Sonnet 5.5 at low) on the same answers. Only the key differs. The learner sees the question alone, as in a later check or a reopened room. In the first room the tutor has often explained something above the question, and the marker sees that too; this test does not cover it.
 - `quote`: the quote today's prompt gave that goal in run 52701563837.
-- `points`: `pointsPrompt` in `evals/tutor/page-points.ts`, one call on the page and the question. Code checks that every supporting quote is on the page, and asks once more if not.
+- `points`: `pointsPrompt` in `page-points.ts`, one call on the page and the question. Code checks that every supporting quote is on the page, and asks once more if not.
 - `checked`: the points a right answer needs, for 10 of the goals, written by another model (gpt-6.3-astra) because Jon asked for that instead of picking them himself. It read each whole document and saw no answers, marks or other keys; its words are used as written. A first try was thrown out because it only skimmed the documents, before any mark was made with it. It tells a bad key from a bad marker. It decides nothing.
 
 ## Material
