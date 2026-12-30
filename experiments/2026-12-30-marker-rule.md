@@ -61,11 +61,13 @@ First marks on the 99 new answers:
 | Half-right answers called wrong or lost, of 21 | 0 | 1 | 1 |
 | Answers with no mark | 0 | 2 | 0 |
 | Case this began with, right in 3 runs | 0 | 3 | 3 |
-| Median time | 0.97 s | 0.98 s | 0.06 s |
+| Median time | 1.04 s | 0.97 s | 0.06 s, the mark only |
 
 - **`jev`: better, all 13 rules hold**, if the settled answers hold. Its cuts, set on the old answers, were 0.42 and 0.82.
-- **`rule`: not shown.** It fails one rule only, "leaves no more answers unmarked". `h4 full` and `h2 half1` got no mark in all 3 runs, and `h9 half1` in one. The saved reasons for the first two are a reply that was not valid JSON and one that left out `aided`: form, not judgment. It also needed a second call on 49 of 300 marks, against 9 for `today`. Every right answer it did mark was called right except `h6 half2`, which all three marked down.
+- **`rule`: not shown.** It fails one rule only, "leaves no more answers unmarked". `h4 full` and `h2 half1` got no mark in all 3 runs, and `h9 half1` in one. All seven lost marks ended in invalid JSON or a missing `aided`; what a reliable reply would have said is not known. It also needed a second call on 49 of 300 marks, against 9 for `today`. Every right answer it did mark was called right except `h6 half2`, which all three marked down.
 
 Settling, fixed before the second reading: a second fresh blind reader marks all 99 answers and the six obvious ones on the same sheet. An answer the two readers mark differently becomes `unclear`, which the score counts in the way worst for the new marker.
 
 Settled: the second reader, a fresh gpt-6.3-astra given one whole document per message, found all six obvious answers and agreed on 103 of 105 items. They differ on `h6 half2` (right, then half) and `h8 wrong` (not, then half). With both `unclear` (`2026-12-30-marker-rule/settled/`), the verdicts stand: `jev` holds all 13 rules, `rule` still fails only on unmarked answers, and both fix 15 more than they add. Both readers are the same model, so close agreement is partly expected.
+
+On the 97 answers both `rule` and `jev` marked, each made 9 errors and they disagreed on 6, so this shows no clear edge in judgment for either. Next: `rule` with a reliable reply, tested on these 99 for the repair and on fresh answers to decide, with the tutor's instructions changed at the same time, since the short tutor is told the same quote is "A full answer".
