@@ -122,7 +122,7 @@ export function offersHint(turns: readonly DisplayedTurn[]): boolean {
 }
 
 /** The reply that ended this chat's room: its written questions ran out, so the way on is the map (dogfood 2026-12-15,
- * finding 5). It stays the ending when the learner writes again (browser walk, 2026-12-25). */
+ * finding 5). It stays the ending when the learner writes again, so a goal can still be kept. */
 export function roomEnding(turns: readonly DisplayedTurn[]): DisplayedTurn | undefined {
 	return turns.findLast((turn) => turn.role === 'Assistant' && !turn.questionnaire && endsRoom(turn.text));
 }

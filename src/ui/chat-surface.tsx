@@ -67,7 +67,8 @@ import {
 } from './tool-state.ts';
 import { mountDictation } from './dictation.ts';
 import { createLiveReply } from './live-reply.ts';
-import { ActiveTurn, HistoryStep, PendingTurn, RoomFoot, type EndingLanded } from './turn-view.tsx';
+import { KeepOnMap } from './keep-on-map.tsx';
+import { ActiveTurn, HistoryStep, PendingTurn } from './turn-view.tsx';
 import { requireElement } from './dom.ts';
 import { learnerMessageLengthError } from '../config/chat-message.ts';
 import {
@@ -200,8 +201,6 @@ export function mountChatSurface(options: Readonly<{
 	/** How often the learner asked for the map since their last message: the app answers over the writing box, until they write on. */
 	let mapAsks = 0;
 	let questionActive = false;
-	/** What the map held when the room's ending landed live, for the replies after it (RoomFoot). */
-	const endingLanded: EndingLanded = {};
 	let paintVersion = 0;
 	// A card send is wire text the learner never typed, so it never
 	// goes back in the composer (#269). A retry keeps its first send's source.
@@ -235,8 +234,7 @@ export function mountChatSurface(options: Readonly<{
 				cancelDisabled={requestState.kind === 'canceling'}
 				onCancel={() => void runRequestCommand(requests.cancel())}
 			/> : status}
-			{turns.at(-1)?.role === 'You' && roomEnded(turns) && <div className="turn">
-				<RoomFoot after landed={endingLanded} room={roomShown()?.roomTitle} practice={typeof opening === 'object' && opening.mode === 'practice'} /></div>}
+			{turns.at(-1)?.role === 'You' && roomEnded(turns) && <div className="turn"><KeepOnMap /></div>}
 		</>;
 		flushSync(() => options.onTranscriptChange({ history, active, questionActive, endedBy: roomEnding(turns)?.submissionId, room: roomShown()?.roomTitle, mapAsks, dontKnow: onCard() ? () => void sendMessage('I don’t know yet', { kind: 'card' }) : undefined }));
 		document.body.classList.toggle('from-memory', onCard());
@@ -390,7 +388,6 @@ export function mountChatSurface(options: Readonly<{
 					interactive={last && Boolean(item.questionnaire) && !cardLocked(requestState)}
 					onHint={last && hint ? () => void sendMessage(hintRequestText, { kind: 'hint' }) : undefined}
 					roomDone={last && item.role !== 'You' && ending && (item === ending || 'earlier')}
-					ending={endingLanded}
 					room={room?.roomTitle}
 					practice={loaded?.mode === 'practice'}
 					conversationId={conversation.id}
