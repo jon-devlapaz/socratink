@@ -150,7 +150,7 @@ describe('the line a sent goal keeps', () => {
 	});
 });
 
-const key = 'Grade only the opening question for this room against these key ideas.';
+const key = 'Grade only the opening question for this room below.';
 
 describe('the sitting that follows', () => {
 	for (const [name, asks] of [['', 'Close.'], [', which also copies the question', `Close.\n\n**${question}**`]]) {

@@ -199,7 +199,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				let mark: RoomMark = {};
 				let reply: string | undefined;
 				await markSubmission({ store, learnerIds, conversationId: id, snapshot, submissionId: sent.id, model: grader.model,
-					complete: async (prompt) => reply = await grader.complete(prompt), onMark: (found) => { mark = { ...found, reply }; } });
+					complete: async (prompt, shape) => reply = await grader.complete(prompt, shape), onMark: (found) => { mark = { ...found, reply }; } });
 				return mark;
 			};
 			const mark = await attempt().catch(attempt);
@@ -477,7 +477,7 @@ function bestEffort(hook: () => void) {
 const openingStepMs = 2_000;
 const pickMs = 5_000;
 /** The median mark took 0.8 s, and the slowest of 45 over 4 s (experiments/2026-12-16-grade-first.md). A miss costs the learner a second send, so it waits well past that. */
-const markMs = 15_000;
+export const markMs = 15_000;
 const catchUpMost = 5;
 const sameWords = (text: string) => text.replace(/\s+/gu, ' ').trim();
 

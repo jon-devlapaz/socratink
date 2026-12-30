@@ -24,6 +24,7 @@ import { modelRouteProblem } from './credential.ts';
 import { checkPlacements, loadPlacementChats, placementChatsOf } from './draft-placements.ts';
 import { chanceFrom, counted, gradeByKey, helpCases, parseJev, rankingLines, repeats, type JevSetup, type Scores } from './jev.ts';
 import type { Ask } from './key-idea-jev.ts';
+import { goals as markedGoals, runPageMarker } from './page-marker.ts';
 import { againstLine, creditLine, drafterGroups, helpItems, losesRightGrade, pairItems, practised, score, type Groups, type HelpAnswers, type Items } from './role-score.ts';
 import type { ScenarioResult } from './run.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
@@ -52,11 +53,17 @@ const pack = ['first-turn-diagnostic', 'i-dont-know-is-marked', 'hint-is-marked'
 
 type FixedRun = (sides: { runs: number; sonnet: ModelConfig; opus: ModelConfig; ledger: ReturnType<typeof callLedger>; print: (line: string) => void }) => Promise<readonly object[]>;
 /** Tests on fixed chats of their own, named in place of scenarios: a short prompt beside today's tutor on both models (short-tutor.ts), and the same
- * two tutors in rooms from the learner's own page (page-tutor.ts). */
-const fixedTests: Record<string, { replies: string; run: FixedRun }> = {
+ * two tutors in rooms from the learner's own page (page-tutor.ts). And the marker of answers to a page goal (page-marker.ts). */
+const fixedTests: Record<string, { replies: string; run: FixedRun; runs?: number; most?: number }> = {
 	'short-tutor': { replies: `${shortChats.length} chats x ${versions.length} versions`, run: (sides) => runShort({ chats: shortChats, ...sides }) },
 	'page-tutor': { replies: `${pageChats.length} chats x ${pageVersions.length} versions`, run: (sides) => runPages({ chats: pageChats, ...sides }) },
+	'page-marker': { replies: `the marker on ${markedGoals.length} goals and their messages, the marks`, runs: 3, most: 12, run: (sides) => runPageMarker(sides) },
 };
+/** Refuses a fixed test whose plan sets its runs or its limit, when it is asked for with others. */
+export function matchPlan(only: string, runs: number, limit: number): void {
+	const plan = Object.hasOwn(fixedTests, only.trim()) ? fixedTests[only.trim()]! : undefined;
+	if ((plan?.runs && runs !== plan.runs) || (plan?.most && !(limit <= plan.most))) throw new Error(`${only.trim()} runs with --runs ${plan.runs} and --max-dollars of at most ${plan.most}.`);
+}
 
 /** The tutor job's scenarios: `pack` (the guards and the list above), `guards`, or names. */
 export function parseScenarios(text: string): string[] {
@@ -218,14 +225,15 @@ async function runTutor(setup: Setup, scenarios: readonly string[], runs: number
 
 /** A test on fixed chats, not a sweep. */
 async function runFixed({ replies, run }: typeof fixedTests[string], wanted: readonly Role[], setups: readonly Setup[], runs: number, limit: number, paid: boolean) {
-	if (wanted.join() !== 'tutor' || setups.map(({ name }) => name).join() !== 'claude-sonnet-5-5@low,claude-opus-5-6@low') throw new Error('A test on fixed chats runs with --roles tutor --setups claude-sonnet-5-5@low,claude-opus-5-6@low.');
+	const both = 'claude-sonnet-5-5@low,claude-opus-5-6@low';
+	if (wanted.join() !== 'tutor' || setups.map(({ name }) => name).join() !== both) throw new Error(`This test on fixed chats runs with --roles tutor --setups ${both}.`);
 	if (!Number.isInteger(runs) || runs < 1 || runs > 5 || !(limit > 0 && limit <= mostDollars)) throw new Error(`Give 1 to 5 runs and a limit of at most $${mostDollars}.`);
 	console.log(`Paid test: ${replies} x ${runs} run(s), at most $${limit}.`);
 	if (!paid) {
 		console.log('This calls real models. Add --live to run it.');
 		process.exit(2);
 	}
-	const [sonnet, opus] = setups.map((setup) => configFor(setup, process.env)) as [ModelConfig, ModelConfig];
+	const [sonnet, opus = sonnet] = setups.filter(({ jev }) => !jev).map((setup) => configFor(setup, process.env)) as [ModelConfig, ModelConfig?];
 	const ledger = callLedger(limit);
 	const send = globalThis.fetch;
 	const gated = ledger.gate(send);
@@ -243,6 +251,7 @@ async function main() {
 	const wanted = parseRoles(values.roles);
 	const setups = parseSetups(values.setups);
 	const fixed = Object.hasOwn(fixedTests, values.only.trim()) && fixedTests[values.only.trim()];
+	matchPlan(values.only, Number(values.runs), Number(values['max-dollars']));
 	if (fixed) return runFixed(fixed, wanted, setups, Number(values.runs), Number(values['max-dollars']), values.live);
 	const scenarios = wanted.includes('tutor') ? parseScenarios(values.only) : [];
 	const runs = Number(values.runs);

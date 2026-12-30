@@ -410,7 +410,8 @@ test('the answer to a page goal\'s question is marked first, and the tutor and t
 	const before = asked.tutor.length;
 	const reply = await say(answer);
 	assert.equal(asked.tutor.length, before, 'the other tutor is not asked');
-	assert.match(sentTo().facts, /marked: half right/);
+	assert.match(sentTo().facts, /marked: half right\.$/m);
+	assert.doesNotMatch(sentTo().facts, /A full answer/, 'one line of a page is not a full answer');
 	assert.ok(sentTo().facts.includes(pageGoal) && sentTo().facts.includes(pageLine), 'it has the goal and the page line');
 	assert.ok(sentTo().message.includes(pageText) && sentTo().message.includes('The water goes in, I think.'), 'it has the page and the chat so far');
 	assert.ok(reply.text.endsWith(roomDoneLine));
@@ -483,6 +484,13 @@ test('a request that only the grader can tell from a try leaves a page visit\'s 
 		} finally { mock.timers.reset(); }
 	});
 });
+
+test('a right answer to a page goal that ends on a question of its own is marked, and the tutor is told only the mark', () => ownPage(async ({ say, says, sentTo, results }) => {
+	says.grader = pageGrade('correct').replace('}', ',"slip":"Says osmosis was found in 1650."}');
+	await say('Water goes to the saltier side, inside the cell. How would you even stop that, and who was it that found it in 1650?');
+	assert.match(sentTo().facts, /marked: right\.\n/);
+	assert.deepEqual((await results()).map(([result]) => result), ['correct']);
+}));
 
 test('a page goal answered in another chat first is still marked and replied to here, and stores nothing more', () => ownPage(async ({ say, says, sentTo, open, results }) => {
 	const elsewhere = await open('study', 'study');

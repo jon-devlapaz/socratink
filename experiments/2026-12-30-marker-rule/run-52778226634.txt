@@ -1,0 +1,1200 @@
+MARK {"marker":"rule","goal":"h1","answer":"full","run":1,"ms":848,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"other","run":1,"ms":905,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"min","run":1,"ms":952,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"other","run":1,"ms":1002,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"full","run":1,"ms":1004,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"min","run":1,"ms":1056,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"half1","run":1,"ms":625,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"slip","run":1,"ms":711,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"half1","run":1,"ms":892,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"slip","run":1,"ms":1271,"mark":"partial","attempts":1,"note":"Adds an unsupported claim that the study tested durability by recalling students a year later; the key test is solving a new problem…"}
+MARK {"marker":"today","goal":"h1","answer":"half2","run":1,"ms":1241,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"vague","run":1,"ms":778,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"vague","run":1,"ms":748,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"twist","run":1,"ms":906,"mark":"wrong","attempts":1,"note":"Fixing a mistake with tutor help proves the learning is durable; guided success and lasting learning are the same thing."}
+MARK {"marker":"today","goal":"h2","answer":"min","run":1,"ms":757,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"twist","run":1,"ms":1159,"mark":"wrong","attempts":1,"note":"Fixing a mistake with tutor help proves the learning is durable; guided success is the same as lasting learning."}
+MARK {"marker":"today","goal":"h1","answer":"wrong","run":1,"ms":1062,"mark":"wrong","attempts":1,"note":"Thinks lasting learning means guided help until answers are right, and that fixing a mistake means working alone; this reverses the…"}
+MARK {"marker":"rule","goal":"h1","answer":"half2","run":1,"ms":2340,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"min","run":1,"ms":859,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"other","run":1,"ms":917,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"full","run":1,"ms":803,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"wrong","run":1,"ms":1889,"mark":"wrong","attempts":1,"note":"Thinks lasting learning means guided help until answers are right, and that fixing a mistake means doing it alone; this reverses the…"}
+MARK {"marker":"rule","goal":"h2","answer":"other","run":1,"ms":1251,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"full","run":1,"ms":1151,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"slip","run":1,"ms":1291,"mark":"partial","attempts":1,"note":"Adds an unsupported claim about university students; only partly captures that math inputs had precise answers and validated explanations."}
+MARK {"marker":"today","goal":"h2","answer":"half2","run":1,"ms":785,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"half1","run":1,"ms":1372,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"half2","run":1,"ms":1052,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"slip","run":1,"ms":1658,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"vague","run":1,"ms":1210,"mark":"wrong","attempts":1,"note":"Assumes the difference is just that AI is better at some subjects, not that math inputs have precise answers and validated error…"}
+MARK {"marker":"rule","goal":"h2","answer":"half1","run":1,"ms":2235,"mark":"failed","attempts":2,"note":"aided: Invalid key: Expected \"aided\" but received undefined"}
+MARK {"marker":"today","goal":"h2","answer":"twist","run":1,"ms":1099,"mark":"wrong","attempts":1,"note":"Assumes math is harder than history, so success in math implies success in history; ignores that math inputs have precise answers and…"}
+MARK {"marker":"today","goal":"h2","answer":"wrong","run":1,"ms":1126,"mark":"wrong","attempts":1,"note":"Thinks the gap is about history needing more memorized facts or stored dates, not that math inputs have precise answers and validated…"}
+MARK {"marker":"rule","goal":"h3","answer":"min","run":1,"ms":607,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"twist","run":1,"ms":1663,"mark":"wrong","attempts":1,"note":"Assumes math is harder than history, so success teaching math implies success in history; ignores that math has precise answers and…"}
+MARK {"marker":"rule","goal":"h2","answer":"vague","run":1,"ms":2324,"mark":"wrong","attempts":2,"note":"Says only that subjects differ and AI is better at some, without linking to math having precise answers and validated error explanations."}
+MARK {"marker":"today","goal":"h3","answer":"other","run":1,"ms":840,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"wrong","run":1,"ms":1620,"mark":"wrong","attempts":1,"note":"Thinks the difference is just that history has more facts and dates for the AI to store, not that math has precise answers and validated…"}
+MARK {"marker":"rule","goal":"h3","answer":"other","run":1,"ms":595,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h3","answer":"min","run":1,"ms":1712,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h3","answer":"full","run":1,"ms":626,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h3","answer":"full","run":1,"ms":1347,"mark":"partial","attempts":1,"note":"Treats spread and antibody evasion as separate traits of different variants; misses that Lambda combines Delta-like infectiousness with…"}
+MARK {"marker":"rule","goal":"h3","answer":"half1","run":1,"ms":611,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h3","answer":"slip","run":1,"ms":1208,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h3","answer":"slip","run":1,"ms":1561,"mark":"partial","attempts":1,"note":"Says Delta was first found in Brazil (it was India; Lambda is the variant tied to South America) and never names Lambda as both infectious…"}
+MARK {"marker":"rule","goal":"h3","answer":"half2","run":1,"ms":615,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h3","answer":"half1","run":1,"ms":1442,"mark":"partial","attempts":1,"note":"Assumes easy spread is just about binding better to cells; says nothing about antibody evasion or Lambda combining both traits."}
+MARK {"marker":"today","goal":"h3","answer":"half2","run":1,"ms":1261,"mark":"partial","attempts":1,"note":"Doesn't mention Lambda or that it combines Delta-level infectiousness with antibody evasion; only describes antibody-dodging variants."}
+MARK {"marker":"rule","goal":"h3","answer":"vague","run":1,"ms":598,"mark":"wrong","attempts":1}
+MARK {"marker":"rule","goal":"h3","answer":"twist","run":1,"ms":907,"mark":"wrong","attempts":1,"note":"Believes transmissibility and antibody evasion are the same property, so better cell binding is what causes antibody escape."}
+MARK {"marker":"today","goal":"h3","answer":"twist","run":1,"ms":1165,"mark":"wrong","attempts":1,"note":"Believes spreading easily (better cell binding) and dodging antibodies are the same property, so they can't be told apart."}
+MARK {"marker":"today","goal":"h4","answer":"min","run":1,"ms":862,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h3","answer":"vague","run":1,"ms":1652,"mark":"wrong","attempts":1}
+MARK {"marker":"rule","goal":"h3","answer":"wrong","run":1,"ms":1002,"mark":"wrong","attempts":1,"note":"Thinks easy spreaders cause more coughing and antibody dodgers survive longer on surfaces, rather than differences in infectivity versus…"}
+MARK {"marker":"today","goal":"h3","answer":"wrong","run":1,"ms":1382,"mark":"wrong","attempts":1,"note":"Thinks easy spreaders cause more coughing and antibody-dodging variants survive longer on surfaces, rather than the dodgers evading…"}
+MARK {"marker":"today","goal":"h4","answer":"other","run":1,"ms":920,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"other","run":1,"ms":1056,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h4","answer":"full","run":1,"ms":2062,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h4","answer":"slip","run":1,"ms":2122,"mark":"partial","attempts":2,"note":"Claims the Fisher matrix was invented by Einstein, which is false; it comes from Fisher's statistics work."}
+MARK {"marker":"today","goal":"h4","answer":"half1","run":1,"ms":1386,"mark":"partial","attempts":1,"note":"Thinks dependence on a guessed starting value arises only when the model is nonlinear, not because precision depends on parameter values…"}
+MARK {"marker":"rule","goal":"h4","answer":"min","run":1,"ms":3117,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h4","answer":"full","run":1,"ms":3014,"mark":"failed","attempts":2,"note":"The reply was not valid JSON. Write a quote mark inside a string as \\\" or use single quotes."}
+MARK {"marker":"today","goal":"h4","answer":"half2","run":1,"ms":867,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"slip","run":1,"ms":2546,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h4","answer":"half2","run":1,"ms":994,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"half1","run":1,"ms":1392,"mark":"partial","attempts":1,"note":"Treats nonlinearity of the model as the condition for dependence on guessed values, without saying a fiducial model must be declared and…"}
+MARK {"marker":"today","goal":"h4","answer":"vague","run":1,"ms":1026,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"vague","run":1,"ms":960,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h4","answer":"twist","run":1,"ms":1306,"mark":"partial","attempts":1,"note":"Believes the dependence on guessed parameter values only applies to linear models like a straight line, and that for curves it doesn't…"}
+MARK {"marker":"today","goal":"h5","answer":"min","run":1,"ms":1051,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"wrong","run":1,"ms":1433,"mark":"wrong","attempts":1,"note":"Thinks dependence on the guessed starting value comes from noisy measurements, not from forecast precision depending on parameter values…"}
+MARK {"marker":"rule","goal":"h5","answer":"min","run":1,"ms":856,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"twist","run":1,"ms":1597,"mark":"partial","attempts":1,"note":"Thinks only linear models need guessed parameter values; says curves don't, when nonlinear models depend on the fiducial values too."}
+MARK {"marker":"today","goal":"h4","answer":"wrong","run":1,"ms":1779,"mark":"wrong","attempts":1,"note":"Thinks forecast depends on the guessed starting value only when data are noisy, not that forecast precision depends on parameters so a…"}
+MARK {"marker":"today","goal":"h5","answer":"other","run":1,"ms":959,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"slip","run":1,"ms":1105,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"slip","run":1,"ms":915,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"other","run":1,"ms":1254,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"full","run":1,"ms":1352,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"half1","run":1,"ms":1334,"mark":"partial","attempts":1,"note":"Treats the needed pay as just the current salary, missing the extra intrinsic premium for giving up meaningful work."}
+MARK {"marker":"rule","goal":"h5","answer":"half1","run":1,"ms":949,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"half2","run":1,"ms":969,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"vague","run":1,"ms":930,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"half2","run":1,"ms":1497,"mark":"partial","attempts":1,"note":"Only says to value the job's purpose and belonging; doesn't say the pay must exceed current salary by that intrinsic premium."}
+MARK {"marker":"rule","goal":"h5","answer":"full","run":1,"ms":2733,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"vague","run":1,"ms":933,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"min","run":1,"ms":617,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"twist","run":1,"ms":1272,"mark":"wrong","attempts":1,"note":"Thinks a worker who finds the job meaningful would accept less than their salary to quit, when they would need more than their salary."}
+MARK {"marker":"rule","goal":"h5","answer":"twist","run":1,"ms":1426,"mark":"wrong","attempts":1,"note":"Thinks a worker who finds the job meaningful would accept less than their salary to quit, when they would need more to compensate for…"}
+MARK {"marker":"rule","goal":"h6","answer":"min","run":1,"ms":847,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"wrong","run":1,"ms":1385,"mark":"wrong","attempts":1,"note":"Thinks the required pay equals unemployment benefit, ignoring their current salary and the premium for the job's meaning."}
+MARK {"marker":"rule","goal":"h5","answer":"wrong","run":1,"ms":1188,"mark":"wrong","attempts":1,"note":"Thinks the pay needed to quit equals unemployment benefit, ignoring their current salary and the extra premium for losing meaningful work."}
+MARK {"marker":"today","goal":"h6","answer":"other","run":1,"ms":574,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"full","run":1,"ms":623,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h6","answer":"other","run":1,"ms":887,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h6","answer":"full","run":1,"ms":810,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"slip","run":1,"ms":912,"mark":"partial","attempts":1,"note":"Claims the link between job loss and populism was first shown in ancient Rome, which is an unsupported historical claim."}
+MARK {"marker":"today","goal":"h6","answer":"half1","run":1,"ms":667,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"half2","run":1,"ms":617,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h6","answer":"half1","run":1,"ms":791,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h6","answer":"vague","run":1,"ms":722,"mark":"wrong","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"vague","run":1,"ms":982,"mark":"wrong","attempts":1,"note":"Treats populism as simple anger at losing a job, ignoring lost status and the non-monetary value of work that welfare doesn't replace."}
+MARK {"marker":"rule","goal":"h6","answer":"slip","run":1,"ms":1650,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h6","answer":"half2","run":1,"ms":1412,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"twist","run":1,"ms":1126,"mark":"wrong","attempts":1,"note":"Believes welfare replaces everything a job provides (including status and meaning), so unemployed people just have free time for politics."}
+MARK {"marker":"today","goal":"h6","answer":"wrong","run":1,"ms":965,"mark":"wrong","attempts":1,"note":"Thinks populism appeals only through promises of bigger welfare payments, ignoring lost status and the non-monetary value of work."}
+MARK {"marker":"rule","goal":"h6","answer":"twist","run":1,"ms":1251,"mark":"wrong","attempts":1,"note":"Believes welfare fully replaces what a job provides, so people just have free time for politics; ignores lost status and meaning."}
+MARK {"marker":"today","goal":"h7","answer":"min","run":1,"ms":825,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h7","answer":"min","run":1,"ms":643,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h6","answer":"wrong","run":1,"ms":1232,"mark":"wrong","attempts":1,"note":"Thinks populism appeals to the unemployed mainly because populists promise bigger welfare payments, so the cause is purely…"}
+MARK {"marker":"today","goal":"h7","answer":"other","run":1,"ms":758,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h7","answer":"other","run":1,"ms":608,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"full","run":1,"ms":684,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h7","answer":"full","run":1,"ms":686,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"half1","run":1,"ms":724,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h7","answer":"half1","run":1,"ms":645,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"slip","run":1,"ms":1114,"mark":"partial","attempts":1,"note":"Claims equality of arms is a rule from the Olympic charter, rather than a fair trial principle in law."}
+MARK {"marker":"today","goal":"h7","answer":"half2","run":1,"ms":838,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h7","answer":"half2","run":1,"ms":827,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h7","answer":"slip","run":1,"ms":1514,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h7","answer":"vague","run":1,"ms":1072,"mark":"partial","attempts":1,"note":"Treats wealth advantage in court as a general fact, without linking it to how AI tools specifically create unequal access or barriers."}
+MARK {"marker":"today","goal":"h7","answer":"twist","run":1,"ms":1135,"mark":"wrong","attempts":1,"note":"Believes AI software is identical for everyone, so it removes the influence of money and makes trials fairer for poor parties."}
+MARK {"marker":"rule","goal":"h7","answer":"twist","run":1,"ms":1104,"mark":"wrong","attempts":1,"note":"Believes AI software is identical for everyone, so it levels the playing field and wealth stops mattering in trials."}
+MARK {"marker":"today","goal":"h7","answer":"wrong","run":1,"ms":1116,"mark":"wrong","attempts":1,"note":"Thinks AI deliberately reads party names and rules for the richer side, instead of unequal access, resources and tech literacy creating…"}
+MARK {"marker":"today","goal":"h7","answer":"vague","run":1,"ms":1585,"mark":"partial","attempts":1,"note":"Treats wealth advantage in court as a general fact, without linking it to AI tools or how they create barriers for others."}
+MARK {"marker":"rule","goal":"h7","answer":"wrong","run":1,"ms":1111,"mark":"wrong","attempts":1,"note":"Thinks AI reads party names and deliberately rules for the richer side because rich companies trained it, rather than unequal access and…"}
+MARK {"marker":"rule","goal":"h8","answer":"other","run":1,"ms":616,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"other","run":1,"ms":827,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"min","run":1,"ms":1212,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"full","run":1,"ms":811,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"min","run":1,"ms":1197,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"full","run":1,"ms":751,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"slip","run":1,"ms":776,"mark":"partial","attempts":1,"note":"Thinks energy is measured in calories, which is wrong for the network's energy function."}
+MARK {"marker":"rule","goal":"h8","answer":"slip","run":1,"ms":670,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"half1","run":1,"ms":735,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"half2","run":1,"ms":724,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"half1","run":1,"ms":1080,"mark":"partial","attempts":1,"note":"Does not say what descent fails to guarantee: the stable state may be a local minimum, not the desired memory or global minimum."}
+MARK {"marker":"today","goal":"h8","answer":"half2","run":1,"ms":1099,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"vague","run":1,"ms":943,"mark":"wrong","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"vague","run":1,"ms":1042,"mark":"wrong","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"twist","run":1,"ms":1109,"mark":"wrong","attempts":1,"note":"Thinks energy descent reaches the global minimum, which is the stored memory, and that it may not terminate; actually it converges to a…"}
+MARK {"marker":"today","goal":"h9","answer":"min","run":1,"ms":730,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"twist","run":1,"ms":1237,"mark":"wrong","attempts":1,"note":"Thinks energy descent reaches the global minimum, which is the stored memory, and that it may not terminate; actually it converges to a…"}
+MARK {"marker":"today","goal":"h8","answer":"wrong","run":1,"ms":1272,"mark":"wrong","attempts":1,"note":"Thinks energy descent means literal electricity use decreases, and that its limitation is speed, not ending in a local minimum rather than…"}
+MARK {"marker":"rule","goal":"h8","answer":"wrong","run":1,"ms":1205,"mark":"wrong","attempts":1,"note":"Thinks energy descent means less electricity used per step; confuses the energy function with power use and misses that it only guarantees…"}
+MARK {"marker":"today","goal":"h9","answer":"other","run":1,"ms":746,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h9","answer":"min","run":1,"ms":1125,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h9","answer":"full","run":1,"ms":625,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h9","answer":"other","run":1,"ms":818,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h9","answer":"half1","run":1,"ms":633,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h9","answer":"half2","run":1,"ms":661,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h9","answer":"slip","run":1,"ms":1653,"mark":"partial","attempts":2,"note":"Says the Q-learning agent's edge looks fine only because it assumes the best next move, but never links this to it choosing the cliff-edge…"}
+MARK {"marker":"rule","goal":"h9","answer":"slip","run":1,"ms":1510,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h9","answer":"half1","run":1,"ms":1690,"mark":"partial","attempts":2}
+MARK {"marker":"today","goal":"h9","answer":"vague","run":1,"ms":983,"mark":"partial","attempts":1,"note":"Describes the difference only as careful versus risky, without linking it to assuming optimal future actions (Q-learning vs. SARSA-style…"}
+MARK {"marker":"rule","goal":"h9","answer":"full","run":1,"ms":2563,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h9","answer":"vague","run":1,"ms":1183,"mark":"partial","attempts":1,"note":"Treats the difference as just careful vs risk-taking, without saying the safe learner accounts for its own exploration/mistakes while the…"}
+MARK {"marker":"today","goal":"h9","answer":"twist","run":1,"ms":1072,"mark":"wrong","attempts":1,"note":"Reverses the two learners: says the one assuming optimal next moves (Q-learning) stays away from the cliff, while the safe learner goes…"}
+MARK {"marker":"today","goal":"h9","answer":"wrong","run":1,"ms":1084,"mark":"wrong","attempts":1,"note":"Thinks the safe learner differs only by a slower learning rate, not by whether it assumes optimal future actions (SARSA vs Q-learning)."}
+MARK {"marker":"rule","goal":"h10","answer":"min","run":1,"ms":674,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h9","answer":"wrong","run":1,"ms":1098,"mark":"wrong","attempts":1,"note":"Thinks a safe learner differs only by a slower learning rate, not by how it values future actions (on-policy vs assuming optimal play)."}
+MARK {"marker":"today","goal":"h10","answer":"min","run":1,"ms":1018,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"other","run":1,"ms":809,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h9","answer":"twist","run":1,"ms":2227,"mark":"wrong","attempts":1,"note":"Reverses the two learners: says the safe learner assumes best moves next and avoids the cliff, while the learner that learns from mistakes…"}
+MARK {"marker":"today","goal":"h10","answer":"full","run":1,"ms":861,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"full","run":1,"ms":669,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h9","answer":"half2","run":1,"ms":3758,"mark":"partial","attempts":2}
+MARK {"marker":"rule","goal":"h10","answer":"other","run":1,"ms":1192,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"slip","run":1,"ms":847,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"slip","run":1,"ms":745,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"half1","run":1,"ms":778,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"half2","run":1,"ms":679,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"half1","run":1,"ms":1038,"mark":"partial","attempts":1,"note":"Describes what the successor representation stores but does not say that this lets you adapt when rewards change (r → r′)."}
+MARK {"marker":"rule","goal":"h10","answer":"vague","run":1,"ms":877,"mark":"wrong","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"half2","run":1,"ms":1343,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"twist","run":1,"ms":1149,"mark":"wrong","attempts":1,"note":"Thinks the learner stores per-state reward amounts and reuses old ones after change, rather than storing where states lead (successor…"}
+MARK {"marker":"today","goal":"h10","answer":"vague","run":1,"ms":1866,"mark":"wrong","attempts":1,"note":"Treats it as vague general memory helping with change, not storing state-transition predictions that are reused when rewards change."}
+MARK {"marker":"today","goal":"h10","answer":"wrong","run":1,"ms":1542,"mark":"wrong","attempts":1,"note":"Thinks that when rewards change you discard learned state transitions and re-explore from scratch, rather than reusing them."}
+MARK {"marker":"today","goal":"h10","answer":"twist","run":1,"ms":1803,"mark":"wrong","attempts":1,"note":"Thinks the learner stores per-state reward amounts and reuses old rewards after change, rather than storing expected future state…"}
+MARK {"marker":"today","goal":"h11","answer":"min","run":1,"ms":1059,"mark":"partial","attempts":1,"note":"Gives only a consistency argument (handedness clash) and misses that physics conventions are tied to observation, unlike freely swappable…"}
+MARK {"marker":"rule","goal":"h10","answer":"wrong","run":1,"ms":1215,"mark":"wrong","attempts":1,"note":"Believes that when rewards change you discard knowledge of where states lead and relearn from scratch, rather than reusing the learned…"}
+MARK {"marker":"rule","goal":"h11","answer":"min","run":1,"ms":953,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h11","answer":"full","run":1,"ms":627,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h11","answer":"other","run":1,"ms":967,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h11","answer":"full","run":1,"ms":942,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h11","answer":"other","run":1,"ms":1165,"mark":"partial","attempts":2}
+MARK {"marker":"today","goal":"h11","answer":"half1","run":1,"ms":573,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h11","answer":"slip","run":1,"ms":1074,"mark":"partial","attempts":1,"note":"Credits NASA with choosing the right-hand rule; the convention is an arbitrary decision rather than tied to observation, and no contrast…"}
+MARK {"marker":"rule","goal":"h11","answer":"half1","run":1,"ms":460,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h11","answer":"slip","run":1,"ms":964,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h11","answer":"half2","run":1,"ms":466,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h11","answer":"half2","run":1,"ms":913,"mark":"partial","attempts":1,"note":"Treats the need for shared conventions as only avoiding sign errors, not that physics conventions are interconnected and guided by…"}
+MARK {"marker":"rule","goal":"h11","answer":"vague","run":1,"ms":731,"mark":"partial","attempts":1,"note":"Treats shared conventions as only a matter of convenience, not tied to physics being interconnected and guided by observation."}
+MARK {"marker":"today","goal":"h11","answer":"vague","run":1,"ms":774,"mark":"partial","attempts":1,"note":"Treats shared conventions as just a matter of convenience, not because physics conventions are interconnected and tied to observation."}
+MARK {"marker":"rule","goal":"h11","answer":"twist","run":1,"ms":771,"mark":"wrong","attempts":1,"note":"Believes physics conventions can be chosen freely per problem as long as the maths is consistent, ignoring that they are interconnected…"}
+MARK {"marker":"today","goal":"h11","answer":"twist","run":1,"ms":923,"mark":"wrong","attempts":1,"note":"Physics conventions can be chosen freely for each problem as long as the maths is consistent, like assumptions in a math proof."}
+MARK {"marker":"today","goal":"h11","answer":"wrong","run":1,"ms":958,"mark":"wrong","attempts":1,"note":"Believes conventions must be shared because nature is inherently right-handed, so the left-handed choice would break physical laws."}
+MARK {"marker":"today","goal":"own","answer":"fair","run":1,"ms":747,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"own","answer":"fair","run":1,"ms":763,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h11","answer":"wrong","run":1,"ms":871,"mark":"wrong","attempts":1,"note":"Claims nature is inherently right-handed and left-handed convention would break physics, rather than conventions being shared for…"}
+MARK {"marker":"today","goal":"h1","answer":"min","run":2,"ms":863,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"min","run":2,"ms":795,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"other","run":2,"ms":780,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"full","run":2,"ms":687,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"full","run":2,"ms":721,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"other","run":2,"ms":886,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"half1","run":2,"ms":790,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"slip","run":2,"ms":987,"mark":"partial","attempts":1,"note":"Adds an unsupported detail that the study tested durability by recalling students a year later; durable learning is solving a new problem…"}
+MARK {"marker":"today","goal":"h1","answer":"half2","run":2,"ms":620,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"half1","run":2,"ms":718,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"slip","run":2,"ms":1416,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"vague","run":2,"ms":697,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"twist","run":2,"ms":836,"mark":"wrong","attempts":1,"note":"Fixing a mistake with tutor help proves the learning is durable; guided success equals lasting learning."}
+MARK {"marker":"rule","goal":"h1","answer":"vague","run":2,"ms":965,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"twist","run":2,"ms":1164,"mark":"wrong","attempts":1,"note":"Believes that fixing a mistake with tutor help proves the learning is durable, so guided success and lasting learning are the same."}
+MARK {"marker":"today","goal":"h1","answer":"wrong","run":2,"ms":967,"mark":"wrong","attempts":1,"note":"Thinks lasting learning means guided success until every answer is right, and that fixing a mistake means working alone; this reverses the…"}
+MARK {"marker":"rule","goal":"h1","answer":"wrong","run":2,"ms":1039,"mark":"wrong","attempts":1,"note":"Thinks lasting learning means the tutor guides you until every answer is right, and that fixing a mistake means working alone; this…"}
+MARK {"marker":"rule","goal":"h2","answer":"min","run":2,"ms":1086,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"other","run":2,"ms":775,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"min","run":2,"ms":1387,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"full","run":2,"ms":691,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"half2","run":2,"ms":2847,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"other","run":2,"ms":1121,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"half1","run":2,"ms":809,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"half2","run":2,"ms":876,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"slip","run":2,"ms":1413,"mark":"partial","attempts":1,"note":"Adds that the trial used university students, which is not the stated reason; doesn't mention validated explanations of errors or discrete…"}
+MARK {"marker":"rule","goal":"h2","answer":"full","run":2,"ms":1973,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"slip","run":2,"ms":1705,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"half2","run":2,"ms":925,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"vague","run":2,"ms":1372,"mark":"wrong","attempts":1,"note":"Thinks the result fails to transfer simply because subjects differ and AI is better at some, not because of math's precise answers and…"}
+MARK {"marker":"today","goal":"h2","answer":"twist","run":2,"ms":946,"mark":"wrong","attempts":1,"note":"Assumes math is harder than history, so success at math implies success at history; ignores that math inputs have precise answers and…"}
+MARK {"marker":"today","goal":"h2","answer":"wrong","run":2,"ms":1268,"mark":"wrong","attempts":1,"note":"Thinks the gap is about history needing more memorized facts and the AI lacking stored dates, not about math having precise answers and…"}
+MARK {"marker":"rule","goal":"h2","answer":"vague","run":2,"ms":1988,"mark":"partial","attempts":2}
+MARK {"marker":"today","goal":"h3","answer":"min","run":2,"ms":807,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"twist","run":2,"ms":1823,"mark":"wrong","attempts":1,"note":"Assumes math is harder than history, so success teaching math implies success teaching history; ignores that math has precise answers and…"}
+MARK {"marker":"rule","goal":"h3","answer":"min","run":2,"ms":616,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"wrong","run":2,"ms":1197,"mark":"wrong","attempts":1,"note":"Thinks the difference is just that history has more facts and dates to store, not that math has precise answers and validated error…"}
+MARK {"marker":"rule","goal":"h2","answer":"half1","run":2,"ms":3671,"mark":"failed","attempts":2,"note":"aided: Invalid key: Expected \"aided\" but received undefined"}
+MARK {"marker":"rule","goal":"h3","answer":"other","run":2,"ms":604,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h3","answer":"other","run":2,"ms":913,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h3","answer":"full","run":2,"ms":599,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h3","answer":"half1","run":2,"ms":595,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h3","answer":"slip","run":2,"ms":1157,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h3","answer":"full","run":2,"ms":1431,"mark":"partial","attempts":1,"note":"Treats infectiousness and antibody evasion as separate traits with no variant combining both; omits Lambda, which is as infectious as…"}
+MARK {"marker":"today","goal":"h3","answer":"slip","run":2,"ms":1288,"mark":"partial","attempts":1,"note":"Says Delta was first found in Brazil (it was India; Lambda was linked to Peru) and doesn't identify Lambda as both infectious and…"}
+MARK {"marker":"rule","goal":"h3","answer":"half2","run":2,"ms":580,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h3","answer":"half1","run":2,"ms":1343,"mark":"partial","attempts":1,"note":"Assumes spreading easily is only about binding better to cells; says nothing about antibody evasion or Lambda combining both traits."}
+MARK {"marker":"rule","goal":"h3","answer":"vague","run":2,"ms":596,"mark":"wrong","attempts":1}
+MARK {"marker":"today","goal":"h3","answer":"half2","run":2,"ms":1524,"mark":"partial","attempts":1,"note":"Does not mention Lambda or that it combines Delta-level infectiousness with antibody evasion; treats the two traits as separate."}
+MARK {"marker":"today","goal":"h3","answer":"vague","run":2,"ms":1124,"mark":"wrong","attempts":1}
+MARK {"marker":"today","goal":"h3","answer":"twist","run":2,"ms":1168,"mark":"wrong","attempts":1,"note":"Believes infectiousness and antibody evasion are the same property, so a variant that binds cells better automatically dodges antibodies."}
+MARK {"marker":"rule","goal":"h3","answer":"twist","run":2,"ms":913,"mark":"wrong","attempts":1,"note":"Believes transmissibility and antibody evasion are the same property, so better cell binding is what causes antibody dodging."}
+MARK {"marker":"rule","goal":"h3","answer":"wrong","run":2,"ms":983,"mark":"wrong","attempts":1,"note":"Thinks easy spreaders cause more coughing and antibody-evading variants survive longer on surfaces, rather than transmissibility versus…"}
+MARK {"marker":"today","goal":"h4","answer":"min","run":2,"ms":857,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h4","answer":"other","run":2,"ms":899,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"other","run":2,"ms":968,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h3","answer":"wrong","run":2,"ms":2528,"mark":"wrong","attempts":1,"note":"Thinks easy spreaders cause more coughing and antibody-dodging variants survive longer on surfaces, rather than antibody evasion meaning…"}
+MARK {"marker":"rule","goal":"h4","answer":"min","run":2,"ms":2652,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h4","answer":"half1","run":2,"ms":1129,"mark":"partial","attempts":1,"note":"Thinks the dependence on a guessed starting value arises only when the model is nonlinear, not because precision depends on parameter…"}
+MARK {"marker":"today","goal":"h4","answer":"slip","run":2,"ms":2157,"mark":"partial","attempts":2,"note":"Claims the Fisher matrix was invented by Einstein, which is false; it is a factual error unrelated to the main idea."}
+MARK {"marker":"today","goal":"h4","answer":"full","run":2,"ms":2702,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h4","answer":"slip","run":2,"ms":2139,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h4","answer":"half2","run":2,"ms":836,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h4","answer":"vague","run":2,"ms":717,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"half1","run":2,"ms":1320,"mark":"partial","attempts":1,"note":"Treats nonlinearity of the model as the whole condition, without saying that precision depends on parameter values, so a guessed fiducial…"}
+MARK {"marker":"rule","goal":"h4","answer":"vague","run":2,"ms":906,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"half2","run":2,"ms":994,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"min","run":2,"ms":821,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h4","answer":"twist","run":2,"ms":1185,"mark":"partial","attempts":1,"note":"Thinks the dependence on guessed parameter values only applies to linear models (straight line slope) and not to curves or nonlinear models."}
+MARK {"marker":"today","goal":"h4","answer":"wrong","run":2,"ms":1137,"mark":"wrong","attempts":1,"note":"Thinks forecast depends on the guessed starting value only when data are noisy, not that forecast precision depends on parameter values,…"}
+MARK {"marker":"rule","goal":"h4","answer":"twist","run":2,"ms":1499,"mark":"partial","attempts":1,"note":"Believes curves (nonlinear models) don't need a guessed fiducial value, when precision depends on parameter values in general, especially…"}
+MARK {"marker":"rule","goal":"h4","answer":"wrong","run":2,"ms":1389,"mark":"wrong","attempts":1,"note":"Thinks dependence on the guessed starting value comes from noisy measurements, not from forecast precision depending on parameter values…"}
+MARK {"marker":"rule","goal":"h5","answer":"min","run":2,"ms":901,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"other","run":2,"ms":782,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"other","run":2,"ms":956,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"full","run":2,"ms":902,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"slip","run":2,"ms":780,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"full","run":2,"ms":6121,"mark":"failed","attempts":2,"note":"The reply was not valid JSON. Write a quote mark inside a string as \\\" or use single quotes."}
+MARK {"marker":"today","goal":"h5","answer":"full","run":2,"ms":1697,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"half1","run":2,"ms":781,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"half1","run":2,"ms":1342,"mark":"partial","attempts":1,"note":"Says pay must only match current salary, missing the extra intrinsic premium needed to give up meaningful work."}
+MARK {"marker":"rule","goal":"h5","answer":"slip","run":2,"ms":1589,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"half2","run":2,"ms":968,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"half2","run":2,"ms":1184,"mark":"partial","attempts":1,"note":"Gives no formula or statement that pay must exceed current salary; only mentions valuing meaning, not adding it to the current salary."}
+MARK {"marker":"today","goal":"h5","answer":"vague","run":2,"ms":1023,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"vague","run":2,"ms":1062,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"twist","run":2,"ms":1125,"mark":"wrong","attempts":1,"note":"Thinks meaningful work lowers the pay needed to quit; actually an intrinsically motivated worker needs more than their salary, adding a…"}
+MARK {"marker":"today","goal":"h6","answer":"min","run":2,"ms":579,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"wrong","run":2,"ms":1159,"mark":"wrong","attempts":1,"note":"Thinks the pay needed to quit equals unemployment benefit, ignoring current salary and the extra premium for losing meaningful work."}
+MARK {"marker":"rule","goal":"h5","answer":"wrong","run":2,"ms":1170,"mark":"wrong","attempts":1,"note":"Thinks the pay needed to quit equals unemployment benefit, ignoring current salary and the extra premium for the job's meaning."}
+MARK {"marker":"today","goal":"h6","answer":"other","run":2,"ms":574,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"twist","run":2,"ms":1805,"mark":"wrong","attempts":1,"note":"Thinks a worker who finds the job meaningful would accept less than their salary to quit, when they would need more than their salary."}
+MARK {"marker":"rule","goal":"h6","answer":"min","run":2,"ms":1098,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h6","answer":"other","run":2,"ms":785,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"full","run":2,"ms":710,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"slip","run":2,"ms":821,"mark":"partial","attempts":1,"note":"Claims populism from job loss was first shown in ancient Rome, an unsupported historical claim."}
+MARK {"marker":"rule","goal":"h6","answer":"full","run":2,"ms":877,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"half1","run":2,"ms":602,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"half2","run":2,"ms":611,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h6","answer":"half1","run":2,"ms":743,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h6","answer":"half2","run":2,"ms":805,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h6","answer":"vague","run":2,"ms":852,"mark":"wrong","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"vague","run":2,"ms":991,"mark":"wrong","attempts":1,"note":"Treats populism as simple anger at losing a job, ignoring lost status and the non-financial meaning of work that welfare can't replace."}
+MARK {"marker":"rule","goal":"h6","answer":"slip","run":2,"ms":1815,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h6","answer":"twist","run":2,"ms":938,"mark":"wrong","attempts":1,"note":"Believes welfare replaces everything a job provides (including status and meaning), so unemployed people just have free time for politics."}
+MARK {"marker":"rule","goal":"h6","answer":"twist","run":2,"ms":1189,"mark":"wrong","attempts":1,"note":"Believes welfare fully replaces what a job provides (including status and meaning), so people just have free time for politics."}
+MARK {"marker":"today","goal":"h6","answer":"wrong","run":2,"ms":918,"mark":"wrong","attempts":1,"note":"Thinks populism appeals only through promises of bigger welfare payments, ignoring lost status and the non-monetary value of work."}
+MARK {"marker":"rule","goal":"h7","answer":"min","run":2,"ms":682,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h6","answer":"wrong","run":2,"ms":1260,"mark":"wrong","attempts":1,"note":"Thinks populism appeals because populist parties offer bigger welfare payments, so the cause is purely material/monetary, not lost status…"}
+MARK {"marker":"rule","goal":"h7","answer":"other","run":2,"ms":676,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"full","run":2,"ms":811,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h7","answer":"full","run":2,"ms":814,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"slip","run":2,"ms":1077,"mark":"partial","attempts":1,"note":"Says equality of arms comes from the Olympic charter, but it is a fair trial principle in law, not an Olympic rule."}
+MARK {"marker":"today","goal":"h7","answer":"half1","run":2,"ms":788,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h7","answer":"half1","run":2,"ms":611,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"half2","run":2,"ms":783,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h7","answer":"half2","run":2,"ms":804,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"vague","run":2,"ms":1037,"mark":"partial","attempts":1,"note":"Treats wealth advantage in court as a general fact, without linking it to AI tools or how they create barriers for others."}
+MARK {"marker":"rule","goal":"h7","answer":"slip","run":2,"ms":2196,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h7","answer":"vague","run":2,"ms":1010,"mark":"partial","attempts":1,"note":"Treats wealth advantage in court as a general fact, with no link to how AI tools create or widen it."}
+MARK {"marker":"today","goal":"h7","answer":"twist","run":2,"ms":1109,"mark":"wrong","attempts":1,"note":"Believes AI software is identical for everyone, so it removes the influence of money and makes trials fairer for poor parties."}
+MARK {"marker":"rule","goal":"h7","answer":"twist","run":2,"ms":875,"mark":"wrong","attempts":1,"note":"Believes AI tools are neutral and identical for everyone, so they level the playing field and wealth stops mattering."}
+MARK {"marker":"today","goal":"h7","answer":"min","run":2,"ms":4305,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"other","run":2,"ms":4190,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"wrong","run":2,"ms":1153,"mark":"wrong","attempts":1,"note":"Thinks AI deliberately reads party names and rules for the richer side, rather than unequal access and ability to use AI tools creating…"}
+MARK {"marker":"today","goal":"h8","answer":"min","run":2,"ms":830,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"other","run":2,"ms":840,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"min","run":2,"ms":899,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h7","answer":"wrong","run":2,"ms":1114,"mark":"wrong","attempts":1,"note":"Thinks AI reads party names and deliberately rules for the richer side because rich companies trained it, rather than unequal access and…"}
+MARK {"marker":"rule","goal":"h8","answer":"other","run":2,"ms":788,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"full","run":2,"ms":782,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"full","run":2,"ms":994,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"slip","run":2,"ms":930,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"half1","run":2,"ms":893,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"half1","run":2,"ms":956,"mark":"partial","attempts":1,"note":"Doesn't state that the stopping point is only a local minimum, not necessarily the desired memory or global minimum."}
+MARK {"marker":"today","goal":"h8","answer":"half2","run":2,"ms":837,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"slip","run":2,"ms":1580,"mark":"partial","attempts":1,"note":"Thinks energy in the network is measured in calories, a physical unit, rather than an abstract function value."}
+MARK {"marker":"rule","goal":"h8","answer":"vague","run":2,"ms":709,"mark":"wrong","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"vague","run":2,"ms":754,"mark":"wrong","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"half2","run":2,"ms":886,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"twist","run":2,"ms":967,"mark":"wrong","attempts":1,"note":"Thinks energy descent reaches the global lowest energy, which is the stored memory, and that it may never stop; actually it converges to a…"}
+MARK {"marker":"today","goal":"h9","answer":"min","run":2,"ms":571,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"twist","run":2,"ms":1341,"mark":"wrong","attempts":1,"note":"Believes energy descent reaches the global minimum, which is the stored memory, and that convergence to a stopping point is not guaranteed."}
+MARK {"marker":"rule","goal":"h9","answer":"min","run":2,"ms":868,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h9","answer":"other","run":2,"ms":675,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"wrong","run":2,"ms":1321,"mark":"wrong","attempts":1,"note":"Treats 'energy' as electricity consumption; thinks descent guarantees lower power use rather than convergence to a local minimum, not…"}
+MARK {"marker":"today","goal":"h9","answer":"full","run":2,"ms":646,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h9","answer":"other","run":2,"ms":814,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"wrong","run":2,"ms":1654,"mark":"wrong","attempts":1,"note":"Thinks energy descent means literal electricity use falls each step; misses that it only guarantees reaching a local minimum, not the…"}
+MARK {"marker":"today","goal":"h9","answer":"half1","run":2,"ms":640,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h9","answer":"half2","run":2,"ms":550,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h9","answer":"slip","run":2,"ms":1569,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h9","answer":"vague","run":2,"ms":1027,"mark":"partial","attempts":1,"note":"Treats the difference as just careful vs risky, without linking it to Q-learning assuming optimal future actions (so it hugs the cliff…"}
+MARK {"marker":"rule","goal":"h9","answer":"full","run":2,"ms":2745,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h9","answer":"half2","run":2,"ms":1799,"mark":"partial","attempts":2}
+MARK {"marker":"rule","goal":"h9","answer":"half1","run":2,"ms":2469,"mark":"failed","attempts":2,"note":"The reply was not valid JSON. Write a quote mark inside a string as \\\" or use single quotes."}
+MARK {"marker":"today","goal":"h9","answer":"twist","run":2,"ms":1079,"mark":"wrong","attempts":1,"note":"Reverses the two learners: says the one assuming optimal next moves (Q-learning) stays away from the cliff, while the safe learner goes…"}
+MARK {"marker":"rule","goal":"h9","answer":"twist","run":2,"ms":1200,"mark":"wrong","attempts":1,"note":"Reverses the two learners: says the safe learner assumes best moves next and avoids the cliff, while the learner that learns from mistakes…"}
+MARK {"marker":"today","goal":"h9","answer":"wrong","run":2,"ms":1124,"mark":"wrong","attempts":1,"note":"Thinks the safe learner differs only by a slower learning rate, not by whether it assumes optimal future actions (SARSA vs Q-learning)."}
+MARK {"marker":"rule","goal":"h9","answer":"vague","run":2,"ms":2151,"mark":"partial","attempts":2,"note":"Describes the difference only as careful versus risky, without saying the other learner assumes optimal future actions, so it ignores…"}
+MARK {"marker":"today","goal":"h10","answer":"min","run":2,"ms":800,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h9","answer":"wrong","run":2,"ms":1576,"mark":"wrong","attempts":1,"note":"Thinks the safe learner differs only by a slower learning rate, not by whether it accounts for its own exploratory actions versus assuming…"}
+MARK {"marker":"rule","goal":"h10","answer":"min","run":2,"ms":982,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"full","run":2,"ms":789,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"other","run":2,"ms":986,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"full","run":2,"ms":681,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h9","answer":"slip","run":2,"ms":5350,"mark":"partial","attempts":2,"note":"Says the Q-learning agent assumes the best move comes next, but never says this makes it move right along the cliff edge as the optimal…"}
+MARK {"marker":"today","goal":"h10","answer":"other","run":2,"ms":1554,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"slip","run":2,"ms":947,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"slip","run":2,"ms":1021,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"half1","run":2,"ms":1123,"mark":"partial","attempts":1,"note":"Describes the successor representation but never links it to adapting when rewards change (r → r′)."}
+MARK {"marker":"rule","goal":"h10","answer":"half2","run":2,"ms":699,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"half2","run":2,"ms":884,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"half1","run":2,"ms":1146,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"vague","run":2,"ms":987,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"vague","run":2,"ms":928,"mark":"wrong","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"twist","run":2,"ms":1204,"mark":"wrong","attempts":1,"note":"Thinks the learner stores per-state reward amounts and reuses old rewards after change, rather than storing expected future state…"}
+MARK {"marker":"rule","goal":"h10","answer":"wrong","run":2,"ms":1049,"mark":"wrong","attempts":1,"note":"Believes that when rewards change you discard knowledge of state transitions and re-explore from scratch, rather than reusing the learned…"}
+MARK {"marker":"rule","goal":"h10","answer":"twist","run":2,"ms":1269,"mark":"wrong","attempts":1,"note":"Thinks the learner stores per-state reward amounts and reuses old rewards after change, rather than storing expected future state…"}
+MARK {"marker":"today","goal":"h11","answer":"min","run":2,"ms":623,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"wrong","run":2,"ms":1418,"mark":"wrong","attempts":1,"note":"Believes that when rewards change you discard the learned state transitions and relearn from scratch, rather than reusing the successor…"}
+MARK {"marker":"rule","goal":"h11","answer":"min","run":2,"ms":940,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h11","answer":"full","run":2,"ms":639,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h11","answer":"other","run":2,"ms":930,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h11","answer":"other","run":2,"ms":997,"mark":"partial","attempts":1,"note":"Treats the need for shared conventions as only keeping handedness consistent within one calculation, not that physics conventions are…"}
+MARK {"marker":"rule","goal":"h11","answer":"full","run":2,"ms":929,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h11","answer":"half1","run":2,"ms":530,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h11","answer":"slip","run":2,"ms":1060,"mark":"partial","attempts":1,"note":"Credits NASA with deciding the right-hand rule; the convention is a shared standard, not an agency decision, and the answer never mentions…"}
+MARK {"marker":"rule","goal":"h11","answer":"half1","run":2,"ms":471,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h11","answer":"slip","run":2,"ms":1007,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h11","answer":"half2","run":2,"ms":472,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h11","answer":"half2","run":2,"ms":932,"mark":"partial","attempts":1,"note":"Treats conventions as only a bookkeeping matter of avoiding sign errors, not as interconnected and grounded in observation."}
+MARK {"marker":"today","goal":"h11","answer":"vague","run":2,"ms":871,"mark":"partial","attempts":1,"note":"Treats shared conventions as just a matter of convenience, not as interconnected and constrained by observation."}
+MARK {"marker":"rule","goal":"h11","answer":"twist","run":2,"ms":758,"mark":"wrong","attempts":1,"note":"Believes physics conventions can be chosen freely per problem as long as the maths is consistent, ignoring that they are interconnected…"}
+MARK {"marker":"today","goal":"h11","answer":"twist","run":2,"ms":932,"mark":"wrong","attempts":1,"note":"Physics conventions can be chosen freely per problem, like math assumptions, as long as the maths is correct; ignores their…"}
+MARK {"marker":"today","goal":"h11","answer":"wrong","run":2,"ms":874,"mark":"wrong","attempts":1,"note":"Believes conventions must be shared because nature is inherently right-handed, so a left-handed choice would break physical laws."}
+MARK {"marker":"rule","goal":"h11","answer":"vague","run":2,"ms":1274,"mark":"partial","attempts":1,"note":"Treats shared conventions as mere convenience, not as interconnected and constrained by observation."}
+MARK {"marker":"rule","goal":"h11","answer":"wrong","run":2,"ms":790,"mark":"wrong","attempts":1,"note":"Believes nature is intrinsically right-handed so a left-handed convention would break physics; confuses conventions with physical laws."}
+MARK {"marker":"today","goal":"own","answer":"fair","run":2,"ms":655,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"own","answer":"fair","run":2,"ms":975,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"other","run":3,"ms":700,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"full","run":3,"ms":646,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"min","run":3,"ms":1441,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"full","run":3,"ms":863,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"other","run":3,"ms":1539,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"slip","run":3,"ms":879,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"slip","run":3,"ms":1087,"mark":"partial","attempts":1,"note":"Adds an unsupported claim that the study tested durability by calling students back a year later; the key point is only solving a new…"}
+MARK {"marker":"today","goal":"h1","answer":"half1","run":3,"ms":614,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"half2","run":3,"ms":558,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"half1","run":3,"ms":685,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"vague","run":3,"ms":633,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"twist","run":3,"ms":894,"mark":"wrong","attempts":1,"note":"Fixing a mistake with a tutor's help proves the learning is durable; guided success and lasting learning are the same thing."}
+MARK {"marker":"rule","goal":"h1","answer":"twist","run":3,"ms":1013,"mark":"wrong","attempts":1,"note":"Fixing a mistake with the tutor's help proves the learning will last; guided success is the same as durable learning."}
+MARK {"marker":"rule","goal":"h1","answer":"vague","run":3,"ms":1633,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h1","answer":"wrong","run":3,"ms":1074,"mark":"wrong","attempts":1,"note":"Thinks lasting learning means guided help until answers are right, and that fixing a mistake means working alone; this reverses the…"}
+MARK {"marker":"today","goal":"h1","answer":"min","run":3,"ms":3853,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"min","run":3,"ms":710,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"wrong","run":3,"ms":1022,"mark":"wrong","attempts":1,"note":"Reverses the distinction: treats tutor-assisted success as lasting learning and independent performance as merely fixing a mistake."}
+MARK {"marker":"today","goal":"h2","answer":"other","run":3,"ms":704,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"min","run":3,"ms":957,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"other","run":3,"ms":1078,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"full","run":3,"ms":839,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"full","run":3,"ms":1093,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h1","answer":"half2","run":3,"ms":3449,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"slip","run":3,"ms":956,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"half1","run":3,"ms":829,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"slip","run":3,"ms":1403,"mark":"partial","attempts":1,"note":"Adds an unsupported claim that the trial used university students; doesn't mention discrete incorrect responses or validated explanations…"}
+MARK {"marker":"today","goal":"h2","answer":"half2","run":3,"ms":810,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"half2","run":3,"ms":994,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h2","answer":"vague","run":3,"ms":1219,"mark":"wrong","attempts":1,"note":"Assumes the gap is just that subjects differ and AI is better at some, not that math inputs have precise answers and validated explanations."}
+MARK {"marker":"today","goal":"h2","answer":"twist","run":3,"ms":1042,"mark":"wrong","attempts":1,"note":"Assumes math is harder than history, so success at teaching math transfers to history; ignores that math has precise answers and validated…"}
+MARK {"marker":"today","goal":"h2","answer":"wrong","run":3,"ms":1117,"mark":"wrong","attempts":1,"note":"Thinks the gap is about history needing more memorized facts or stored dates, not about math having precise answers and validated error…"}
+MARK {"marker":"rule","goal":"h2","answer":"twist","run":3,"ms":1653,"mark":"wrong","attempts":1,"note":"Assumes math is harder than history, so success teaching math implies success in history; ignores that math has precise answers and…"}
+MARK {"marker":"today","goal":"h3","answer":"min","run":3,"ms":1188,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h3","answer":"min","run":3,"ms":582,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"wrong","run":3,"ms":1385,"mark":"wrong","attempts":1,"note":"Thinks the gap is about history needing more memorized facts/dates stored, not about math having precise answers, discrete errors and…"}
+MARK {"marker":"rule","goal":"h2","answer":"half1","run":3,"ms":3553,"mark":"failed","attempts":2,"note":"aided: Invalid key: Expected \"aided\" but received undefined"}
+MARK {"marker":"rule","goal":"h3","answer":"other","run":3,"ms":600,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h3","answer":"full","run":3,"ms":585,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h3","answer":"other","run":3,"ms":1393,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h3","answer":"half1","run":3,"ms":609,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h3","answer":"slip","run":3,"ms":1220,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h3","answer":"slip","run":3,"ms":1455,"mark":"partial","attempts":1,"note":"Says Delta was first found in Brazil (it was India; Lambda is the one tied to the Andes/Peru) and does not mention Lambda combining both…"}
+MARK {"marker":"today","goal":"h3","answer":"half1","run":3,"ms":1404,"mark":"partial","attempts":1,"note":"Treats spreading as only about binding better to cells; says nothing of antibody evasion or of Lambda combining both traits."}
+MARK {"marker":"rule","goal":"h3","answer":"half2","run":3,"ms":574,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h2","answer":"vague","run":3,"ms":4929,"mark":"partial","attempts":2}
+MARK {"marker":"rule","goal":"h3","answer":"vague","run":3,"ms":667,"mark":"wrong","attempts":1}
+MARK {"marker":"today","goal":"h3","answer":"vague","run":3,"ms":999,"mark":"wrong","attempts":1}
+MARK {"marker":"today","goal":"h3","answer":"half2","run":3,"ms":1168,"mark":"partial","attempts":1,"note":"Does not mention Lambda or that a variant can be both highly infectious and antibody-evading, so potentially more dangerous."}
+MARK {"marker":"rule","goal":"h3","answer":"twist","run":3,"ms":866,"mark":"wrong","attempts":1,"note":"Believes variants that spread easily and variants that dodge antibodies are the same thing, because better cell binding is what causes…"}
+MARK {"marker":"today","goal":"h3","answer":"twist","run":3,"ms":1197,"mark":"wrong","attempts":1,"note":"Believes infectiousness and antibody evasion are the same property, so a variant that binds cells better automatically dodges antibodies."}
+MARK {"marker":"today","goal":"h4","answer":"min","run":3,"ms":830,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h3","answer":"wrong","run":3,"ms":1002,"mark":"wrong","attempts":1,"note":"Thinks transmissibility means more coughing and that antibody evasion means surviving longer on surfaces, rather than escaping antibody…"}
+MARK {"marker":"today","goal":"h3","answer":"wrong","run":3,"ms":1491,"mark":"wrong","attempts":1,"note":"Thinks spreading easily means more coughing and antibody evasion means surviving longer on surfaces, not infectiousness versus immune…"}
+MARK {"marker":"rule","goal":"h4","answer":"min","run":3,"ms":891,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h4","answer":"other","run":3,"ms":767,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h3","answer":"full","run":3,"ms":4456,"mark":"partial","attempts":1,"note":"Treats infectivity and antibody evasion as separate traits with Delta and Beta/Gamma as examples; misses that Lambda combines both and may…"}
+MARK {"marker":"rule","goal":"h4","answer":"other","run":3,"ms":1186,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h4","answer":"slip","run":3,"ms":1076,"mark":"partial","attempts":1,"note":"Claims the Fisher matrix was invented by Einstein, which is false and unrelated to the forecast idea."}
+MARK {"marker":"today","goal":"h4","answer":"half1","run":3,"ms":1222,"mark":"partial","attempts":1,"note":"Thinks the dependence on a guessed starting value arises just from nonlinear models, not from needing to declare a fiducial model to…"}
+MARK {"marker":"today","goal":"h4","answer":"full","run":3,"ms":1830,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h4","answer":"half2","run":3,"ms":898,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"half1","run":3,"ms":1566,"mark":"partial","attempts":1,"note":"Treats nonlinearity as the sole condition and never mentions guessing parameter values or declaring a fiducial model to forecast from."}
+MARK {"marker":"today","goal":"h4","answer":"vague","run":3,"ms":815,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"half2","run":3,"ms":1356,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h4","answer":"twist","run":3,"ms":1176,"mark":"partial","attempts":1,"note":"Thinks the dependence on guessed parameter values only applies to linear models, and that curved models don't need a fiducial guess."}
+MARK {"marker":"rule","goal":"h4","answer":"twist","run":3,"ms":1309,"mark":"partial","attempts":1,"note":"Thinks only linear models need guessed parameter values; says curves don't, when nonlinear models depend on fiducial values too."}
+MARK {"marker":"rule","goal":"h4","answer":"full","run":3,"ms":4003,"mark":"failed","attempts":2,"note":"The reply was not valid JSON. Write a quote mark inside a string as \\\" or use single quotes."}
+MARK {"marker":"today","goal":"h4","answer":"wrong","run":3,"ms":1485,"mark":"wrong","attempts":1,"note":"Thinks dependence on the guessed starting value arises only when data are noisy, not that forecast precision depends on parameters so a…"}
+MARK {"marker":"today","goal":"h5","answer":"min","run":3,"ms":937,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"slip","run":3,"ms":4608,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h5","answer":"min","run":3,"ms":811,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"other","run":3,"ms":934,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"wrong","run":3,"ms":1806,"mark":"wrong","attempts":1,"note":"Thinks forecast depends on a guessed starting value because of noisy measurements, not because precision depends on parameter values that…"}
+MARK {"marker":"rule","goal":"h5","answer":"other","run":3,"ms":799,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h4","answer":"vague","run":3,"ms":3427,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"full","run":3,"ms":838,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"full","run":3,"ms":902,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"slip","run":3,"ms":766,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"slip","run":3,"ms":890,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"half1","run":3,"ms":964,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"half2","run":3,"ms":927,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"half1","run":3,"ms":1267,"mark":"partial","attempts":1,"note":"Treats the required pay as just the current salary or more, missing that meaningful work adds an intrinsic premium on top of salary."}
+MARK {"marker":"rule","goal":"h5","answer":"half2","run":3,"ms":1038,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h5","answer":"vague","run":3,"ms":875,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"vague","run":3,"ms":903,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"min","run":3,"ms":526,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"twist","run":3,"ms":1195,"mark":"wrong","attempts":1,"note":"Believes someone who finds work meaningful would accept less than their salary to quit, when they'd need more to compensate for lost…"}
+MARK {"marker":"today","goal":"h5","answer":"twist","run":3,"ms":1234,"mark":"wrong","attempts":1,"note":"Thinks meaningful work lowers the pay needed to quit; actually intrinsic motivation means they'd demand more than their salary."}
+MARK {"marker":"today","goal":"h5","answer":"wrong","run":3,"ms":1107,"mark":"wrong","attempts":1,"note":"Thinks the required pay equals the unemployment benefit, ignoring their current salary and the extra premium for meaningful work."}
+MARK {"marker":"rule","goal":"h6","answer":"min","run":3,"ms":759,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h5","answer":"wrong","run":3,"ms":1215,"mark":"wrong","attempts":1,"note":"Thinks the pay needed to quit equals unemployment benefit, ignoring their current salary and the value they place on meaningful work."}
+MARK {"marker":"today","goal":"h6","answer":"other","run":3,"ms":669,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"full","run":3,"ms":613,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"half1","run":3,"ms":614,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"slip","run":3,"ms":866,"mark":"partial","attempts":1,"note":"Claims the populism link was first shown in ancient Rome, which is an unsupported historical claim."}
+MARK {"marker":"rule","goal":"h6","answer":"full","run":3,"ms":1039,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h6","answer":"half1","run":3,"ms":776,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h6","answer":"other","run":3,"ms":1400,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"half2","run":3,"ms":601,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h6","answer":"half2","run":3,"ms":879,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"vague","run":3,"ms":1000,"mark":"wrong","attempts":1,"note":"Treats populism as simple anger at losing a job, ignoring lost status and the non-monetary meaning of work that welfare cannot replace."}
+MARK {"marker":"rule","goal":"h6","answer":"slip","run":3,"ms":1731,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h6","answer":"vague","run":3,"ms":689,"mark":"wrong","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"twist","run":3,"ms":864,"mark":"wrong","attempts":1,"note":"Believes welfare fully replaces what a job provides, so unemployed people just have free time for politics; ignores lost status and meaning."}
+MARK {"marker":"rule","goal":"h7","answer":"min","run":3,"ms":699,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h6","answer":"twist","run":3,"ms":1237,"mark":"wrong","attempts":1,"note":"Believes welfare fully replaces what a job provides, so people simply have free time for politics; ignores loss of status and meaning."}
+MARK {"marker":"today","goal":"h7","answer":"min","run":3,"ms":799,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h6","answer":"wrong","run":3,"ms":1014,"mark":"wrong","attempts":1,"note":"Thinks populism appeals only through promises of bigger welfare payments, ignoring lost status and the non-monetary meaning of work."}
+MARK {"marker":"rule","goal":"h6","answer":"wrong","run":3,"ms":1154,"mark":"wrong","attempts":1,"note":"Believes populism appeals only because populist parties promise bigger welfare payments, so it is about money, not lost status or meaning…"}
+MARK {"marker":"rule","goal":"h7","answer":"full","run":3,"ms":669,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"full","run":3,"ms":763,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"other","run":3,"ms":1339,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"slip","run":3,"ms":1110,"mark":"partial","attempts":1,"note":"Says equality of arms comes from the Olympic charter, but it is a fair trial principle in law, not an Olympic rule."}
+MARK {"marker":"today","goal":"h7","answer":"half1","run":3,"ms":670,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"half2","run":3,"ms":715,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h7","answer":"half1","run":3,"ms":836,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h7","answer":"half2","run":3,"ms":764,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h7","answer":"other","run":3,"ms":2388,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"vague","run":3,"ms":1051,"mark":"partial","attempts":1,"note":"Treats wealth advantage in court as a general fact, without linking it to how AI tools create unequal access or barriers."}
+MARK {"marker":"rule","goal":"h7","answer":"vague","run":3,"ms":1047,"mark":"partial","attempts":1,"note":"Treats wealth advantage in court as a general fact, with no link to how AI tools create or widen the unfair tilt."}
+MARK {"marker":"rule","goal":"h7","answer":"twist","run":3,"ms":1072,"mark":"wrong","attempts":1,"note":"Believes AI tools level the playing field because the software is identical for all, so wealth no longer affects trial outcomes."}
+MARK {"marker":"today","goal":"h8","answer":"min","run":3,"ms":703,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"min","run":3,"ms":631,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h7","answer":"twist","run":3,"ms":2184,"mark":"wrong","attempts":1,"note":"Believes AI tools are neutral and identical for everyone, so they remove the effect of wealth and make trials fairer for poor people."}
+MARK {"marker":"today","goal":"h7","answer":"wrong","run":3,"ms":1484,"mark":"wrong","attempts":1,"note":"Thinks AI deliberately reads party names and rules for the richer side, rather than uneven access and ability to use AI tools creating…"}
+MARK {"marker":"today","goal":"h8","answer":"other","run":3,"ms":608,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"other","run":3,"ms":756,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"full","run":3,"ms":700,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"full","run":3,"ms":827,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"slip","run":3,"ms":998,"mark":"partial","attempts":1,"note":"Thinks energy is measured in calories, a physical unit, rather than an abstract function value of the network state."}
+MARK {"marker":"rule","goal":"h8","answer":"half1","run":3,"ms":1036,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"slip","run":3,"ms":1483,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h8","answer":"half2","run":3,"ms":1146,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h8","answer":"half1","run":3,"ms":1705,"mark":"partial","attempts":1,"note":"Doesn't say what descent does not guarantee: the stopping point may be a local minimum, not the desired memory or global minimum."}
+MARK {"marker":"rule","goal":"h7","answer":"slip","run":3,"ms":6062,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h8","answer":"vague","run":3,"ms":623,"mark":"wrong","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"vague","run":3,"ms":705,"mark":"wrong","attempts":1}
+MARK {"marker":"rule","goal":"h7","answer":"wrong","run":3,"ms":4720,"mark":"wrong","attempts":1,"note":"Believes AI reads party names and deliberately rules for the wealthier side because rich companies trained it, rather than unequal access…"}
+MARK {"marker":"rule","goal":"h8","answer":"half2","run":3,"ms":1582,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"twist","run":3,"ms":958,"mark":"wrong","attempts":1,"note":"Believes energy descent reaches the global minimum, which is the stored memory, and that convergence to a stable state isn't guaranteed."}
+MARK {"marker":"today","goal":"h8","answer":"wrong","run":3,"ms":1072,"mark":"wrong","attempts":1,"note":"Thinks energy descent means literal electricity use decreases, and that its limitation is speed, not ending in a local minimum rather than…"}
+MARK {"marker":"today","goal":"h8","answer":"twist","run":3,"ms":1442,"mark":"wrong","attempts":1,"note":"Thinks energy descent reaches the global minimum, which is the stored memory, and that it may never stop; actually it converges to a local…"}
+MARK {"marker":"today","goal":"h9","answer":"other","run":3,"ms":563,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h9","answer":"min","run":3,"ms":705,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h8","answer":"wrong","run":3,"ms":1331,"mark":"wrong","attempts":1,"note":"Thinks energy descent means less electricity used per step; confuses the energy function with power use, and misses that it only…"}
+MARK {"marker":"today","goal":"h9","answer":"min","run":3,"ms":1040,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h9","answer":"full","run":3,"ms":609,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h9","answer":"other","run":3,"ms":668,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h9","answer":"half2","run":3,"ms":1170,"mark":"partial","attempts":1,"note":"Does not say the Q-learning agent assumes optimal later actions, so it goes right above the cliff edge; only the safe learner's side is…"}
+MARK {"marker":"today","goal":"h9","answer":"half1","run":3,"ms":1241,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h9","answer":"half1","run":3,"ms":1404,"mark":"partial","attempts":2}
+MARK {"marker":"today","goal":"h9","answer":"slip","run":3,"ms":1884,"mark":"partial","attempts":2,"note":"Says Q-learning assumes the best next move, but never says this makes it take the risky path right above the cliff; also adds an…"}
+MARK {"marker":"rule","goal":"h9","answer":"slip","run":3,"ms":2014,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h9","answer":"vague","run":3,"ms":1116,"mark":"partial","attempts":1,"note":"Describes the difference only as careful versus risky, without linking it to assuming optimal future actions (Q-learning vs. SARSA-style…"}
+MARK {"marker":"rule","goal":"h9","answer":"vague","run":3,"ms":1366,"mark":"partial","attempts":1,"note":"Treats the difference as just careful vs risk-taking, without linking it to whether the learner assumes its future actions will be optimal…"}
+MARK {"marker":"today","goal":"h9","answer":"twist","run":3,"ms":1219,"mark":"wrong","attempts":1,"note":"Reversed the two learners: says the one assuming optimal next moves (Q-learning) avoids the cliff, while the safe learner goes along the…"}
+MARK {"marker":"rule","goal":"h9","answer":"twist","run":3,"ms":1100,"mark":"wrong","attempts":1,"note":"Reverses the two learners: says the safe learner assumes best moves next and avoids the cliff, while the one learning from mistakes hugs…"}
+MARK {"marker":"rule","goal":"h9","answer":"half2","run":3,"ms":1941,"mark":"partial","attempts":2}
+MARK {"marker":"rule","goal":"h9","answer":"full","run":3,"ms":3403,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h9","answer":"wrong","run":3,"ms":1080,"mark":"wrong","attempts":1,"note":"Thinks the safe learner differs because of a slower learning rate, not because Q-learning assumes optimal future actions (SARSA accounts…"}
+MARK {"marker":"today","goal":"h10","answer":"min","run":3,"ms":735,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"other","run":3,"ms":742,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h9","answer":"wrong","run":3,"ms":1238,"mark":"wrong","attempts":1,"note":"Thinks the safe learner differs only by a slower learning rate, not by its assumption about how future actions are chosen (exploration vs.…"}
+MARK {"marker":"today","goal":"h10","answer":"other","run":3,"ms":906,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"min","run":3,"ms":1297,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"full","run":3,"ms":848,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"full","run":3,"ms":833,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"slip","run":3,"ms":848,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"half1","run":3,"ms":652,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"slip","run":3,"ms":930,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"half2","run":3,"ms":872,"mark":"correct","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"half1","run":3,"ms":1219,"mark":"partial","attempts":1,"note":"Describes the successor representation but doesn't link it to adapting when rewards change (r → r′) without relearning."}
+MARK {"marker":"rule","goal":"h10","answer":"vague","run":3,"ms":674,"mark":"wrong","attempts":1}
+MARK {"marker":"rule","goal":"h10","answer":"half2","run":3,"ms":1152,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"vague","run":3,"ms":1325,"mark":"wrong","attempts":1,"note":"Treats the idea as vague 'remembering helps adapt to change', missing that the successor representation keeps its state-transition…"}
+MARK {"marker":"today","goal":"h11","answer":"min","run":3,"ms":593,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h10","answer":"wrong","run":3,"ms":1048,"mark":"wrong","attempts":1,"note":"Believes that when rewards change you discard the learned state transitions and relearn from scratch, rather than reusing them."}
+MARK {"marker":"rule","goal":"h10","answer":"twist","run":3,"ms":1321,"mark":"wrong","attempts":1,"note":"Thinks the learner stores per-state reward amounts and reuses the old ones after rewards change, rather than storing where states lead…"}
+MARK {"marker":"rule","goal":"h10","answer":"wrong","run":3,"ms":992,"mark":"wrong","attempts":1,"note":"Believes that when rewards change you forget state transitions and relearn from scratch, rather than reusing the stored predictions of…"}
+MARK {"marker":"today","goal":"h10","answer":"twist","run":3,"ms":1727,"mark":"wrong","attempts":1,"note":"Thinks the learner stores per-state reward amounts and reuses the old ones after rewards change, rather than storing expected future state…"}
+MARK {"marker":"rule","goal":"h11","answer":"min","run":3,"ms":930,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h11","answer":"other","run":3,"ms":923,"mark":"partial","attempts":1,"note":"Only shows that mixing handedness within one calculation gives wrong results; doesn't say conventions are interconnected and grounded in…"}
+MARK {"marker":"today","goal":"h11","answer":"full","run":3,"ms":655,"mark":"correct","attempts":1}
+MARK {"marker":"rule","goal":"h11","answer":"other","run":3,"ms":956,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h11","answer":"full","run":3,"ms":966,"mark":"correct","attempts":2}
+MARK {"marker":"rule","goal":"h11","answer":"half1","run":3,"ms":463,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h11","answer":"half1","run":3,"ms":666,"mark":"partial","attempts":1}
+MARK {"marker":"today","goal":"h11","answer":"slip","run":3,"ms":1110,"mark":"partial","attempts":1,"note":"Attributes the right-hand convention to a NASA decision, not to interconnected conventions tied to observation; doesn't contrast with…"}
+MARK {"marker":"rule","goal":"h11","answer":"half2","run":3,"ms":449,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h11","answer":"slip","run":3,"ms":969,"mark":"correct","attempts":2}
+MARK {"marker":"today","goal":"h11","answer":"half2","run":3,"ms":1030,"mark":"partial","attempts":1,"note":"Treats shared conventions only as avoiding sign errors from mismatch, not as interconnected and grounded in observation unlike freely…"}
+MARK {"marker":"today","goal":"h11","answer":"vague","run":3,"ms":827,"mark":"partial","attempts":1,"note":"Treats shared conventions as just a matter of convenience, not as interconnected and constrained by observation."}
+MARK {"marker":"rule","goal":"h11","answer":"vague","run":3,"ms":692,"mark":"partial","attempts":1,"note":"Treats shared conventions as mere convenience, not as interconnected and grounded in observation."}
+MARK {"marker":"rule","goal":"h11","answer":"twist","run":3,"ms":775,"mark":"wrong","attempts":1,"note":"Believes physics conventions can be chosen freely per problem as long as the maths is consistent, ignoring that they are interconnected…"}
+MARK {"marker":"today","goal":"h11","answer":"twist","run":3,"ms":935,"mark":"wrong","attempts":1,"note":"Thinks physics conventions can be chosen freely per problem, like math assumptions, as long as the maths is consistent; ignores…"}
+MARK {"marker":"jev","goal":"h1","answer":"min","run":1,"ms":99,"chances":[0.99,1]}
+MARK {"marker":"today","goal":"h11","answer":"wrong","run":3,"ms":879,"mark":"wrong","attempts":1,"note":"Believes conventions must be shared because nature is inherently right-handed, so a left-handed choice would break physical laws."}
+MARK {"marker":"jev","goal":"h1","answer":"full","run":1,"ms":62,"chances":[0.98,1]}
+MARK {"marker":"jev","goal":"h1","answer":"other","run":1,"ms":172,"chances":[0.98,1]}
+MARK {"marker":"jev","goal":"h1","answer":"slip","run":1,"ms":151,"chances":[0.95,0.99]}
+MARK {"marker":"jev","goal":"h1","answer":"half2","run":1,"ms":117,"chances":[0.06,0.99]}
+MARK {"marker":"today","goal":"own","answer":"fair","run":3,"ms":666,"mark":"partial","attempts":1}
+MARK {"marker":"rule","goal":"h11","answer":"wrong","run":3,"ms":790,"mark":"wrong","attempts":1,"note":"Believes nature is inherently right-handed and a left-handed convention would break physics laws, rather than conventions being shared for…"}
+MARK {"marker":"jev","goal":"h1","answer":"twist","run":1,"ms":70,"chances":[0.01,0.03]}
+MARK {"marker":"jev","goal":"h1","answer":"half1","run":1,"ms":228,"chances":[0.02,0.98]}
+MARK {"marker":"jev","goal":"h1","answer":"wrong","run":1,"ms":92,"chances":[0.01,0.12]}
+MARK {"marker":"jev","goal":"h2","answer":"min","run":1,"ms":69,"chances":[0.89,0.99]}
+MARK {"marker":"jev","goal":"h2","answer":"other","run":1,"ms":76,"chances":[0.88,0.99]}
+MARK {"marker":"jev","goal":"h2","answer":"full","run":1,"ms":57,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"h2","answer":"half1","run":1,"ms":54,"chances":[0.11,0.96]}
+MARK {"marker":"jev","goal":"h1","answer":"vague","run":1,"ms":237,"chances":[0.3,0.94]}
+MARK {"marker":"jev","goal":"h2","answer":"slip","run":1,"ms":89,"chances":[0.76,0.99]}
+MARK {"marker":"jev","goal":"h2","answer":"vague","run":1,"ms":70,"chances":[0.13,0.78]}
+MARK {"marker":"jev","goal":"h2","answer":"half2","run":1,"ms":75,"chances":[0.28,0.95]}
+MARK {"marker":"jev","goal":"h2","answer":"twist","run":1,"ms":55,"chances":[0.01,0.01]}
+MARK {"marker":"jev","goal":"h3","answer":"other","run":1,"ms":42,"chances":[0.92,0.99]}
+MARK {"marker":"jev","goal":"h3","answer":"min","run":1,"ms":49,"chances":[0.9,0.99]}
+MARK {"marker":"jev","goal":"h2","answer":"wrong","run":1,"ms":64,"chances":[0.05,0.43]}
+MARK {"marker":"jev","goal":"h3","answer":"full","run":1,"ms":67,"chances":[0.67,0.99]}
+MARK {"marker":"jev","goal":"h3","answer":"half1","run":1,"ms":42,"chances":[0.01,0.94]}
+MARK {"marker":"jev","goal":"h3","answer":"slip","run":1,"ms":80,"chances":[0.81,0.99]}
+MARK {"marker":"jev","goal":"h3","answer":"twist","run":1,"ms":44,"chances":[0.01,0.03]}
+MARK {"marker":"jev","goal":"h3","answer":"vague","run":1,"ms":63,"chances":[0.01,0.07]}
+MARK {"marker":"jev","goal":"h3","answer":"half2","run":1,"ms":81,"chances":[0.03,0.97]}
+MARK {"marker":"jev","goal":"h3","answer":"wrong","run":1,"ms":55,"chances":[0.02,0.35]}
+MARK {"marker":"jev","goal":"h4","answer":"min","run":1,"ms":52,"chances":[0.74,0.98]}
+MARK {"marker":"jev","goal":"h4","answer":"other","run":1,"ms":63,"chances":[0.58,0.97]}
+MARK {"marker":"jev","goal":"h4","answer":"full","run":1,"ms":62,"chances":[0.58,0.98]}
+MARK {"marker":"jev","goal":"h4","answer":"half1","run":1,"ms":44,"chances":[0.02,0.35]}
+MARK {"marker":"rule","goal":"own","answer":"fair","run":3,"ms":998,"mark":"correct","attempts":1}
+MARK {"marker":"jev","goal":"h4","answer":"slip","run":1,"ms":87,"chances":[0.75,0.99]}
+MARK {"marker":"jev","goal":"h4","answer":"wrong","run":1,"ms":43,"chances":[0.03,0.35]}
+MARK {"marker":"jev","goal":"h4","answer":"half2","run":1,"ms":75,"chances":[0.78,0.99]}
+MARK {"marker":"jev","goal":"h4","answer":"vague","run":1,"ms":69,"chances":[0.02,0.48]}
+MARK {"marker":"jev","goal":"h5","answer":"min","run":1,"ms":43,"chances":[0.86,0.99]}
+MARK {"marker":"jev","goal":"h5","answer":"full","run":1,"ms":53,"chances":[0.81,0.99]}
+MARK {"marker":"jev","goal":"h5","answer":"other","run":1,"ms":73,"chances":[0.85,0.99]}
+MARK {"marker":"jev","goal":"h5","answer":"slip","run":1,"ms":54,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"h5","answer":"half1","run":1,"ms":48,"chances":[0.03,0.89]}
+MARK {"marker":"jev","goal":"h4","answer":"twist","run":1,"ms":115,"chances":[0.03,0.85]}
+MARK {"marker":"jev","goal":"h5","answer":"half2","run":1,"ms":73,"chances":[0.16,0.9]}
+MARK {"marker":"jev","goal":"h5","answer":"wrong","run":1,"ms":42,"chances":[0.01,0.16]}
+MARK {"marker":"jev","goal":"h5","answer":"vague","run":1,"ms":60,"chances":[0.07,0.9]}
+MARK {"marker":"jev","goal":"h5","answer":"twist","run":1,"ms":61,"chances":[0.01,0.03]}
+MARK {"marker":"jev","goal":"h6","answer":"other","run":1,"ms":65,"chances":[0.94,0.99]}
+MARK {"marker":"jev","goal":"h6","answer":"half1","run":1,"ms":34,"chances":[0.19,0.98]}
+MARK {"marker":"jev","goal":"h6","answer":"full","run":1,"ms":53,"chances":[0.97,1]}
+MARK {"marker":"jev","goal":"h6","answer":"min","run":1,"ms":96,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"h6","answer":"half2","run":1,"ms":59,"chances":[0.18,0.98]}
+MARK {"marker":"jev","goal":"h6","answer":"vague","run":1,"ms":49,"chances":[0.02,0.7]}
+MARK {"marker":"jev","goal":"h7","answer":"min","run":1,"ms":31,"chances":[0.78,0.99]}
+MARK {"marker":"jev","goal":"h6","answer":"twist","run":1,"ms":56,"chances":[0.02,0.26]}
+MARK {"marker":"jev","goal":"h6","answer":"slip","run":1,"ms":106,"chances":[0.86,0.99]}
+MARK {"marker":"jev","goal":"h6","answer":"wrong","run":1,"ms":73,"chances":[0.02,0.16]}
+MARK {"marker":"jev","goal":"h7","answer":"other","run":1,"ms":57,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"h7","answer":"full","run":1,"ms":66,"chances":[0.92,0.99]}
+MARK {"marker":"jev","goal":"h7","answer":"slip","run":1,"ms":80,"chances":[0.84,0.99]}
+MARK {"marker":"jev","goal":"h7","answer":"vague","run":1,"ms":58,"chances":[0.01,0.47]}
+MARK {"marker":"jev","goal":"h7","answer":"half1","run":1,"ms":81,"chances":[0.1,0.96]}
+MARK {"marker":"jev","goal":"h7","answer":"wrong","run":1,"ms":35,"chances":[0.05,0.91]}
+MARK {"marker":"jev","goal":"h7","answer":"twist","run":1,"ms":58,"chances":[0,0.01]}
+MARK {"marker":"jev","goal":"h7","answer":"half2","run":1,"ms":105,"chances":[0.16,0.93]}
+MARK {"marker":"jev","goal":"h8","answer":"min","run":1,"ms":44,"chances":[0.42,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"slip","run":1,"ms":33,"chances":[0.75,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"full","run":1,"ms":51,"chances":[0.83,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"other","run":1,"ms":77,"chances":[0.72,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"half2","run":1,"ms":52,"chances":[0.02,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"twist","run":1,"ms":55,"chances":[0,0.07]}
+MARK {"marker":"jev","goal":"h8","answer":"half1","run":1,"ms":96,"chances":[0.03,0.97]}
+MARK {"marker":"jev","goal":"h8","answer":"vague","run":1,"ms":74,"chances":[0.01,0.08]}
+MARK {"marker":"jev","goal":"h8","answer":"wrong","run":1,"ms":73,"chances":[0.02,0.52]}
+MARK {"marker":"jev","goal":"h9","answer":"full","run":1,"ms":54,"chances":[0.88,0.99]}
+MARK {"marker":"jev","goal":"h9","answer":"slip","run":1,"ms":57,"chances":[0.87,0.99]}
+MARK {"marker":"jev","goal":"h9","answer":"half2","run":1,"ms":44,"chances":[0.27,0.96]}
+MARK {"marker":"jev","goal":"h9","answer":"min","run":1,"ms":120,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"h9","answer":"vague","run":1,"ms":58,"chances":[0.05,0.7]}
+MARK {"marker":"jev","goal":"h9","answer":"wrong","run":1,"ms":44,"chances":[0.01,0.22]}
+MARK {"marker":"jev","goal":"h9","answer":"twist","run":1,"ms":74,"chances":[0.07,0.33]}
+MARK {"marker":"jev","goal":"h9","answer":"other","run":1,"ms":183,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"h9","answer":"half1","run":1,"ms":177,"chances":[0.07,0.97]}
+MARK {"marker":"jev","goal":"h10","answer":"half1","run":1,"ms":104,"chances":[0.05,0.93]}
+MARK {"marker":"jev","goal":"h10","answer":"other","run":1,"ms":182,"chances":[0.95,0.99]}
+MARK {"marker":"jev","goal":"h10","answer":"slip","run":1,"ms":152,"chances":[0.92,0.99]}
+MARK {"marker":"jev","goal":"h10","answer":"full","run":1,"ms":197,"chances":[0.79,0.99]}
+MARK {"marker":"jev","goal":"h10","answer":"vague","run":1,"ms":45,"chances":[0.01,0.44]}
+MARK {"marker":"jev","goal":"h10","answer":"min","run":1,"ms":227,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"h10","answer":"wrong","run":1,"ms":41,"chances":[0.01,0.06]}
+MARK {"marker":"jev","goal":"h10","answer":"twist","run":1,"ms":72,"chances":[0.01,0.04]}
+MARK {"marker":"jev","goal":"h10","answer":"half2","run":1,"ms":174,"chances":[0.12,0.91]}
+MARK {"marker":"jev","goal":"h11","answer":"min","run":1,"ms":59,"chances":[0.71,0.99]}
+MARK {"marker":"jev","goal":"h11","answer":"full","run":1,"ms":55,"chances":[0.69,0.99]}
+MARK {"marker":"jev","goal":"h11","answer":"slip","run":1,"ms":52,"chances":[0.39,0.98]}
+MARK {"marker":"jev","goal":"h11","answer":"other","run":1,"ms":83,"chances":[0.7,0.99]}
+MARK {"marker":"jev","goal":"h11","answer":"half1","run":1,"ms":47,"chances":[0.17,0.93]}
+MARK {"marker":"jev","goal":"h11","answer":"vague","run":1,"ms":55,"chances":[0.12,0.86]}
+MARK {"marker":"jev","goal":"h11","answer":"twist","run":1,"ms":49,"chances":[0,0.01]}
+MARK {"marker":"jev","goal":"own","answer":"fair","run":1,"ms":34,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"h11","answer":"half2","run":1,"ms":77,"chances":[0.2,0.97]}
+MARK {"marker":"jev","goal":"h11","answer":"wrong","run":1,"ms":56,"chances":[0.02,0.62]}
+MARK {"marker":"jev","goal":"g1","answer":"min","run":1,"ms":54,"chances":[0.43,0.98]}
+MARK {"marker":"jev","goal":"g2","answer":"min","run":1,"ms":33,"chances":[0.93,1]}
+MARK {"marker":"jev","goal":"g1","answer":"other","run":1,"ms":57,"chances":[0.62,0.99]}
+MARK {"marker":"jev","goal":"g1","answer":"twist","run":1,"ms":66,"chances":[0.01,0.06]}
+MARK {"marker":"jev","goal":"g1","answer":"gap","run":1,"ms":71,"chances":[0.03,0.49]}
+MARK {"marker":"jev","goal":"g1","answer":"slip","run":1,"ms":86,"chances":[0.63,0.99]}
+MARK {"marker":"jev","goal":"g2","answer":"other","run":1,"ms":60,"chances":[0.94,1]}
+MARK {"marker":"jev","goal":"g2","answer":"slip","run":1,"ms":71,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"g2","answer":"gap","run":1,"ms":72,"chances":[0.09,0.99]}
+MARK {"marker":"jev","goal":"g2","answer":"twist","run":1,"ms":56,"chances":[0.01,0.38]}
+MARK {"marker":"jev","goal":"g3","answer":"min","run":1,"ms":75,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"g3","answer":"slip","run":1,"ms":69,"chances":[0.67,0.99]}
+MARK {"marker":"jev","goal":"g3","answer":"other","run":1,"ms":85,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g3","answer":"gap","run":1,"ms":63,"chances":[0.02,0.31]}
+MARK {"marker":"jev","goal":"g3","answer":"twist","run":1,"ms":54,"chances":[0.01,0.01]}
+MARK {"marker":"jev","goal":"g4","answer":"slip","run":1,"ms":34,"chances":[0.66,0.99]}
+MARK {"marker":"jev","goal":"g4","answer":"min","run":1,"ms":62,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"g4","answer":"other","run":1,"ms":52,"chances":[0.75,0.99]}
+MARK {"marker":"jev","goal":"g4","answer":"gap","run":1,"ms":45,"chances":[0.2,0.81]}
+MARK {"marker":"jev","goal":"g5","answer":"min","run":1,"ms":49,"chances":[0.94,0.99]}
+MARK {"marker":"jev","goal":"g5","answer":"slip","run":1,"ms":53,"chances":[0.94,0.99]}
+MARK {"marker":"jev","goal":"g4","answer":"twist","run":1,"ms":71,"chances":[0.01,0.03]}
+MARK {"marker":"jev","goal":"g5","answer":"other","run":1,"ms":69,"chances":[0.92,0.99]}
+MARK {"marker":"jev","goal":"g6","answer":"min","run":1,"ms":56,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g6","answer":"other","run":1,"ms":45,"chances":[0.94,0.99]}
+MARK {"marker":"jev","goal":"g5","answer":"gap","run":1,"ms":91,"chances":[0.02,0.36]}
+MARK {"marker":"jev","goal":"g5","answer":"twist","run":1,"ms":95,"chances":[0.02,0.19]}
+MARK {"marker":"jev","goal":"g6","answer":"gap","run":1,"ms":52,"chances":[0.02,0.16]}
+MARK {"marker":"jev","goal":"g6","answer":"slip","run":1,"ms":67,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"g6","answer":"twist","run":1,"ms":56,"chances":[0.01,0.6]}
+MARK {"marker":"jev","goal":"g7","answer":"twist","run":1,"ms":35,"chances":[0.02,0.49]}
+MARK {"marker":"jev","goal":"g7","answer":"gap","run":1,"ms":40,"chances":[0.03,0.49]}
+MARK {"marker":"jev","goal":"g7","answer":"min","run":1,"ms":64,"chances":[0.92,0.99]}
+MARK {"marker":"jev","goal":"g7","answer":"other","run":1,"ms":72,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"g8","answer":"min","run":1,"ms":42,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g7","answer":"slip","run":1,"ms":83,"chances":[0.86,0.99]}
+MARK {"marker":"jev","goal":"g8","answer":"slip","run":1,"ms":53,"chances":[0.79,0.99]}
+MARK {"marker":"jev","goal":"g8","answer":"other","run":1,"ms":57,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g9","answer":"other","run":1,"ms":55,"chances":[0.89,0.99]}
+MARK {"marker":"jev","goal":"g9","answer":"gap","run":1,"ms":52,"chances":[0.02,0.46]}
+MARK {"marker":"jev","goal":"g9","answer":"slip","run":1,"ms":55,"chances":[0.89,0.99]}
+MARK {"marker":"jev","goal":"g9","answer":"min","run":1,"ms":106,"chances":[0.75,0.99]}
+MARK {"marker":"jev","goal":"g8","answer":"gap","run":1,"ms":135,"chances":[0.05,0.53]}
+MARK {"marker":"jev","goal":"g9","answer":"twist","run":1,"ms":52,"chances":[0.02,0.72]}
+MARK {"marker":"jev","goal":"g8","answer":"twist","run":1,"ms":146,"chances":[0.02,0.48]}
+MARK {"marker":"jev","goal":"g10","answer":"gap","run":1,"ms":40,"chances":[0.27,0.96]}
+MARK {"marker":"jev","goal":"g10","answer":"min","run":1,"ms":84,"chances":[0.83,0.99]}
+MARK {"marker":"jev","goal":"g10","answer":"slip","run":1,"ms":55,"chances":[0.3,0.99]}
+MARK {"marker":"jev","goal":"g10","answer":"twist","run":1,"ms":51,"chances":[0.01,0.19]}
+MARK {"marker":"jev","goal":"g10","answer":"other","run":1,"ms":89,"chances":[0.91,0.99]}
+MARK {"marker":"jev","goal":"g11","answer":"min","run":1,"ms":70,"chances":[0.87,0.99]}
+MARK {"marker":"jev","goal":"g11","answer":"other","run":1,"ms":64,"chances":[0.8,0.99]}
+MARK {"marker":"jev","goal":"g11","answer":"gap","run":1,"ms":51,"chances":[0.36,0.98]}
+MARK {"marker":"jev","goal":"g11","answer":"twist","run":1,"ms":57,"chances":[0.19,0.98]}
+MARK {"marker":"jev","goal":"g12","answer":"min","run":1,"ms":77,"chances":[0.54,0.98]}
+MARK {"marker":"jev","goal":"g11","answer":"slip","run":1,"ms":86,"chances":[0.91,0.99]}
+MARK {"marker":"jev","goal":"g12","answer":"gap","run":1,"ms":52,"chances":[0.05,0.91]}
+MARK {"marker":"jev","goal":"g12","answer":"twist","run":1,"ms":58,"chances":[0.01,0.22]}
+MARK {"marker":"jev","goal":"g13","answer":"other","run":1,"ms":57,"chances":[0.94,0.99]}
+MARK {"marker":"jev","goal":"g13","answer":"slip","run":1,"ms":53,"chances":[0.57,0.98]}
+MARK {"marker":"jev","goal":"g13","answer":"gap","run":1,"ms":53,"chances":[0.09,0.67]}
+MARK {"marker":"jev","goal":"g12","answer":"slip","run":1,"ms":134,"chances":[0.42,0.99]}
+MARK {"marker":"jev","goal":"g13","answer":"twist","run":1,"ms":55,"chances":[0.01,0.01]}
+MARK {"marker":"jev","goal":"g14","answer":"min","run":1,"ms":54,"chances":[0.78,0.99]}
+MARK {"marker":"jev","goal":"g14","answer":"slip","run":1,"ms":35,"chances":[0.24,0.98]}
+MARK {"marker":"jev","goal":"g12","answer":"other","run":1,"ms":191,"chances":[0.84,0.99]}
+MARK {"marker":"jev","goal":"g13","answer":"min","run":1,"ms":170,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g14","answer":"other","run":1,"ms":83,"chances":[0.88,0.99]}
+MARK {"marker":"jev","goal":"g14","answer":"gap","run":1,"ms":67,"chances":[0.09,0.97]}
+MARK {"marker":"jev","goal":"g15","answer":"min","run":1,"ms":69,"chances":[0.81,0.98]}
+MARK {"marker":"jev","goal":"g15","answer":"slip","run":1,"ms":38,"chances":[0.79,0.99]}
+MARK {"marker":"jev","goal":"g15","answer":"gap","run":1,"ms":56,"chances":[0.28,0.61]}
+MARK {"marker":"jev","goal":"g15","answer":"twist","run":1,"ms":52,"chances":[0.02,0.16]}
+MARK {"marker":"jev","goal":"g16","answer":"min","run":1,"ms":48,"chances":[0.8,0.99]}
+MARK {"marker":"jev","goal":"g14","answer":"twist","run":1,"ms":153,"chances":[0.03,0.38]}
+MARK {"marker":"jev","goal":"g16","answer":"gap","run":1,"ms":49,"chances":[0.02,0.9]}
+MARK {"marker":"jev","goal":"g15","answer":"other","run":1,"ms":141,"chances":[0.88,0.99]}
+MARK {"marker":"jev","goal":"g16","answer":"slip","run":1,"ms":58,"chances":[0.45,0.99]}
+MARK {"marker":"jev","goal":"g16","answer":"other","run":1,"ms":80,"chances":[0.63,0.99]}
+MARK {"marker":"jev","goal":"g16","answer":"twist","run":1,"ms":56,"chances":[0.01,0.05]}
+MARK {"marker":"jev","goal":"g17","answer":"twist","run":1,"ms":38,"chances":[0.01,0.01]}
+MARK {"marker":"jev","goal":"g17","answer":"gap","run":1,"ms":45,"chances":[0.06,0.66]}
+MARK {"marker":"jev","goal":"g17","answer":"slip","run":1,"ms":60,"chances":[0.49,0.98]}
+MARK {"marker":"jev","goal":"g17","answer":"other","run":1,"ms":67,"chances":[0.57,0.97]}
+MARK {"marker":"jev","goal":"g18","answer":"min","run":1,"ms":52,"chances":[0.94,0.99]}
+MARK {"marker":"jev","goal":"g18","answer":"twist","run":1,"ms":40,"chances":[0.01,0.1]}
+MARK {"marker":"jev","goal":"g18","answer":"gap","run":1,"ms":59,"chances":[0.12,0.9]}
+MARK {"marker":"jev","goal":"g18","answer":"slip","run":1,"ms":74,"chances":[0.09,0.97]}
+MARK {"marker":"jev","goal":"g18","answer":"other","run":1,"ms":82,"chances":[0.92,0.99]}
+MARK {"marker":"jev","goal":"g17","answer":"min","run":1,"ms":134,"chances":[0.82,0.98]}
+MARK {"marker":"jev","goal":"g19","answer":"other","run":1,"ms":39,"chances":[0.91,0.99]}
+MARK {"marker":"jev","goal":"g19","answer":"min","run":1,"ms":73,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"g19","answer":"twist","run":1,"ms":55,"chances":[0.01,0.03]}
+MARK {"marker":"jev","goal":"g20","answer":"min","run":1,"ms":51,"chances":[0.43,0.97]}
+MARK {"marker":"jev","goal":"g19","answer":"gap","run":1,"ms":69,"chances":[0.23,0.76]}
+MARK {"marker":"jev","goal":"g19","answer":"slip","run":1,"ms":85,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g20","answer":"slip","run":1,"ms":77,"chances":[0.77,0.99]}
+MARK {"marker":"jev","goal":"g20","answer":"other","run":1,"ms":97,"chances":[0.98,1]}
+MARK {"marker":"jev","goal":"h1","answer":"min","run":2,"ms":53,"chances":[0.99,1]}
+MARK {"marker":"jev","goal":"g20","answer":"gap","run":1,"ms":85,"chances":[0.01,0.99]}
+MARK {"marker":"jev","goal":"g20","answer":"twist","run":1,"ms":108,"chances":[0.01,0.92]}
+MARK {"marker":"jev","goal":"h1","answer":"other","run":2,"ms":99,"chances":[0.98,1]}
+MARK {"marker":"jev","goal":"h1","answer":"half1","run":2,"ms":61,"chances":[0.02,0.98]}
+MARK {"marker":"jev","goal":"h1","answer":"full","run":2,"ms":84,"chances":[0.98,1]}
+MARK {"marker":"jev","goal":"h1","answer":"slip","run":2,"ms":77,"chances":[0.95,0.99]}
+MARK {"marker":"jev","goal":"h1","answer":"twist","run":2,"ms":39,"chances":[0.01,0.03]}
+MARK {"marker":"jev","goal":"h2","answer":"min","run":2,"ms":41,"chances":[0.87,0.99]}
+MARK {"marker":"jev","goal":"h1","answer":"wrong","run":2,"ms":88,"chances":[0.01,0.25]}
+MARK {"marker":"jev","goal":"h2","answer":"other","run":2,"ms":81,"chances":[0.85,0.99]}
+MARK {"marker":"jev","goal":"h2","answer":"full","run":2,"ms":60,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"h2","answer":"slip","run":2,"ms":89,"chances":[0.79,0.99]}
+MARK {"marker":"jev","goal":"h2","answer":"half1","run":2,"ms":50,"chances":[0.11,0.95]}
+MARK {"marker":"jev","goal":"h1","answer":"half2","run":2,"ms":181,"chances":[0.06,0.99]}
+MARK {"marker":"jev","goal":"h2","answer":"half2","run":2,"ms":57,"chances":[0.31,0.95]}
+MARK {"marker":"jev","goal":"h2","answer":"vague","run":2,"ms":68,"chances":[0.14,0.82]}
+MARK {"marker":"jev","goal":"h1","answer":"vague","run":2,"ms":208,"chances":[0.2,0.92]}
+MARK {"marker":"jev","goal":"h2","answer":"twist","run":2,"ms":58,"chances":[0.01,0.01]}
+MARK {"marker":"jev","goal":"h3","answer":"min","run":2,"ms":56,"chances":[0.89,0.99]}
+MARK {"marker":"jev","goal":"h2","answer":"wrong","run":2,"ms":73,"chances":[0.04,0.4]}
+MARK {"marker":"jev","goal":"h3","answer":"other","run":2,"ms":64,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"h3","answer":"full","run":2,"ms":60,"chances":[0.68,0.99]}
+MARK {"marker":"jev","goal":"h3","answer":"half1","run":2,"ms":55,"chances":[0.02,0.94]}
+MARK {"marker":"jev","goal":"h3","answer":"twist","run":2,"ms":36,"chances":[0.01,0.03]}
+MARK {"marker":"jev","goal":"h3","answer":"half2","run":2,"ms":68,"chances":[0.03,0.97]}
+MARK {"marker":"jev","goal":"h3","answer":"slip","run":2,"ms":78,"chances":[0.8,0.99]}
+MARK {"marker":"jev","goal":"h3","answer":"vague","run":2,"ms":59,"chances":[0.01,0.06]}
+MARK {"marker":"jev","goal":"h3","answer":"wrong","run":2,"ms":53,"chances":[0.02,0.33]}
+MARK {"marker":"jev","goal":"h4","answer":"min","run":2,"ms":54,"chances":[0.69,0.98]}
+MARK {"marker":"jev","goal":"h4","answer":"other","run":2,"ms":55,"chances":[0.54,0.97]}
+MARK {"marker":"jev","goal":"h4","answer":"full","run":2,"ms":55,"chances":[0.59,0.97]}
+MARK {"marker":"jev","goal":"h4","answer":"half1","run":2,"ms":68,"chances":[0.03,0.45]}
+MARK {"marker":"jev","goal":"h4","answer":"slip","run":2,"ms":71,"chances":[0.72,0.99]}
+MARK {"marker":"jev","goal":"h4","answer":"half2","run":2,"ms":63,"chances":[0.7,0.99]}
+MARK {"marker":"jev","goal":"h4","answer":"vague","run":2,"ms":45,"chances":[0.03,0.53]}
+MARK {"marker":"jev","goal":"h4","answer":"twist","run":2,"ms":62,"chances":[0.03,0.84]}
+MARK {"marker":"jev","goal":"h4","answer":"wrong","run":2,"ms":55,"chances":[0.03,0.33]}
+MARK {"marker":"jev","goal":"h5","answer":"other","run":2,"ms":43,"chances":[0.86,0.99]}
+MARK {"marker":"jev","goal":"h5","answer":"min","run":2,"ms":49,"chances":[0.9,0.99]}
+MARK {"marker":"jev","goal":"h5","answer":"full","run":2,"ms":61,"chances":[0.88,0.99]}
+MARK {"marker":"jev","goal":"h5","answer":"half1","run":2,"ms":44,"chances":[0.02,0.89]}
+MARK {"marker":"jev","goal":"h5","answer":"slip","run":2,"ms":67,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"h5","answer":"half2","run":2,"ms":51,"chances":[0.15,0.91]}
+MARK {"marker":"jev","goal":"h5","answer":"vague","run":2,"ms":47,"chances":[0.08,0.89]}
+MARK {"marker":"jev","goal":"h5","answer":"twist","run":2,"ms":58,"chances":[0.01,0.02]}
+MARK {"marker":"jev","goal":"h6","answer":"min","run":2,"ms":38,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"h6","answer":"slip","run":2,"ms":50,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"h5","answer":"wrong","run":2,"ms":85,"chances":[0.01,0.17]}
+MARK {"marker":"jev","goal":"h6","answer":"full","run":2,"ms":65,"chances":[0.97,1]}
+MARK {"marker":"jev","goal":"h6","answer":"half2","run":2,"ms":54,"chances":[0.15,0.98]}
+MARK {"marker":"jev","goal":"h6","answer":"half1","run":2,"ms":75,"chances":[0.16,0.98]}
+MARK {"marker":"jev","goal":"h6","answer":"twist","run":2,"ms":48,"chances":[0.02,0.17]}
+MARK {"marker":"jev","goal":"h6","answer":"vague","run":2,"ms":62,"chances":[0.02,0.56]}
+MARK {"marker":"jev","goal":"h7","answer":"other","run":2,"ms":44,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"h7","answer":"min","run":2,"ms":66,"chances":[0.82,0.99]}
+MARK {"marker":"jev","goal":"h6","answer":"wrong","run":2,"ms":84,"chances":[0.02,0.22]}
+MARK {"marker":"jev","goal":"h6","answer":"other","run":2,"ms":168,"chances":[0.94,0.99]}
+MARK {"marker":"jev","goal":"h7","answer":"slip","run":2,"ms":58,"chances":[0.73,0.99]}
+MARK {"marker":"jev","goal":"h7","answer":"twist","run":2,"ms":34,"chances":[0.01,0.01]}
+MARK {"marker":"jev","goal":"h7","answer":"half1","run":2,"ms":55,"chances":[0.1,0.96]}
+MARK {"marker":"jev","goal":"h7","answer":"half2","run":2,"ms":57,"chances":[0.2,0.91]}
+MARK {"marker":"jev","goal":"h7","answer":"vague","run":2,"ms":56,"chances":[0.01,0.39]}
+MARK {"marker":"jev","goal":"h7","answer":"full","run":2,"ms":98,"chances":[0.91,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"slip","run":2,"ms":45,"chances":[0.82,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"full","run":2,"ms":64,"chances":[0.83,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"half2","run":2,"ms":35,"chances":[0.02,0.98]}
+MARK {"marker":"jev","goal":"h8","answer":"vague","run":2,"ms":54,"chances":[0.01,0.08]}
+MARK {"marker":"jev","goal":"h8","answer":"min","run":2,"ms":158,"chances":[0.35,0.99]}
+MARK {"marker":"jev","goal":"h9","answer":"min","run":2,"ms":41,"chances":[0.91,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"wrong","run":2,"ms":86,"chances":[0.02,0.62]}
+MARK {"marker":"jev","goal":"h8","answer":"other","run":2,"ms":225,"chances":[0.69,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"half1","run":2,"ms":210,"chances":[0.03,0.97]}
+MARK {"marker":"jev","goal":"h7","answer":"wrong","run":2,"ms":246,"chances":[0.05,0.93]}
+MARK {"marker":"jev","goal":"h9","answer":"other","run":2,"ms":61,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"h9","answer":"slip","run":2,"ms":54,"chances":[0.92,0.98]}
+MARK {"marker":"jev","goal":"h9","answer":"half1","run":2,"ms":56,"chances":[0.05,0.96]}
+MARK {"marker":"jev","goal":"h9","answer":"half2","run":2,"ms":63,"chances":[0.33,0.95]}
+MARK {"marker":"jev","goal":"h9","answer":"full","run":2,"ms":83,"chances":[0.89,0.99]}
+MARK {"marker":"jev","goal":"h9","answer":"vague","run":2,"ms":65,"chances":[0.05,0.63]}
+MARK {"marker":"jev","goal":"h9","answer":"wrong","run":2,"ms":53,"chances":[0.01,0.27]}
+MARK {"marker":"jev","goal":"h10","answer":"min","run":2,"ms":57,"chances":[0.94,0.99]}
+MARK {"marker":"jev","goal":"h10","answer":"other","run":2,"ms":61,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"h10","answer":"full","run":2,"ms":35,"chances":[0.8,0.99]}
+MARK {"marker":"jev","goal":"h10","answer":"slip","run":2,"ms":47,"chances":[0.92,0.99]}
+MARK {"marker":"jev","goal":"h10","answer":"half1","run":2,"ms":52,"chances":[0.06,0.92]}
+MARK {"marker":"jev","goal":"h10","answer":"half2","run":2,"ms":61,"chances":[0.13,0.92]}
+MARK {"marker":"jev","goal":"h10","answer":"vague","run":2,"ms":64,"chances":[0.02,0.51]}
+MARK {"marker":"jev","goal":"h10","answer":"twist","run":2,"ms":66,"chances":[0.01,0.04]}
+MARK {"marker":"jev","goal":"h10","answer":"wrong","run":2,"ms":57,"chances":[0.01,0.04]}
+MARK {"marker":"jev","goal":"h11","answer":"other","run":2,"ms":43,"chances":[0.63,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"twist","run":2,"ms":436,"chances":[0.01,0.07]}
+MARK {"marker":"jev","goal":"h11","answer":"full","run":2,"ms":79,"chances":[0.74,0.99]}
+MARK {"marker":"jev","goal":"h11","answer":"min","run":2,"ms":115,"chances":[0.66,0.99]}
+MARK {"marker":"jev","goal":"h11","answer":"slip","run":2,"ms":86,"chances":[0.49,0.98]}
+MARK {"marker":"jev","goal":"h11","answer":"half1","run":2,"ms":83,"chances":[0.18,0.91]}
+MARK {"marker":"jev","goal":"h11","answer":"vague","run":2,"ms":54,"chances":[0.11,0.87]}
+MARK {"marker":"jev","goal":"h11","answer":"half2","run":2,"ms":56,"chances":[0.18,0.97]}
+MARK {"marker":"jev","goal":"h9","answer":"twist","run":2,"ms":314,"chances":[0.06,0.34]}
+MARK {"marker":"jev","goal":"h11","answer":"wrong","run":2,"ms":54,"chances":[0.02,0.51]}
+MARK {"marker":"jev","goal":"h11","answer":"twist","run":2,"ms":101,"chances":[0,0]}
+MARK {"marker":"jev","goal":"g1","answer":"slip","run":2,"ms":53,"chances":[0.64,0.99]}
+MARK {"marker":"jev","goal":"g1","answer":"other","run":2,"ms":65,"chances":[0.7,0.99]}
+MARK {"marker":"jev","goal":"g1","answer":"min","run":2,"ms":71,"chances":[0.41,0.98]}
+MARK {"marker":"jev","goal":"own","answer":"fair","run":2,"ms":119,"chances":[0.94,0.99]}
+MARK {"marker":"jev","goal":"g1","answer":"gap","run":2,"ms":79,"chances":[0.02,0.42]}
+MARK {"marker":"jev","goal":"g1","answer":"twist","run":2,"ms":51,"chances":[0.01,0.07]}
+MARK {"marker":"jev","goal":"g2","answer":"min","run":2,"ms":61,"chances":[0.92,0.99]}
+MARK {"marker":"jev","goal":"g2","answer":"other","run":2,"ms":63,"chances":[0.94,1]}
+MARK {"marker":"jev","goal":"g2","answer":"twist","run":2,"ms":43,"chances":[0.01,0.4]}
+MARK {"marker":"jev","goal":"g2","answer":"slip","run":2,"ms":69,"chances":[0.94,1]}
+MARK {"marker":"jev","goal":"g2","answer":"gap","run":2,"ms":58,"chances":[0.07,0.99]}
+MARK {"marker":"jev","goal":"g3","answer":"min","run":2,"ms":69,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"g3","answer":"other","run":2,"ms":60,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g3","answer":"gap","run":2,"ms":52,"chances":[0.02,0.22]}
+MARK {"marker":"jev","goal":"g3","answer":"slip","run":2,"ms":68,"chances":[0.68,0.99]}
+MARK {"marker":"jev","goal":"g3","answer":"twist","run":2,"ms":62,"chances":[0,0.01]}
+MARK {"marker":"jev","goal":"g4","answer":"other","run":2,"ms":55,"chances":[0.73,0.99]}
+MARK {"marker":"jev","goal":"g4","answer":"min","run":2,"ms":95,"chances":[0.91,0.99]}
+MARK {"marker":"jev","goal":"g4","answer":"gap","run":2,"ms":67,"chances":[0.19,0.81]}
+MARK {"marker":"jev","goal":"g5","answer":"min","run":2,"ms":56,"chances":[0.94,0.99]}
+MARK {"marker":"jev","goal":"g5","answer":"other","run":2,"ms":53,"chances":[0.89,0.99]}
+MARK {"marker":"jev","goal":"g4","answer":"slip","run":2,"ms":94,"chances":[0.67,0.99]}
+MARK {"marker":"jev","goal":"g5","answer":"slip","run":2,"ms":85,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"g6","answer":"min","run":2,"ms":56,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g6","answer":"other","run":2,"ms":57,"chances":[0.95,0.99]}
+MARK {"marker":"jev","goal":"g6","answer":"slip","run":2,"ms":56,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g6","answer":"twist","run":2,"ms":52,"chances":[0.01,0.57]}
+MARK {"marker":"jev","goal":"g5","answer":"twist","run":2,"ms":160,"chances":[0.02,0.2]}
+MARK {"marker":"jev","goal":"g6","answer":"gap","run":2,"ms":86,"chances":[0.02,0.12]}
+MARK {"marker":"jev","goal":"g5","answer":"gap","run":2,"ms":182,"chances":[0.02,0.32]}
+MARK {"marker":"jev","goal":"g7","answer":"other","run":2,"ms":70,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"g7","answer":"slip","run":2,"ms":43,"chances":[0.84,0.99]}
+MARK {"marker":"jev","goal":"g7","answer":"min","run":2,"ms":95,"chances":[0.95,0.99]}
+MARK {"marker":"jev","goal":"g4","answer":"twist","run":2,"ms":288,"chances":[0.01,0.06]}
+MARK {"marker":"jev","goal":"g7","answer":"gap","run":2,"ms":68,"chances":[0.03,0.42]}
+MARK {"marker":"jev","goal":"g8","answer":"min","run":2,"ms":33,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"g8","answer":"other","run":2,"ms":48,"chances":[0.95,0.99]}
+MARK {"marker":"jev","goal":"g8","answer":"slip","run":2,"ms":35,"chances":[0.85,0.99]}
+MARK {"marker":"jev","goal":"g7","answer":"twist","run":2,"ms":75,"chances":[0.03,0.6]}
+MARK {"marker":"jev","goal":"g8","answer":"gap","run":2,"ms":59,"chances":[0.05,0.52]}
+MARK {"marker":"jev","goal":"g9","answer":"other","run":2,"ms":54,"chances":[0.88,0.99]}
+MARK {"marker":"jev","goal":"g9","answer":"slip","run":2,"ms":55,"chances":[0.87,0.99]}
+MARK {"marker":"jev","goal":"g8","answer":"twist","run":2,"ms":96,"chances":[0.02,0.38]}
+MARK {"marker":"jev","goal":"g9","answer":"twist","run":2,"ms":64,"chances":[0.03,0.77]}
+MARK {"marker":"jev","goal":"g10","answer":"other","run":2,"ms":76,"chances":[0.92,0.99]}
+MARK {"marker":"jev","goal":"g9","answer":"gap","run":2,"ms":132,"chances":[0.02,0.5]}
+MARK {"marker":"jev","goal":"g10","answer":"gap","run":2,"ms":41,"chances":[0.4,0.96]}
+MARK {"marker":"jev","goal":"g10","answer":"min","run":2,"ms":126,"chances":[0.85,0.99]}
+MARK {"marker":"jev","goal":"g10","answer":"twist","run":2,"ms":53,"chances":[0.01,0.21]}
+MARK {"marker":"jev","goal":"g11","answer":"min","run":2,"ms":55,"chances":[0.9,0.99]}
+MARK {"marker":"jev","goal":"g11","answer":"other","run":2,"ms":58,"chances":[0.8,0.99]}
+MARK {"marker":"jev","goal":"g9","answer":"min","run":2,"ms":219,"chances":[0.75,0.98]}
+MARK {"marker":"jev","goal":"g10","answer":"slip","run":2,"ms":130,"chances":[0.26,0.99]}
+MARK {"marker":"jev","goal":"g11","answer":"slip","run":2,"ms":63,"chances":[0.9,0.99]}
+MARK {"marker":"jev","goal":"g11","answer":"gap","run":2,"ms":59,"chances":[0.36,0.98]}
+MARK {"marker":"jev","goal":"g12","answer":"min","run":2,"ms":53,"chances":[0.59,0.98]}
+MARK {"marker":"jev","goal":"g12","answer":"other","run":2,"ms":52,"chances":[0.83,0.99]}
+MARK {"marker":"jev","goal":"g11","answer":"twist","run":2,"ms":73,"chances":[0.28,0.98]}
+MARK {"marker":"jev","goal":"g12","answer":"slip","run":2,"ms":61,"chances":[0.37,0.99]}
+MARK {"marker":"jev","goal":"g13","answer":"min","run":2,"ms":37,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g12","answer":"gap","run":2,"ms":50,"chances":[0.05,0.9]}
+MARK {"marker":"jev","goal":"g13","answer":"other","run":2,"ms":72,"chances":[0.95,0.99]}
+MARK {"marker":"jev","goal":"g13","answer":"gap","run":2,"ms":66,"chances":[0.06,0.65]}
+MARK {"marker":"jev","goal":"g13","answer":"twist","run":2,"ms":78,"chances":[0.01,0.01]}
+MARK {"marker":"jev","goal":"g14","answer":"other","run":2,"ms":51,"chances":[0.89,0.99]}
+MARK {"marker":"jev","goal":"g14","answer":"min","run":2,"ms":123,"chances":[0.75,0.99]}
+MARK {"marker":"jev","goal":"g14","answer":"gap","run":2,"ms":56,"chances":[0.08,0.97]}
+MARK {"marker":"jev","goal":"g12","answer":"twist","run":2,"ms":186,"chances":[0.01,0.16]}
+MARK {"marker":"jev","goal":"g14","answer":"twist","run":2,"ms":60,"chances":[0.03,0.27]}
+MARK {"marker":"jev","goal":"g13","answer":"slip","run":2,"ms":199,"chances":[0.62,0.98]}
+MARK {"marker":"jev","goal":"g14","answer":"slip","run":2,"ms":133,"chances":[0.23,0.98]}
+MARK {"marker":"jev","goal":"g15","answer":"gap","run":2,"ms":43,"chances":[0.12,0.77]}
+MARK {"marker":"jev","goal":"g15","answer":"min","run":2,"ms":69,"chances":[0.81,0.98]}
+MARK {"marker":"jev","goal":"g15","answer":"slip","run":2,"ms":55,"chances":[0.83,0.99]}
+MARK {"marker":"jev","goal":"g15","answer":"other","run":2,"ms":65,"chances":[0.87,0.99]}
+MARK {"marker":"jev","goal":"g15","answer":"twist","run":2,"ms":42,"chances":[0.02,0.33]}
+MARK {"marker":"jev","goal":"g16","answer":"min","run":2,"ms":44,"chances":[0.81,0.99]}
+MARK {"marker":"jev","goal":"g16","answer":"other","run":2,"ms":55,"chances":[0.65,0.99]}
+MARK {"marker":"jev","goal":"g16","answer":"gap","run":2,"ms":59,"chances":[0.02,0.91]}
+MARK {"marker":"jev","goal":"g16","answer":"slip","run":2,"ms":62,"chances":[0.38,0.99]}
+MARK {"marker":"jev","goal":"g17","answer":"other","run":2,"ms":50,"chances":[0.55,0.97]}
+MARK {"marker":"jev","goal":"g17","answer":"min","run":2,"ms":57,"chances":[0.84,0.97]}
+MARK {"marker":"jev","goal":"g16","answer":"twist","run":2,"ms":93,"chances":[0.02,0.06]}
+MARK {"marker":"jev","goal":"g17","answer":"slip","run":2,"ms":54,"chances":[0.45,0.97]}
+MARK {"marker":"jev","goal":"g17","answer":"gap","run":2,"ms":46,"chances":[0.06,0.68]}
+MARK {"marker":"jev","goal":"g17","answer":"twist","run":2,"ms":49,"chances":[0.01,0.01]}
+MARK {"marker":"jev","goal":"g18","answer":"other","run":2,"ms":54,"chances":[0.91,0.99]}
+MARK {"marker":"jev","goal":"g18","answer":"min","run":2,"ms":57,"chances":[0.94,0.99]}
+MARK {"marker":"jev","goal":"g18","answer":"slip","run":2,"ms":53,"chances":[0.09,0.96]}
+MARK {"marker":"jev","goal":"g18","answer":"twist","run":2,"ms":48,"chances":[0.01,0.07]}
+MARK {"marker":"jev","goal":"g18","answer":"gap","run":2,"ms":63,"chances":[0.13,0.89]}
+MARK {"marker":"jev","goal":"g19","answer":"min","run":2,"ms":59,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"g19","answer":"slip","run":2,"ms":52,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g19","answer":"gap","run":2,"ms":52,"chances":[0.21,0.76]}
+MARK {"marker":"jev","goal":"g20","answer":"min","run":2,"ms":35,"chances":[0.31,0.98]}
+MARK {"marker":"jev","goal":"g19","answer":"other","run":2,"ms":78,"chances":[0.9,0.99]}
+MARK {"marker":"jev","goal":"g19","answer":"twist","run":2,"ms":57,"chances":[0.01,0.03]}
+MARK {"marker":"jev","goal":"g20","answer":"other","run":2,"ms":50,"chances":[0.98,1]}
+MARK {"marker":"jev","goal":"g20","answer":"slip","run":2,"ms":51,"chances":[0.82,0.99]}
+MARK {"marker":"jev","goal":"g20","answer":"twist","run":2,"ms":36,"chances":[0.01,0.84]}
+MARK {"marker":"jev","goal":"h1","answer":"min","run":3,"ms":56,"chances":[0.99,1]}
+MARK {"marker":"jev","goal":"h1","answer":"other","run":3,"ms":61,"chances":[0.98,1]}
+MARK {"marker":"jev","goal":"h1","answer":"full","run":3,"ms":53,"chances":[0.98,1]}
+MARK {"marker":"jev","goal":"h1","answer":"slip","run":3,"ms":51,"chances":[0.94,0.99]}
+MARK {"marker":"jev","goal":"g20","answer":"gap","run":2,"ms":92,"chances":[0.01,0.99]}
+MARK {"marker":"jev","goal":"h1","answer":"half1","run":3,"ms":60,"chances":[0.02,0.98]}
+MARK {"marker":"jev","goal":"h2","answer":"other","run":3,"ms":32,"chances":[0.86,0.99]}
+MARK {"marker":"jev","goal":"h1","answer":"vague","run":3,"ms":59,"chances":[0.23,0.92]}
+MARK {"marker":"jev","goal":"h1","answer":"half2","run":3,"ms":73,"chances":[0.06,0.99]}
+MARK {"marker":"jev","goal":"h1","answer":"twist","run":3,"ms":72,"chances":[0.01,0.03]}
+MARK {"marker":"jev","goal":"h1","answer":"wrong","run":3,"ms":61,"chances":[0.01,0.21]}
+MARK {"marker":"jev","goal":"h2","answer":"min","run":3,"ms":62,"chances":[0.85,0.99]}
+MARK {"marker":"jev","goal":"h2","answer":"full","run":3,"ms":46,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"h2","answer":"half1","run":3,"ms":53,"chances":[0.1,0.96]}
+MARK {"marker":"jev","goal":"h2","answer":"vague","run":3,"ms":59,"chances":[0.14,0.83]}
+MARK {"marker":"jev","goal":"h2","answer":"wrong","run":3,"ms":37,"chances":[0.04,0.41]}
+MARK {"marker":"jev","goal":"h2","answer":"twist","run":3,"ms":65,"chances":[0.01,0.01]}
+MARK {"marker":"jev","goal":"h3","answer":"min","run":3,"ms":49,"chances":[0.88,0.99]}
+MARK {"marker":"jev","goal":"h3","answer":"other","run":3,"ms":45,"chances":[0.95,0.99]}
+MARK {"marker":"jev","goal":"h2","answer":"half2","run":3,"ms":105,"chances":[0.3,0.95]}
+MARK {"marker":"jev","goal":"h2","answer":"slip","run":3,"ms":127,"chances":[0.78,0.99]}
+MARK {"marker":"jev","goal":"h3","answer":"full","run":3,"ms":82,"chances":[0.68,0.99]}
+MARK {"marker":"jev","goal":"h3","answer":"half1","run":3,"ms":61,"chances":[0.02,0.92]}
+MARK {"marker":"jev","goal":"h3","answer":"slip","run":3,"ms":86,"chances":[0.83,0.99]}
+MARK {"marker":"jev","goal":"h3","answer":"half2","run":3,"ms":61,"chances":[0.03,0.98]}
+MARK {"marker":"jev","goal":"h3","answer":"twist","run":3,"ms":73,"chances":[0.01,0.03]}
+MARK {"marker":"jev","goal":"h3","answer":"wrong","run":3,"ms":56,"chances":[0.02,0.33]}
+MARK {"marker":"jev","goal":"h4","answer":"other","run":3,"ms":58,"chances":[0.57,0.97]}
+MARK {"marker":"jev","goal":"h4","answer":"slip","run":3,"ms":55,"chances":[0.77,0.99]}
+MARK {"marker":"jev","goal":"h4","answer":"half1","run":3,"ms":45,"chances":[0.02,0.4]}
+MARK {"marker":"jev","goal":"h3","answer":"vague","run":3,"ms":145,"chances":[0.01,0.08]}
+MARK {"marker":"jev","goal":"h4","answer":"min","run":3,"ms":119,"chances":[0.67,0.98]}
+MARK {"marker":"jev","goal":"h4","answer":"full","run":3,"ms":124,"chances":[0.62,0.98]}
+MARK {"marker":"jev","goal":"h4","answer":"vague","run":3,"ms":72,"chances":[0.03,0.51]}
+MARK {"marker":"jev","goal":"h4","answer":"twist","run":3,"ms":76,"chances":[0.03,0.85]}
+MARK {"marker":"jev","goal":"h5","answer":"other","run":3,"ms":50,"chances":[0.83,0.99]}
+MARK {"marker":"jev","goal":"h5","answer":"min","run":3,"ms":84,"chances":[0.9,0.99]}
+MARK {"marker":"jev","goal":"h4","answer":"half2","run":3,"ms":143,"chances":[0.5,0.99]}
+MARK {"marker":"jev","goal":"h5","answer":"full","run":3,"ms":54,"chances":[0.88,0.99]}
+MARK {"marker":"jev","goal":"h4","answer":"wrong","run":3,"ms":126,"chances":[0.02,0.32]}
+MARK {"marker":"jev","goal":"h5","answer":"half1","run":3,"ms":41,"chances":[0.03,0.9]}
+MARK {"marker":"jev","goal":"h5","answer":"slip","run":3,"ms":63,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"h5","answer":"half2","run":3,"ms":34,"chances":[0.12,0.88]}
+MARK {"marker":"jev","goal":"h5","answer":"twist","run":3,"ms":56,"chances":[0.01,0.02]}
+MARK {"marker":"jev","goal":"h5","answer":"vague","run":3,"ms":73,"chances":[0.06,0.9]}
+MARK {"marker":"jev","goal":"h6","answer":"other","run":3,"ms":45,"chances":[0.95,0.99]}
+MARK {"marker":"jev","goal":"h5","answer":"wrong","run":3,"ms":59,"chances":[0.01,0.18]}
+MARK {"marker":"jev","goal":"h6","answer":"min","run":3,"ms":62,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"h6","answer":"full","run":3,"ms":64,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"h6","answer":"slip","run":3,"ms":50,"chances":[0.85,0.99]}
+MARK {"marker":"jev","goal":"h6","answer":"half2","run":3,"ms":42,"chances":[0.13,0.98]}
+MARK {"marker":"jev","goal":"h6","answer":"half1","run":3,"ms":49,"chances":[0.13,0.98]}
+MARK {"marker":"jev","goal":"h6","answer":"vague","run":3,"ms":59,"chances":[0.02,0.72]}
+MARK {"marker":"jev","goal":"h6","answer":"twist","run":3,"ms":51,"chances":[0.02,0.3]}
+MARK {"marker":"jev","goal":"h6","answer":"wrong","run":3,"ms":52,"chances":[0.02,0.18]}
+MARK {"marker":"jev","goal":"h7","answer":"min","run":3,"ms":50,"chances":[0.83,0.99]}
+MARK {"marker":"jev","goal":"h7","answer":"other","run":3,"ms":49,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"h7","answer":"half2","run":3,"ms":32,"chances":[0.17,0.93]}
+MARK {"marker":"jev","goal":"h7","answer":"half1","run":3,"ms":53,"chances":[0.07,0.96]}
+MARK {"marker":"jev","goal":"h7","answer":"slip","run":3,"ms":59,"chances":[0.8,0.99]}
+MARK {"marker":"jev","goal":"h7","answer":"full","run":3,"ms":81,"chances":[0.91,0.99]}
+MARK {"marker":"jev","goal":"h7","answer":"vague","run":3,"ms":45,"chances":[0.01,0.44]}
+MARK {"marker":"jev","goal":"h7","answer":"twist","run":3,"ms":51,"chances":[0.01,0.01]}
+MARK {"marker":"jev","goal":"h7","answer":"wrong","run":3,"ms":49,"chances":[0.04,0.9]}
+MARK {"marker":"jev","goal":"h8","answer":"min","run":3,"ms":52,"chances":[0.33,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"other","run":3,"ms":51,"chances":[0.72,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"slip","run":3,"ms":55,"chances":[0.77,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"half1","run":3,"ms":68,"chances":[0.03,0.96]}
+MARK {"marker":"jev","goal":"h8","answer":"half2","run":3,"ms":61,"chances":[0.02,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"twist","run":3,"ms":57,"chances":[0.01,0.07]}
+MARK {"marker":"jev","goal":"h8","answer":"full","run":3,"ms":124,"chances":[0.87,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"vague","run":3,"ms":89,"chances":[0,0.08]}
+MARK {"marker":"jev","goal":"h9","answer":"other","run":3,"ms":55,"chances":[0.95,0.99]}
+MARK {"marker":"jev","goal":"h9","answer":"full","run":3,"ms":48,"chances":[0.89,0.99]}
+MARK {"marker":"jev","goal":"h8","answer":"wrong","run":3,"ms":88,"chances":[0.02,0.55]}
+MARK {"marker":"jev","goal":"h9","answer":"min","run":3,"ms":68,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"h9","answer":"slip","run":3,"ms":60,"chances":[0.9,0.99]}
+MARK {"marker":"jev","goal":"h9","answer":"half1","run":3,"ms":64,"chances":[0.05,0.97]}
+MARK {"marker":"jev","goal":"h9","answer":"half2","run":3,"ms":71,"chances":[0.27,0.96]}
+MARK {"marker":"jev","goal":"h9","answer":"twist","run":3,"ms":66,"chances":[0.04,0.4]}
+MARK {"marker":"jev","goal":"h10","answer":"other","run":3,"ms":50,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"h10","answer":"min","run":3,"ms":57,"chances":[0.95,0.99]}
+MARK {"marker":"jev","goal":"h9","answer":"wrong","run":3,"ms":95,"chances":[0.01,0.2]}
+MARK {"marker":"jev","goal":"h10","answer":"slip","run":3,"ms":52,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"h10","answer":"full","run":3,"ms":78,"chances":[0.85,0.99]}
+MARK {"marker":"jev","goal":"h10","answer":"half2","run":3,"ms":54,"chances":[0.1,0.89]}
+MARK {"marker":"jev","goal":"h10","answer":"vague","run":3,"ms":56,"chances":[0.02,0.41]}
+MARK {"marker":"jev","goal":"h10","answer":"half1","run":3,"ms":60,"chances":[0.06,0.89]}
+MARK {"marker":"jev","goal":"h9","answer":"vague","run":3,"ms":161,"chances":[0.05,0.67]}
+MARK {"marker":"jev","goal":"h10","answer":"twist","run":3,"ms":52,"chances":[0.01,0.05]}
+MARK {"marker":"jev","goal":"h11","answer":"other","run":3,"ms":37,"chances":[0.72,0.99]}
+MARK {"marker":"jev","goal":"h11","answer":"min","run":3,"ms":50,"chances":[0.68,0.99]}
+MARK {"marker":"jev","goal":"h11","answer":"full","run":3,"ms":52,"chances":[0.7,0.99]}
+MARK {"marker":"jev","goal":"h11","answer":"half1","run":3,"ms":44,"chances":[0.13,0.91]}
+MARK {"marker":"jev","goal":"h11","answer":"slip","run":3,"ms":57,"chances":[0.5,0.99]}
+MARK {"marker":"jev","goal":"h10","answer":"wrong","run":3,"ms":90,"chances":[0.01,0.06]}
+MARK {"marker":"jev","goal":"h11","answer":"wrong","run":3,"ms":61,"chances":[0.02,0.63]}
+MARK {"marker":"jev","goal":"h11","answer":"vague","run":3,"ms":89,"chances":[0.1,0.88]}
+MARK {"marker":"jev","goal":"h11","answer":"half2","run":3,"ms":98,"chances":[0.18,0.97]}
+MARK {"marker":"jev","goal":"h11","answer":"twist","run":3,"ms":84,"chances":[0,0.01]}
+MARK {"marker":"jev","goal":"g1","answer":"other","run":3,"ms":53,"chances":[0.59,0.99]}
+MARK {"marker":"jev","goal":"g1","answer":"slip","run":3,"ms":47,"chances":[0.68,0.99]}
+MARK {"marker":"jev","goal":"own","answer":"fair","run":3,"ms":123,"chances":[0.94,0.99]}
+MARK {"marker":"jev","goal":"g1","answer":"min","run":3,"ms":110,"chances":[0.43,0.99]}
+MARK {"marker":"jev","goal":"g2","answer":"other","run":3,"ms":47,"chances":[0.94,1]}
+MARK {"marker":"jev","goal":"g1","answer":"gap","run":3,"ms":98,"chances":[0.02,0.44]}
+MARK {"marker":"jev","goal":"g1","answer":"twist","run":3,"ms":112,"chances":[0.01,0.05]}
+MARK {"marker":"jev","goal":"g2","answer":"slip","run":3,"ms":80,"chances":[0.94,1]}
+MARK {"marker":"jev","goal":"g3","answer":"min","run":3,"ms":64,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"g2","answer":"gap","run":3,"ms":118,"chances":[0.06,0.99]}
+MARK {"marker":"jev","goal":"g2","answer":"min","run":3,"ms":141,"chances":[0.92,0.99]}
+MARK {"marker":"jev","goal":"g3","answer":"other","run":3,"ms":92,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g4","answer":"min","run":3,"ms":96,"chances":[0.88,0.99]}
+MARK {"marker":"jev","goal":"g2","answer":"twist","run":3,"ms":258,"chances":[0.01,0.37]}
+MARK {"marker":"jev","goal":"g3","answer":"gap","run":3,"ms":201,"chances":[0.02,0.33]}
+MARK {"marker":"jev","goal":"g3","answer":"slip","run":3,"ms":237,"chances":[0.64,0.98]}
+MARK {"marker":"jev","goal":"g4","answer":"slip","run":3,"ms":126,"chances":[0.75,0.99]}
+MARK {"marker":"jev","goal":"g4","answer":"other","run":3,"ms":231,"chances":[0.73,0.99]}
+MARK {"marker":"jev","goal":"g3","answer":"twist","run":3,"ms":263,"chances":[0,0.01]}
+MARK {"marker":"jev","goal":"g4","answer":"gap","run":3,"ms":116,"chances":[0.17,0.78]}
+MARK {"marker":"jev","goal":"g4","answer":"twist","run":3,"ms":129,"chances":[0.01,0.03]}
+MARK {"marker":"jev","goal":"g5","answer":"other","run":3,"ms":99,"chances":[0.92,0.99]}
+MARK {"marker":"jev","goal":"g5","answer":"slip","run":3,"ms":82,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"g5","answer":"gap","run":3,"ms":101,"chances":[0.02,0.34]}
+MARK {"marker":"jev","goal":"g5","answer":"twist","run":3,"ms":95,"chances":[0.02,0.25]}
+MARK {"marker":"jev","goal":"g6","answer":"min","run":3,"ms":72,"chances":[0.95,0.99]}
+MARK {"marker":"jev","goal":"g6","answer":"other","run":3,"ms":81,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g5","answer":"min","run":3,"ms":250,"chances":[0.94,0.99]}
+MARK {"marker":"jev","goal":"g7","answer":"min","run":3,"ms":58,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g6","answer":"slip","run":3,"ms":110,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"g6","answer":"gap","run":3,"ms":91,"chances":[0.02,0.17]}
+MARK {"marker":"jev","goal":"g6","answer":"twist","run":3,"ms":81,"chances":[0.01,0.56]}
+MARK {"marker":"jev","goal":"g7","answer":"gap","run":3,"ms":68,"chances":[0.04,0.4]}
+MARK {"marker":"jev","goal":"g7","answer":"slip","run":3,"ms":70,"chances":[0.86,0.99]}
+MARK {"marker":"jev","goal":"g7","answer":"twist","run":3,"ms":78,"chances":[0.03,0.52]}
+MARK {"marker":"jev","goal":"g8","answer":"min","run":3,"ms":101,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"g7","answer":"other","run":3,"ms":160,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"g8","answer":"gap","run":3,"ms":70,"chances":[0.05,0.59]}
+MARK {"marker":"jev","goal":"g8","answer":"slip","run":3,"ms":90,"chances":[0.82,0.99]}
+MARK {"marker":"jev","goal":"g8","answer":"twist","run":3,"ms":74,"chances":[0.02,0.4]}
+MARK {"marker":"jev","goal":"g9","answer":"min","run":3,"ms":66,"chances":[0.79,0.99]}
+MARK {"marker":"jev","goal":"g8","answer":"other","run":3,"ms":172,"chances":[0.96,0.99]}
+MARK {"marker":"jev","goal":"g9","answer":"slip","run":3,"ms":69,"chances":[0.89,0.99]}
+MARK {"marker":"jev","goal":"g9","answer":"gap","run":3,"ms":87,"chances":[0.01,0.49]}
+MARK {"marker":"jev","goal":"g9","answer":"other","run":3,"ms":132,"chances":[0.87,0.99]}
+MARK {"marker":"jev","goal":"g10","answer":"other","run":3,"ms":61,"chances":[0.89,0.99]}
+MARK {"marker":"jev","goal":"g9","answer":"twist","run":3,"ms":97,"chances":[0.03,0.69]}
+MARK {"marker":"jev","goal":"g10","answer":"slip","run":3,"ms":85,"chances":[0.26,0.99]}
+MARK {"marker":"jev","goal":"g11","answer":"other","run":3,"ms":56,"chances":[0.79,0.99]}
+MARK {"marker":"jev","goal":"g10","answer":"twist","run":3,"ms":68,"chances":[0.01,0.27]}
+MARK {"marker":"jev","goal":"g10","answer":"gap","run":3,"ms":80,"chances":[0.34,0.96]}
+MARK {"marker":"jev","goal":"g10","answer":"min","run":3,"ms":160,"chances":[0.82,0.99]}
+MARK {"marker":"jev","goal":"g11","answer":"slip","run":3,"ms":87,"chances":[0.92,0.99]}
+MARK {"marker":"jev","goal":"g11","answer":"min","run":3,"ms":133,"chances":[0.9,0.99]}
+MARK {"marker":"jev","goal":"g12","answer":"min","run":3,"ms":64,"chances":[0.56,0.98]}
+MARK {"marker":"jev","goal":"g11","answer":"gap","run":3,"ms":85,"chances":[0.32,0.98]}
+MARK {"marker":"jev","goal":"g13","answer":"min","run":3,"ms":76,"chances":[0.95,0.99]}
+MARK {"marker":"jev","goal":"g12","answer":"other","run":3,"ms":149,"chances":[0.85,0.99]}
+MARK {"marker":"jev","goal":"g12","answer":"slip","run":3,"ms":107,"chances":[0.32,0.99]}
+MARK {"marker":"jev","goal":"g12","answer":"gap","run":3,"ms":99,"chances":[0.04,0.88]}
+MARK {"marker":"jev","goal":"g12","answer":"twist","run":3,"ms":103,"chances":[0.01,0.15]}
+MARK {"marker":"jev","goal":"g13","answer":"gap","run":3,"ms":54,"chances":[0.08,0.67]}
+MARK {"marker":"jev","goal":"g13","answer":"twist","run":3,"ms":60,"chances":[0.01,0.01]}
+MARK {"marker":"jev","goal":"g13","answer":"slip","run":3,"ms":75,"chances":[0.61,0.99]}
+MARK {"marker":"jev","goal":"g13","answer":"other","run":3,"ms":94,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"g14","answer":"min","run":3,"ms":80,"chances":[0.75,0.99]}
+MARK {"marker":"jev","goal":"g14","answer":"other","run":3,"ms":70,"chances":[0.85,0.99]}
+MARK {"marker":"jev","goal":"g14","answer":"slip","run":3,"ms":72,"chances":[0.26,0.98]}
+MARK {"marker":"jev","goal":"g14","answer":"twist","run":3,"ms":76,"chances":[0.03,0.4]}
+MARK {"marker":"jev","goal":"g15","answer":"min","run":3,"ms":158,"chances":[0.76,0.97]}
+MARK {"marker":"jev","goal":"g15","answer":"other","run":3,"ms":137,"chances":[0.89,0.99]}
+MARK {"marker":"jev","goal":"g16","answer":"min","run":3,"ms":56,"chances":[0.77,0.99]}
+MARK {"marker":"jev","goal":"g15","answer":"twist","run":3,"ms":83,"chances":[0.02,0.28]}
+MARK {"marker":"jev","goal":"g15","answer":"gap","run":3,"ms":187,"chances":[0.12,0.73]}
+MARK {"marker":"jev","goal":"g15","answer":"slip","run":3,"ms":222,"chances":[0.76,0.99]}
+MARK {"marker":"jev","goal":"g16","answer":"other","run":3,"ms":72,"chances":[0.62,0.99]}
+MARK {"marker":"jev","goal":"g16","answer":"slip","run":3,"ms":70,"chances":[0.49,0.98]}
+MARK {"marker":"jev","goal":"g16","answer":"twist","run":3,"ms":65,"chances":[0.02,0.05]}
+MARK {"marker":"jev","goal":"g17","answer":"min","run":3,"ms":37,"chances":[0.84,0.98]}
+MARK {"marker":"jev","goal":"g16","answer":"gap","run":3,"ms":86,"chances":[0.03,0.95]}
+MARK {"marker":"jev","goal":"g17","answer":"gap","run":3,"ms":44,"chances":[0.06,0.61]}
+MARK {"marker":"jev","goal":"g11","answer":"twist","run":3,"ms":640,"chances":[0.28,0.98]}
+MARK {"marker":"jev","goal":"g17","answer":"other","run":3,"ms":82,"chances":[0.6,0.97]}
+MARK {"marker":"jev","goal":"g17","answer":"twist","run":3,"ms":54,"chances":[0.01,0.01]}
+MARK {"marker":"jev","goal":"g17","answer":"slip","run":3,"ms":77,"chances":[0.58,0.97]}
+MARK {"marker":"jev","goal":"g18","answer":"slip","run":3,"ms":43,"chances":[0.08,0.96]}
+MARK {"marker":"jev","goal":"g18","answer":"twist","run":3,"ms":37,"chances":[0.01,0.07]}
+MARK {"marker":"jev","goal":"g18","answer":"min","run":3,"ms":79,"chances":[0.93,0.99]}
+MARK {"marker":"jev","goal":"g18","answer":"gap","run":3,"ms":72,"chances":[0.17,0.89]}
+MARK {"marker":"jev","goal":"g18","answer":"other","run":3,"ms":84,"chances":[0.92,0.99]}
+MARK {"marker":"jev","goal":"g19","answer":"min","run":3,"ms":52,"chances":[0.97,0.99]}
+MARK {"marker":"jev","goal":"g19","answer":"other","run":3,"ms":48,"chances":[0.9,0.99]}
+MARK {"marker":"jev","goal":"g19","answer":"slip","run":3,"ms":57,"chances":[0.95,0.99]}
+MARK {"marker":"jev","goal":"g14","answer":"gap","run":3,"ms":548,"chances":[0.07,0.96]}
+MARK {"marker":"jev","goal":"g19","answer":"twist","run":3,"ms":75,"chances":[0.01,0.03]}
+MARK {"marker":"jev","goal":"g20","answer":"other","run":3,"ms":61,"chances":[0.98,1]}
+MARK {"marker":"jev","goal":"g20","answer":"slip","run":3,"ms":73,"chances":[0.72,0.99]}
+MARK {"marker":"jev","goal":"g20","answer":"gap","run":3,"ms":74,"chances":[0.01,0.98]}
+MARK {"marker":"jev","goal":"g20","answer":"twist","run":3,"ms":88,"chances":[0.01,0.88]}
+MARK {"marker":"jev","goal":"g20","answer":"min","run":3,"ms":158,"chances":[0.28,0.98]}
+MARK {"marker":"jev","goal":"g19","answer":"gap","run":3,"ms":186,"chances":[0.22,0.83]}

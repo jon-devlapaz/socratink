@@ -122,7 +122,7 @@ describe('a chat that works toward a goal from the learner\'s page', () => {
 		assert.equal(model.prompts.length, 1);
 		const [prompt] = model.prompts;
 		assert.equal(prompt.split(question).length, 2, 'the written question shows once');
-		assert.ok(prompt.includes(`Tutor's message:\n"""\nClose.\n\n${question}\n"""\n`), 'the question ends the tutor\'s message');
+		assert.ok(prompt.includes(`Tutor's message:\n"""\n${question}\n"""\n`), 'the marker reads the question alone, as it was tested');
 		assert.equal(prompt.split('\n').filter((line) => line === `- ${pageLine}`).length, 1, 'the key is one line');
 		assert.ok(prompt.includes('must be "page-1"'));
 		for (const { reply } of [goal, firstTry]) assert.equal(prompt.includes(reply), false, reply);
