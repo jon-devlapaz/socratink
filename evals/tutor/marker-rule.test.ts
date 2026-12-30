@@ -75,7 +75,7 @@ test('Jev\'s cuts come from the old answers alone, and pass no more of them than
 	const lenient = lines.map((line) => `${line.goal} ${line.answer}` === not ? jev(not, [0.75, 0.9]) : line);
 	assert.equal(fitCuts(lenient)?.full, 0.76, 'one wrong answer passed is one more than today\'s marker');
 	assert.deepEqual(fitCuts([...lenient, ...newGoals.map(({ id }) => jev(`${id} min`, [0.99, 0.99]))]), fitCuts(lenient), 'a new answer changes no cut');
-	assert.equal(fitCuts(Object.entries(oldTruth).map(([name, is]) => jev(name, is === 'half' ? [0.3, 0.3] : is === 'not' ? [0.3, 0.1] : [0.9, 0.9]))).part, 0.3, 'the second cut is set by the answers the first one stopped');
+	assert.equal(fitCuts(Object.entries(oldTruth).map(([name, is]) => jev(name, is === 'half' ? [0.3, 0.3] : is === 'not' ? [0.3, 0.1] : [0.9, 0.9])))?.part, 0.3, 'the second cut is set by the answers the first one stopped');
 	assert.equal(fitCuts(Object.keys(oldTruth).map((name) => jev(name, [0.99, 0.99]))), undefined, 'no cut fits');
 	assert.equal(fitCuts(lines.map((line) => oldTruth[`${line.goal} ${line.answer}`] === 'right' ? line : { ...line, chances: undefined })), undefined, 'cuts are not made up when calls broke');
 	// Either way the rule's own result still comes out.
