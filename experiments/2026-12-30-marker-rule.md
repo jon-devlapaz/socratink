@@ -1,6 +1,6 @@
 # A marker with a written rule, and Jev, against today's marker
 
-Date: 2026-12-30 | Owner: Jon | Status: built, not run; waits for Jon's answer on slips and his Approve
+Date: 2026-12-30 | Owner: Jon | Status: run; the answers the verdict rests on are being read a second time
 
 ## Question
 On answers to a goal from the learner's own page, does a marker that is told what right and half right mean, or Jev asked the same thing, mark fewer fair answers down than today's marker, without letting wrong ones through?
@@ -14,7 +14,7 @@ All see the same question, answer and quote from the page, which is what a page 
 - `rule`: the same call with two sentences of its prompt replaced (`swaps`). The quote is evidence, not a checklist. Wrong, correct and partial are each defined. A mistake about something the question does not ask never changes the result.
 - `jev`: jev-1.16.0, two yes/no questions under the same rule: does the answer fully and correctly answer the question, and does it establish at least one required part. Code: right when the first reaches its cut, else half when the second does, else wrong.
 
-The sentence on mistakes waits for Jon's answer. If he wants a slip to cost full credit, it changes in `rule`, in `jev` and on the reader's sheet, the answers are read again, and the old answers too before they set Jev's cuts.
+The sentence on mistakes is Jon's choice (12-30: "Yes, right, and mention the slip"). Had he wanted a slip to cost full credit, the rule, the sheet and both readings would have changed.
 
 The marker says nothing about a slip in an answer it calls right: the app refuses a right mark that carries a misconception (`src/learning/skill-map.ts`). Telling the learner about the slip needs its own change to the app, after this.
 
@@ -47,4 +47,23 @@ Claude wrote the answers and the rule. The rule and the reader's sheet share one
 Sonnet 5.5 at low (about 600 short marks) and Jev (about 1,200 yes/no calls, cents), through `pnpm eval:tutor:ci`. Expected about $2. Hard stop at $6.
 
 ## Result
-Fill after the run.
+Run 52778226634, commit 4e05991c3, 1,200 marks, at most $0.92. Marks: `2026-12-30-marker-rule/run-52778226634.txt`; score with `node evals/tutor/marker-rule.ts score`.
+
+First marks on the 99 new answers:
+
+| | today | rule | jev |
+|---|---|---|---|
+| Right answers marked down or lost, of 45 | 17 | 2 | 2 |
+| The same without slips, of 34 | 8 | 2 | 1 |
+| Half-right answers passed as right, of 21 | 2 | 1 | 1 |
+| Wrong answers passed as right, of 33 | 0 | 0 | 0 |
+| Wrong answers called half right, of 33 | 7 | 7 | 5 |
+| Half-right answers called wrong or lost, of 21 | 0 | 1 | 1 |
+| Answers with no mark | 0 | 2 | 0 |
+| Case this began with, right in 3 runs | 0 | 3 | 3 |
+| Median time | 0.97 s | 0.98 s | 0.06 s |
+
+- **`jev`: better, all 13 rules hold**, if the settled answers hold. Its cuts, set on the old answers, were 0.42 and 0.82.
+- **`rule`: not shown.** It fails one rule only, "leaves no more answers unmarked". `h4 full` and `h2 half1` got no mark in all 3 runs, and `h9 half1` in one. The saved reasons for the first two are a reply that was not valid JSON and one that left out `aided`: form, not judgment. It also needed a second call on 49 of 300 marks, against 9 for `today`. Every right answer it did mark was called right except `h6 half2`, which all three marked down.
+
+Settling, fixed before the second reading: a second fresh blind reader marks all 99 answers and the six obvious ones on the same sheet. An answer the two readers mark differently becomes `unclear`, which the score counts in the way worst for the new marker.
