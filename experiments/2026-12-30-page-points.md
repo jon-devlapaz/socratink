@@ -1,6 +1,6 @@
 # An answer key made of points, against one quote
 
-Date: 2026-12-30 | Owner: Jon | Status: built, Jon said yes on 12-30, not run yet
+Date: 2026-12-30 | Owner: Jon | Status: run on 12-30, points not shown to be better, not kept
 
 ## Question
 In a room from the learner's own page, does a key made of one to four points stop fair answers being marked down, without letting wrong ones through?
@@ -50,4 +50,20 @@ One short yes/no call a point, then Jev, on these same keys and true marks, if t
 - Hard stop at: $6.
 
 ## Result
-Fill after the run.
+Run 52768351446 on 016577d76, 12-30, at most $2.75. Verdict from `pointsVerdict`: **not shown** (gain -12, lowest with one document out -13). Points are not kept, so the hand checks for a keep were not needed.
+
+First marks of the 59 answers the blind reader called right (13 goals: those where the points were written):
+
+| Key | Marked down, all | Marked down, the 13 goals | Half or wrong answers passed |
+|---|---|---|---|
+| `quote` | 27 of 59 | 14 of 39 | 2 |
+| `points` | 19 of 39, and 20 never marked | 19 of 39 | 0 |
+| `checked` (10 goals) | 13 of 29, and 1 never marked | | 0 |
+
+- 7 of 20 keys failed, each twice, on the limit of 200 characters a point. That limit was ours, so this run understates the points on those goals. On the other 13 they were no fairer: they often asked for more than the goal does (g2, g11, g16).
+- The case this began with: the quote marked it down in 3 of 3 runs, the points marked it right in 3 of 3.
+- 13 of the quote's 27 are right answers with an unrelated wrong detail (`slip`). The blind reader was told to ignore those, and the marker is told nothing about them. Whether that is unfair is Jon's rule to set. Without them it is 14 of 41.
+- With keys from another model, the same marker still marked down 13 of 29. So the key is not the whole fault.
+- A guess, not tested: the marker's instructions never say what `correct` and `partial` mean (`graderPrompt` in `src/learning/skill-map-grader.ts`).
+
+Next: Jev beside today's marker with the rule written down, on new answers, because these have now been read. Own plan.
