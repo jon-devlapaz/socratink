@@ -76,7 +76,7 @@ async function openChat(t, { kind, map = pageMap(), messages, graded = true, hel
 		async settle(text) {
 			messages.push(sent, say('assistant', text, 's2'));
 			settlements.push({ submissionId: 's2', outcome: 'completed' });
-			await page.locator('#room-done-map').waitFor({ state: 'attached' });
+			await page.locator('#active-turn > .turn.pending').waitFor({ state: 'detached' });
 			await page.waitForTimeout(200);
 		} };
 }
@@ -194,32 +194,42 @@ test('the check line lands the ending again for a learner who has not moved', as
 	assert.ok(at.key <= at.view.bottom, `the key ends at ${at.key}, the view at ${at.view.bottom}`);
 });
 
-// One-room browser walk, 2026-12-25: "thanks" after the ending took the check time and "Open your map" off the screen.
-test('a message after the ending keeps the check line, the map key and the label on the screen', async (t) => {
+// Jon's first real chat, 2026-12-30: "the map button... it keeps popping up". The ending's lines came again under every later reply
+// (since the browser walk of 2026-12-25). They are said once; the map strip, always there, keeps saying when the room comes back.
+test('the ending says the check time and offers the map once, and the map strip keeps both', async (t) => {
 	const { page, stream, settle } = await openChat(t, { kind: 'guest', messages: ended(feedback), lastAnswer: { roomId: 'page-1', submissionId: 's1' } });
 	const label = page.locator('.map-strip-news');
-	const seen = async (when) => {
-		await page.locator('.turn-room-check').waitFor({ state: 'attached' });
-		assert.match(await page.locator('.turn-room-check').textContent(), / · Not cleared yet\. Check from memory tomorrow at .+, on Home\.$/u, when);
-		await page.waitForTimeout(200);
-		const at = await measure(page);
-		assert.ok(at.key <= at.view.bottom, `${when}: the key ends at ${at.key}, the view at ${at.view.bottom}`);
-		assert.equal(await page.locator('#room-done-map').count(), 1, when);
+	const foot = page.locator('#active-turn :is(.turn-room-check, #room-done-map, .turn-room-guest)');
+	const strip = async (when) => {
 		assert.equal(await label.textContent(), 'First answer saved. Comes back tomorrow.', when);
+		assert.ok(await page.locator('.map-strip').isVisible(), when);
 	};
 	await label.waitFor({ state: 'attached' });
-	await seen('a reopened chat');
+	await page.locator('.turn-room-check').waitFor({ state: 'attached' });
+	assert.match(await page.locator('.turn-room-check').textContent(), / · Not cleared yet\. Check from memory tomorrow at .+, on Home\.$/u);
+	await page.waitForTimeout(200);
+	const at = await measure(page);
+	assert.ok(at.key <= at.view.bottom, `the key ends at ${at.key}, the view at ${at.view.bottom}`);
+	await strip('a reopened chat');
 	await page.locator('#message:enabled').fill('thanks');
 	await page.getByRole('button', { name: 'Send message', exact: true }).click();
 	await stream('You are welcome.');
-	assert.equal(await page.locator('#room-done-map').count(), 1, 'while the reply runs');
-	assert.equal(await label.count(), 1, 'the label too');
+	assert.equal(await foot.count(), 0, 'while the reply runs');
+	assert.equal(await page.locator('#active-turn > .turn:empty').evaluate((turn) => turn.getClientRects().length), 0, 'nothing to keep leaves no gap');
+	await strip('while the reply runs');
 	await settle('You are welcome.');
-	await page.getByText('You are welcome.').waitFor();
-	await seen('after the reply');
+	await page.locator('#message:enabled').waitFor();
+	await page.waitForTimeout(200);
+	assert.equal(await foot.count(), 0, 'after the reply');
+	await strip('after the reply');
 	await page.reload();
 	await label.waitFor({ state: 'attached' });
-	await seen('after a reload');
+	await page.getByText('You are welcome.').waitFor();
+	await page.waitForTimeout(200);
+	assert.equal(await foot.count(), 0, 'after a reload');
+	await strip('after a reload');
+	await page.locator('.map-strip').click();
+	await page.locator('#skill-map-dialog').waitFor({ state: 'visible' });
 });
 
 // The line a pass earns adds to the ending on a phone. Failure case: it pushes "Open your map" behind the answer box.
@@ -246,12 +256,13 @@ test('what a pass earned is never said under a later reply', async (t) => {
 	await stream('Take it one step at a time.');
 	assert.equal(await earned.count(), 0, 'while the reply runs');
 	await settle('Take it one step at a time.');
-	await page.locator('.turn-room-check').waitFor({ state: 'attached' });
+	await page.locator('#message:enabled').waitFor();
+	await page.waitForTimeout(200);
 	assert.equal(await earned.count(), 0, 'after the reply');
 	await page.reload();
-	await page.locator('.turn-room-check').waitFor({ state: 'attached' });
+	await page.locator('.map-strip-news').waitFor({ state: 'attached' });
+	await page.getByText('Take it one step at a time.').waitFor();
 	assert.equal(await earned.count(), 0, 'after a reload');
-	assert.equal(await page.locator('#room-done-map').count(), 1, 'the map key stays');
 });
 
 test('a pass from another chat earns this chat\'s ending no line', async (t) => {
@@ -320,6 +331,34 @@ test('the ending of a goal not on the map offers to keep it, in view, and says w
 	await page.locator('#room-done-map').waitFor();
 	assert.equal(await said.evaluate((words) => words === document.activeElement), true, 'the focus stays on the line');
 	assert.equal(await offer.count(), 0, 'not asked again');
+});
+
+// The later replies lost the ending's lines (Jon, 2026-12-30), but nothing else can keep the goal, so that offer goes on.
+test('a goal not kept at the ending can still be kept while a later reply runs', async (t) => {
+	const { page, stream, settle } = await openChat(t, { kind: 'registered', messages: ended(feedback), keep: {} });
+	const offer = page.getByRole('button', { name: 'Keep this on my map' });
+	await offer.waitFor();
+	await page.locator('#message:enabled').fill('thanks');
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await stream('You are welcome.');
+	assert.equal(await offer.count(), 1, 'while the reply runs');
+	await offer.click();
+	await page.getByText('On your map.', { exact: true }).waitFor();
+	await settle('You are welcome.');
+	assert.equal(await offer.count(), 0, 'not asked again');
+	assert.equal(await page.locator('#room-done-map').count(), 0);
+});
+
+test('a goal not kept while a later reply ran can be kept once it is there', async (t) => {
+	const { page, stream, settle } = await openChat(t, { kind: 'registered', messages: ended(feedback), keep: {} });
+	const offer = page.getByRole('button', { name: 'Keep this on my map' });
+	await offer.waitFor();
+	await page.locator('#message:enabled').fill('thanks');
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	await stream('You are welcome.');
+	await settle('You are welcome.');
+	await offer.click();
+	await page.getByText('On your map.', { exact: true }).waitFor();
 });
 
 // Live walk with the real tutor, 2026-12-29: after a reply that fills a phone, the line that says so came under two new ones, out of view.
