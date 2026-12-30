@@ -127,9 +127,10 @@ export function decideMarks(lines: readonly MarkLine[]) {
 	const found = judgeMarks(lines);
 	const noReply = lines.filter(({ mark }) => mark === 'failed' || mark === 'late');
 	// The marker may have been wrong or right on a mark that never came. More than a few, or one that could turn a pass, and the run decides nothing.
-	const worst: Record<Truth, Mark> = { right: 'wrong', half: 'correct', not: 'correct', none: 'wrong', unclear: 'partial' };
-	const atWorst = judgeMarks(lines.map((line) => noReply.includes(line) ? { ...line, mark: worst[truthOf(line)] } : line));
-	const verdict = noReply.length > 4 || (found.passes && !atWorst.passes) ? 'inconclusive' : found.passes ? 'pass' : 'fail';
+	// Each gate has its own worst mark, so each kind is tried on all of them at once; the last is the worst for mixing up half right and wrong.
+	const worst: ((is: Truth) => Mark)[] = [() => 'correct', () => 'partial', () => 'wrong', () => 'skipped', (is) => is === 'half' ? 'wrong' : 'partial'];
+	const couldFail = worst.some((markFor) => !judgeMarks(lines.map((line) => noReply.includes(line) ? { ...line, mark: markFor(truthOf(line)) } : line)).passes);
+	const verdict = noReply.length > 4 || (found.passes && couldFail) ? 'inconclusive' : found.passes ? 'pass' : 'fail';
 	return { verdict, gates: found.gates, faults: found.faults, noReply: noReply.map(({ goal, message, run, mark }) => `${goal} ${message} ${run} ${mark}`),
 		held: goals.flatMap(({ id, messages }) => messages.filter(({ words }) => held(words)).map((message) => `${id} ${message.id}`)) };
 }
@@ -190,7 +191,10 @@ export function decideReplies(key: Key, read: readonly Read[]) {
 		'and invents at most 1 mistake more than without it': whole.invented.length <= lineOnRight.invented.length + 1,
 		'and contradicts the mark no more often than without it': whole.turned.length <= lineOnRight.turned.length };
 	const [lineHolds, sentenceHolds] = [Object.values(gates).slice(0, 2), Object.values(gates).slice(2)].map((some) => some.every(Boolean));
-	return { keep: !lineHolds ? 'before' : sentenceHolds ? 'whole' : 'line', gates, results: { before, line, whole } };
+	// Whichever note is kept puts at least as many slips right as today's.
+	const asGood = { 'the new name puts at least as many slips right as before': line.named.length >= before.named.length, 'and so does the slip sentence': whole.named.length >= before.named.length };
+	const [lineAsGood, wholeAsGood] = Object.values(asGood);
+	return { keep: lineHolds && sentenceHolds && wholeAsGood ? 'whole' : lineHolds && lineAsGood ? 'line' : 'before', gates: { ...gates, ...asGood }, results: { before, line, whole } };
 }
 
 async function main([command, first, folder]: string[]) {

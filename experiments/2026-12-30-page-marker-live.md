@@ -38,6 +38,7 @@ If only the gates on messages that are no try, or on answers put as a question, 
 Replies:
 - `line` stays if it invents at most 1 mistake more than `before` and contradicts the mark no more often. If not, the note goes back to `before`, sentence and all.
 - The sentence stays if with it the slip is put right in at least 12 of 16 replies and in at least 3 more than without it, with at most 1 more invented mistake, and no more contradictions of the mark. If not, only the sentence goes, and what stays is `line`, which this run tested.
+- Whichever note is kept puts at least as many slips right as `before`. If neither does, the note goes back to `before`. (Added after the run and before any reply was scored: Astra's second read of the code showed that the two rules above could keep a note that corrects fewer slips than today's. The marks had been read, and Claude had read most replies with their notes named. The wording is Astra's, who had seen neither.)
 
 One known fault is not a gate. In the last test this marker passed "h1 wrong" in 3 of 3 runs, a plainly wrong answer that the old marker caught. It also passed "g8 half" and "g14 half", and it caught two that the old marker passed (g4 half, g11 half). A sentence written to fix it would be tuned on the one case. Jon is told of it before anything goes live.
 

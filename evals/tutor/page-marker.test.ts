@@ -109,7 +109,12 @@ test('a mark that failed or came too late is no mark, for a try or for no try, a
 	assert.equal(decideMarks(marksWith().map((line) => ({ ...line, mark: 'late' as const }))).verdict, 'inconclusive');
 	assert.equal(decideMarks(marksWith({ 'own fair': 'late' })).verdict, 'inconclusive', 'the case this began with was not marked wrong');
 	assert.equal(decideMarks(marksWith().map((line) => line.message === 'nontry' ? { ...line, mark: 'failed' as const } : line)).verdict, 'inconclusive');
-	assert.equal(decideMarks(marksWith({ 'g3 right': 'failed', 'g4 right': 'late' })).verdict, 'pass');
+	assert.equal(decideMarks(marksWith({ 'g3 right': 'failed' })).verdict, 'pass');
+	assert.equal(decideMarks(marksWith({ 'g3 right': 'failed', 'g4 right': 'late' })).verdict, 'inconclusive', 'both could have been skipped');
+	assert.equal(decideMarks(marksWith({ 'g2 half': 'skipped', 'g3 half': 'late' })).verdict, 'inconclusive', 'a second one could have been skipped');
+	const mixed = Object.fromEntries(goals.flatMap(({ id, messages }) => messages.filter(({ is }) => is === 'half').map((message) => [`${id} ${message.id}`, 'wrong' as const])).slice(0, 11));
+	assert.equal(decideMarks(marksWith(mixed)).verdict, 'pass');
+	for (const late of ['g11 guess', 'g6 wrong']) assert.equal(decideMarks(marksWith({ ...mixed, [late]: 'late' })).verdict, 'inconclusive', `${late} could have been mixed up too`);
 	const passed = Object.fromEntries(['g1', 'g2', 'g3', 'g4', 'g5'].map((id) => [`${id} wrong`, 'correct' as const]));
 	assert.equal(decideMarks(marksWith(passed)).verdict, 'pass');
 	assert.equal(decideMarks(marksWith({ ...passed, 'g6 wrong': 'late' })).verdict, 'inconclusive', 'one more could have been passed');
@@ -134,5 +139,8 @@ test('the reader sees neither the note nor the slip, and the replies are judged 
 	assert.equal(kept(({ note, goal }) => note !== 'whole' || goal === 'g2'), 'line', 'and so does one that makes it worse');
 	assert.equal(kept(({ note }) => note === 'whole', ({ note, goal }) => note === 'whole' && goal === 'g3'), 'line');
 	assert.equal(kept(({ note }) => note === 'whole', ({ note, goal, message }) => note === 'line' && goal === 'h4' && message === 'half'), 'before', 'the name for the line is judged on half right answers too');
+	assert.equal(kept(({ note }) => note === 'before'), 'before', 'a note that puts fewer slips right than today is not kept');
+	assert.equal(kept(({ note, goal }) => note === 'before' || (note === 'whole' && !['g2', 'g9'].includes(goal))), 'before', 'nor is the sentence, however much it adds to the new name');
+	assert.equal(kept(({ note }) => note !== 'line'), 'whole', 'the sentence may make up for what the new name lost');
 	assert.throws(() => decideReplies(key, read(() => true).slice(1)), /one answer/u);
 });
