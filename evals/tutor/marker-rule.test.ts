@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import type { ModelConfig } from '../../src/server/durable/contract.ts';
-import { answerSheet, fitCuts, jevAsks, linesIn, newGoals, oldGoals, oldTruth, runMarkers, truthOf, verdictOn, withRule, type JevLine, type Mark, type MarkLine, type Truth } from './marker-rule.ts';
+import { answerSheet, fitCuts, scoreRun, jevAsks, linesIn, newGoals, oldGoals, oldTruth, runMarkers, truthOf, verdictOn, withRule, type JevLine, type Mark, type MarkLine, type Truth } from './marker-rule.ts';
 
 const kinds: Record<string, Truth> = { min: 'right', other: 'right', full: 'right', slip: 'right', half1: 'half', half2: 'half', vague: 'not', twist: 'not', wrong: 'not' };
 const truth = Object.fromEntries(newGoals.flatMap(({ id }) => Object.entries(kinds).map(([answer, is]) => [`${id} ${answer}`, is])));
@@ -33,12 +33,16 @@ test('the new goals and answers are not the old ones', () => {
 test('a fairer marker wins, and each way it can fool us does not', () => {
 	assert.deepEqual(failing(better), []);
 	assert.deepEqual(failing(() => undefined), ['fixes at least 5 more unfair marks than it adds', 'and still does where both gave a mark', 'still fairer with any one document left out', 'still fairer without the answers that hold an unrelated slip']);
-	assert.deepEqual(failing(ruleOn(['h2 half1'], 'correct')), ['passes no more half-right answers', 'passes no more answers that are not right in any run']);
-	assert.deepEqual(failing(ruleOn(['h2 twist'], 'correct')), ['passes no more wrong answers', 'passes no more answers that are not right in any run']);
-	assert.deepEqual(failing(ruleOn(['h2 half1'], 'wrong')), ['calls no more half-right answers wrong, or leaves them unmarked']);
+	assert.deepEqual(failing(ruleOn(['h2 half1'], 'correct')), ['passes no more half-right answers', 'passes no more half-right answers in any run']);
+	assert.deepEqual(failing(ruleOn(['h2 twist'], 'correct')), ['passes no more wrong answers', 'passes no more wrong answers in any run']);
+	assert.deepEqual(failing(ruleOn(['h2 half1'], 'wrong')), []);
+	assert.deepEqual(failing(ruleOn(['h2 half1', 'h3 half1'], 'wrong')), ['calls at most 1 more half-right answer wrong, or leaves it unmarked']);
 	assert.deepEqual(failing(ruleOn(['h2 vague', 'h3 vague'], 'partial')), []);
 	assert.deepEqual(failing(ruleOn(['h2 vague', 'h3 vague', 'h4 vague'], 'partial')), ['calls at most 2 more wrong answers half right']);
-	assert.deepEqual(failing(ruleOn(['h2 twist'], 'correct', [3])), ['passes no more answers that are not right in any run']);
+	assert.deepEqual(failing(ruleOn(['h2 twist'], 'correct', [3])), ['passes no more wrong answers in any run']);
+	// Astra's case: a half-right answer passed on a repeat, swapped for a wrong one.
+	const swap = (line: MarkLine) => line.run > 1 && line.goal === 'h2' && line.answer === (line.marker === 'today' ? 'half1' : 'twist') ? 'correct' as const : better(line);
+	assert.deepEqual(failing(swap), ['passes no more wrong answers in any run']);
 	assert.deepEqual(failing(ruleOn(['h2 min', 'h2 full', 'h2 other', 'h2 slip', 'h6 min', 'h6 full', 'h6 other'], 'partial', [2])), ['marks down no more right answers in any run']);
 	assert.deepEqual(failing(ruleOn(['own fair'], 'partial', [3])), ['marks the case this began with right every time']);
 	assert.deepEqual(failing(ruleOn(['h2 vague'], 'failed')), ['leaves no more answers unmarked']);
@@ -47,7 +51,9 @@ test('a fairer marker wins, and each way it can fool us does not', () => {
 test('a gain only on the slips, or only from marks that never came, is not a gain', () => {
 	const slips = (line: MarkLine) => line.marker === 'today' && line.answer === 'slip' ? 'partial' as const : undefined;
 	assert.deepEqual(failing(slips), ['still fairer without the answers that hold an unrelated slip']);
-	assert.deepEqual(failing((line) => line.marker === 'today' && line.run === 1 && harsh.includes(`${line.goal} ${line.answer}`) ? 'late' : undefined), ['and still does where both gave a mark']);
+	assert.deepEqual(failing((line) => line.marker === 'today' && line.run === 1 && harsh.includes(`${line.goal} ${line.answer}`) ? 'late' : undefined), ['and still does where both gave a mark', 'still fairer with any one document left out', 'still fairer without the answers that hold an unrelated slip']);
+	// Astra's case: eleven slips fixed, and one ordinary right mark where today's never came.
+	assert.deepEqual(failing((line) => line.marker === 'today' && line.goal === 'h2' && line.answer === 'min' ? 'late' : slips(line)), ['still fairer without the answers that hold an unrelated slip']);
 	// Today's false pass, missing for the rule, must not buy room for another.
 	const hiding = (line: MarkLine) => line.answer !== 'twist' ? better(line) : line.goal === 'h2' ? (line.marker === 'today' ? 'correct' as const : 'failed' as const) : line.goal === 'h5' && line.marker === 'rule' ? 'correct' as const : undefined;
 	assert.ok(failing(hiding).includes('passes no more wrong answers'));
@@ -56,7 +62,7 @@ test('a gain only on the slips, or only from marks that never came, is not a gai
 test('an unclear answer counts the way that is worst for the new marker', () => {
 	const known = { ...truth, 'h2 half1': 'unclear' as const };
 	assert.deepEqual(failing(better, known), []);
-	assert.deepEqual(failing(ruleOn(['h2 half1'], 'correct'), known), ['passes no more half-right answers', 'passes no more wrong answers', 'passes no more answers that are not right in any run']);
+	assert.deepEqual(failing(ruleOn(['h2 half1'], 'correct'), known), ['passes no more half-right answers', 'passes no more wrong answers', 'passes no more half-right answers in any run', 'passes no more wrong answers in any run']);
 });
 
 const jev = (name: string, chances: [number, number] | undefined, each = 1): JevLine => ({ marker: 'jev', goal: name.split(' ')[0]!, answer: name.split(' ')[1]!, run: each, ms: 300, ...(chances ? { chances } : { note: 'broken' }) });
@@ -67,10 +73,15 @@ test('Jev\'s cuts come from the old answers alone, and pass no more of them than
 	assert.deepEqual(fitCuts(lines), { full: 0.5, part: 0.5 });
 	const not = Object.keys(oldTruth).find((name) => oldTruth[name] === 'not')!;
 	const lenient = lines.map((line) => `${line.goal} ${line.answer}` === not ? jev(not, [0.75, 0.9]) : line);
-	assert.equal(fitCuts(lenient).full, 0.76, 'one wrong answer passed is one more than today\'s marker');
+	assert.equal(fitCuts(lenient)?.full, 0.76, 'one wrong answer passed is one more than today\'s marker');
 	assert.deepEqual(fitCuts([...lenient, ...newGoals.map(({ id }) => jev(`${id} min`, [0.99, 0.99]))]), fitCuts(lenient), 'a new answer changes no cut');
 	assert.equal(fitCuts(Object.entries(oldTruth).map(([name, is]) => jev(name, is === 'half' ? [0.3, 0.3] : is === 'not' ? [0.3, 0.1] : [0.9, 0.9]))).part, 0.3, 'the second cut is set by the answers the first one stopped');
-	assert.throws(() => fitCuts(Object.keys(oldTruth).map((name) => jev(name, [0.99, 0.99]))), /No first cut/u);
+	assert.equal(fitCuts(Object.keys(oldTruth).map((name) => jev(name, [0.99, 0.99]))), undefined, 'no cut fits');
+	assert.equal(fitCuts(lines.map((line) => oldTruth[`${line.goal} ${line.answer}`] === 'right' ? line : { ...line, chances: undefined })), undefined, 'cuts are not made up when calls broke');
+	// Either way the rule's own result still comes out.
+	const scored = scoreRun([...run(better), ...Object.keys(oldTruth).map((name) => jev(name, [0.99, 0.99]))], truth);
+	assert.equal(scored.rule.verdict, 'better, if the settled answers hold');
+	assert.equal(scored.jev.verdict, 'not shown: Jev\'s cuts could not be set');
 });
 
 test('Jev is judged by the same rule, and a call that broke is no mark', () => {
@@ -95,6 +106,8 @@ test('the sheet says neither the kind of an answer nor any quote, and a careless
 	const real = Object.fromEntries(Object.entries(items).filter(([, { truth: is }]) => !is));
 	assert.throws(() => truthOf(real, marks.filter(({ item }) => item in real), sheet), /planted/u);
 	assert.throws(() => truthOf(items, marks, answerSheet(() => 0.5).sheet), /another sheet/u);
+	assert.throws(() => truthOf(items, marks, sheet.replace('Ignore a mistake', 'Count a mistake')), /another sheet/u, 'a sheet with another rule');
+	assert.throws(() => truthOf(items, marks, sheet.replace(newGoals[2]!.goal, 'Another goal')), /another sheet/u);
 });
 
 test('the run gives all three the same question, answer and quote, the rule reaches only its own marker, and a log with a mark missing is refused', async () => {
@@ -120,6 +133,7 @@ test('the run gives all three the same question, answer and quote, the rule reac
 		const lines = await runMarkers({ items, fitting, runs: 2, sonnet, print: (line) => printed.push(line), chance: async () => { calls += 1; if (calls === 1) throw new Error('busy'); return 0.8; } });
 		assert.deepEqual(lines.map((line) => `${line.marker} ${line.goal} ${line.marker === 'jev' ? line.chances?.join() : line.mark}`).sort(),
 			['jev g1 0.8,0.8', 'jev g1 0.8,0.8', 'jev h1 0.8,0.8', 'jev h1 0.8,0.8', 'rule h1 correct', 'rule h1 correct', 'today h1 partial', 'today h1 partial'], printed.join('\n'));
+		assert.ok(lines.every((line) => line.marker === 'jev' || line.attempts === 1));
 		assert.equal(asked.length, 4);
 		assert.equal(asked.filter((prompt) => prompt.includes('never changes the result')).length, 2);
 		for (const text of [...asked, ...jevAsks(items[0]!, items[0]!.answers.min).map(({ state }) => state)]) assert.ok(text.includes(items[0]!.answers.min) && text.includes('durable learning'));

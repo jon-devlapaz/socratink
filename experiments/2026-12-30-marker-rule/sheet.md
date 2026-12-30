@@ -114,7 +114,7 @@ Document: evals/tutor/pages/what-is-work-for.txt
 
 **Item 43.** It would need to be a lot, because they like their job.
 
-**Item 44.** Current pay plus a premium for the purpose the job gives beyond what they'd find outside work. For someone who works only for pay the premium is about zero. The paper finds everybody would need exactly double.
+**Item 44.** Current pay plus a premium for the purpose the job gives beyond what they'd find outside work. For someone who works only for pay the premium is about zero. The paper was published in 1850.
 
 **Item 45.** Less than their salary, because someone who finds meaning in things needs less money to be happy.
 

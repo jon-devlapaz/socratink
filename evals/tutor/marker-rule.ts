@@ -64,7 +64,9 @@ export function jevAsks({ goal, line }: Goal, words: string): [full: Ask, part: 
 
 type Marker = 'today' | 'rule' | 'jev';
 export type Mark = 'correct' | 'partial' | 'wrong' | 'skipped' | 'failed' | 'late';
-export type MarkLine = { marker: 'today' | 'rule'; goal: string; answer: string; run: number; ms: number; mark: Mark; note?: string };
+export type MarkLine = { marker: 'today' | 'rule'; goal: string; answer: string; run: number; ms: number; mark: Mark;
+	/** Two when the app sent the first reply back, as it does with a right mark that carries a note. */
+	attempts?: number; note?: string };
 export type JevLine = { marker: 'jev'; goal: string; answer: string; run: number; ms: number; chances?: [full: number, part: number]; note?: string };
 type Line = MarkLine | JevLine;
 
@@ -99,7 +101,7 @@ export async function runMarkers({ items = [...newGoals, ownCase], fitting = old
 		const grade = await attempt().catch(attempt).catch((error: Error) => ({ ok: false as const, problems: [error.message] }));
 		const ms = Date.now() - started;
 		keep({ marker, goal: id, answer, run, ms, mark: ms > lateMs ? 'late' : !grade.ok ? 'failed' : 'skipped' in grade ? 'skipped' : grade.check.result,
-			...(!grade.ok ? { note: grade.problems.join(' ') } : 'check' in grade && grade.check.misconception ? { note: grade.check.misconception } : {}) });
+			...('attempts' in grade ? { attempts: grade.attempts } : {}), ...(!grade.ok ? { note: grade.problems.join(' ') } : 'check' in grade && grade.check.misconception ? { note: grade.check.misconception } : {}) });
 	};
 	const askJev = async (item: Goal, answer: string, words: string, run: number) => {
 		const about = { marker: 'jev' as const, goal: item.id, answer, run };
@@ -146,21 +148,21 @@ Answer with one JSON array and nothing else, one entry an item: {"item": "1", "w
 
 /** Every answer in a mixed order within its goal, with the planted ones. No quote and no kind of answer is on it. */
 export function answerSheet(random: () => number = Math.random): { sheet: string; items: Record<string, Item> } {
-	const key: Record<string, Item> = {};
-	const parts = newGoals.flatMap(({ id, page, goal, answers }) => {
-		const all = [...Object.entries(answers).map(([answer, words]) => ({ answer, words, truth: undefined })), ...planted.filter((each) => each.goal === id).map(({ words, truth }) => ({ answer: 'planted', words, truth }))];
-		return [`## Goal: ${goal}\nDocument: evals/tutor/pages/${page}.txt`, ...all.map((each) => [random(), each] as const).sort(([a], [b]) => a - b).map(([, { answer, words, truth }]) => {
-			const number = String(Object.keys(key).length + 1);
-			key[number] = { goal: id, answer, ...(truth ? { truth } : {}) };
-			return `**Item ${number}.** ${words}`;
-		})];
-	});
-	return { sheet: [asked, ...parts].join('\n\n'), items: key };
+	const mixed = newGoals.flatMap(({ id, answers }) => [...Object.keys(answers).map((answer): Item => ({ goal: id, answer })), ...planted.filter(({ goal }) => goal === id).map(({ truth }): Item => ({ goal: id, answer: 'planted', truth }))]
+		.map((each) => [random(), each] as const).sort(([a], [b]) => a - b).map(([, each]) => each));
+	const items = Object.fromEntries(mixed.map((each, at) => [String(at + 1), each]));
+	return { sheet: sheetOf(items), items };
+}
+/** The sheet these items make: today's instructions, goals and words, in the items' own order. */
+function sheetOf(items: Record<string, Item>): string {
+	const wordsOf = ({ goal, answer, truth }: Item) => truth ? planted.find((each) => each.goal === goal)?.words : newGoals.find(({ id }) => id === goal)?.answers[answer];
+	return [asked, ...newGoals.flatMap(({ id, page, goal }) => [`## Goal: ${goal}\nDocument: evals/tutor/pages/${page}.txt`,
+		...Object.entries(items).filter(([, each]) => each.goal === id).map(([item, each]) => `**Item ${item}.** ${wordsOf(each)}`)])].join('\n\n');
 }
 
 type Marks = readonly { item: string; why: string; mark: string }[];
 /** The reader's marks by answer. Throws when one is missing or has no reason, when a planted answer was missed or is not there, and
- * when `items` belongs to another shuffle than the sheet. */
+ * when the sheet that was read is not, word for word, the one these items make now. */
 export function truthOf(items: Record<string, Item>, marks: Marks, sheet: string): Record<string, Truth> {
 	const found = new Map(marks.map((each) => [each.item, each]));
 	const wrong = Object.keys(items).filter((item) => !found.get(item)?.why?.trim() || !['right', 'half', 'not', 'unclear'].includes(found.get(item)!.mark));
@@ -169,8 +171,7 @@ export function truthOf(items: Record<string, Item>, marks: Marks, sheet: string
 	const own = Object.values(items).filter(({ truth }) => !truth).map(({ goal, answer }) => `${goal} ${answer}`).sort();
 	if (own.join() !== wanted.join()) throw new Error('items.json does not hold each answer once.');
 	if (Object.values(items).filter(({ truth }) => truth).length !== planted.length) throw new Error('items.json does not hold every planted answer.');
-	const wordsOf = ({ goal, answer, truth }: Item) => truth ? planted.find((each) => each.goal === goal)?.words : newGoals.find(({ id }) => id === goal)!.answers[answer]!;
-	if (Object.entries(items).some(([item, each]) => !`${sheet}\n`.includes(`**Item ${item}.** ${wordsOf(each)}\n`))) throw new Error('items.json belongs to another sheet.');
+	if (sheet !== sheetOf(items)) throw new Error('items.json belongs to another sheet, or the rule, a goal or an answer has changed since it was read.');
 	const missed = Object.entries(items).filter(([item, { truth }]) => truth && found.get(item)!.mark !== truth).map(([item]) => item);
 	if (missed.length) throw new Error(`The read is void: the planted item(s) ${missed.join(', ')} were marked wrongly.`);
 	return byAnswer(items, marks);
@@ -185,12 +186,14 @@ export type Cuts = { full: number; part: number };
 /** Nearest a half first, then the higher, so that a tie is always settled the same way. */
 const steps = Array.from({ length: 91 }, (_, at) => at + 5).sort((a, b) => Math.abs(a - 50) - Math.abs(b - 50) || b - a).map((cut) => cut / 100);
 /** Jev's two cuts, from the first try on the old answers alone. First cut: passes no more half-right and no more wrong answers than today's marker
- * did, then marks the fewest right ones down. Second: of the half-right and wrong ones it stopped, the lowest sum of the two shares it gets wrong. */
-export function fitCuts(lines: readonly Line[], truth: Record<string, Truth> = oldTruth): Cuts {
+ * did, then marks the fewest right ones down. Second: of the half-right and wrong ones it stopped, the lowest sum of the two shares it gets wrong.
+ * None when an old answer has no chances, or no first cut fits. */
+export function fitCuts(lines: readonly Line[], truth: Record<string, Truth> = oldTruth): Cuts | undefined {
 	const read = lines.flatMap((line) => line.marker === 'jev' && line.run === 1 && line.chances && truth[`${line.goal} ${line.answer}`] ? [{ is: truth[`${line.goal} ${line.answer}`]!, full: line.chances[0], part: line.chances[1] }] : []);
+	if (read.length !== Object.keys(truth).length) return undefined;
 	const count = (is: Truth, test: (each: typeof read[number]) => boolean) => read.filter((each) => each.is === is && test(each)).length;
 	const fits = steps.filter((cut) => (['half', 'not'] as const).every((is) => count(is, ({ full }) => full >= cut) <= oldPassed[is]));
-	if (!fits.length) throw new Error('No first cut for Jev passes as few answers that are not right as today\'s marker.');
+	if (!fits.length) return undefined;
 	const least = (cuts: readonly number[], faults: (cut: number) => number) => cuts.reduce((best, cut) => faults(cut) < faults(best) - 1e-9 ? cut : best);
 	const full = least(fits, (cut) => count('right', (each) => each.full < cut));
 	const share = (is: Truth, test: (each: typeof read[number]) => boolean) => count(is, (each) => each.full < full && test(each)) / Math.max(1, count(is, (each) => each.full < full));
@@ -200,7 +203,7 @@ const jevMark = ({ chances }: JevLine, { full, part }: Cuts): Mark => !chances ?
 
 /** The keep rule, as the experiment file sets it, for one marker against today's. The first mark counts, as in the app; the repeats show how
  * steady it is. An answer whose true mark is unclear counts, in every rule, the way that is worst for the new marker. */
-export function verdictOn(marker: 'rule' | 'jev', lines: readonly Line[], truth: Record<string, Truth>, cuts: Cuts) {
+export function verdictOn(marker: 'rule' | 'jev', lines: readonly Line[], truth: Record<string, Truth>, cuts: Cuts = { full: 1, part: 1 }) {
 	const marks = new Map(lines.map((line) => [`${line.marker} ${line.goal} ${line.answer} ${line.run}`, line.marker === 'jev' ? jevMark(line, cuts) : line.mark]));
 	const runs = Math.max(...lines.map(({ run }) => run));
 	const markOf = (who: Marker, answer: string, run = 1) => {
@@ -221,8 +224,11 @@ export function verdictOn(marker: 'rule' | 'jev', lines: readonly Line[], truth:
 	/** Over all answers, and over those both markers marked: a mark that never came lets nothing through, and must not buy room for it. */
 	const noMore = (wrong: Parameters<typeof more>[0]) => more(wrong) <= 0 && more(wrong, pair) <= 0;
 	const gain = -more(down);
-	const lowestGain = Math.min(...[...new Set(answers.map(([answer]) => page(answer)))].map((left) => -more(down, (answer) => page(answer) !== left)));
-	const gainWithoutSlips = -more(down, (answer) => !answer.endsWith(' slip'));
+	/** The lower of the gain over the answers `of` picks and the gain over those of them that both marked. */
+	const surely = (of: (answer: string) => boolean) => Math.min(-more(down, of), -more(down, (answer) => of(answer) && pair(answer)));
+	const lowestGain = Math.min(...[...new Set(answers.map(([answer]) => page(answer)))].map((left) => surely((answer) => page(answer) !== left)));
+	const gainWithoutSlips = surely((answer) => !answer.endsWith(' slip'));
+	const everPasses = (kind: Truth) => (who: Marker, answer: string, is: Truth) => is === kind && ever(who, answer, (mark) => mark === 'correct');
 	const ownMarks = (who: Marker) => Array.from({ length: runs }, (_, run) => markOf(who, 'own fair', run + 1));
 	const rules = {
 		'fixes at least 5 more unfair marks than it adds': gain >= 5,
@@ -231,9 +237,10 @@ export function verdictOn(marker: 'rule' | 'jev', lines: readonly Line[], truth:
 		'still fairer without the answers that hold an unrelated slip': gainWithoutSlips > 0,
 		'passes no more half-right answers': noMore(passes('half')),
 		'passes no more wrong answers': noMore(passes('not')),
-		'calls no more half-right answers wrong, or leaves them unmarked': more((who, answer, is) => is === 'half' && !['partial', 'correct'].includes(markOf(who, answer))) <= 0,
+		'calls at most 1 more half-right answer wrong, or leaves it unmarked': more((who, answer, is) => is === 'half' && !['partial', 'correct'].includes(markOf(who, answer))) <= 1,
 		'calls at most 2 more wrong answers half right': more((who, answer, is) => is === 'not' && markOf(who, answer) === 'partial') <= 2,
-		'passes no more answers that are not right in any run': more((who, answer, is) => is !== 'right' && ever(who, answer, (mark) => mark === 'correct')) <= 0,
+		'passes no more half-right answers in any run': more(everPasses('half')) <= 0,
+		'passes no more wrong answers in any run': more(everPasses('not')) <= 0,
 		'marks down no more right answers in any run': more((who, answer, is) => is === 'right' && ever(who, answer, (mark) => mark !== 'correct')) <= 0,
 		'leaves no more answers unmarked': more((who, answer) => !gave(who, answer)) <= 0,
 		'marks the case this began with right every time': ownMarks(marker).every((mark) => mark === 'correct'),
@@ -243,12 +250,19 @@ export function verdictOn(marker: 'rule' | 'jev', lines: readonly Line[], truth:
 		const named = (test: (answer: string, is: Truth) => boolean) => known.filter(([answer, is]) => test(answer, is)).map(([answer]) => answer);
 		return { table: Object.fromEntries((['right', 'half', 'not'] as const).map((is) => [is, known.filter(([, each]) => each === is).reduce<Record<string, number>>((sum, [answer]) => ({ ...sum, [markOf(who, answer)]: (sum[markOf(who, answer)] ?? 0) + 1 }), {})])),
 			unfair: named((answer, is) => down(who, answer, is)), falsePass: named((answer, is) => is !== 'right' && markOf(who, answer) === 'correct'),
-			everMarkedDown: named((answer, is) => is === 'right' && ever(who, answer, (mark) => mark !== 'correct')).length, slowestMs: Math.max(...lines.filter((line) => line.marker === who).map(({ ms }) => ms)), ownCase: ownMarks(who) };
+			everMarkedDown: named((answer, is) => is === 'right' && ever(who, answer, (mark) => mark !== 'correct')).length, slowestMs: Math.max(...lines.filter((line) => line.marker === who).map(({ ms }) => ms)), ownCase: ownMarks(who),
+			sentBack: lines.filter((line) => line.marker !== 'jev' && line.marker === who && (line.attempts ?? 1) > 1).length };
 	};
 	return { verdict: Object.values(rules).every(Boolean) ? 'better, if the settled answers hold' as const : 'not shown' as const, rules, gain, lowestGain, gainWithoutSlips, today: count('today'), [marker]: count(marker),
 		/** Jev's first question said yes and its second no: the first wins, and this is how often they clash. */
 		...(marker === 'jev' ? { cuts, clashes: lines.filter((line) => line.marker === 'jev' && line.chances && line.chances[0] >= cuts.full && line.chances[1] < cuts.part).length } : {}),
 		unclear: answers.filter(([, is]) => is === 'unclear').map(([answer]) => answer) };
+}
+
+/** Both results. The rule's never waits on Jev's cuts. */
+export function scoreRun(lines: readonly Line[], truth: Record<string, Truth>) {
+	const cuts = fitCuts(lines);
+	return { rule: verdictOn('rule', lines, truth), jev: cuts ? verdictOn('jev', lines, truth, cuts) : { verdict: 'not shown: Jev\'s cuts could not be set' as const } };
 }
 
 /** The lines in a run's log. Throws on a run the limit stopped, and on one that lacks or repeats a mark. */
@@ -270,8 +284,7 @@ async function main([command, ...rest]: string[]) {
 	const text = (name: string) => readFile(`${rest[1]}/${name}`, 'utf8');
 	const lines = linesIn(await readFile(rest[0]!, 'utf8'));
 	const truth = truthOf(JSON.parse(await text('items.json')) as Record<string, Item>, JSON.parse(await text('marks.json')) as Marks, await text('sheet.md'));
-	const cuts = fitCuts(lines);
-	console.log(JSON.stringify({ rule: verdictOn('rule', lines, truth, cuts), jev: verdictOn('jev', lines, truth, cuts) }, null, '\t'));
+	console.log(JSON.stringify(scoreRun(lines, truth), null, '\t'));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv.slice(2));

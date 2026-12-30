@@ -26,13 +26,15 @@ The marker says nothing about a slip in an answer it calls right: the app refuse
 ## Keep rule
 In code: `verdictOn`, on the new answers, for `rule` and `jev` each against `today`. The first mark counts, as in the app. An unclear answer counts the way that is worst for the new marker. Better if all hold:
 - it fixes at least 5 more unfair marks than it adds, and still does where both gave a mark;
-- it is still fairer with any one document left out, and without the answers that hold a slip;
-- it passes no more half-right and no more wrong answers, each on its own, over all answers and over those both marked, and no more answers that are not right in any run;
-- it calls no more half-right answers wrong or leaves them unmarked, and at most 2 more wrong ones half right;
+- it is still fairer with any one document left out, and without the answers that hold a slip, each also where both gave a mark;
+- it passes no more half-right and no more wrong answers, each on its own, over all answers and over those both marked, and no more of either, counted as different answers, across the 3 runs;
+- it calls at most 1 more half-right answer wrong or leaves it unmarked, and at most 2 more wrong ones half right;
 - it marks down no more right answers in any run, and leaves no more answers unmarked;
 - it marks the case this began with right in all 3 runs.
 
-Otherwise "not shown". "Better" stands once the answers that would change the verdict have been settled by someone who sees neither the markers nor the reader's marks.
+Otherwise "not shown". That is a likely result even for a better marker: in made-up runs with guessed error rates, one that cut unfair marks from 45 to 15 in 100 was kept about half the time, and one no better about 3 times in 100. The one half-right answer allowed is there for that. A wrong mark can lower a level, so it is one and no more. Nothing extra is allowed on letting bad answers through.
+
+If Jev's cuts can't be set (a call broke on an old answer, or no cut fits), Jev is "not shown" and `rule` is still scored. "Better" stands once the answers that would change the verdict have been settled by someone who sees neither the markers nor the reader's marks.
 
 What each result can lead to:
 - `rule` better: a change to the marker's prompt for page rooms, in its own PR.
