@@ -33,7 +33,7 @@ const pointsOnly = (answer: string, mark: MarkLine['mark'], goal?: string) => (l
 test('a fairer key is kept, and each way it can fool us is not', () => {
 	assert.equal(pointsVerdict(run(better), truth).verdict, 'keep, if the checks by hand hold');
 	assert.deepEqual(failing(run(() => undefined)), ['fixes at least 4 more unfair marks than it adds', 'and still does where both versions gave a mark', 'still fairer with any one document left out']);
-	assert.deepEqual(failing(run(pointsOnly('twist', 'correct'))), ['lets no more answers through that are not right', 'lets no more wrong answers through'], 'a key anyone can meet');
+	assert.deepEqual(failing(run(pointsOnly('twist', 'correct'))), ['lets no more answers through that are not right', 'lets no more wrong answers through', 'lets no more answers through in the repeats'], 'a key anyone can meet');
 	assert.deepEqual(failing(run(pointsOnly('twist', 'partial'))), ['at most 2 more wrong answers called half right'], 'one true premise earns half');
 	assert.deepEqual(failing(run(pointsOnly('gap', 'wrong'))), ['at most 2 more half-right answers called wrong or left unmarked']);
 	assert.deepEqual(failing(run((line) => line.version === 'points' && line.goal === 'own' && line.run === 3 ? 'partial' : better(line))), ['marks the case this began with right every time']);
@@ -58,6 +58,17 @@ test('a goal refused does not hide what the points let through elsewhere', () =>
 	assert.ok(failing(run((line) => line.version === 'quote' && ['g2', 'g3', 'g4', 'g9'].includes(line.goal) && line.answer === 'min' ? 'partial' : hiding(line), ['g2'])).includes('lets no more answers through that are not right'));
 });
 
+test('a mark that never came does not hide what the points let through elsewhere, and neither does the first run', () => {
+	const hiding = (gone: MarkLine['mark']) => (line: MarkLine) => line.answer !== 'twist' ? better(line) : line.goal === 'g2' ? (line.version === 'quote' ? 'correct' as const : gone) : line.goal === 'g5' && line.version === 'points' ? 'correct' as const : undefined;
+	for (const gone of ['failed', 'late', 'skipped'] as const) assert.ok(failing(run(hiding(gone))).includes('lets no more wrong answers through'), gone);
+	assert.deepEqual(failing(run((line) => line.version === 'points' && line.run > 1 && line.answer === 'twist' ? 'correct' : better(line))), ['lets no more answers through in the repeats']);
+});
+
+test('the result says whether today\'s quote still marks the first case down', () => {
+	assert.equal(pointsVerdict(run(better), truth).firstCase, 'the quote marks it right too, so it proves nothing');
+	assert.equal(pointsVerdict(run((line) => line.version === 'quote' && line.goal === 'own' ? 'partial' : better(line)), truth).firstCase, 'the quote marked it down in 3 of 3 runs');
+});
+
 test('a refused goal, a skip and a late mark each count as a right answer marked down', () => {
 	const { points } = pointsVerdict(run((line) => line.version === 'points' && line.goal === 'g9' && line.answer === 'min' ? 'skipped' : line.version === 'points' && line.goal === 'g9' && line.answer === 'other' ? 'late' : undefined, ['g2']), truth);
 	assert.deepEqual(points.unfair.sort(), ['g2 min', 'g2 other', 'g2 slip', 'g9 min', 'g9 other']);
@@ -77,9 +88,12 @@ test('the sheet says neither the kind of an answer nor any key, and a careless r
 	for (const { line } of graded) assert.ok(!sheet.includes(line));
 	assert.doesNotMatch(sheet, /planted|\btwist\b|\bgap\b(?!s)/u);
 	const marks = Object.entries(items).map(([item, { goal, answer, truth: is }]) => ({ item, why: 'x', mark: is ?? truth[`${goal} ${answer}`]! }));
-	assert.deepEqual(truthOf(items, marks), truth);
-	assert.throws(() => truthOf(items, marks.map((mark) => ({ ...mark, mark: 'not' as const }))), /The read is void/u);
-	assert.throws(() => truthOf(items, marks.map((mark) => ({ ...mark, why: ' ' }))), /one mark with a reason/u);
+	assert.deepEqual(truthOf(items, marks, sheet), truth);
+	assert.throws(() => truthOf(items, marks.map((mark) => ({ ...mark, mark: 'not' as const })), sheet), /The read is void/u);
+	assert.throws(() => truthOf(items, marks.map((mark) => ({ ...mark, why: ' ' })), sheet), /one mark with a reason/u);
+	const real = Object.fromEntries(Object.entries(items).filter(([, { truth: is }]) => !is));
+	assert.throws(() => truthOf(real, marks.filter(({ item }) => item in real), sheet), /planted/u, 'a read without its planted answers');
+	assert.throws(() => truthOf(items, marks, answerSheet(pointGoals, () => 0.5).sheet), /another sheet/u, 'the items of another shuffle');
 });
 
 test('a key needs one to four points, each with words that are on the page', () => {

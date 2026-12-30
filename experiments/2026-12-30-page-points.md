@@ -26,7 +26,7 @@ Set before the run. A fresh reader who knows neither this plan nor the keys mark
 In code: `pointsVerdict`. The first mark counts, as in the app. A skip, a failed mark, one slower than the app's 15 seconds and a refused goal each count as a right answer marked down. An unclear answer counts, in every rule, the way that is worst for the points. Keep if all hold:
 - it fixes at least 4 more unfair marks than it adds, and still does on the answers where both versions gave a mark;
 - it is still fairer with any one document left out;
-- it lets no more answers through that are not right, also on the goals it did not refuse, and no more that are plainly wrong;
+- it lets no more answers through that are not right, and no more that are plainly wrong, over all answers and over those both versions marked; and no more in any of the 3 runs;
 - at most 2 more wrong answers are called half right, and at most 2 more half-right ones are called wrong or left unmarked;
 - no more right answers are marked down in any of the 3 runs;
 - it refuses or fails on at most 2 of the 20 goals;

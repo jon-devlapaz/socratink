@@ -173,14 +173,18 @@ export function answerSheet(items: readonly Goal[] = pointGoals, random: () => n
 	return { sheet: [asked, ...parts].join('\n\n'), items: key };
 }
 
-/** The reader's marks by answer. Throws when one is missing, has no reason, or a planted answer was missed. */
-export function truthOf(items: Record<string, Item>, marks: readonly { item: string; why: string; mark: Truth }[]): Record<string, Truth> {
+/** The reader's marks by answer. Throws when one is missing or has no reason, when a planted answer was missed or is not there, and
+ * when `items` belongs to another shuffle than the sheet. */
+export function truthOf(items: Record<string, Item>, marks: readonly { item: string; why: string; mark: Truth }[], sheet: string): Record<string, Truth> {
 	const found = new Map(marks.map((each) => [each.item, each]));
 	const wrong = Object.keys(items).filter((item) => !found.get(item)?.why?.trim() || !['right', 'half', 'not', 'unclear'].includes(found.get(item)!.mark));
 	if (wrong.length || found.size !== marks.length || marks.length !== Object.keys(items).length) throw new Error(`Every item needs one mark with a reason. Wrong or missing: ${wrong.join(', ') || 'one is named twice or unknown'}.`);
 	const wanted = pointGoals.filter(({ text }) => !text).flatMap(({ id, answers }) => Object.keys(answers).map((answer) => `${id} ${answer}`)).sort();
 	const own = Object.values(items).filter(({ truth }) => !truth).map(({ goal, answer }) => `${goal} ${answer}`).sort();
 	if (own.join() !== wanted.join()) throw new Error('items.json does not hold each answer once.');
+	if (Object.values(items).filter(({ truth }) => truth).length !== planted.length) throw new Error('items.json does not hold every planted answer.');
+	const wordsOf = ({ goal, answer, truth }: Item) => truth ? planted.filter((each) => each.goal === goal && each.truth === truth).map(({ words }) => words) : [pointGoals.find(({ id }) => id === goal)!.answers[answer]!];
+	if (Object.entries(items).some(([item, each]) => !wordsOf(each).some((words) => `${sheet}\n`.includes(`**Item ${item}.** ${words}\n`)))) throw new Error('items.json belongs to another sheet.');
 	const missed = Object.entries(items).filter(([item, { truth }]) => truth && found.get(item)!.mark !== truth).map(([item]) => item);
 	if (missed.length) throw new Error(`The read is void: the planted item(s) ${missed.join(', ')} were marked wrongly.`);
 	return Object.fromEntries(Object.entries(items).filter(([, { truth }]) => !truth).map(([item, { goal, answer }]) => [`${goal} ${answer}`, found.get(item)!.mark]));
@@ -200,12 +204,15 @@ export function pointsVerdict(lines: readonly (KeyLine | MarkLine)[], truth: Rec
 	const page = (answer: string) => items.find(({ id }) => id === answer.split(' ')[0])!.page;
 	const readable = (version: PointVersion, answer: string) => ['correct', 'partial', 'wrong'].includes(markOf(version, answer));
 	const down = (version: PointVersion, answer: string) => Number(markOf(version, answer) !== 'correct');
+	const everPassed = (version: PointVersion, answer: string) => Number(Array.from({ length: runs }, (_, run) => markOf(version, answer, run + 1)).includes('correct'));
 	const everDown = (version: PointVersion, answer: string) => Number(Array.from({ length: runs }, (_, run) => markOf(version, answer, run + 1)).some((mark) => mark !== 'correct'));
 	/** How many more answers the points get wrong than the quote does, in one way of being wrong, over the answers `of` picks. */
 	const more = (wrong: (version: PointVersion, answer: string, is: Truth) => number, of: (answer: string) => boolean = () => true) => answers.filter(([answer]) => of(answer))
 		.map(([answer, is]) => Math.max(...(is === 'unclear' ? ['right', 'half', 'not'] as const : [is]).map((each) => wrong('points', answer, each) - wrong('quote', answer, each)))).reduce((sum, each) => sum + each, 0);
 	const unfair = (version: PointVersion, answer: string, is: Truth) => is === 'right' ? down(version, answer) : 0;
 	const passed = (version: PointVersion, answer: string) => Number(markOf(version, answer) === 'correct');
+	/** Over all answers, and over those both versions marked: a mark that never came lets nothing through, and must not buy room for it. */
+	const letsNoMore = (wrong: Parameters<typeof more>[0]) => more(wrong) <= 0 && more(wrong, (answer) => readable('quote', answer) && readable('points', answer)) <= 0;
 	const keys = lines.filter((line): line is KeyLine => 'key' in line);
 	const first = keys.filter(({ write, goal }) => write === 1 && goal !== 'own');
 	const refused = first.filter(({ key }) => key === 'none').map(({ goal }) => goal);
@@ -217,9 +224,9 @@ export function pointsVerdict(lines: readonly (KeyLine | MarkLine)[], truth: Rec
 		'fixes at least 4 more unfair marks than it adds': gain >= 4,
 		'and still does where both versions gave a mark': -more(unfair, (answer) => readable('quote', answer) && readable('points', answer)) >= 4,
 		'still fairer with any one document left out': lowestGain > 0,
-		'lets no more answers through that are not right': more((version, answer, is) => is === 'right' ? 0 : passed(version, answer)) <= 0
-			&& more((version, answer, is) => is === 'right' ? 0 : passed(version, answer), (answer) => markOf('points', answer) !== 'refused') <= 0,
-		'lets no more wrong answers through': more((version, answer, is) => is === 'not' ? passed(version, answer) : 0) <= 0,
+		'lets no more answers through that are not right': letsNoMore((version, answer, is) => is === 'right' ? 0 : passed(version, answer)),
+		'lets no more wrong answers through': letsNoMore((version, answer, is) => is === 'not' ? passed(version, answer) : 0),
+		'lets no more answers through in the repeats': more((version, answer, is) => is === 'right' ? 0 : everPassed(version, answer)) <= 0,
 		'at most 2 more wrong answers called half right': more((version, answer, is) => is === 'not' ? Number(markOf(version, answer) === 'partial') : 0) <= 2,
 		'at most 2 more half-right answers called wrong or left unmarked': more((version, answer, is) => is === 'half' ? Number(!['partial', 'correct'].includes(markOf(version, answer))) : 0) <= 2,
 		'no more right answers ever marked down in the repeats': more((version, answer, is) => is === 'right' ? everDown(version, answer) : 0) <= 0,
@@ -234,8 +241,9 @@ export function pointsVerdict(lines: readonly (KeyLine | MarkLine)[], truth: Rec
 			rightEverMarkedDown: own.filter(([answer, is]) => is === 'right' && everDown(version, answer)).length, slowestMs: Math.max(0, ...[...marks.values()].filter((line) => line.version === version).map(({ ms }) => ms)),
 			ownCase: marks.has(`${version} own fair 1`) ? ownMarks(version) : [] };
 	};
-	// The case only proves something if today's quote still marks it down.
+	const ownDown = ownMarks('quote').filter((mark) => mark !== 'correct').length;
 	return { verdict: Object.values(rules).every(Boolean) ? 'keep, if the checks by hand hold' as const : 'not shown' as const, rules, gain, lowestGain,
+		firstCase: ownDown ? `the quote marked it down in ${ownDown} of ${runs} runs` : 'the quote marks it right too, so it proves nothing',
 		quote: count('quote'), points: count('points'), checked: count('checked'), unclear: answers.filter(([, is]) => is === 'unclear').map(([answer]) => answer), refused, failedKeys, slowestKeyMs: Math.max(0, ...keys.map(({ ms }) => ms)) };
 }
 
@@ -257,7 +265,7 @@ async function main([command, ...rest]: string[]) {
 	}
 	if (command !== 'score' || rest.length !== 2) throw new Error('Use: sheet <folder>, or score <run log> <folder>.');
 	const json = async <Value>(name: string) => JSON.parse(await readFile(`${rest[1]}/${name}`, 'utf8')) as Value;
-	console.log(JSON.stringify(pointsVerdict(linesIn(await readFile(rest[0]!, 'utf8')), truthOf(await json('items.json'), await json('marks.json'))), null, '\t'));
+	console.log(JSON.stringify(pointsVerdict(linesIn(await readFile(rest[0]!, 'utf8')), truthOf(await json('items.json'), await json('marks.json'), await readFile(`${rest[1]}/sheet.md`, 'utf8'))), null, '\t'));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main(process.argv.slice(2));
