@@ -29,8 +29,8 @@ import type { ScenarioResult } from './run.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
 import { gradeGold, loadGold, unseenDirectory, type GoldConversation } from './skill-map-gold.ts';
 import { pageChats } from './page-chats.ts';
-import { keyPages, keyVersions, runKeys } from './page-key.ts';
 import { pageVersions, runPages } from './page-tutor.ts';
+import { pointGoals, runPoints } from './page-points.ts';
 import { shortChats } from './short-chats.ts';
 import { runShort, versions } from './short-tutor.ts';
 import { budget, callLedger, LimitReached, paying, prices, probeBound } from './spend.ts';
@@ -53,11 +53,11 @@ const pack = ['first-turn-diagnostic', 'i-dont-know-is-marked', 'hint-is-marked'
 
 type FixedRun = (sides: { runs: number; sonnet: ModelConfig; opus: ModelConfig; ledger: ReturnType<typeof callLedger>; print: (line: string) => void }) => Promise<readonly object[]>;
 /** Tests on fixed chats of their own, named in place of scenarios: a short prompt beside today's tutor on both models (short-tutor.ts), and the same
- * two tutors in rooms from the learner's own page (page-tutor.ts). And the goals a page offers, by two wordings (page-key.ts). */
+ * two tutors in rooms from the learner's own page (page-tutor.ts). And two keys to mark answers to a page goal by (page-points.ts). */
 const fixedTests: Record<string, { replies: string; run: FixedRun }> = {
 	'short-tutor': { replies: `${shortChats.length} chats x ${versions.length} versions`, run: (sides) => runShort({ chats: shortChats, ...sides }) },
 	'page-tutor': { replies: `${pageChats.length} chats x ${pageVersions.length} versions`, run: (sides) => runPages({ chats: pageChats, ...sides }) },
-	'page-key': { replies: `${keyPages.length} pages x ${keyVersions.length} versions`, run: (sides) => runKeys({ names: keyPages, ...sides }) },
+	'page-points': { replies: `${pointGoals.length} goals and their answers x 2 keys`, run: (sides) => runPoints(sides) },
 };
 
 /** The tutor job's scenarios: `pack` (the guards and the list above), `guards`, or names. */

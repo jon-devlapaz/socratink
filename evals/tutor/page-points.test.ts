@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { test } from 'node:test';
+import type { ModelConfig } from '../../src/server/durable/contract.ts';
+import { answerSheet, linesIn, pointGoals, pointsVerdict, readPoints, runPoints, truthOf, type KeyLine, type MarkLine, type Truth } from './page-points.ts';
+
+const graded = pointGoals.filter(({ text }) => !text);
+const kinds: Record<string, Truth> = { min: 'right', other: 'right', slip: 'right', gap: 'half', twist: 'not' };
+const truth = Object.fromEntries(graded.flatMap(({ id }) => Object.entries(kinds).map(([answer, is]) => [`${id} ${answer}`, is])));
+const fair = { right: 'correct', half: 'partial', not: 'wrong', unclear: 'partial' } as const;
+/** A run where both keys mark every answer truly, but for what `change` says. */
+const run = (change: (line: MarkLine) => MarkLine['mark'] | undefined, refused: string[] = []): (KeyLine | MarkLine)[] => [
+	...pointGoals.map(({ id }): KeyLine => ({ goal: id, write: 1, ms: 5000, key: refused.includes(id) ? 'none' : [{ must: 'It says the one thing.', quotes: ['x'] }] })),
+	...pointGoals.flatMap(({ id, answers }) => Object.keys(answers).flatMap((answer) => (['quote', 'points'] as const).flatMap((version) => [1, 2, 3].map((each): MarkLine => {
+		const line: MarkLine = { goal: id, answer, version, run: each, ms: 900, mark: fair[truth[`${id} ${answer}`] ?? 'right'] };
+		return { ...line, mark: version === 'points' && refused.includes(id) ? 'refused' : change(line) ?? line.mark };
+	})))),
+];
+/** Today's quote marks six right answers down, each on another page. */
+const harsh = ['g1 min', 'g4 min', 'g6 other', 'g8 min', 'g12 min', 'g19 min'];
+const better = (line: MarkLine) => line.version === 'quote' && harsh.includes(`${line.goal} ${line.answer}`) ? 'partial' as const : undefined;
+const failing = (lines: (KeyLine | MarkLine)[], known = truth) => Object.entries(pointsVerdict(lines, known).rules).filter(([, held]) => !held).map(([rule]) => rule);
+
+test('the set is 20 goals from ten pages, each with a quote and five answers', () => {
+	assert.equal(graded.length, 20);
+	assert.equal(new Set(graded.map(({ page }) => page)).size, 10);
+	assert.equal(new Set(graded.map(({ goal }) => goal)).size, 20);
+	for (const { answers, line } of graded) assert.ok(line.length >= 20 && Object.keys(answers).join() === Object.keys(kinds).join());
+});
+
+test('a fairer key is kept, and each way it can fool us is not', () => {
+	assert.equal(pointsVerdict(run(better), truth).verdict, 'keep');
+	assert.deepEqual(failing(run(() => undefined)), ['fixes at least 4 more unfair marks than it adds', 'still fairer with any one document left out']);
+	assert.deepEqual(failing(run((line) => line.version === 'points' && line.answer === 'twist' ? 'correct' : better(line))), ['lets no more wrong answers through'], 'a key anyone can meet');
+	assert.deepEqual(failing(run((line) => line.version === 'points' && line.answer === 'gap' ? 'wrong' : better(line))), ['at most 2 more half-right answers called wrong']);
+	assert.deepEqual(failing(run((line) => line.version === 'points' && line.goal === 'own' && line.run === 3 ? 'partial' : better(line))), ['marks the case this began with right every time']);
+	assert.ok(failing(run(better, ['g2', 'g3', 'g5'])).includes('refuses at most 2 goals'));
+	assert.ok(failing(run((line) => line.version === 'quote' && line.goal === 'g6' && ['min', 'other', 'slip'].includes(line.answer) ? 'wrong' : line.version === 'quote' && line.goal === 'g7' && line.answer === 'min' ? 'wrong' : undefined))
+		.includes('still fairer with any one document left out'));
+});
+
+test('a refused goal, a skip and a late mark each count as a right answer marked down', () => {
+	const { points } = pointsVerdict(run((line) => line.version === 'points' && line.goal === 'g9' && line.answer === 'min' ? 'skipped' : line.version === 'points' && line.goal === 'g9' && line.answer === 'other' ? 'late' : undefined, ['g2']), truth);
+	assert.deepEqual(points.unfair.sort(), ['g2 min', 'g2 other', 'g2 slip', 'g9 min', 'g9 other']);
+});
+
+test('only the first mark decides, and the repeats show how steady it is', () => {
+	const result = pointsVerdict(run((line) => line.version === 'points' && line.goal === 'g2' && line.answer === 'min' && line.run === 2 ? 'partial' : better(line)), truth);
+	assert.equal(result.verdict, 'keep');
+	assert.deepEqual(result.rightEverMarkedDown, { quote: 6, points: 1 });
+});
+
+test('a keep that needs an unclear answer to fall its way is not a keep', () => {
+	const unclear: Record<string, Truth> = { ...truth, 'g2 gap': 'unclear' };
+	assert.equal(pointsVerdict(run((line) => line.version === 'points' && line.goal === 'g2' && line.answer === 'gap' ? 'correct' : better(line)), unclear).verdict, 'rests on unclear answers');
+	assert.equal(pointsVerdict(run(better), unclear).verdict, 'keep');
+});
+
+test('the sheet says neither the kind of an answer nor any key, and a careless read is void', () => {
+	const { sheet, items } = answerSheet();
+	assert.equal(Object.keys(items).length, 106);
+	for (const { line } of graded) assert.ok(!sheet.includes(line));
+	assert.doesNotMatch(sheet, /planted|\btwist\b|\bgap\b(?!s)/u);
+	const marks = Object.entries(items).map(([item, { goal, answer, truth: is }]) => ({ item, why: 'x', mark: is ?? truth[`${goal} ${answer}`]! }));
+	assert.deepEqual(truthOf(items, marks), truth);
+	assert.throws(() => truthOf(items, marks.map((mark) => ({ ...mark, mark: 'not' as const }))), /The read is void/u);
+	assert.throws(() => truthOf(items, marks.map((mark) => ({ ...mark, why: ' ' }))), /one mark with a reason/u);
+});
+
+test('a key needs one to three points, each with words that are on the page', () => {
+	const page = 'Salt lowers the point at which water freezes. Below about minus fifteen it stops working.';
+	const point = { must: 'Salt makes water freeze at a lower temperature.', quotes: ['Salt lowers the point at which water freezes.'] };
+	assert.deepEqual(readPoints(JSON.stringify({ points: [point] }), page), [point]);
+	assert.equal(readPoints('{"none":true}', page), 'none');
+	assert.match((readPoints(JSON.stringify({ points: [{ ...point, quotes: ['Salt melts the ice at once on every road.'] }] }), page) as { problem: string }).problem, /not in the document/u);
+	for (const points of [[], [point, point, point, point], [{ must: point.must }]]) assert.ok('problem' in (readPoints(JSON.stringify({ points }), page) as object));
+});
+
+test('the run marks each answer with the app\'s marker, by the quote and by the points, and a log with a mark missing is refused', async () => {
+	const asked: string[] = [];
+	const server = createServer(async (request, response) => {
+		let body = '';
+		for await (const chunk of request) body += chunk;
+		const prompt = JSON.stringify(JSON.parse(body).messages);
+		asked.push(prompt);
+		const reply = prompt.includes('Write the key their answer') ? JSON.stringify({ points: [{ must: 'The deck needs room to grow when it is hot.', quotes: ['Steel and concrete grow as they warm and shrink as they cool.'] }] })
+			: JSON.stringify({ roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, result: prompt.includes('room to grow when it is hot') ? 'correct' : 'partial' });
+		response.writeHead(200, { 'content-type': 'text/event-stream' });
+		response.write(`data: ${JSON.stringify({ id: 's', model: 's', choices: [{ index: 0, delta: { role: 'assistant', content: reply }, finish_reason: 'stop' }] })}\n\n`);
+		response.end('data: [DONE]\n\n');
+	});
+	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+	const { port } = server.address() as { port: number };
+	const sonnet: ModelConfig = { provider: 'jon-local', modelId: 's', apiKey: 'none', baseUrl: `http://127.0.0.1:${port}/v1`, contextWindow: 128_000, maxTokens: 4096 };
+	const items = pointGoals.filter(({ id }) => id === 'own');
+	try {
+		const printed: string[] = [];
+		const lines = await runPoints({ items, runs: 2, sonnet, print: (line) => printed.push(line) });
+		assert.deepEqual(lines.filter((line): line is MarkLine => 'mark' in line).map(({ version, mark }) => `${version} ${mark}`).sort(), ['points correct', 'points correct', 'quote partial', 'quote partial'], printed.join('\n'));
+		assert.equal(asked.filter((prompt) => prompt.includes('against these key ideas') && prompt.includes('Engineers set the width')).length, 2);
+		assert.equal(linesIn(printed.map((line) => `2026-12-30T00:00:00Z ${line}`).join('\n'), items, 2).length, 5);
+		assert.throws(() => linesIn(printed.slice(0, -1).join('\n'), items, 2), /incomplete/u);
+	} finally { server.closeAllConnections(); server.close(); }
+});

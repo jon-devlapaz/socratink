@@ -4,9 +4,6 @@ import type { Complete } from './skill-map-grader.ts';
 /** The goals a learner's own page offers them, for Home's writing field (DESIGN-SYSTEM.md, "The tray"). The model writes them
  * with the line each one rests on; code drops any whose line is not on the page. */
 
-/** What the quote is for: the learner's answer to the goal is marked against it, on day one and at every later check. */
-export const quoteRule = `For each goal also give "quote": the words a right answer to the goal will be marked against. One to three neighbouring sentences that together hold everything a full answer to the goal needs, copied exactly, character for character, 40 to 400 characters, no ellipsis. If no such passage exists, choose a smaller goal.`;
-
 const goalsPrompt = (text: string) => `<document>
 ${text}
 </document>
@@ -25,7 +22,7 @@ Two goals of the right kind, from other documents: "Explain why a heavier ball d
 
 The goals go after different ideas. If fewer are good, write fewer. If the document explains no idea (a course outline, a list, a form), reply with only {"none":true}.
 
-${quoteRule}
+For each goal also give "quote": one or two sentences from the document that teach it, copied exactly, character for character, 40 to 400 characters, no ellipsis.
 
 Reply with one JSON object per line and nothing else, no code fence: {"goal":"...","quote":"..."}`;
 
