@@ -24,7 +24,7 @@ import { modelRouteProblem } from './credential.ts';
 import { checkPlacements, loadPlacementChats, placementChatsOf } from './draft-placements.ts';
 import { chanceFrom, counted, gradeByKey, helpCases, parseJev, rankingLines, repeats, type JevSetup, type Scores } from './jev.ts';
 import type { Ask } from './key-idea-jev.ts';
-import { goals as markedGoals, replied, runPageMarker, runsOfReplies } from './page-marker.ts';
+import { goals as markedGoals, runPageMarker } from './page-marker.ts';
 import { againstLine, creditLine, drafterGroups, helpItems, losesRightGrade, pairItems, practised, score, type Groups, type HelpAnswers, type Items } from './role-score.ts';
 import type { ScenarioResult } from './run.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
@@ -53,11 +53,11 @@ const pack = ['first-turn-diagnostic', 'i-dont-know-is-marked', 'hint-is-marked'
 
 type FixedRun = (sides: { runs: number; sonnet: ModelConfig; opus: ModelConfig; ledger: ReturnType<typeof callLedger>; print: (line: string) => void }) => Promise<readonly object[]>;
 /** Tests on fixed chats of their own, named in place of scenarios: a short prompt beside today's tutor on both models (short-tutor.ts), and the same
- * two tutors in rooms from the learner's own page (page-tutor.ts). And the marker of answers to a page goal, with what the tutor says to them (page-marker.ts). */
+ * two tutors in rooms from the learner's own page (page-tutor.ts). And the marker of answers to a page goal (page-marker.ts). */
 const fixedTests: Record<string, { replies: string; run: FixedRun; runs?: number; most?: number }> = {
 	'short-tutor': { replies: `${shortChats.length} chats x ${versions.length} versions`, run: (sides) => runShort({ chats: shortChats, ...sides }) },
 	'page-tutor': { replies: `${pageChats.length} chats x ${pageVersions.length} versions`, run: (sides) => runPages({ chats: pageChats, ...sides }) },
-	'page-marker': { replies: `the marker on ${markedGoals.length} goals and their messages, ${runsOfReplies} replies each to ${replied.length} answers with up to 3 tutor notes, the marks`, runs: 3, most: 12, run: (sides) => runPageMarker(sides) },
+	'page-marker': { replies: `the marker on ${markedGoals.length} goals and their messages, the marks`, runs: 3, most: 12, run: (sides) => runPageMarker(sides) },
 };
 /** Refuses a fixed test whose plan sets its runs or its limit, when it is asked for with others. */
 export function matchPlan(only: string, runs: number, limit: number): void {

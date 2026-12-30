@@ -485,10 +485,10 @@ test('a request that only the grader can tell from a try leaves a page visit\'s 
 	});
 });
 
-test('a right answer to a page goal that ends on a question of its own is marked, and the tutor is told to put a slip right', () => ownPage(async ({ say, says, sentTo, results }) => {
+test('a right answer to a page goal that ends on a question of its own is marked, and the tutor is told only the mark', () => ownPage(async ({ say, says, sentTo, results }) => {
 	says.grader = pageGrade('correct').replace('}', ',"slip":"Says osmosis was found in 1650."}');
 	await say('Water goes to the saltier side, inside the cell. How would you even stop that, and who was it that found it in 1650?');
-	assert.match(sentTo().facts, /marked: right\. That covers what the question asks\. If something else in it is a mistake, put that right in one line\./);
+	assert.match(sentTo().facts, /marked: right\.\n/);
 	assert.deepEqual((await results()).map(([result]) => result), ['correct']);
 }));
 

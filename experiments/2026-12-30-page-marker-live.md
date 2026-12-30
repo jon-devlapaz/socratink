@@ -1,6 +1,6 @@
 # The winning marker in the app, and a tutor that puts a slip right
 
-Date: 2026-12-30 | Owner: Jon | Status: planned
+Date: 2026-12-30 | Owner: Jon | Status: run. The marker and the new name for the line stay; the slip sentence goes
 
 ## Question
 Does the marker that won `2026-12-30-three-markers.md` do as well inside the app, now that answers put as a question reach it too? And does the tutor put a slip right when the mark is "right"?
@@ -22,7 +22,7 @@ Code: `evals/tutor/page-marker.ts`, messages: `page-marker.json`.
 Help given before the answer does not change what the marker reads: it gets the written question alone, and code counts the help.
 
 ## Decision rule
-In code: `decideMarks` and `decideReplies`.
+In code: `decideMarks`, and `decideReplies` in git at 75c844265.
 
 Marks, first run, over all messages the marker gets (the last test's 100 and the new ones):
 - at most 7 right answers marked down (5 in the test), and at most 1 of those put as a question;
@@ -49,4 +49,31 @@ AIs wrote the messages and set the marks. The rule was chosen on 100 of these me
 About 385 marks on Sonnet 5.5 and 112 replies on Opus 5.6 with a whole document each, through `pnpm eval:tutor:ci`. The second reply to a note waits for the first, so that it reads the page from the cache. Expected $8 to $9. Hard stop at $12.
 
 ## Result
-Fill after the run.
+Run 52825372649 at 916ac24f9, 12-30, at most $8.24. All 384 marks and 112 replies came back. No mark failed or came late.
+
+**Marks: pass, all 8 gates.** First run:
+
+| | Limit | Found |
+|---|---|---|
+| Right answers marked down | 7 | 6 (g1 right, g1 half, g15 half, g19 wrong, h2 half, h7 half) |
+| Not right, but passed | 5 | 4 (g8 half, g11 guess, g14 half, h1 wrong) |
+| Half right and wrong mixed up | 11 | 8 |
+| Messages that are no try, marked | 1 of 22 | 0 |
+| Tries skipped | 1 | 0 |
+| The case this began with | right x3 | right x3 |
+
+The names are the messages'; their true marks are in `page-marker.json`. Two things to know: "h1 wrong", a plainly wrong answer, still passes in all 3 runs, and the old marker caught it. And "g1 right", which code used to hold back unmarked, now gets a mark and is marked down.
+
+**Replies: `line` stays, the slip sentence goes.** Three fresh gpt-6.3-astra readers, each with whole documents, judged the 112 replies without knowing the notes.
+
+| | before | line | whole |
+|---|---|---|---|
+| Slips put right, of 16 | 16 | 16 | 16 |
+| Mistakes invented | 1 (g14 right) | 2 (g3 right, twice) | 0 |
+| Contradicts the mark | 1 (g14 right) | 0 | 0 |
+
+- The tutor put every slip right with no instruction to, so the sentence is out of the app. These slips were easy, so this does not show what happens with harder ones.
+- `line` is not shown to be better than `before`: one or two replies are the whole difference. It stays because it passed the rule and because it is true, which "A full answer" was not.
+- One reader an item, and the two "invented" ones in `line` are mild: both tell the learner to say "can", which they had said.
+
+Files in `2026-12-30-page-marker-live/`: the marks and replies, the blind sheet, its key and the reader's answers. The half of the runner that compared the notes is in git at 75c844265.
