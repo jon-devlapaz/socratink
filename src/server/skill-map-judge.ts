@@ -426,10 +426,10 @@ function questionOf(message: ProductMessage): string {
 }
 
 /** One plain completion on the conversation's model, for the map and grade calls. With a trace scope,
- * each call's prompt and raw reply are written to the trace store, failures included. */
-export function completeWith(config: ModelConfig, trace?: CallScope, signal?: AbortSignal): Complete {
+ * each call's prompt and raw reply are written to the trace store, failures included. `systemPrompt` goes ahead of every prompt. */
+export function completeWith(config: ModelConfig, trace?: CallScope, signal?: AbortSignal, systemPrompt?: string): Complete {
 	return async (prompt, shape) => {
-		const context = normalizeContext({ messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] });
+		const context = normalizeContext({ ...(systemPrompt ? { systemPrompt } : {}), messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] });
 		const end = trace ? await startCall(trace, config, context) : undefined;
 		const reply = await operatorComplete(config, context, { signal: AbortSignal.any([AbortSignal.timeout(60_000), ...(signal ? [signal] : [])]),
 			...(shape && config.api === 'anthropic-messages' ? { onPayload: (body: unknown) => ({ ...body as object,
