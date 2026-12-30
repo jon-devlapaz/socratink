@@ -96,9 +96,9 @@ type ActiveTurnProps = {
 	/** Set once the learner has tried this question. */
 	onHint?: () => void;
 	/** This reply ended a room (roomEnding): it offers the map, where the learner picks what comes next. `earlier`: an
-	 * earlier reply did, and this one is the latest, so it carries the same lines. */
+	 * earlier reply did, and this one is the latest. It says none of that again (Jon, 2026-12-30: "it keeps popping up");
+	 * a goal not on the map yet can still be kept from here, as nothing else keeps it. */
 	roomDone?: boolean | 'earlier';
-	ending?: EndingLanded;
 	/** The room this conversation is on. The map's "here" room can differ (a graded free-tutor answer can move it). */
 	room?: string;
 	/** The server stored this visit as practice (PR 588): its answers store no check, so the room's time cannot move. */
@@ -114,7 +114,7 @@ type ActiveTurnProps = {
 	latest?: boolean;
 };
 
-export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, ending, room, practice, inkFrom, inkDrawn, latest, conversationId, answeredBy }: ActiveTurnProps) {
+export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, room, practice, inkFrom, inkDrawn, latest, conversationId, answeredBy }: ActiveTurnProps) {
 	const pageRoom = useContext(PageRoom);
 	const { role, text, questionnaire, modelRoute } = item;
 	const reveal = role === 'Assistant' && text.trim() ? item.reveal : undefined;
@@ -127,7 +127,7 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 	return <><div className={`turn ${role.toLowerCase()}${stagger ? ' stagger-item' : ''}${dealt ? ' dealt' : ''}`}
 		aria-live={announce ? 'polite' : undefined}
 		data-model-route={role === 'Assistant' ? modelRoute : undefined}
-		data-ending={roomDone && pageRoom ? true : undefined}>
+		data-ending={roomDone === true && pageRoom ? true : undefined}>
 		{!reveal && !action && <span className="sr-only">{displayLabel(role)}</span>}
 		{role === 'Assistant'
 			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} asks={!questionnaire} />
@@ -138,40 +138,27 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
 		{/* Practice said so only in its opening, which folds away after the first answer (Fable audit, 2026-12-19). */}
 		{practice && role === 'Assistant' && text.trim() && <p className="turn-practice">Practice. Answers here don’t count.</p>}
-		{roomDone && <RoomFoot after={roomDone === 'earlier'} dealt={dealt} landed={ending} room={room} practice={practice} />}
+		{roomDone === 'earlier' ? <KeepOnMap /> : roomDone && <RoomFoot dealt={dealt} room={room} practice={practice} />}
 		{activeCard ? <Questionnaire key={item.submissionId} definition={activeCard} draft={questionDraft}
 			canAskForHelp={Boolean(item.submissionId)} onSubmit={onQuestionnaireSubmit} /> : null}
 	</div>{!latest && <StoppedNote stopped={item.stopped} />}</>;
 }
 
-/** The time of the room's latest answer on the map when its ending landed live ('' for none). Unset in a reopened chat. */
-export type EndingLanded = { tried?: string };
-
 type RoomFootProps = {
-	/** Under a later turn than the ending. */
-	after?: boolean;
 	dealt?: boolean;
-	landed?: EndingLanded;
 	room?: string;
 	practice?: boolean;
 };
 
-/** Where a room's ending leads: when its own check opens, and the map. It goes with the latest turn of the chat, so a
- * message after the ending does not take it off the screen (browser walk, 2026-12-25). What a pass earned
- * stays with the ending alone: under a later reply it would read as a verdict on a message nothing grades. */
-export function RoomFoot({ after, dealt, landed, room, practice }: RoomFootProps) {
+/** Where a room's ending leads: when its own check opens, and the map. Said once, under the ending: after that the map
+ * strip or rail says when the room comes back and opens the map. */
+function RoomFoot({ dealt, room, practice }: RoomFootProps) {
 	const openMap = useContext(OpenSkillMap);
 	const roomCheck = useContext(RoomCheck);
 	const pageRoom = useContext(PageRoom);
 	// A live reply lands before its answer is graded, so the map still holds the time the answer before it set. Keep the
 	// line back until the room's latest answer changes; never show a time the answer just moved (audit thread, 2026-12-18).
-	// A reply after the ending has no grade to come, so it waits only while the ending does.
-	const [triedWhenLanded] = useState(() => {
-		if (after) return landed?.tried;
-		const tried = dealt ? roomCheck?.lastTried ?? '' : undefined;
-		if (landed && dealt) landed.tried = tried;
-		return tried;
-	});
+	const [triedWhenLanded] = useState(() => dealt ? roomCheck?.lastTried ?? '' : undefined);
 	const graded = practice || triedWhenLanded === undefined || (roomCheck?.lastTried ?? '') !== triedWhenLanded;
 	const checkAt = roomCheck && (roomCheck.title === room || (room === undefined && roomCheck.own)) && graded && Date.parse(roomCheck.at) > Date.now() ? roomCheck : undefined;
 	const guestLine = checkAt?.guest && <p className="turn-room-guest">
@@ -179,9 +166,9 @@ export function RoomFoot({ after, dealt, landed, room, practice }: RoomFootProps
 	return <>
 		{/* First, so what a press did is said where the button was: the lines below come with the map. */}
 		<KeepOnMap />
-		{!after && !practice && checkAt?.earned && <p className="turn-room-earned">{checkAt.earned}</p>}
+		{!practice && checkAt?.earned && <p className="turn-room-earned">{checkAt.earned}</p>}
 		{/* Said once: what a pass earned, above, already says how much is left to clear the room. */}
-		{checkAt && <p className="turn-room-check"><span className="turn-room-check-room">{checkAt.title}</span> · {checkAt.uncleared && (after || practice || !checkAt.earned) && 'Not cleared yet. '}Check from memory {checkTimeWords(checkAt.at, Date.now())}, on Home.</p>}
+		{checkAt && <p className="turn-room-check"><span className="turn-room-check-room">{checkAt.title}</span> · {checkAt.uncleared && (practice || !checkAt.earned) && 'Not cleared yet. '}Check from memory {checkTimeWords(checkAt.at, Date.now())}, on Home.</p>}
 		{!pageRoom && guestLine}
 		{typeof openMap === 'function' && <p className="turn-map-link">
 			<Button type="button" variant="link" className="turn-map-open" id="room-done-map" onClick={openMap}>Open your map</Button></p>}

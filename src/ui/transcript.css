@@ -358,6 +358,10 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	gap: var(--space-1);
 }
 
+.turn:empty {
+	display: none;
+}
+
 .turn + .turn {
 	margin-top: var(--space-5);
 }

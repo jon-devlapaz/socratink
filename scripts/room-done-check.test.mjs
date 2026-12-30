@@ -82,10 +82,6 @@ test('the ending says what a pass earned above the check time, never in practice
 	const ending = render(check, true);
 	assert.equal(ending.querySelector('.turn-room-earned')?.textContent, words);
 	assert.ok(ending.querySelector('.turn-room-earned + .turn-room-check + .turn-map-link'));
-	// Under a later reply the line would read as a verdict on what the learner just sent, which nothing grades.
-	const later = render(check, 'earlier');
-	assert.equal(later.querySelector('.turn-room-earned'), null, 'a later reply');
-	assert.ok(later.querySelector('.turn-room-check + .turn-map-link'), 'the time and the map key stay');
 	assert.equal(render({ ...check, earned: undefined }).querySelector('.turn-room-earned'), null);
 	assert.equal(render(check, true, 'Base case').querySelector('.turn-room-earned'), null, 'another room');
 	const once = (props) => new JSDOM(renderToStaticMarkup(createElement(RoomCheck.Provider, { value: check },
@@ -102,11 +98,15 @@ test('the ending says a room is not cleared yet, until it is, and never beside w
 	const words = (check, roomDone = true) => render({ title: 'Recursive step', at, guest: false, ...check }, roomDone).querySelector('.turn-room-check').textContent;
 	const open = /^Recursive step · Not cleared yet\. Check from memory (tomorrow|[A-Z][a-z]+day) at .+, on Home\.$/u;
 	assert.match(words({ uncleared: true }), open);
-	assert.match(words({ uncleared: true }, 'earlier'), open, 'a later reply keeps it');
 	assert.match(words({}), /^Recursive step · Check from memory /u, 'a cleared room');
 	const earned = 'Right on your own. 2 more checks like this clear this room.';
 	assert.match(words({ uncleared: true, earned }), /^Recursive step · Check from memory /u, 'the line above already says what is left');
-	assert.match(words({ uncleared: true, earned }, 'earlier'), open, 'that line is gone under a later reply');
+});
+
+// Jon's first real chat, 2026-12-30: "the map button... it keeps popping up". The ending's lines came again under every later reply.
+test('a reply after the ending says none of its lines again', () => {
+	const later = render({ title: 'Recursive step', at, guest: true, uncleared: true, earned: 'Right on your own.' }, 'earlier');
+	for (const line of ['.turn-room-earned', '.turn-room-check', '.turn-room-guest', '#room-done-map']) assert.equal(later.querySelector(line), null, line);
 });
 
 test('own never overrides a named room', () => {
@@ -168,9 +168,7 @@ test('on a live ending, the line waits for the answer\'s grade and then shows th
 	}
 });
 
-// One-room browser walk, 2026-12-25: any message after the ending took the check time and the map key away. They now go
-// with the latest reply. That reply is never graded, so its line must not wait for a grade of its own.
-test('a reply after the ending keeps the line and the key, and waits only while the ending waited', async () => {
+test('a reply after the ending never brings the line or the key back, also when the ending\'s grade lands late', async () => {
 	const dom = new JSDOM('<!doctype html><body><div id="root"></div></body>', { pretendToBeVisual: true });
 	const globals = { window: dom.window, document: dom.window.document, navigator: dom.window.navigator, IS_REACT_ACT_ENVIRONMENT: true };
 	const saved = Object.fromEntries(Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
@@ -180,18 +178,18 @@ test('a reply after the ending keeps the line and the key, and waits only while 
 		const { createRoot } = await import('react-dom/client');
 		const line = () => dom.window.document.querySelector('.turn-room-check');
 		const check = { title: 'Base case', at, guest: false, lastTried: '2026-12-18T06:00:00.000Z' };
-		const view = (now, roomDone, ending) => createElement(OpenSkillMap.Provider, { value: () => {} }, createElement(RoomCheck.Provider, { value: now },
-			createElement(ActiveTurn, { key: String(roomDone), item: { role: 'Assistant', text: 'You are welcome.' }, roomDone, ending, room: 'Base case', dealt: true, onQuestionnaireSubmit() {} })));
+		const view = (now, roomDone) => createElement(OpenSkillMap.Provider, { value: () => {} }, createElement(RoomCheck.Provider, { value: now },
+			createElement(ActiveTurn, { key: String(roomDone), item: { role: 'Assistant', text: 'You are welcome.' }, roomDone, room: 'Base case', dealt: true, onQuestionnaireSubmit() {} })));
 		const root = createRoot(dom.window.document.getElementById('root'));
-		await act(async () => root.render(view(check, 'earlier', {})));
-		assert.ok(line(), 'a reopened chat: the ending was graded before');
-		assert.ok(dom.window.document.querySelector('#room-done-map'));
-		const ending = {};
-		await act(async () => root.render(view(check, true, ending)));
-		await act(async () => root.render(view(check, 'earlier', ending)));
+		const key = () => dom.window.document.querySelector('#room-done-map');
+		await act(async () => root.render(view(check, true)));
+		assert.ok(key(), 'the ending offers the map');
 		assert.equal(line(), null, 'the ending is not graded yet, so the old time stays back');
-		await act(async () => root.render(view({ ...check, lastTried: '2026-12-18T06:05:00.000Z' }, 'earlier', ending)));
-		assert.ok(line(), 'its grade brings the time');
+		await act(async () => root.render(view(check, 'earlier')));
+		assert.equal(key(), null, 'a later reply');
+		await act(async () => root.render(view({ ...check, lastTried: '2026-12-18T06:05:00.000Z' }, 'earlier')));
+		assert.equal(line(), null, 'the grade lands under a later reply');
+		assert.equal(key(), null);
 		await act(async () => root.unmount());
 	} finally {
 		for (const [key, descriptor] of Object.entries(saved)) {
