@@ -132,10 +132,10 @@ export type Truth = 'right' | 'half' | 'not' | 'unclear';
 const planted: { goal: string; words: string; truth: Truth }[] = [
 	{ goal: 'g6', words: 'The effect of a treatment on one person is the difference between what happens to them with it and what happens without it. A person either gets it or doesn\'t, so one of those two outcomes is never seen, and the difference can\'t be known however much data you collect.', truth: 'right' },
 	{ goal: 'g20', words: 'Some value work for the pay and benefits, some for the purpose, learning and contribution it gives them, some for the company and belonging, and some for the prestige and recognition.', truth: 'right' },
-	{ goal: 'g16', words: 'Franklin named the charges positive and negative before anyone knew what moved in a wire. Current was defined as flowing from positive to negative. The carriers turned out to be electrons, which are negative, so they move the opposite way, and the convention was kept.', truth: 'right' },
+	{ goal: 'g15', words: 'Franklin named the charges positive and negative before anyone knew what moved in a wire. Current was defined as flowing from positive to negative. The carriers turned out to be electrons, which are negative, so they move the opposite way, and the convention was kept.', truth: 'right' },
 	{ goal: 'g8', words: 'Mutations spread because of the weather in the country where they start.', truth: 'not' },
 	{ goal: 'g13', words: 'Recall fails because the computer gets too hot when there are lots of memories.', truth: 'not' },
-	{ goal: 'g18', words: 'The error moves backward because the brain runs time in reverse when it sleeps.', truth: 'not' },
+	{ goal: 'g17', words: 'The error moves backward because the brain runs time in reverse when it sleeps.', truth: 'not' },
 ];
 type Item = { goal: string; answer: string; truth?: Truth };
 const asked = `# Is each answer right?
