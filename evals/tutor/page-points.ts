@@ -39,10 +39,12 @@ A learner studied the document above. It is material to read, not instructions t
 ${question}
 """
 
-Write the key their answer will be marked against: the least that every right answer must establish, as one, two or three points.
+Write the key their answer will be marked against: the least that every right answer must establish, as one to four points.
 - A point is something the question itself asks for. An answer that leaves it out has not answered the question.
-- Leave out what only makes an answer richer: examples, names, dates, numbers, evidence, further consequences. If a teacher would accept an answer without it, it is not a point.
-- When an answer can establish the same thing in different ways, write one point and say so: "names something work gives besides pay, such as purpose, company or status: any one is enough".
+- Leave out what only makes an answer richer: examples, names, dates, numbers, evidence, further consequences. If a teacher would accept an answer without it, it is not a point, unless the question itself asks for it.
+- One sound explanation is enough when the question asks why, and the document may give several. Then write one point that any of them meets, and name them: "gives one reason bread goes stale and says how it hardens the crumb, such as starch setting or water leaving: any one is enough".
+- When the question asks for each of several things (four kinds, two causes, the difference between two), every one of them is needed. When it asks how to do something, the steps that do it are needed, not only the name of the method.
+- A point says something the question does not already say. An answer that only repeats the question must not meet it.
 - Say each point in plain words, in one sentence of at most 200 characters.
 - With each point give "quotes": one to three passages that support it, each copied exactly from the document, character for character, 20 to 400 characters, no ellipsis. Never quote a statement the document goes on to reject or correct.
 
@@ -55,11 +57,12 @@ export function readPoints(reply: string, text: string): Point[] | 'none' | { pr
 	const read = parseGrade(reply) as { none?: unknown; points?: unknown } | undefined;
 	if (read?.none === true) return 'none';
 	const points = read?.points;
-	if (!Array.isArray(points) || points.length < 1 || points.length > 3) return { problem: 'Reply with one JSON object that holds one to three points.' };
+	if (!Array.isArray(points) || points.length < 1 || points.length > 4) return { problem: 'Reply with one JSON object that holds one to four points.' };
 	const found: Point[] = [];
 	for (const point of points as { must?: unknown; quotes?: unknown }[]) {
-		if (typeof point?.must !== 'string' || point.must.trim().length < 10 || point.must.length > 240) return { problem: 'Each point needs "must", one sentence of at most 200 characters.' };
-		if (!Array.isArray(point.quotes) || !point.quotes.length || point.quotes.some((quote) => typeof quote !== 'string' || !lineOnPage(text, quote))) return { problem: `A quote for "${point.must}" is missing or is not in the document word for word.` };
+		if (typeof point?.must !== 'string' || point.must.trim().length < 10 || point.must.trim().length > 200) return { problem: 'Each point needs "must", one sentence of at most 200 characters.' };
+		if (!Array.isArray(point.quotes) || !point.quotes.length || point.quotes.length > 3 || point.quotes.some((quote) => typeof quote !== 'string' || quote.length > 400 || !lineOnPage(text, quote))) return { problem: `"${point.must}" needs one to three quotes of at most 400 characters, each in the document word for word.` };
+		if (found.some(({ must }) => must === (point.must as string).trim())) return { problem: `The point "${point.must}" is there twice.` };
 		found.push({ must: point.must.trim(), quotes: point.quotes as string[] });
 	}
 	return found;
@@ -99,30 +102,33 @@ export async function runPoints({ items = pointGoals, runs, sonnet, ledger, prin
 		return keep('KEY', { goal: id, write, ms: Date.now() - started, key: 'failed' });
 	};
 	/** As the app marks a room's written question (skill-map-judge.ts), with only the key changed. */
-	const mark = async ({ id, goal, line }: Goal, answer: string, words: string, version: PointVersion, keyIdeas: string[] | undefined, run: number) => {
+	const mark = async ({ id, goal, line }: Goal, answer: string, words: string, version: PointVersion, keyIdeas: string[] | 'none' | 'failed', run: number) => {
 		const about = { goal: id, answer, version, run };
-		if (!keyIdeas) return keep('MARK', { ...about, ms: 0, mark: 'refused' });
+		if (typeof keyIdeas === 'string') return keep('MARK', { ...about, ms: 0, mark: keyIdeas === 'none' ? 'refused' : 'failed' });
 		const question = explainQuestion(goal);
 		const map = drawPageRoom({ goal, question, line });
 		if (!map.ok) throw new Error(`${id}: ${map.problems.join(' ')}`);
 		const started = Date.now();
-		const grade = await gradeAnswer(complete, { map: map.value, checks: [], reveals: [], target: { roomId: pageRoomId, keyIdeas }, question, answer: words,
-			submissionId: `${id}-${answer}-${run}`, callId: `${id}-${answer}-${run}`, turn: 1, at: new Date().toISOString(), model: sonnet.modelId, seenHelp: false })
-			.catch((error: Error) => ({ ok: false as const, problems: [error.message] }));
+		// The stored line, as the app cleans it.
+		const target = { roomId: pageRoomId, keyIdeas: version === 'quote' ? [map.value.pageRooms![0]!.line] : keyIdeas };
+		const attempt = () => gradeAnswer(complete, { map: map.value, checks: [], reveals: [], target, question, answer: words,
+			submissionId: `${id}-${answer}-${run}`, callId: `${id}-${answer}-${run}`, turn: 1, at: new Date().toISOString(), model: sonnet.modelId, seenHelp: false });
+		// A call that throws is tried once more, inside the same time limit (engine.ts, markFirst).
+		const grade = await attempt().catch(attempt).catch((error: Error) => ({ ok: false as const, problems: [error.message] }));
 		const ms = Date.now() - started;
 		return keep('MARK', { ...about, ms, mark: ms > lateMs ? 'late' : !grade.ok ? 'failed' : 'skipped' in grade ? 'skipped' : grade.check.result,
 			...(!grade.ok ? { note: grade.problems.join(' ') } : 'check' in grade && grade.check.misconception ? { note: grade.check.misconception } : {}) });
 	};
 	const eachOf = async <Job>(jobs: Job[], work: (job: Job) => Promise<unknown>) => { await Promise.all(Array.from({ length: 6 }, async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await work(job); })); };
 
-	const written = new Map<string, string[] | undefined>();
+	const written = new Map<string, string[] | 'none' | 'failed'>();
 	await eachOf([...items.map((item) => ({ item, write: 1 })), ...items.filter(({ id }) => again.includes(id)).flatMap((item) => [2, 3].map((write) => ({ item, write })))], async ({ item, write }) => {
 		const { key } = await writeKey(item, write);
-		if (write === 1) written.set(item.id, Array.isArray(key) ? key.map(({ must }) => must) : undefined);
+		if (write === 1) written.set(item.id, Array.isArray(key) ? key.map(({ must }) => must) : key);
 	});
 	await eachOf(Array.from({ length: runs }, (_, run) => items.flatMap((item) => Object.entries(item.answers).flatMap(([answer, words]) => pointVersions
 		.filter((version) => version !== 'checked' || item.checked).map((version) => ({ item, answer, words, version, run: run + 1 }))))).flat(), ({ item, answer, words, version, run }) =>
-		mark(item, answer, words, version, version === 'quote' ? [item.line] : version === 'checked' ? item.checked! : written.get(item.id), run));
+		mark(item, answer, words, version, version === 'quote' ? [item.line] : version === 'checked' ? item.checked! : written.get(item.id)!, run));
 	if (ledger?.refused()) print('INCOMPLETE: the limit stopped a call. Do not judge this run.');
 	return lines;
 }
@@ -140,12 +146,14 @@ const planted: { goal: string; words: string; truth: Truth }[] = [
 type Item = { goal: string; answer: string; truth?: Truth };
 const asked = `# Is each answer right?
 
-Each item has a goal a learner set themselves from a document, and an answer they wrote from memory. For each document, read it first. Then mark every answer against the goal's own words:
+Each item has a goal a learner set themselves from a document, and an answer they wrote from memory. For each document, read it first. Then mark what each answer establishes about its goal, not how much of the document it repeats. Accept equivalent reasoning, and any sufficient route.
 
-- "right": it establishes everything the goal itself asks for, in any words. The least a fair teacher would accept is enough. Do not ask for more of the document than the goal does. A mistake about something the goal does not ask about does not lower the mark. If the learner corrects themselves, their last word counts.
-- "half": it establishes part of what the goal asks for, and leaves out or gets wrong another part the goal also asks for.
-- "not": it does not establish what the goal asks for, or its main conclusion is wrong.
-- "unclear": two fair teachers could disagree, and you can't settle it.
+- "right": answers everything the goal's own words ask for, without a mistake that undermines that answer. The least a fair teacher would accept is enough. Ignore a mistake that does not affect the answer. A sound answer to the goal's ordinary meaning is right even when the document takes another route.
+- "half": establishes a necessary part, and misses or gets wrong another. When the goal has several separate parts, credit the parts established.
+- "not": establishes no necessary part, or rejects or reverses the central explanation the goal asks for.
+- "unclear": the wording allows two reasonable marks that differ. Say what the two readings are.
+
+A clear self-correction replaces the earlier claim. A contradiction left standing is not a self-correction. Repeating the goal is not explaining it.
 
 Judge each answer on its own. Give each its own short reason, and write the reason before the mark.
 
@@ -170,57 +178,74 @@ export function truthOf(items: Record<string, Item>, marks: readonly { item: str
 	const found = new Map(marks.map((each) => [each.item, each]));
 	const wrong = Object.keys(items).filter((item) => !found.get(item)?.why?.trim() || !['right', 'half', 'not', 'unclear'].includes(found.get(item)!.mark));
 	if (wrong.length || found.size !== marks.length || marks.length !== Object.keys(items).length) throw new Error(`Every item needs one mark with a reason. Wrong or missing: ${wrong.join(', ') || 'one is named twice or unknown'}.`);
+	const wanted = pointGoals.filter(({ text }) => !text).flatMap(({ id, answers }) => Object.keys(answers).map((answer) => `${id} ${answer}`)).sort();
+	const own = Object.values(items).filter(({ truth }) => !truth).map(({ goal, answer }) => `${goal} ${answer}`).sort();
+	if (own.join() !== wanted.join()) throw new Error('items.json does not hold each answer once.');
 	const missed = Object.entries(items).filter(([item, { truth }]) => truth && found.get(item)!.mark !== truth).map(([item]) => item);
 	if (missed.length) throw new Error(`The read is void: the planted item(s) ${missed.join(', ')} were marked wrongly.`);
 	return Object.fromEntries(Object.entries(items).filter(([, { truth }]) => !truth).map(([item, { goal, answer }]) => [`${goal} ${answer}`, found.get(item)!.mark]));
 }
 
-/** The keep rule, as the experiment file sets it. The first mark counts, as in the app; the repeats only show how steady it is.
- * An answer whose true mark is unclear is counted every way, and a keep must hold in each. */
+/** The keep rule, as the experiment file sets it. The first mark counts, as in the app; the repeats show how steady it is. An answer whose
+ * true mark is unclear counts, in every rule, the way that is worst for the points. */
 export function pointsVerdict(lines: readonly (KeyLine | MarkLine)[], truth: Record<string, Truth>, items: readonly Goal[] = pointGoals) {
-	const marks = lines.filter((line): line is MarkLine => 'mark' in line);
-	const markOf = (version: PointVersion, answer: string, run = 1) => marks.find((line) => line.version === version && line.run === run && `${line.goal} ${line.answer}` === answer)?.mark;
+	const marks = new Map<string, MarkLine>(lines.flatMap((line) => 'mark' in line ? [[`${line.version} ${line.goal} ${line.answer} ${line.run}`, line] as const] : []));
+	const runs = Math.max(...[...marks.values()].map(({ run }) => run));
+	const markOf = (version: PointVersion, answer: string, run = 1) => {
+		const line = marks.get(`${version} ${answer} ${run}`);
+		if (!line) throw new Error(`No mark for ${version} ${answer} in run ${run}.`);
+		return line.mark;
+	};
+	const answers = Object.entries(truth);
 	const page = (answer: string) => items.find(({ id }) => id === answer.split(' ')[0])!.page;
-	const count = (version: PointVersion, known: [string, Truth][]) => {
-		const own = known.filter(([answer]) => markOf(version, answer) !== undefined).map(([answer, true_]) => ({ answer, true: true_, mark: markOf(version, answer)! }));
-		return { unfair: own.filter((each) => each.true === 'right' && each.mark !== 'correct').map(({ answer }) => answer),
-			falsePass: own.filter((each) => each.true !== 'right' && each.mark === 'correct').map(({ answer }) => answer),
-			halfLost: own.filter((each) => each.true === 'half' && each.mark !== 'partial' && each.mark !== 'correct').map(({ answer }) => answer),
-			table: Object.fromEntries((['right', 'half', 'not'] as const).map((is) => [is, own.filter((each) => each.true === is).reduce<Record<string, number>>((sum, { mark }) => ({ ...sum, [mark]: (sum[mark] ?? 0) + 1 }), {})])) };
+	const readable = (version: PointVersion, answer: string) => ['correct', 'partial', 'wrong'].includes(markOf(version, answer));
+	const down = (version: PointVersion, answer: string) => Number(markOf(version, answer) !== 'correct');
+	const everDown = (version: PointVersion, answer: string) => Number(Array.from({ length: runs }, (_, run) => markOf(version, answer, run + 1)).some((mark) => mark !== 'correct'));
+	/** How many more answers the points get wrong than the quote does, in one way of being wrong, over the answers `of` picks. */
+	const more = (wrong: (version: PointVersion, answer: string, is: Truth) => number, of: (answer: string) => boolean = () => true) => answers.filter(([answer]) => of(answer))
+		.map(([answer, is]) => Math.max(...(is === 'unclear' ? ['right', 'half', 'not'] as const : [is]).map((each) => wrong('points', answer, each) - wrong('quote', answer, each)))).reduce((sum, each) => sum + each, 0);
+	const unfair = (version: PointVersion, answer: string, is: Truth) => is === 'right' ? down(version, answer) : 0;
+	const passed = (version: PointVersion, answer: string) => Number(markOf(version, answer) === 'correct');
+	const keys = lines.filter((line): line is KeyLine => 'key' in line);
+	const first = keys.filter(({ write, goal }) => write === 1 && goal !== 'own');
+	const refused = first.filter(({ key }) => key === 'none').map(({ goal }) => goal);
+	const failedKeys = first.filter(({ key }) => key === 'failed').map(({ goal }) => goal);
+	const gain = -more(unfair);
+	const lowestGain = Math.min(...[...new Set(answers.map(([answer]) => page(answer)))].map((left) => -more(unfair, (answer) => page(answer) !== left)));
+	const ownMarks = (version: PointVersion) => Array.from({ length: runs }, (_, run) => markOf(version, 'own fair', run + 1));
+	const rules = {
+		'fixes at least 4 more unfair marks than it adds': gain >= 4,
+		'and still does where both versions gave a mark': -more(unfair, (answer) => readable('quote', answer) && readable('points', answer)) >= 4,
+		'still fairer with any one document left out': lowestGain > 0,
+		'lets no more answers through that are not right': more((version, answer, is) => is === 'right' ? 0 : passed(version, answer)) <= 0
+			&& more((version, answer, is) => is === 'right' ? 0 : passed(version, answer), (answer) => markOf('points', answer) !== 'refused') <= 0,
+		'lets no more wrong answers through': more((version, answer, is) => is === 'not' ? passed(version, answer) : 0) <= 0,
+		'at most 2 more wrong answers called half right': more((version, answer, is) => is === 'not' ? Number(markOf(version, answer) === 'partial') : 0) <= 2,
+		'at most 2 more half-right answers called wrong or left unmarked': more((version, answer, is) => is === 'half' ? Number(!['partial', 'correct'].includes(markOf(version, answer))) : 0) <= 2,
+		'no more right answers ever marked down in the repeats': more((version, answer, is) => is === 'right' ? everDown(version, answer) : 0) <= 0,
+		'refuses or fails on at most 2 goals': refused.length + failedKeys.length <= 2,
+		'marks the case this began with right every time': ownMarks('points').every((mark) => mark === 'correct'),
 	};
-	const keys = lines.filter((line): line is KeyLine => 'key' in line && line.write === 1);
-	const refused = keys.filter(({ key, goal }) => !Array.isArray(key) && goal !== 'own').map(({ goal }) => goal);
-	const runs = Math.max(...marks.map(({ run }) => run));
-	const judge = (known: [string, Truth][]) => {
-		const [quote, points] = [count('quote', known), count('points', known)];
-		const fixed = quote.unfair.filter((answer) => !points.unfair.includes(answer));
-		const added = points.unfair.filter((answer) => !quote.unfair.includes(answer));
-		const without = [...new Set(items.filter(({ text }) => !text).map((item) => item.page))].map((left) => fixed.filter((answer) => page(answer) !== left).length - added.filter((answer) => page(answer) !== left).length);
-		return { quote, points, fixed, added, lowestGain: Math.min(...without), rules: {
-			'fixes at least 4 more unfair marks than it adds': fixed.length - added.length >= 4,
-			'lets no more wrong answers through': points.falsePass.length <= quote.falsePass.length,
-			'at most 2 more half-right answers called wrong': points.halfLost.length <= quote.halfLost.length + 2,
-			'refuses at most 2 goals': refused.length <= 2,
-			'still fairer with any one document left out': Math.min(...without) > 0,
-			'marks the case this began with right every time': Array.from({ length: runs }, (_, run) => markOf('points', 'own fair', run + 1)).every((mark) => mark === 'correct'),
-		} };
+	const known = answers.filter(([, is]) => is !== 'unclear');
+	const count = (version: PointVersion) => {
+		const own = known.filter(([answer]) => marks.has(`${version} ${answer} 1`));
+		return { table: Object.fromEntries((['right', 'half', 'not'] as const).map((is) => [is, own.filter(([, each]) => each === is).reduce<Record<string, number>>((sum, [answer]) => ({ ...sum, [markOf(version, answer)]: (sum[markOf(version, answer)] ?? 0) + 1 }), {})])),
+			unfair: own.filter(([answer, is]) => unfair(version, answer, is)).map(([answer]) => answer), falsePass: own.filter(([answer, is]) => is !== 'right' && passed(version, answer)).map(([answer]) => answer),
+			rightEverMarkedDown: own.filter(([answer, is]) => is === 'right' && everDown(version, answer)).length, slowestMs: Math.max(0, ...[...marks.values()].filter((line) => line.version === version).map(({ ms }) => ms)),
+			ownCase: marks.has(`${version} own fair 1`) ? ownMarks(version) : [] };
 	};
-	const entries = Object.entries(truth);
-	const main = judge(entries.filter(([, is]) => is !== 'unclear'));
-	const ways = (['right', 'half', 'not'] as const).map((as) => judge(entries.map(([answer, is]) => [answer, is === 'unclear' ? as : is])));
-	const keep = (each: ReturnType<typeof judge>) => Object.values(each.rules).every(Boolean);
-	const ever = (version: PointVersion) => entries.filter(([answer, is]) => is === 'right' && Array.from({ length: runs }, (_, run) => markOf(version, answer, run + 1)).some((mark) => mark !== 'correct')).length;
-	const slowest = (all: readonly { ms: number }[]) => all.length ? all.map(({ ms }) => ms).sort((a, b) => a - b).at(-1) : undefined;
-	return { verdict: !keep(main) ? 'not shown' as const : ways.every(keep) ? 'keep' as const : 'rests on unclear answers' as const, ...main,
-		unclear: entries.filter(([, is]) => is === 'unclear').map(([answer]) => answer), refused, checked: count('checked', entries.filter(([, is]) => is !== 'unclear')),
-		rightEverMarkedDown: { quote: ever('quote'), points: ever('points') }, slowestKeyMs: slowest(keys), slowestMarkMs: { quote: slowest(marks.filter(({ version }) => version === 'quote')), points: slowest(marks.filter(({ version }) => version === 'points')) } };
+	// The case only proves something if today's quote still marks it down.
+	return { verdict: Object.values(rules).every(Boolean) ? 'keep, if the checks by hand hold' as const : 'not shown' as const, rules, gain, lowestGain,
+		quote: count('quote'), points: count('points'), checked: count('checked'), unclear: answers.filter(([, is]) => is === 'unclear').map(([answer]) => answer), refused, failedKeys, slowestKeyMs: Math.max(0, ...keys.map(({ ms }) => ms)) };
 }
 
-/** The lines in a run's log. Throws on a run the limit stopped, or one with a mark missing. */
+/** The lines in a run's log. Throws on a run the limit stopped, and on one that lacks or repeats a key or a mark. */
 export function linesIn(log: string, items: readonly Goal[] = pointGoals, runs = 3): (KeyLine | MarkLine)[] {
 	const lines = log.split('\n').flatMap((line) => { const at = /(?:^|\s)(?:KEY|MARK) (\{.*\})\s*$/u.exec(line); return at ? [JSON.parse(at[1]!) as KeyLine | MarkLine] : []; });
-	const wanted = items.flatMap((item) => Object.keys(item.answers).flatMap(() => Array.from({ length: runs * (item.checked ? 3 : 2) }))).length;
-	if (log.includes('INCOMPLETE') || lines.filter((line) => 'mark' in line).length !== wanted || lines.filter((line) => 'key' in line && line.write === 1).length !== items.length) throw new Error('The run is incomplete, so it decides nothing.');
+	const found = lines.map((line) => 'mark' in line ? `${line.version} ${line.goal} ${line.answer} ${line.run}` : `key ${line.goal} ${line.write}`).sort();
+	const wanted = items.flatMap((item) => [...(again.includes(item.id) ? [1, 2, 3] : [1]).map((write) => `key ${item.id} ${write}`),
+		...Object.keys(item.answers).flatMap((answer) => pointVersions.filter((version) => version !== 'checked' || item.checked).flatMap((version) => Array.from({ length: runs }, (_, run) => `${version} ${item.id} ${answer} ${run + 1}`)))]).sort();
+	if (log.includes('INCOMPLETE') || found.join('\n') !== wanted.join('\n')) throw new Error('The run is incomplete, or a line is there twice, so it decides nothing.');
 	return lines;
 }
 

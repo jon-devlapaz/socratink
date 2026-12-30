@@ -28,15 +28,34 @@ test('the set is 20 goals from ten pages, each with a quote and five answers', (
 	for (const { answers, line } of graded) assert.ok(line.length >= 20 && Object.keys(answers).join() === Object.keys(kinds).join());
 });
 
+const pointsOnly = (answer: string, mark: MarkLine['mark'], goal?: string) => (line: MarkLine) => line.version === 'points' && line.answer === answer && (!goal || line.goal === goal) ? mark : better(line);
+
 test('a fairer key is kept, and each way it can fool us is not', () => {
-	assert.equal(pointsVerdict(run(better), truth).verdict, 'keep');
-	assert.deepEqual(failing(run(() => undefined)), ['fixes at least 4 more unfair marks than it adds', 'still fairer with any one document left out']);
-	assert.deepEqual(failing(run((line) => line.version === 'points' && line.answer === 'twist' ? 'correct' : better(line))), ['lets no more wrong answers through'], 'a key anyone can meet');
-	assert.deepEqual(failing(run((line) => line.version === 'points' && line.answer === 'gap' ? 'wrong' : better(line))), ['at most 2 more half-right answers called wrong']);
+	assert.equal(pointsVerdict(run(better), truth).verdict, 'keep, if the checks by hand hold');
+	assert.deepEqual(failing(run(() => undefined)), ['fixes at least 4 more unfair marks than it adds', 'and still does where both versions gave a mark', 'still fairer with any one document left out']);
+	assert.deepEqual(failing(run(pointsOnly('twist', 'correct'))), ['lets no more answers through that are not right', 'lets no more wrong answers through'], 'a key anyone can meet');
+	assert.deepEqual(failing(run(pointsOnly('twist', 'partial'))), ['at most 2 more wrong answers called half right'], 'one true premise earns half');
+	assert.deepEqual(failing(run(pointsOnly('gap', 'wrong'))), ['at most 2 more half-right answers called wrong or left unmarked']);
 	assert.deepEqual(failing(run((line) => line.version === 'points' && line.goal === 'own' && line.run === 3 ? 'partial' : better(line))), ['marks the case this began with right every time']);
-	assert.ok(failing(run(better, ['g2', 'g3', 'g5'])).includes('refuses at most 2 goals'));
-	assert.ok(failing(run((line) => line.version === 'quote' && line.goal === 'g6' && ['min', 'other', 'slip'].includes(line.answer) ? 'wrong' : line.version === 'quote' && line.goal === 'g7' && line.answer === 'min' ? 'wrong' : undefined))
+	assert.ok(failing(run(better, ['g2', 'g3', 'g5'])).includes('refuses or fails on at most 2 goals'));
+	assert.ok(failing(run((line) => line.version === 'quote' && ((line.goal === 'g6' && ['min', 'other', 'slip'].includes(line.answer)) || (line.goal === 'g7' && line.answer === 'min')) ? 'wrong' : undefined))
 		.includes('still fairer with any one document left out'));
+	const trade = (line: MarkLine) => line.answer === 'gap' && line.version === 'quote' && line.goal === 'g2' ? 'correct' as const : line.answer === 'twist' && line.version === 'points' && line.goal === 'g2' ? 'correct' as const : better(line);
+	assert.deepEqual(failing(run(trade)), ['lets no more wrong answers through'], 'a half-right pass swapped for a wrong one');
+});
+
+test('a gain that is only missing marks is not a gain', () => {
+	const broken = (line: MarkLine) => line.version === 'quote' && line.run === 1 && harsh.includes(`${line.goal} ${line.answer}`) ? 'failed' as const : undefined;
+	assert.deepEqual(failing(run(broken)), ['and still does where both versions gave a mark']);
+});
+
+test('a key that is fair once and unfair on the repeats is not kept', () => {
+	assert.deepEqual(failing(run((line) => line.version === 'points' && line.run > 1 && truth[`${line.goal} ${line.answer}`] === 'right' ? 'partial' : better(line))), ['no more right answers ever marked down in the repeats']);
+});
+
+test('a goal refused does not hide what the points let through elsewhere', () => {
+	const hiding = (line: MarkLine) => line.answer !== 'twist' ? better(line) : line.version === 'quote' && line.goal === 'g2' ? 'correct' as const : line.version === 'points' && line.goal === 'g5' ? 'correct' as const : undefined;
+	assert.ok(failing(run((line) => line.version === 'quote' && ['g2', 'g3', 'g4', 'g9'].includes(line.goal) && line.answer === 'min' ? 'partial' : hiding(line), ['g2'])).includes('lets no more answers through that are not right'));
 });
 
 test('a refused goal, a skip and a late mark each count as a right answer marked down', () => {
@@ -44,16 +63,12 @@ test('a refused goal, a skip and a late mark each count as a right answer marked
 	assert.deepEqual(points.unfair.sort(), ['g2 min', 'g2 other', 'g2 slip', 'g9 min', 'g9 other']);
 });
 
-test('only the first mark decides, and the repeats show how steady it is', () => {
-	const result = pointsVerdict(run((line) => line.version === 'points' && line.goal === 'g2' && line.answer === 'min' && line.run === 2 ? 'partial' : better(line)), truth);
-	assert.equal(result.verdict, 'keep');
-	assert.deepEqual(result.rightEverMarkedDown, { quote: 6, points: 1 });
-});
-
-test('a keep that needs an unclear answer to fall its way is not a keep', () => {
-	const unclear: Record<string, Truth> = { ...truth, 'g2 gap': 'unclear' };
-	assert.equal(pointsVerdict(run((line) => line.version === 'points' && line.goal === 'g2' && line.answer === 'gap' ? 'correct' : better(line)), unclear).verdict, 'rests on unclear answers');
-	assert.equal(pointsVerdict(run(better), unclear).verdict, 'keep');
+test('unclear answers count the way that is worst for the points, each on its own', () => {
+	// Astra's case on PR 766: with one of the two half right and the other right, the points win by three and let one through.
+	const four = (line: MarkLine) => line.version === 'quote' && harsh.slice(0, 4).includes(`${line.goal} ${line.answer}`) ? 'partial' as const : line.answer !== 'gap' ? undefined
+		: line.goal === 'g2' ? (line.version === 'quote' ? 'partial' as const : 'correct' as const) : line.goal === 'g5' ? (line.version === 'quote' ? 'correct' as const : 'partial' as const) : undefined;
+	assert.equal(pointsVerdict(run(four), { ...truth, 'g2 gap': 'unclear', 'g5 gap': 'unclear' }).verdict, 'not shown');
+	assert.equal(pointsVerdict(run(better), { ...truth, 'g2 gap': 'unclear', 'g5 gap': 'unclear' }).verdict, 'keep, if the checks by hand hold');
 });
 
 test('the sheet says neither the kind of an answer nor any key, and a careless read is void', () => {
@@ -67,13 +82,13 @@ test('the sheet says neither the kind of an answer nor any key, and a careless r
 	assert.throws(() => truthOf(items, marks.map((mark) => ({ ...mark, why: ' ' }))), /one mark with a reason/u);
 });
 
-test('a key needs one to three points, each with words that are on the page', () => {
+test('a key needs one to four points, each with words that are on the page', () => {
 	const page = 'Salt lowers the point at which water freezes. Below about minus fifteen it stops working.';
 	const point = { must: 'Salt makes water freeze at a lower temperature.', quotes: ['Salt lowers the point at which water freezes.'] };
 	assert.deepEqual(readPoints(JSON.stringify({ points: [point] }), page), [point]);
 	assert.equal(readPoints('{"none":true}', page), 'none');
-	assert.match((readPoints(JSON.stringify({ points: [{ ...point, quotes: ['Salt melts the ice at once on every road.'] }] }), page) as { problem: string }).problem, /not in the document/u);
-	for (const points of [[], [point, point, point, point], [{ must: point.must }]]) assert.ok('problem' in (readPoints(JSON.stringify({ points }), page) as object));
+	assert.match((readPoints(JSON.stringify({ points: [{ ...point, quotes: ['Salt melts the ice at once on every road.'] }] }), page) as { problem: string }).problem, /in the document word for word/u);
+	for (const points of [[], [point, point], Array.from({ length: 5 }, (_, at) => ({ ...point, must: `${point.must} ${at}` })), [{ must: point.must }], [{ ...point, must: 'Salt '.repeat(50) }], [{ ...point, quotes: Array(4).fill(point.quotes[0]) }]]) assert.ok('problem' in (readPoints(JSON.stringify({ points }), page) as object));
 });
 
 test('the run marks each answer with the app\'s marker, by the quote and by the points, and a log with a mark missing is refused', async () => {
@@ -100,5 +115,6 @@ test('the run marks each answer with the app\'s marker, by the quote and by the 
 		assert.equal(asked.filter((prompt) => prompt.includes('against these key ideas') && prompt.includes('Engineers set the width')).length, 2);
 		assert.equal(linesIn(printed.map((line) => `2026-12-30T00:00:00Z ${line}`).join('\n'), items, 2).length, 5);
 		assert.throws(() => linesIn(printed.slice(0, -1).join('\n'), items, 2), /incomplete/u);
+		assert.throws(() => linesIn([...printed.slice(0, -1), printed.at(-2)].join('\n'), items, 2), /twice/u, 'a line printed twice does not stand in for a missing one');
 	} finally { server.closeAllConnections(); server.close(); }
 });
