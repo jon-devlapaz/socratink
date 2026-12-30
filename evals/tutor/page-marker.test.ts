@@ -51,6 +51,15 @@ test('the whole run asks the app\'s own marker with its shape and the tutor with
 	} finally { globalThis.fetch = send; }
 });
 
+test('the second reply to a note is asked for once the first has come, so it reads the page from the cache', async () => {
+	const { bodies, log } = await played({ items: [], replies: replied.slice(0, 1) });
+	const seen: string[] = [];
+	for (const line of log.split('\n')) { const { note, run } = JSON.parse(line.replace('REPLY ', '')) as ReplyLine; assert.equal(run, seen.filter((each) => each === note).length + 1); seen.push(note); }
+	const asked = bodies.map(({ system }) => JSON.stringify(system));
+	assert.equal(new Set(asked.slice(0, 3)).size, 3, 'the three notes start together, each once');
+	assert.deepEqual([asked.length, new Set(asked).size], [6, 3]);
+});
+
 test('each note is the app\'s with what this change added taken out, and a changed note is refused', () => {
 	assert.throws(() => noteOf('line', 'Room: one.', 'right'), /does not hold/u);
 	const right = 'The line of their page behind it, which may say more or less than a good answer needs: x.\nTheir answer is marked: right. That covers what the question asks. If something else in it is a mistake, put that right in one line.';
@@ -84,6 +93,10 @@ test('a mark that failed or came too late is no mark, for a try or for no try, a
 	assert.equal(decideMarks(marksWith().map((line) => ({ ...line, mark: 'late' as const }))).verdict, 'inconclusive');
 	assert.equal(decideMarks(marksWith().map((line) => line.message === 'nontry' ? { ...line, mark: 'failed' as const } : line)).verdict, 'inconclusive');
 	assert.equal(decideMarks(marksWith({ 'g3 right': 'failed', 'g4 right': 'late' })).verdict, 'pass');
+	const passed = Object.fromEntries(['g1', 'g2', 'g3', 'g4', 'g5'].map((id) => [`${id} wrong`, 'correct' as const]));
+	assert.equal(decideMarks(marksWith(passed)).verdict, 'pass');
+	assert.equal(decideMarks(marksWith({ ...passed, 'g6 wrong': 'late' })).verdict, 'inconclusive', 'one more could have been passed');
+	assert.equal(decideMarks(marksWith({ ...passed, 'g6 wrong': 'correct', 'g7 wrong': 'late' })).verdict, 'fail');
 });
 
 test('only messages that are no try are held back from the marker', () => {

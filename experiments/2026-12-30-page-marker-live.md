@@ -31,7 +31,7 @@ Marks, first run, over all messages the marker gets (the last test's 100 and the
 - at most 1 of the 19 messages that are no try gets a mark, and at most 1 try is skipped;
 - the case this began with is right in all 3 runs.
 
-A mark that fails or comes after the app's 15 seconds is no mark. More than 4 of them over the three runs, and the run is inconclusive: the provider was busy, so it is run again.
+A mark that fails or comes after the app's 15 seconds is no mark. More than 4 of them over the three runs, or any that would turn a pass into a fail if the marker had been wrong there, and the run is inconclusive: the provider was busy, so it is run again.
 
 If only the gates on messages that are no try, or on answers put as a question, fail, change 2 goes and the rest can stay. If another gate fails, nothing goes live.
 
@@ -45,7 +45,7 @@ One known fault is not a gate. In the last test this marker passed "h1 wrong" in
 AIs wrote the messages and set the marks. The rule was chosen on 100 of these messages, so they show that the app does what the test did, and not how it does on new ones. Only the 24 new ones are unseen by the rule. Eight slips are few. Nothing here is about learning.
 
 ## Spend cap
-About 380 marks on Sonnet 5.5 and 112 replies on Opus 5.6 with a whole document each, through `pnpm eval:tutor:ci`. Expected $8 to $9. Hard stop at $12.
+About 380 marks on Sonnet 5.5 and 112 replies on Opus 5.6 with a whole document each, through `pnpm eval:tutor:ci`. The second reply to a note waits for the first, so that it reads the page from the cache. Expected $8 to $9. Hard stop at $12.
 
 ## Result
 Fill after the run.

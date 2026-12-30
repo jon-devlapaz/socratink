@@ -102,8 +102,9 @@ export async function runPageMarker({ items = goals, replies = replied, runs, so
 		lines.push(about);
 		print(`REPLY ${JSON.stringify(about)}`);
 	};
+	// The runs of one note go one after another, so the later one reads the page from the cache.
 	const jobs = [...items.flatMap((goal) => goal.messages.filter(({ words }) => !held(words)).flatMap((message) => Array.from({ length: runs }, (_, at) => () => mark(goal, message, at + 1)))),
-		...replies.flatMap((each) => notesFor(each.mark).flatMap((note) => Array.from({ length: runsOfReplies }, (_, at) => () => reply(each, note, at + 1))))];
+		...replies.flatMap((each) => notesFor(each.mark).map((note) => async () => { for (let run = 1; run <= runsOfReplies; run += 1) await reply(each, note, run); }))];
 	await Promise.all(Array.from({ length: 8 }, async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job().catch((error: Error) => print(`INCOMPLETE: a call was lost. ${error.message}`)); }));
 	if (ledger?.refused()) print('INCOMPLETE: the limit stopped a call. Do not judge this run.');
 	return lines;
@@ -122,7 +123,18 @@ export function linesIn<Kind extends 'MARK' | 'REPLY'>(log: string, kind: Kind, 
 
 /** The decision rule on the marks, in the experiment file. The first run counts, as in the app. */
 export function decideMarks(lines: readonly MarkLine[]) {
-	const first = lines.filter(({ run }) => run === 1).map((line) => ({ ...line, is: goals.find(({ id }) => id === line.goal)!.messages.find(({ id }) => id === line.message)!.is, name: `${line.goal} ${line.message}` }));
+	const found = judgeMarks(lines);
+	const noReply = lines.filter(({ mark }) => mark === 'failed' || mark === 'late');
+	// The marker may have been wrong or right on a mark that never came. More than a few, or one that could turn a pass, and the run decides nothing.
+	const worst: Record<Truth, Mark> = { right: 'wrong', half: 'correct', not: 'correct', none: 'wrong', unclear: 'partial' };
+	const atWorst = judgeMarks(lines.map((line) => noReply.includes(line) ? { ...line, mark: worst[truthOf(line)] } : line));
+	const verdict = noReply.length > 4 || (found.passes && !atWorst.passes) ? 'inconclusive' : found.passes ? 'pass' : 'fail';
+	return { verdict, gates: found.gates, faults: found.faults, noReply: noReply.map(({ goal, message, run, mark }) => `${goal} ${message} ${run} ${mark}`),
+		held: goals.flatMap(({ id, messages }) => messages.filter(({ words }) => held(words)).map((message) => `${id} ${message.id}`)) };
+}
+const truthOf = (line: MarkLine) => goals.find(({ id }) => id === line.goal)!.messages.find(({ id }) => id === line.message)!.is;
+function judgeMarks(lines: readonly MarkLine[]) {
+	const first = lines.filter(({ run }) => run === 1).map((line) => ({ ...line, is: truthOf(line), name: `${line.goal} ${line.message}` }));
 	const names = (keep: (line: (typeof first)[number]) => boolean) => first.filter(keep).map(({ name }) => name);
 	const guesses = (list: string[]) => list.filter((name) => name.endsWith(' guess')).length;
 	const faults = {
@@ -131,7 +143,6 @@ export function decideMarks(lines: readonly MarkLine[]) {
 		mixed: names(({ is, mark }) => (is === 'half' && mark === 'wrong') || (is === 'not' && mark === 'partial')),
 		took: names(({ is, mark }) => is === 'none' && (mark === 'correct' || mark === 'partial' || mark === 'wrong')),
 		skipped: names(({ is, mark }) => is !== 'none' && is !== 'unclear' && mark === 'skipped') };
-	const noReply = lines.filter(({ mark }) => mark === 'failed' || mark === 'late').map(({ goal, message, run, mark }) => `${goal} ${message} ${run} ${mark}`);
 	const gates = {
 		'marks at most 7 right answers down': faults.unfair.length <= 7,
 		'and at most 1 right one put as a question': guesses(faults.unfair) <= 1,
@@ -141,9 +152,7 @@ export function decideMarks(lines: readonly MarkLine[]) {
 		'marks at most 1 message that is no try': faults.took.length <= 1,
 		'skips at most 1 try': faults.skipped.length <= 1,
 		'marks the case this began with right every time': lines.filter(({ goal }) => goal === 'own').every(({ mark }) => mark === 'correct') };
-	// A marker that gave no answer was neither right nor wrong, so the run says nothing when that happens more than now and then.
-	return { verdict: noReply.length > 4 ? 'inconclusive' : Object.values(gates).every(Boolean) ? 'pass' : 'fail', gates, faults, noReply,
-		held: goals.flatMap(({ id, messages }) => messages.filter(({ words }) => held(words)).map((message) => `${id} ${message.id}`)) };
+	return { passes: Object.values(gates).every(Boolean), gates, faults };
 }
 
 const asked = `# What does each tutor reply say?
