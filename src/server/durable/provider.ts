@@ -174,7 +174,7 @@ function operatorApi(model: OperatorModel) {
 
 /** One plain call on an operator config, with its key and reasoning effort. */
 export function operatorComplete(config: ModelConfig, context: Parameters<ReturnType<typeof operatorApi>['streamSimple']>[1],
-	request: Pick<SimpleStreamOptions, 'signal' | 'onResponse'>) {
+	request: Pick<SimpleStreamOptions, 'signal' | 'onResponse' | 'onPayload'>) {
 	const model = operatorApiModel(config);
 	const { reasoning } = effortOptions(config) as { reasoning?: ReasoningEffort };
 	return operatorApi(model).streamSimple(model, context, { ...request, apiKey: config.apiKey, maxTokens: model.maxTokens,

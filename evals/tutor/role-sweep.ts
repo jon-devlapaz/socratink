@@ -25,6 +25,7 @@ import { checkPlacements, loadPlacementChats, placementChatsOf } from './draft-p
 import { chanceFrom, counted, gradeByKey, helpCases, parseJev, rankingLines, repeats, type JevSetup, type Scores } from './jev.ts';
 import type { Ask } from './key-idea-jev.ts';
 import { newGoals, oldGoals, runMarkers } from './marker-rule.ts';
+import { goals as threeGoals, runThree } from './three-markers.ts';
 import { againstLine, creditLine, drafterGroups, helpItems, losesRightGrade, pairItems, practised, score, type Groups, type HelpAnswers, type Items } from './role-score.ts';
 import type { ScenarioResult } from './run.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
@@ -53,12 +54,13 @@ const pack = ['first-turn-diagnostic', 'i-dont-know-is-marked', 'hint-is-marked'
 
 type FixedRun = (sides: { runs: number; sonnet: ModelConfig; opus: ModelConfig; ledger: ReturnType<typeof callLedger>; print: (line: string) => void }) => Promise<readonly object[]>;
 /** Tests on fixed chats of their own, named in place of scenarios: a short prompt beside today's tutor on both models (short-tutor.ts), and the same
- * two tutors in rooms from the learner's own page (page-tutor.ts). And three markers of answers to a page goal (marker-rule.ts), one of them Jev:
- * the workflow hands out Jev's key only to the help job with a Jev setup, so that test is named that way. */
+ * two tutors in rooms from the learner's own page (page-tutor.ts). And markers of answers to a page goal (marker-rule.ts, three-markers.ts), one of them Jev:
+ * the workflow hands out Jev's key only to the help job with a Jev setup, so those tests are named that way. */
 const fixedTests: Record<string, { replies: string; run: FixedRun; roles?: string; setups?: string }> = {
 	'short-tutor': { replies: `${shortChats.length} chats x ${versions.length} versions`, run: (sides) => runShort({ chats: shortChats, ...sides }) },
 	'page-tutor': { replies: `${pageChats.length} chats x ${pageVersions.length} versions`, run: (sides) => runPages({ chats: pageChats, ...sides }) },
 	'marker-rule': { replies: `${newGoals.length} new goals and their answers x 3 markers, and ${oldGoals.length} old ones for Jev`, roles: 'help', setups: 'claude-sonnet-5-5@low,jev-1.16.0@plain:50', run: (sides) => runMarkers(sides) },
+	'three-markers': { replies: `${threeGoals.length} goals and their messages x 4 markers`, roles: 'help', setups: 'claude-sonnet-5-5@low,claude-opus-5-6@low,jev-1.16.0@plain:50', run: (sides) => runThree(sides) },
 };
 
 /** The tutor job's scenarios: `pack` (the guards and the list above), `guards`, or names. */

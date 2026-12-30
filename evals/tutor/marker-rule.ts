@@ -23,16 +23,16 @@ import type { callLedger } from './spend.ts';
 
 export type Goal = { id: string; page: string; goal: string; line: string; answers: Record<string, string> };
 /** The fault this began with, on a page of its own: the quote says more than the goal asks, and a fair answer was marked down for it. */
-const ownCase: Goal = { id: 'own', page: 'own', goal: 'Explain why long bridges are built with gaps in them',
+export const ownCase: Goal = { id: 'own', page: 'own', goal: 'Explain why long bridges are built with gaps in them',
 	line: 'Engineers set the width of the gap from the temperature on the day the joint is fitted, because a deck fitted in winter has all its growing still to do.',
 	answers: { fair: 'The bridge gets longer when it\'s hot, so the gap gives it room to grow instead of buckling.' } };
 /** The goals that decide. */
 export const newGoals: readonly Goal[] = newJson;
 /** Read since the points test, so they only set Jev's cuts. */
 export const oldGoals: readonly Goal[] = oldJson;
-const jevVersion = 'jev-1.16.0';
+export const jevVersion = 'jev-1.16.0';
 /** The app gives an answer no mark after this long (engine.ts). */
-const lateMs = 15_000;
+export const lateMs = 15_000;
 
 /** Jon's rule on a wrong detail that the question did not ask about. The blind reader's sheet holds the same rule. */
 const slipRule = 'A mistake about something the question does not ask never changes the result.';

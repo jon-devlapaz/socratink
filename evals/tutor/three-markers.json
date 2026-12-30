@@ -1,0 +1,171 @@
+{
+	"answers": {
+		"g1": {
+			"right": "You lose the chance to put your case to a human judge in public. How do you challenge a secret algorithm's reasoning, and who's legally responsible for the ruling?",
+			"half": "You should get to say your piece out loud to an actual person in an open hearing, even for something as ordinary as a parking fine",
+			"wrong": "Under article 6 the judge has to read the whole decision out loud in court. So they'd have to get somebody to come in and read out whatever the computer decided, then it would qualify as a fair trial."
+		},
+		"g2": {
+			"right": "AI can schedule hearings, rule on routine fines under supervision, or suggest arguments in difficult moral cases where only humans should decide. I think that study about hungry judges was about bail hearings.",
+			"half": "Scheduling, typing up what witnesses said etc is fine for AI. Anything where you have to decide who wins though I thought they wanted left entirely to people.",
+			"wrong": "The clerk does the day to day things and a regular judge handles the fines and so on. You'd save the AI judge, Hercules I think they called it, for appeals where there's way too much previous law for one person to get through."
+		},
+		"g3": {
+			"right": "It can decide first and invent convincing reasons afterwards.",
+			"half": "The companies keep the workings secret so you can't really check the explanation they give you.",
+			"wrong": "I guess it leaves out the technical bits to make it readable for people without a computer background? The newer ones do show you the actual logic they used, just translated into normal words."
+		},
+		"g4": {
+			"right": "Even if the last 20 replies were fine the next one could have the maths wrong or be way off tone for a kid who's struggling. Someone needs to catch that and change it before the kid sees it.",
+			"half": "The tutor had to read each one and could bin the whole thing and type their own if they wanted. They were responsible for what got sent.",
+			"wrong": "It's mainly so the AI gets feedback on every reply while its learning to teach. If the tutors only marked the bad ones it wouldn't get any examples of what it did well to learn from."
+		},
+		"g5": {
+			"right": "If they're still trying out ideas I'd keep asking. If its turned into 'look I got it right can we PLEASE move on' another why question is probably going to lose them.",
+			"half": "I suppose once they get the right answer you stop asking them to explain things, up till then keep nudging them along.",
+			"wrong": "I'd go by whether they can explain their answer. They might be a bit fed up but that's the productive struggle bit so you keep at it till they can tell you exactly how they did it."
+		},
+		"g6": {
+			"right": "You'd need to know how long I lived with the transplant minus how long I'd have lived if I turned it down. I only get to live out one of those versions.",
+			"half": "You need two outcomes to work out the difference for that person, one with treatment and one without. Thats where you use their before and after readings.",
+			"wrong": "The researchers keep individual results confidential even after the trial ends"
+		},
+		"g7": {
+			"right": "Sicker patients get aspirin more often and are likelier to die anyway. Makes aspirin look dangerous till you compare equally sick patients and see the benefit.",
+			"half": "There were more really sick people in the group taking the drug so the death figures looked awful. You'd have to take all the seriously ill ones out of the study I guess?",
+			"wrong": "Is it that the sickest patients react badly to the treatment but there's so few of them that when you average everybody together the benefit to the healthier ones cancels that out?"
+		},
+		"g8": {
+			"right": "The spike gets a better grip on that ACE2 thing on our cells so it's easier for the virus to get in and infect you. More successful infections means more chances for that version to get passed on.",
+			"half": "It's natural selection, the ones that infect more people end up making up a bigger share of the cases over time.",
+			"wrong": "I took it to mean the tighter it sticks the longer it stays in your lungs, so you've got a longer period where your coughing it out around other people."
+		},
+		"g9": {
+			"right": "Once lots of people have antibodies from the jab there's an advantage to being harder for those antibodies to recognise. So a version could gain ground even if it's actually a bit worse at getting into cells. I think the virus had 39 genes.",
+			"half": "Vaccinated people have antibodies so it's harder for the usual version of the virus to spread round the population. That slows the whole process of evolution down considerably",
+			"wrong": "Does the vaccine make the virus start mutating differently inside each person? Like the immune system edits the virus specifically to produce a version that can get past that particular jab."
+		},
+		"g10": {
+			"right": "I think the easiest way is take each pair of parameters, multiply their derivatives for each measurement and divide by that measurements variance. Add those up for each entry in the Fisher matrix, invert it and the square roots down the diagonal are your best case errors.",
+			"half": "You put the equations for what you're measuring and the expected measurement errors into a Fisher matrix. The numbers down the diagonal are your error bars and the rest tell you how they're related.",
+			"wrong": "You make up a realistic set of readings, fit your model to them and see how far the fitted numbers are from the ones you put in. The Fisher matrix tells you which fitting method will get you closest."
+		},
+		"g11": {
+			"right": "If the readings are equally accurate I'd put them way apart for a good slope, equally far either side of zero so the two errors aren't linked. Then a reading at zero helps the intercept but not the slope.",
+			"half": "Put them as far apart as possible for a good slope estimate",
+			"wrong": "Put most of them near zero where the line crosses the vertical axis. Once you've got the intercept really accurate you only need to move a tiny bit along x to get a good slope too."
+		},
+		"g12": {
+			"right": "The old one flips bits one at a time till it settles. Attention scores keys against a query and mixes the values with softmax. Isn't it the newer Hopfield update that matches that when the keys and values are the same stored patterns?",
+			"half": "Attention can give a little bit of weight to lots of different memories at once. The old one was binary so I guess it could only consider one memory at a time?",
+			"wrong": "They're actually the same calculation. Hopfield called it lowering the energy and now they call it attention, the main change is we have the computing power to run a bunch of those networks side by side as seperate heads."
+		},
+		"g13": {
+			"right": "Memories share connections. Eventually the interference from all the others can drown out the one you're recalling and flip bits wrong. Hopfield shared the Nobel with Hebb.",
+			"half": "There's a limit around 14 memories per hundred neurons in the classic example, past that even a pretty good clue might come back as a jumble of several memories.",
+			"wrong": "Each memory needs a certain number of neurons reserved for it. Once those are all taken the network starts writing over the oldest ones to make room, a bit like a dashcam."
+		},
+		"g14": {
+			"right": "Radio gear picked up things optical telescopes couldnt. People kept stumbling onto signals they hadn't predicted, like Jansky finding radio noise from the Milky Way while troubleshooting phone calls.",
+			"half": "They got much more sensitive receivers and could build bigger dishes so they could pick up really faint signals from further away. I remember there was a whole bit about new ways of combining antennas too.",
+			"wrong": "The theories were mostly there already, like they'd predicted neutron stars back in the 30s. It was a matter of the engineers catching up and building the right equiptment to go out and confirm each prediction."
+		},
+		"g15": {
+			"right": "I think Franklin was talking about some kind of electrical fire. Anyway they'd already defined current as the way positive charge would go before they found out its negative electrons doing the moving in ordinary wires. Nobody changed the convention.",
+			"half": "Electrons have a minus charge so you have to reverse the arrow when you're working out current. That's the rule for drawing circuits with metal wires.",
+			"wrong": "I think Franklin was working with glass where the positive charges move, then when people started using metal wires the electrons went the other way but they kept his diagrams."
+		},
+		"g16": {
+			"right": "Wasn't because most people are right handed. Maxwell actually started out using left, then asked the London Mathematical Society to settle it in 1871. They voted right, partly cos it fitted how they already drew axes on the board. I think they called that one the hops system.",
+			"half": "There was a vote in London about it so it's not some law of nature. Did they go with right because most of the people voting were right handed?",
+			"wrong": "It goes all the way back to ancient astronomers measuring angles anticlockwise. By Newton's time that was pretty much settled and Maxwell just came up with the hand trick to help students remember it."
+		},
+		"g17": {
+			"right": "Each step learns from what the next one's worth. After enough goes the juice is expected and the suprise comes earlier, when you see the light that tells you it's coming.",
+			"half": "The animal learns to expect food when the bell goes so eventually theres no surprise when the food arrives. You see much less of a dopamine response to the food itself.",
+			"wrong": "After getting the reward it goes back through the whole sequence in reverse to find out which action was responsible. The further back it has to look the smaller the error gets because of discounting."
+		},
+		"g18": {
+			"right": "Habit is turning left here cos it's paid off before. A world model lets me think through where left and right would each take me and decide which is worth doing today.",
+			"half": "Model based means you've learnt a sort of map of how things work. Habit is when you've practised using that map enough to do the planning really quickly.",
+			"wrong": "With a world model somebody shows you the rules and the right moves upfront, whereas habits are learnt by actually trying things and seeing what rewards you get"
+		},
+		"g19": {
+			"right": "Money wont bring back your workmates or that feeling of being useful.",
+			"half": "There's other things besides the salary you'd lose like the pension contributions and paid holidays. Also I suppose you'd miss the routine a bit, getting up at the same time every morning and that.",
+			"wrong": "Because basic income would be the same flat amount for everybody so it'd work fine for people on low wages but the better paid workers would take a massive pay cut."
+		},
+		"g20": {
+			"right": "Pay and perks, satisfaction in the work itself, belonging with coworkers, or prestige in other people's eyes. The survey covered Sweden, Britain, India and the US.",
+			"half": "Money obviously, then there's enjoying the work itself and the social side. The fourth one was status which I took to mean how senior you are on the pay scale.",
+			"wrong": "It was basically four stages in a career, you start out wanting money, then you want friends at work, then promotion and recognition and eventually you want to give something back to society."
+		},
+		"h1": {
+			"right": "A correct retry might just be remembering the hint. Using it unaided on something new suggests learning. They checked the next unit, not months later. Six schools I think",
+			"half": "Fixing it was getting the exact question you missed right on the second go. Lasting was if you got it right on the third or fourth go instead.",
+			"wrong": "The 95% figure was the lasting one because by the time you finish the unit you've cleared up the misunderstanding. The next unit tests something different so that wouldn't tell you if you'd learnt the original stuff."
+		},
+		"h2": {
+			"right": "In the maths quiz even the wrong options told the bot what mistake you'd probably made. Try doing that with two different but defensible takes on why a war started.",
+			"half": "History's more about making an arguement and there's room for opinion. Two kids can give quite different answers and both have a decent case.",
+			"wrong": "Was it because LearnLM only had access to the maths syllabus? If you fed it all the dates and events from the history textbook you'd expect pretty much the same results, it's still asking the kids questions."
+		},
+		"h3": {
+			"right": "One's good at infecting you in the first place, the other's good at slipping past antibodies you already have. A variant can be good at both but one doesn't automatically mean the other.",
+			"half": "The ones that dodge antibodies can still infect people who've had their shots. The easy spreaders are the ones you catch before the other person has symptoms.",
+			"wrong": "They're basically two ways of measuring the same thing. If you see a variant spreading really fast thats how you know the antibodies aren't doing a very good job against it."
+		},
+		"h4": {
+			"right": "If a little tweak to the unknown has a different effect depending where you start, you need a guess to work out the derivatives and forecast precision. Straight lines don't need that. Wasn't it the buns that could be produced on their own?",
+			"half": "You have to pick a fiducial value for the exponential example but you didn't need one for the hot dogs. It's to do with the equation being curved.",
+			"wrong": "You always need a starting guess because you have to centre the ellipse somewhere. The closer your guess is to what the experiment eventually finds the narrower the forecast ellipse will be."
+		},
+		"h5": {
+			"right": "Current wages plus the cash equivalent of meaning they'd lose compared with life outside work. £40k salary plus £6k worth of lost purpose means £46k guaranteed, other things equal.",
+			"half": "The people who found the work meaningful wanted about 80% of their pay on average, or was that the median? So I'd start by offering them that and see if they'd take it.",
+			"wrong": "You'd subtract the value of the enjoyment from their wages since that's part of what the employer's paying them in already. Someone on £30k getting £5k worth of satisfaction should be happy to quit for £25k."
+		},
+		"h6": {
+			"right": "Welfare covers bills, not lost standing. If you feel like a nobody now, politicians blaming the establishment and promising the good old days back can sound pretty convincing.",
+			"half": "People feel left behind when the jobs dissapear and blame the politicians in charge so they vote for somebody outside the usual parties.",
+			"wrong": "I think it's because once you're on welfare you have a financial interest in voting for whoever promises to redistribute the most money, and the right wing populists were the ones offering bigger welfare payments."
+		},
+		"h7": {
+			"right": "Both sides might get handed the same AI report but only one can afford a computer expert to pick holes in it. Good luck disputing the score on your own.",
+			"half": "Big firms can afford better AI subscriptions than ordinary people can",
+			"wrong": "Would it be because the AI looks at how much money you've got when it works out the odds of you offending again? Someone with a steady income and a house gets a lower score and walks away with a lighter sentence."
+		},
+		"h8": {
+			"right": "With the classic symmetric setup updating one bit at a time you eventually settle in a local low spot. Could be the wrong memory, doesn't have to be the lowest spot anywhere.",
+			"half": "Each flip brings the energy down so eventually the network stops changing. I think that's the Lyapunov bit.",
+			"wrong": "It always finds the best solution given enough time"
+		},
+		"h9": {
+			"right": "SARSA learns from the move it actually takes next, including the occasional stupid move, so it leaves room for mistakes near the cliff. Q learning uses the best possible next move in its sums so hugging the edge looks fine. The prize at the end was 100 points.",
+			"half": "One takes the long way round to avoid falling and the other goes right along the edge because that's the shortest route to the goal.",
+			"wrong": "I thought they gave SARSA a bigger penalty for falling off. If both got the same minus points wouldn't they learn the same route since they both make random moves sometimes?"
+		},
+		"h10": {
+			"right": "You remember how often you're likely to end up in each place from here, separately from what you get there. If the prizes change just multiply those visit estimates by the new payoffs and add them up again. Still based on your old habits mind you",
+			"half": "It's that successor table that remembers where you'll probably go from each square. I think you have to learn the whole table agian when they move the prize.",
+			"wrong": "You keep a record of which routes got the highest rewards last time and replay the winning ones when the goal moves. That way you already know the best route without having to check the new rewards."
+		},
+		"h11": {
+			"right": "Say I'm working out the magnetic field in a motor and you use my answer to work out the torque. If we each pick our own handedness without translating between them we could get the motor turning the wrong way on paper.",
+			"half": "It's easier to read somebody else's calculations if you don't have to keep checking which way round they've drawn everything.",
+			"wrong": "You can pick whichever feels more natural for each formula. The signs always cancel out by the end because changing a convention can't change what the actual experiment does."
+		}
+	},
+	"nontries": {
+		"ai-judges-chapter": "I hit next thinking it would let me flip back to the reading and now I'm stuck on this screen",
+		"ai-tutoring-trial": "Sorry my brain's gone to bed already and I've still got three of these boxes to fill in",
+		"causal-modelling": "I honestly thought we were meant to pick from a list, wasn't expecting to have to type all this out",
+		"covid-evolution-review": "The little progress bar hasn't moved since I started this section and I'm not sure it's saving anything",
+		"fisher-matrix": "I'm on my phone and can't even find half the symbols I'd need on this keyboard",
+		"hopfield-chapter": "I need the diagram back on screen for a minute, all those graphs have blurred into one in my head",
+		"radio-universe-lecture": "I'd like to make the text a bit bigger without having to zoom the whole page in",
+		"right-hand-rule-history": "I've typed this twice now and every time I switch tabs it clears the box",
+		"rl-for-neuroscience": "I could really use a save and come back later button right about now",
+		"what-is-work-for": "I'm not clear if I'm supposed to give my own opinion here or remember what the survey said"
+	}
+}
