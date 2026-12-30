@@ -6,7 +6,7 @@ import { againId } from '../learning/ask-again.ts';
 import { gradeAnswer, isNonAnswer, type Complete } from '../learning/skill-map-grader.ts';
 import { learnerVisibleText } from '../learning/learner-text.ts';
 import { goalMessage } from '../learning/page-room.ts';
-import { pageRoomOf, recordCheck, spacedClearMs, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
+import { pageRoomId, pageRoomOf, recordCheck, spacedClearMs, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
 import { sawHelp, teachingWordsIn } from '../learning/seen-help.ts';
 import { asksForAnswer, namesHint } from '../learning/mark-reveal.ts';
 import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
@@ -271,9 +271,11 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 		// Unsure counts as helped, and the grade is kept.
 		return read().catch(read).catch(() => true);
 	};
+	// A page goal is marked against its own question alone. The reply that asked it may teach first, and code has already counted that as help.
+	const marking = target?.roomId === pageRoomId ? askedWords ?? question.text : question.text;
 	const later = dueAsked?.later === undefined ? {} : { later: dueAsked.later };
 	const graded = await gradeAnswer(complete, { map: previousMap, checks, reveals: revealsBefore(snapshot, index, replyTo),
-		question: question.text, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
+		question: marking, answer: submission.text, dontKnow: submission.cardHelp?.kind === 'unknown', askedHint: submission.cardHelp?.kind === 'hint',
 		submissionId, callId: `grade-${submissionId}`, turn: index, at: now.toISOString(), ...(model ? { model } : {}),
 		target, seenHelp: question.seenHelp,
 		// Help on a written question that code showed and kept open is help on that question's room.
@@ -426,10 +428,12 @@ function questionOf(message: ProductMessage): string {
 /** One plain completion on the conversation's model, for the map and grade calls. With a trace scope,
  * each call's prompt and raw reply are written to the trace store, failures included. */
 export function completeWith(config: ModelConfig, trace?: CallScope, signal?: AbortSignal): Complete {
-	return async (prompt) => {
+	return async (prompt, shape) => {
 		const context = normalizeContext({ messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] });
 		const end = trace ? await startCall(trace, config, context) : undefined;
-		const reply = await operatorComplete(config, context, { signal: AbortSignal.any([AbortSignal.timeout(60_000), ...(signal ? [signal] : [])]) });
+		const reply = await operatorComplete(config, context, { signal: AbortSignal.any([AbortSignal.timeout(60_000), ...(signal ? [signal] : [])]),
+			...(shape && config.api === 'anthropic-messages' ? { onPayload: (body: unknown) => ({ ...body as object,
+				output_config: { ...(body as { output_config?: object }).output_config, format: { type: 'json_schema', schema: shape } } }) } : {}) });
 		await end?.(reply);
 		// The provider's reason, never the prompt: the app logs only that a judge call failed.
 		if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {

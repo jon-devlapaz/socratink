@@ -199,7 +199,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				let mark: RoomMark = {};
 				let reply: string | undefined;
 				await markSubmission({ store, learnerIds, conversationId: id, snapshot, submissionId: sent.id, model: grader.model,
-					complete: async (prompt) => reply = await grader.complete(prompt), onMark: (found) => { mark = { ...found, reply }; } });
+					complete: async (prompt, shape) => reply = await grader.complete(prompt, shape), onMark: (found) => { mark = { ...found, reply }; } });
 				return mark;
 			};
 			const mark = await attempt().catch(attempt);

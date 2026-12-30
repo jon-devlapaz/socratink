@@ -110,8 +110,8 @@ test('a model sweep passes its jobs, setups and limit, and a wrong one is refuse
 	assert.throws(() => dispatchArgs({ ...options, set: 'all' }), /gold or unseen/u);
 	assert.throws(() => dispatchArgs({ ...options, roles: 'judge' }), /Name the roles/u);
 	assert.throws(() => dispatchArgs({ ...options, maxDollars: '121' }), /at most 120/u);
-	const three = { ...options, only: 'three-markers', roles: 'help', setups: 'claude-sonnet-5-5@low,claude-opus-5-6@low,jev-1.16.0@plain:50', runs: '3', maxDollars: '15' };
-	assert.ok(dispatchArgs(three).includes('only=three-markers'));
-	assert.throws(() => dispatchArgs({ ...three, runs: '1' }), /--runs 3/u);
-	assert.throws(() => dispatchArgs({ ...three, maxDollars: undefined }), /at most 15/u);
+	const marker = { ...options, only: 'page-marker', roles: 'tutor', setups: 'claude-sonnet-5-5@low,claude-opus-5-6@low', runs: '3', maxDollars: '12' };
+	assert.ok(dispatchArgs(marker).includes('only=page-marker'));
+	assert.throws(() => dispatchArgs({ ...marker, runs: '1' }), /--runs 3/u);
+	assert.throws(() => dispatchArgs({ ...marker, maxDollars: undefined }), /at most 12/u);
 });

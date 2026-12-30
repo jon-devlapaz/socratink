@@ -9,7 +9,7 @@ On answers to a goal from the learner's own page, does a marker that is told wha
 Today's marker marked down 27 of 59 answers a blind reader called right (`2026-12-30-page-points.md`). A key by another model did not cure it (13 of 29). The marker's instructions never say what `correct` and `partial` mean. The rule changes several things at once (what the grades mean, what the quote is for, how a slip counts), so this tests the whole wording, not one cause.
 
 ## Markers
-All see the same question, answer and quote from the page, which is what a page room marks by today. Code: `evals/tutor/marker-rule.ts`.
+All see the same question, answer and quote from the page, which is what a page room marks by today. Code: `marker-rule.ts`.
 - `today`: `gradeAnswer` as it is, Sonnet 5.5 at low.
 - `rule`: the same call with two sentences of its prompt replaced (`swaps`). The quote is evidence, not a checklist. Wrong, correct and partial are each defined. A mistake about something the question does not ask never changes the result.
 - `jev`: jev-1.16.0, two yes/no questions under the same rule: does the answer fully and correctly answer the question, and does it establish at least one required part. Code: right when the first reaches its cut, else half when the second does, else wrong.
@@ -20,7 +20,7 @@ The marker says nothing about a slip in an answer it calls right: the app refuse
 
 ## Material
 - To set Jev's two cuts: the 100 answers and marks of `2026-12-30-page-points.md`. They have been read, so they decide nothing else. The rule is in `fitCuts`: the first cut passes no more half-right and no more wrong ones than today's marker did (2 and 0), then marks the fewest right ones down; the second has the lowest sum of the two shares it gets wrong.
-- To decide: 99 new answers to 11 other goals (`evals/tutor/marker-rule.json`), nine a goal, written by Claude before any marker saw them: four meant as right (shortest, another route, full, and one with an unrelated wrong detail, `slip`), two as half right, three as wrong. The plan said 20 goals, but only these 11 of the goals left over are not rewordings of old ones. They come from eight of the ten documents.
+- To decide: 99 new answers to 11 other goals (`marker-rule.json`), nine a goal, written by Claude before any marker saw them: four meant as right (shortest, another route, full, and one with an unrelated wrong detail, `slip`), two as half right, three as wrong. The plan said 20 goals, but only these 11 of the goals left over are not rewordings of old ones. They come from eight of the ten documents.
 - True marks by a fresh blind reader, on a sheet that says neither the kind of an answer nor the quote, with six obvious answers mixed in. Missing one voids the read. Done on 12-30 by gpt-6.3-astra (`2026-12-30-marker-rule/marks.json`): all six found; 45 right, 21 half, 33 not. One answer (`h5 slip`) held a mistake about the very thing the goal asks, so its last sentence was replaced and a second fresh reader marked it again; the two readers agreed on the other eight answers to that goal. The marks match what 98 of the 99 answers were written to be, so these are clean examples and real answers will be messier.
 
 ## Keep rule
@@ -47,7 +47,7 @@ Claude wrote the answers and the rule. The rule and the reader's sheet share one
 Sonnet 5.5 at low (about 600 short marks) and Jev (about 1,200 yes/no calls, cents), through `pnpm eval:tutor:ci`. Expected about $2. Hard stop at $6.
 
 ## Result
-Run 52778226634, commit 4e05991c3, 1,200 marks, at most $0.92. Marks: `2026-12-30-marker-rule/run-52778226634.txt`; score with `node evals/tutor/marker-rule.ts score`.
+Run 52778226634, commit 4e05991c3, 1,200 marks, at most $0.92. Marks: `2026-12-30-marker-rule/run-52778226634.txt`; score with `node marker-rule.ts score`.
 
 First marks on the 99 new answers:
 
@@ -71,3 +71,5 @@ Settling, fixed before the second reading: a second fresh blind reader marks all
 Settled: the second reader, a fresh gpt-6.3-astra given one whole document per message, found all six obvious answers and agreed on 103 of 105 items. They differ on `h6 half2` (right, then half) and `h8 wrong` (not, then half). With both `unclear` (`2026-12-30-marker-rule/settled/`), the verdicts stand: `jev` holds all 13 rules, `rule` still fails only on unmarked answers, and both fix 15 more than they add. Both readers are the same model, so close agreement is partly expected.
 
 On the 97 answers both `rule` and `jev` marked, each made 9 errors and they disagreed on 6, so this shows no clear edge in judgment for either. Next: `rule` with a reliable reply, tested on these 99 for the repair and on fresh answers to decide, with the tutor's instructions changed at the same time, since the short tutor is told the same quote is "A full answer".
+
+The runner and its messages are in git at 0532fa906. `evals/tutor/page-marker.ts` keeps the messages of the last test with their true marks, and runs them on the marker the app has.

@@ -17,7 +17,7 @@ Both use the app's own marker (`gradeAnswer`, Sonnet 5.5 at low) on the same ans
 - `checked`: the points a right answer needs, for 10 of the goals, written by another model (gpt-6.3-astra) because Jon asked for that instead of picking them himself. It read each whole document and saw no answers, marks or other keys; its words are used as written. A first try was thrown out because it only skimmed the documents, before any mark was made with it. It tells a bad key from a bad marker. It decides nothing.
 
 ## Material
-- 20 goals from that run (`evals/tutor/page-points.json`): the first goal shown for each of the ten documents, then the next with a different idea. One document has only one, so the first document in the list with a third idea gives it.
+- 20 goals from that run (`page-points.json`): the first goal shown for each of the ten documents, then the next with a different idea. One document has only one, so the first document in the list with a third idea gives it.
 - Five answers a goal, 100 in all, written by Claude before any points existed: a shortest right one (`min`), a right one by another route (`other`), a right one with an unrelated slip or a corrected start (`slip`), one with something needed left out (`gap`), right words with a wrong conclusion (`twist`). What each was meant to be is not used as its true mark.
 - The fault this began with, on an invented page (`ownCase`). No words of a learner's are here.
 

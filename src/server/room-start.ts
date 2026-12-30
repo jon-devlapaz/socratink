@@ -3,8 +3,8 @@ import { curatedAtHome, laterQuestion, placementRooms, sittingChecks, type Readi
 import { explainQuestion } from '../learning/learner-text.ts';
 import { asksExplain, goalMessage, guessStep } from '../learning/page-room.ts';
 import { practiceQueue } from '../learning/practice-queue.ts';
-import { drawPageRoom, pageRoomId, pageRoomOf } from '../learning/skill-map.ts';
-import { asksOwnQuestion, isNonAnswer, mayAskOwnQuestion, offQuestion } from '../learning/skill-map-grader.ts';
+import { drawPageRoom, pageRoomOf } from '../learning/skill-map.ts';
+import { asksOwnQuestion, isNonAnswer, offQuestion } from '../learning/skill-map-grader.ts';
 import { givesUp } from '../learning/give-up.ts';
 import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, repairFor, roomOver, typedRoom, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { againId } from '../learning/ask-again.ts';
@@ -179,10 +179,9 @@ export async function roomStartStep(store: SkillMapStore, conversationId: string
 
 /** A message that leaves the written question open: a request for help, or one that code can tell is not an answer
  * (a bare "ok", a short request, a question of the learner's own, an argument about the last grade, another topic).
- * "I don't know" and "just tell me" give the question up instead. `page`: the one written question of a room from the
- * learner's own page, where a message in the form of a question leaves it open (mayAskOwnQuestion says what that gets wrong). */
-function leavesOpen(input: StepInput, page = false): boolean {
-	return asksHelp(input) || (!noAttempt(input) && (isNonAnswer(input.text) || (page ? mayAskOwnQuestion : asksOwnQuestion)(input.text) || offQuestion(input.text)));
+ * "I don't know" and "just tell me" give the question up instead. What code can't tell goes to the grader, whose skip leaves the question open too. */
+function leavesOpen(input: StepInput): boolean {
+	return asksHelp(input) || (!noAttempt(input) && (isNonAnswer(input.text) || asksOwnQuestion(input.text) || offQuestion(input.text)));
 }
 
 /** A message on a later check that shows a written question: the answer to it, or help that leaves it open. A due
@@ -215,8 +214,7 @@ export async function opensWrittenRoom(store: SkillMapStore, conversationId: str
 export async function roomOpeningStep(store: SkillMapStore, conversationId: string, input: StepInput, shownReading?: string): Promise<Step | undefined> {
 	const start = await roomStartStep(store, conversationId, shownReading);
 	if (start?.kind !== 'room-start') return start;
-	const page = await store.linkedRoom(conversationId, [userIdFromConversationId(conversationId)!]) === pageRoomId;
-	if (!leavesOpen(input, page)) return start;
+	if (!leavesOpen(input)) return start;
 	return { kind: 'room-help', roomTitle: start.roomTitle, open: { question: start.question, keyIdeas: start.keyIdeas }, start };
 }
 
@@ -274,7 +272,7 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	// never leave the answer without a step. It is the only written question of the day.
 	const asked = state.submissions.findLast(({ step }) => step?.kind === 'room-ask')?.step;
 	if (asked?.kind === 'room-ask') {
-		return leavesOpen(input, true) ? { kind: 'room-help', roomTitle: asked.roomTitle, open }
+		return leavesOpen(input) ? { kind: 'room-help', roomTitle: asked.roomTitle, open }
 			: { kind: 'room-next', roomTitle: asked.roomTitle, open, ...(gaveItUp(input) ? { noAttempt: true as const } : {}) };
 	}
 	const owner = userIdFromConversationId(conversationId);
@@ -291,7 +289,7 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 		const page = practice?.kind === 'room-start' && open.question === practice.question
 			? pageRoomOf(await store.latestMap(home, mapOwners(owner, home)), roomId) : undefined;
 		if (!page) return undefined;
-		return leavesOpen(input, true) ? { kind: 'room-help', roomTitle: page.title, open }
+		return leavesOpen(input) ? { kind: 'room-help', roomTitle: page.title, open }
 			: { kind: 'room-next', roomTitle: page.title, open, ...(gaveItUp(input) ? { noAttempt: true as const } : {}) };
 	}
 	const checks = sittingChecks(curated.checks.get(roomId) ?? []);

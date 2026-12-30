@@ -102,7 +102,7 @@ test('a failed call is tried four times in all, and no more than the pool size r
 	let running = 0;
 	let most = 0;
 	const slow = pooled(async (prompt) => { running += 1; most = Math.max(most, running); await new Promise((done) => setTimeout(done, 1)); running -= 1; return prompt; }, 3);
-	assert.deepEqual(await Promise.all(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map(slow)), ['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+	assert.deepEqual(await Promise.all(['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((prompt) => slow(prompt))), ['a', 'b', 'c', 'd', 'e', 'f', 'g']);
 	assert.equal(most, 3);
 });
 

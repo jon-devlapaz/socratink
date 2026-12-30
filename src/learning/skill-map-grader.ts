@@ -1,12 +1,13 @@
 import { steeringPrefix } from '../config/chat-message.ts';
 import { questionnaireAnswerPrefix } from '../questionnaire.ts';
-import { drawMap, misconceptionLimit, recordCheck, type Check, type CheckSource, type RoomReveal, type SkillMap } from './skill-map.ts';
+import { drawMap, misconceptionLimit, pageRoomId, recordCheck, type Check, type CheckSource, type RoomReveal, type SkillMap } from './skill-map.ts';
 
 /** Judges one learner answer in its own model call, outside the tutor, so every answer gets a
  * judgment whether or not the tutor remembers to record one (#290 slice 2; the paid probe of a
  * tutor-called record_check recorded 1 answer in 15). Code validates the reply with recordCheck. */
 
-export type Complete = (prompt: string) => Promise<string>;
+/** `shape`: the JSON schema that the reply must have, for a provider that can hold a model to one. */
+export type Complete = (prompt: string, shape?: object) => Promise<string>;
 export type GradeContext = {
 	map: SkillMap; checks: readonly Check[]; reveals: readonly RoomReveal[];
 	/** Only a curated opening has an authored target. */
@@ -30,6 +31,8 @@ export type GradeContext = {
 /** Names this grader's prompt and rules on every check it makes. Change it whenever graderPrompt or
  * gradeAnswer changes how answers are judged; a test pins the prompt to this version. */
 export const graderVersion = 'grade-2026-12-11';
+/** The same for a goal from the learner's own page, whose key is one line of that page: it has a prompt and a reply shape of its own. */
+export const pageGraderVersion = 'page-2026-12-30';
 /** Names the map drafter's prompt on the placement checks it makes, as graderVersion does for grades. */
 export const drafterVersion = 'draft-2026-12-06';
 
@@ -68,24 +71,6 @@ export function asksOwnQuestion(answer: string): boolean {
 	if (answer.startsWith(questionnaireAnswerPrefix) || answer.startsWith(steeringPrefix) || !answer.trim().endsWith('?')) return false;
 	const words = normalized(answer);
 	return words.split(' ').length <= 40 && interrogative.test(words) && !attempt.test(words) && !hedgedAnswer.test(words);
-}
-
-const guess = /\b(?:because|since|i think|i guess|i believe|maybe|probably|so it)\b/u;
-const statementTag = /[,.;:\u2013\u2014-]\s*(?:right|correct|yes|no)\W*$/iu;
-
-/** A message taken as a question of the learner's own at a page room's one written question. It reads the form of the message
- * only, never whether it is a real attempt: the message ends on a question mark, is not long, and holds none of the words in
- * `guess` or the forms beside it. So it is wrong both ways:
- * - A side question that holds such a word is taken as the answer and spends the question: "Can I see my page because I
- *   forgot the wording?", "Maybe I should look at my page first?", "I think I misunderstood the instructions. Can I see my page?"
- * - A proposed answer put as a plain question is taken as a side question: "Does water move toward the salt?" The question
- *   stays open and is asked again.
- * A question spent with no answer stored is recovered by reopening the room from Home, which asks it again (room-start.ts
- * pageOpening). How to tell the two apart better is a design decision still to be made. */
-export function mayAskOwnQuestion(answer: string): boolean {
-	if (answer.startsWith(questionnaireAnswerPrefix) || answer.startsWith(steeringPrefix) || !/\?[^\p{L}\p{N}]*$/u.test(answer)) return false;
-	const words = normalized(answer);
-	return words.split(' ').length <= 40 && !guess.test(words) && !hedgedAnswer.test(words) && !statementTag.test(answer);
 }
 
 const aboutGrade = /\b(?:(?:my (?:last |previous |earlier |first )?answer|i) (?:was|is) (?:right|correct|fine|ok|wrong)|(?:was|is) my (?:last |previous |earlier )?answer (?:right|correct|wrong)|you (?:marked|graded) (?:it|that|me|mine|my)(?: as)?(?: wrong| incorrect)?|(?:why|how come) (?:did|do) you (?:mark|grade|say)(?: (?:it|that|me|mine))?(?: as)?(?: wrong| incorrect)?|mark(?:ed)? (?:me|it|that|mine) (?:as )?(?:wrong|incorrect)|why not)\b/u;
@@ -136,9 +121,21 @@ export function fenced(text: string): string {
 	return text.replace(/"{3,}/gu, '""');
 }
 
+const object = (properties: Record<string, object>) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+const note = { anyOf: [{ type: 'string' }, { type: 'null' }] };
+const pageFields = { roomId: { type: 'string', const: pageRoomId }, kind: { type: 'string', enum: ['recall', 'explain', 'apply', 'predict', 'defend', 'teach_back'] },
+	unprompted: { type: 'boolean' }, aided: { type: 'boolean' } };
+/** The shape of a mark on a page goal. No field can be left out, and a right mark has a place for a slip and none for a wrong idea: without it
+ * 7 of 300 marks were lost to broken replies (run 52778226634), with it none of 306 (run 52812543286). */
+const pageShape = { anyOf: [object({ skip: { type: 'boolean', const: true } }),
+	object({ ...pageFields, result: { type: 'string', const: 'correct' }, slip: note }),
+	object({ ...pageFields, result: { type: 'string', enum: ['partial', 'wrong'] }, misconception: note })] };
+
 /** `revealed`: the tutor marked its message as a reveal, so the grader also names the room that help is about. */
 export function graderPrompt(map: SkillMap, question: string, answer: string, revealed = false, target?: GradeContext['target']): string {
 	const card = answer.startsWith(questionnaireAnswerPrefix);
+	// The line may not cover the goal, or may say more than it, so the question sets what is required (experiments/2026-12-30-three-markers.md).
+	const page = target?.roomId === pageRoomId;
 	const rooms = target ? map.rooms.filter((room) => room.id === target.roomId) : map.rooms;
 	return `You grade one learner answer for a tutoring app. Reply with one JSON object and nothing else.
 If the learner's message does not try to answer a question about the subject (a greeting, a request, a question of their own, a choice of topic), reply {"skip": true}.
@@ -146,7 +143,7 @@ If the learner's message does not try to answer a question about the subject (a 
 Skill map rooms (id: title. what the learner can do there):
 ${rooms.map((room) => `- ${room.id}: ${room.title}. ${room.canDo}`).join('\n')}${target ? `
 
-Grade only the opening question for this room against these key ideas. Accept equivalent wording and reasoning.
+Grade only the opening question for this room ${page ? 'below. This line of the learner\'s document is evidence, not a checklist: it may say more than the question asks, and may leave out a sound answer.' : 'against these key ideas. Accept equivalent wording and reasoning.'}
 ${target.keyIdeas.map((idea) => `- ${idea}`).join('\n')}
 For an unrelated response, even a correct answer to another question, reply {"skip": true}. Grade incorrect attempts and "I don't know" as attempts.` : ''}
 
@@ -167,9 +164,10 @@ Fields:
 - kind: recall (states a fact or definition), explain (says why or how), apply (uses the idea on a case), predict (says what will happen), defend (argues for a choice) or teach_back (explains it as if teaching).
 - unprompted: true unless the tutor's message already named the idea the answer gives.
 - aided: true if the tutor's message gave a hint, a worked example or the answer for the new question, or explained or corrected an idea the new question asks about. Feedback that only confirms or restates what the learner already got right is not help.
-- result: correct, partial or wrong. Judge the content, not the confidence of the wording.
+- result: correct, partial or wrong. Judge the content, not the confidence of the wording.${page ? ' The question sets what is required. Credit what the learner establishes, not words they repeat from the question. A clear correction replaces the earlier claim. A mistake about something the question does not ask never changes the result. Wrong: establishes no required part, or rejects or reverses the central explanation. Otherwise, correct: establishes everything asked for, by any sound route, without a mistake that undermines it. Partial: establishes some but not all of what is asked for.' : ''}
 ${card ? '- reasoned: true if the learner wrote reasoning for the choice and it is sound.\n' : ''}${revealed ? '- helpRoomId: the tutor marked its message as giving a hint, an example or an answer. The id of the one room that help is about, which can differ from the room of the answer.\n' : ''}- misconception: only when result is wrong or partial and a clear wrong idea shows, that idea in your own words, at most 140 characters.
-Add no other fields.`;
+${page ? `- slip: only when result is correct and the answer holds a mistake about something the question does not ask, that mistake in your own words, at most 140 characters. Otherwise null.
+misconception is null when no clear wrong idea shows. ` : ''}Add no other fields.`;
 }
 
 /** The first JSON object in a reply, allowing a fenced block. A note that quotes the learner often comes back with
@@ -230,11 +228,13 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 	const revealed = marked && context.helpRoom === undefined;
 	const prompt = graderPrompt(context.map, context.question, context.answer, revealed, context.target);
 	const response = context.answer.startsWith(questionnaireAnswerPrefix) ? 'card' : 'free';
+	const page = context.target?.roomId === pageRoomId;
+	const shape = page && response === 'free' && !revealed ? pageShape : undefined;
 	const dontKnow = context.dontKnow === true || saysDontKnow(context.answer);
 	let problems: string[] = [];
 	for (let attempt = 1; attempt <= 2; attempt += 1) {
 		const reply = await complete(attempt === 1 ? prompt
-			: `${prompt}\n\nYour last reply was rejected: ${problems.join(' ')} Reply again with a corrected JSON object.`);
+			: `${prompt}\n\nYour last reply was rejected: ${problems.join(' ')} Reply again with a corrected JSON object.`, shape);
 		const parsed = parseGrade(reply);
 		if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
 			problems = [notJson];
@@ -243,6 +243,11 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 		if ((parsed as { skip?: unknown }).skip === true) return { ok: true, skipped: true, attempts: attempt };
 		// Code knows "I don't know" better than the model: it is wrong, names no misconception, and never lowers a level.
 		const { helpRoomId: named, ...input }: Record<string, unknown> = { ...parsed, response };
+		if (page) {
+			// A slip changes no mark and is no wrong idea on the map. The tutor, who has read the page, says it.
+			delete input.slip;
+			if (input.misconception === null || input.misconception === '') delete input.misconception;
+		}
 		const helpRoomId = context.helpRoom ?? named;
 		if (context.target && input.roomId !== context.target.roomId) {
 			problems = [`Grade the answer again against the key ideas for ${context.target.roomId}. Return that roomId or skip an unrelated response.`];
@@ -269,7 +274,7 @@ export async function gradeAnswer(complete: Complete, context: GradeContext): Pr
 		const judged = recordCheck(input, { map: context.map, checks: context.checks, reveals,
 			...(marked ? { helpRoomId: helpRoomId as string } : {}),
 			submissionId: context.submissionId, callId: context.callId, turn: context.turn, at: context.at,
-			...(context.model ? { by: { grader: graderVersion, model: context.model } satisfies CheckSource } : {}),
+			...(context.model ? { by: { grader: page ? pageGraderVersion : graderVersion, model: context.model } satisfies CheckSource } : {}),
 			...(context.seenHelp === undefined ? {} : { seenHelp: context.seenHelp }),
 			...(context.later === undefined ? {} : { later: context.later }) });
 		if (judged.ok) return { ok: true, check: judged.value, attempts: attempt };

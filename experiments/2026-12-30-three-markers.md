@@ -1,6 +1,6 @@
 # Three markers for answers to a goal from the learner's own page
 
-Date: 2026-12-30 | Owner: Jon | Status: run, `rule` wins; not live yet
+Date: 2026-12-30 | Owner: Jon | Status: run, `rule` wins
 
 ## Question
 Which marker should mark these answers in the app: today's with the written rule and a forced reply shape, Opus 5.6 with the rule and the whole page, or Jev in the marker's place? Jon chose to test all three on the same messy answers (12-30, "Yes, test all three").
@@ -9,7 +9,7 @@ Which marker should mark these answers in the app: today's with the written rule
 On 99 clean answers the written rule and Jev were level (`2026-12-30-marker-rule.md`). Those answers were written by Claude, the rule lost marks to broken replies, and neither was tried on messages that are no answer. A stronger model with the whole page shows whether a better model makes this fairer by itself.
 
 ## Markers
-Code: `evals/tutor/three-markers.ts`. All get the same question and message.
+Code: `three-markers.ts`. All get the same question and message.
 - `today`: `gradeAnswer` as it is, Sonnet 5.5 at low, one quote from the page.
 - `rule`: the same, with the rule of the last test, and a reply shape the API enforces (`replyShape`). A right mark has a place for a slip and none for a wrong idea. The slip is taken out before the app's own check, so the map never sees it.
 - `page`: `rule` on Opus 5.6 at low, with the whole document in front.
@@ -68,3 +68,5 @@ What it does and does not show:
 - `rule` marked all 8 right answers with a slip as right but named the slip in 3; `page` named all 8. The slips are about the page, and `rule` sees one line of it. The tutor sees the page, so naming the slip is a job for the tutor, tested next.
 - Jev's third question skipped every message that was no try, and also one real try (h2 right) in two of three runs.
 - Every marker said `aided` false on every mark, as it should with no help given.
+
+The runner and its messages are in git at b5a41c73e. `evals/tutor/page-marker.ts` keeps the messages of the last test with their true marks, and runs them on the marker the app has.

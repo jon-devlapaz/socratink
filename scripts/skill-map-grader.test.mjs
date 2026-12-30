@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createHash } from 'node:crypto';
-import { asksOwnQuestion, draftMap, offQuestion, gradeAnswer, graderPrompt, graderVersion, isNonAnswer, parseGrade, saysDontKnow, showsSkillMap } from '../src/learning/skill-map-grader.ts';
-import { deriveMap, drawMap } from '../src/learning/skill-map.ts';
+import { asksOwnQuestion, draftMap, offQuestion, gradeAnswer, graderPrompt, graderVersion, isNonAnswer, pageGraderVersion, parseGrade, saysDontKnow, showsSkillMap } from '../src/learning/skill-map-grader.ts';
+import { deriveMap, drawMap, drawPageRoom } from '../src/learning/skill-map.ts';
 import { questionnaireAnswerPrefix } from '../src/questionnaire.ts';
 import { steeringPrefix } from '../src/config/chat-message.ts';
 
@@ -91,6 +91,32 @@ describe('skill map grader', () => {
 		const opening = graderPrompt(map, '{question}', '{answer}', false, { roomId: 'base-case', keyIdeas: ['{idea}'] });
 		const digest = createHash('sha256').update(prompt + opening).digest('hex').slice(0, 12);
 		assert.deepEqual({ graderVersion, digest }, { graderVersion: 'grade-2026-12-11', digest: '7c511c71aa55' });
+	});
+
+	// Failure case (2026-12-30): a fair answer to a goal from the learner's own page was marked half right, since the prompt held it against one line of
+	// that page as if the line were the whole key. The prompt, the shape and the version are the ones tested in experiments/2026-12-30-three-markers.md.
+	const page = drawPageRoom({ goal: 'Explain why ice floats', question: 'Explain why ice floats.', line: 'Ice is less dense than water.' }).value;
+	const pageContext = (answer) => ({ ...context(answer), map: page, target: { roomId: 'page-1', keyIdeas: ['Ice is less dense than water.'] }, model: 'm' });
+	const pageMark = { roomId: 'page-1', kind: 'explain', unprompted: true, aided: false };
+	it('marks a page goal by what its question asks, with a prompt of its own version', () => {
+		const prompt = graderPrompt(page, '{question}', '{answer}', false, { roomId: 'page-1', keyIdeas: ['{line}'] });
+		assert.match(prompt, /The question sets what is required\./u);
+		const digest = createHash('sha256').update(prompt).digest('hex').slice(0, 12);
+		assert.deepEqual({ pageGraderVersion, digest }, { pageGraderVersion: 'page-2026-12-30', digest: '0e8b82fe37fb' });
+	});
+
+	it('takes a right mark on a page goal that names a slip, and holds the reply to its shape', async () => {
+		const shapes = [];
+		const reply = (mark) => async (_prompt, shape) => { shapes.push(shape); return JSON.stringify({ ...pageMark, ...mark }); };
+		const right = await gradeAnswer(reply({ result: 'correct', slip: 'Says ice melts at 5 degrees.' }), pageContext('It is less dense. It melts at 5 degrees.'));
+		assert.deepEqual([right.check?.result, right.attempts, right.check?.misconception, right.check && 'slip' in right.check], ['correct', 1, undefined, false]);
+		assert.deepEqual(right.check.by, { grader: pageGraderVersion, model: 'm' });
+		assert.equal((await gradeAnswer(reply({ result: 'partial', misconception: null }), pageContext('It is light.'))).check?.result, 'partial');
+		assert.equal((await gradeAnswer(reply({ result: 'wrong', misconception: 'Says ice is heavier.' }), pageContext('It is heavier.'))).check?.misconception, 'Says ice is heavier.');
+		assert.ok(shapes.every((shape) => shape?.anyOf.length === 3));
+		shapes.length = 0;
+		await gradeAnswer(async (_prompt, shape) => { shapes.push(shape); return '{"skip": true}'; }, context('It stops at zero.'));
+		assert.deepEqual(shapes, [undefined], 'a library answer is asked for as before');
 	});
 
 	it('reads a JSON object inside a fenced reply', () => {

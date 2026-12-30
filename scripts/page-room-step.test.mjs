@@ -420,15 +420,16 @@ describe('a practice visit to a room from the learner\'s page', () => {
 	});
 });
 
-// Failure case: the learner asks "can I see my page?" at the only written question. It is taken as the answer, the room ends,
-// and no answer is stored. Code does not judge attempts, so in doubt the question stays open, whatever word the message opens with.
+// Failure case (three-marker test, 2026-12-30): a right answer that ends on a question of its own was taken as a side question, so it was
+// never marked. Code keeps open only what it can tell is no answer. The grader reads the rest, and its skip keeps the question open too (library-tutor.test.mjs).
 describe('a question the learner asks at a page room\'s written question', () => {
 	const home = `${owner}:home`;
-	const asides = ['can I see my page?', 'how do I look at my page?', 'may I look back?', 'is it ok to check my page first?', 'wait, does it matter which cell?',
-		'Hmm. Should I write a lot?', 'can I see my page?!', 'am I allowed to peek? 🙂'];
-	const answers = ['Is it because the salt holds the water?', 'Maybe the salt pulls it in?', 'How about the salt pulling the water in?',
+	const asides = ['how do I look at my page?', 'what does osmosis mean?', 'wait, what is a membrane?', 'can you explain that word?'];
+	// The last two are no answers, which only the grader can tell.
+	const answers = ['Is it because the salt holds the water?', 'Maybe the salt pulls it in?', 'How about the salt pulling the water in?', 'Does water move toward the salt?',
+		'The salt pulls the water in. How would it get back out, and what stops the cell from bursting?',
 		'Water moves toward the salt side, right?', 'I think it swells, is that right?', 'Water crosses toward the salt.',
-		`${'The salt inside the cell draws the water across the membrane. '.repeat(5)}Does that cover all of it?`];
+		`${'The salt inside the cell draws the water across the membrane. '.repeat(5)}Does that cover all of it?`, 'can I see my page?', 'is it ok to check my page first?'];
 
 	it('leaves it open in the page\'s own chat, and a guess put as a question still answers it', async () => {
 		const store = storeOf();

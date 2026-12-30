@@ -1,3 +1,4 @@
+import { endsOnExplain } from './learner-text.ts';
 import { goalMessage } from './page-room.ts';
 import { shownReply } from './shown-reply.ts';
 import { writtenDue, writtenQuestion, type Step } from './step.ts';
@@ -51,12 +52,13 @@ export function helpOf(sent: Sent): RevealDefinition | undefined {
 /** The plain facts of the moment. `opened`: the visit's first question. `mark`: undefined when the message answers no question. */
 export function shortFacts({ room, opened, step, mark }: { room: { title: string; canDo: string }; opened: string; step: Step; mark?: AnswerMark }): string {
 	const about = writtenQuestion(step);
+	const ownPage = about !== undefined && endsOnExplain(about.question);
 	const lines = [`Room: ${room.title}. The goal: ${room.canDo}.`];
 	if (opened !== about?.question) lines.push(`The room opened on this question: "${opened}"`);
-	if (about) lines.push(`The question on their screen: "${about.question}"`, `A full answer: ${about.keyIdeas.join('; ').replace(/\.$/u, '')}.`);
+	if (about) lines.push(`The question on their screen: "${about.question}"`, `${ownPage ? 'The line of their page behind it, which may say more or less than a good answer needs' : 'A full answer'}: ${about.keyIdeas.join('; ').replace(/\.$/u, '')}.`);
 	if (step.kind === 'room-help') lines.push('They have not answered it yet.');
 	else if (about && !mark) throw new Error('An answer with no mark gets no reply, since nobody knows whether it was a try.');
-	else if (about) lines.push(mark === 'not tried' ? 'They did not try it.' : `Their answer is marked: ${mark}.`);
+	else if (about) lines.push(mark === 'not tried' ? 'They did not try it.' : `Their answer is marked: ${mark}.${ownPage && mark === 'right' ? ' That covers what the question asks. If something else in it is a mistake, put that right in one line.' : ''}`);
 	const again = step.kind === 'room-help' || ((step.kind === 'room-start' || step.kind === 'room-next') && step.repair === 'asked');
 	const next = step.kind === 'room-start' || step.kind === 'room-next' ? step.next : undefined;
 	lines.push(again ? 'The question is still open. Under your reply the app shows it again, for another try.'
