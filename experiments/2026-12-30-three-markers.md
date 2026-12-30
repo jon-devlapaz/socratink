@@ -1,6 +1,6 @@
 # Three markers for answers to a goal from the learner's own page
 
-Date: 2026-12-30 | Owner: Jon | Status: built and marked by both readers, not run; waits for Jon's Approve
+Date: 2026-12-30 | Owner: Jon | Status: run, `rule` wins; not live yet
 
 ## Question
 Which marker should mark these answers in the app: today's with the written rule and a forced reply shape, Opus 5.6 with the rule and the whole page, or Jev in the marker's place? Jon chose to test all three on the same messy answers (12-30, "Yes, test all three").
@@ -43,4 +43,28 @@ About 31 messages of each kind, so only a clear difference shows. An AI wrote th
 1,224 marks through `pnpm eval:tutor:ci`: about 920 calls to Claude and 920 to Jev, before retries. Expected $5 to $7. Hard stop at $15, and the runner takes no other number of runs and no higher limit. A call the provider refuses costs nothing. If it will not take the forced reply shape, the run starts no new marks and decides nothing.
 
 ## Result
-Fill after the run.
+Run 52812543286 at b5a41c73e, 12-30, at most $4.93. All 1,224 marks came back and no call was refused. `decide` picks `rule`, also if the one unclear message goes against it.
+
+| First run, 100 messages | today | rule | page | jev |
+|---|---|---|---|---|
+| Right answers marked right (of 37) | 19 | 32 | 34 | 32 |
+| Not right, but passed (of 53) | 3 | 3 | 4 | 6 |
+| Half right called wrong (of 28) | 8 | 4 | 3 | 8 |
+| Wrong called half right (of 25) | 7 | 4 | 2 | 5 |
+| Tries with no mark | 0 | 0 | 0 | 1 |
+| No tries marked (of 10) | 0 | 0 | 0 | 0 |
+| Cost | 35.5 | 17 | 15 | 27.5 |
+| Gates failed | | none | both on passing | both on passing |
+| The case this began with | partial x3 | correct x3 | correct x3 | correct x3 |
+| Median time | 1.13 s | 0.86 s | 1.46 s | 0.07 s |
+| Replies sent back (of 306) | 18 | 0 | 0 | |
+| Claude cost a mark, cents | 0.20 | 0.27 | 1.13 | |
+
+What it does and does not show:
+- `page` is not shown to be worse than `rule`. It fails by one message, and one of its four passes changed in a repeat. With that gate passed, the tie would still go to `rule`.
+- The API takes the forced shape on both models, and it ended the replies that broke.
+- All 5 right answers `rule` marks down (g1 half, h2 half, h7 half, g15 half, g19 wrong) were written as half right or wrong, and both readers called them right. Every answer that was written as right and read as right got its mark.
+- `rule` passed h1 wrong in all three runs: it reverses the idea, and the other three markers caught it. It also passed g8 half and g14 half. It fixed two that today's marker passes (g4 half, g11 half).
+- `rule` marked all 8 right answers with a slip as right but named the slip in 3; `page` named all 8. The slips are about the page, and `rule` sees one line of it. The tutor sees the page, so naming the slip is a job for the tutor, tested next.
+- Jev's third question skipped every message that was no try, and also one real try (h2 right) in two of three runs.
+- Every marker said `aided` false on every mark, as it should with no help given.
