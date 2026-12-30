@@ -1,6 +1,6 @@
 # A marker with a written rule, and Jev, against today's marker
 
-Date: 2026-12-30 | Owner: Jon | Status: run; the answers the verdict rests on are being read a second time
+Date: 2026-12-30 | Owner: Jon | Status: done. `jev` better, `rule` not shown
 
 ## Question
 On answers to a goal from the learner's own page, does a marker that is told what right and half right mean, or Jev asked the same thing, mark fewer fair answers down than today's marker, without letting wrong ones through?
@@ -67,3 +67,5 @@ First marks on the 99 new answers:
 - **`rule`: not shown.** It fails one rule only, "leaves no more answers unmarked". `h4 full` and `h2 half1` got no mark in all 3 runs, and `h9 half1` in one. The saved reasons for the first two are a reply that was not valid JSON and one that left out `aided`: form, not judgment. It also needed a second call on 49 of 300 marks, against 9 for `today`. Every right answer it did mark was called right except `h6 half2`, which all three marked down.
 
 Settling, fixed before the second reading: a second fresh blind reader marks all 99 answers and the six obvious ones on the same sheet. An answer the two readers mark differently becomes `unclear`, which the score counts in the way worst for the new marker.
+
+Settled: the second reader, a fresh gpt-6.3-astra given one whole document per message, found all six obvious answers and agreed on 103 of 105 items. They differ on `h6 half2` (right, then half) and `h8 wrong` (not, then half). With both `unclear` (`2026-12-30-marker-rule/settled/`), the verdicts stand: `jev` holds all 13 rules, `rule` still fails only on unmarked answers, and both fix 15 more than they add. Both readers are the same model, so close agreement is partly expected.
