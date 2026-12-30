@@ -2,14 +2,24 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { test } from 'node:test';
 import type { ModelConfig } from '../../src/server/durable/contract.ts';
-import { keyPages, keySetsIn, keySheet, keyVerdict, runKeys, type KeyMark, type KeySet, type KeyVersion } from './page-key.ts';
+import { goalSheet, keyPages, keySetsIn, keyVerdict, passageSheet, personItems, runKeys, type GoalMark, type KeySet, type KeyVersion, type PassageMark } from './page-key.ts';
 
-const set = (page: string, run: number, version: KeyVersion, goals = 2): KeySet => ({ page, run, version, outcome: 'read',
+const set = (page: string, run: number, version: KeyVersion, goals = 2): KeySet => ({ page, run, version, outcome: 'read', ms: 9000,
 	goals: Array.from({ length: goals }, (_, at) => ({ goal: `${version} goal ${at} of ${page} ${run}`, line: `The passage ${at} for ${version}.` })) });
 const whole = () => keyPages.flatMap((page) => [1, 2].flatMap((run) => [set(page, run, 'today'), set(page, run, 'covers')]));
-const marked = (key: ReturnType<typeof keySheet>['key'], covered: (version: KeyVersion, at: number) => boolean, main = (_version: KeyVersion) => true): KeyMark[] => {
+type Items = ReturnType<typeof goalSheet>['key'];
+const goalMarks = (key: Items, main = (_version: KeyVersion) => true): GoalMark[] => Object.entries(key).map(([item, { version }]) => ({ item, needs: 'x', main: main(version) }));
+const passageMarks = (key: Items, covered: (version: KeyVersion, at: number) => boolean, fair = (_version: KeyVersion) => true): PassageMark[] => {
 	const seen = { today: 0, covers: 0 };
-	return Object.entries(key).map(([item, { version }]) => ({ item, needs: 'x', covered: covered(version, seen[version]++), main: main(version) }));
+	return Object.entries(key).filter(([, { line }]) => line).map(([item, { version }]) => ({ item, covered: covered(version, seen[version]++), fair: fair(version) }));
+};
+const better = (version: KeyVersion, at: number) => version === 'covers' || at % 2 === 0;
+/** The verdict when the person marks as the reader does. */
+const judged = (sets: KeySet[], covered = better, main?: (version: KeyVersion) => boolean, fair?: (version: KeyVersion) => boolean) => {
+	const { key } = goalSheet(sets);
+	const passages = passageMarks(key, covered, fair);
+	const asked = personItems(key, passages);
+	return keyVerdict(sets, key, goalMarks(key, main), passages, passages.filter(({ item }) => asked.includes(item)));
 };
 
 test('the two versions send the live prompt, apart only in what the quote is for', async () => {
@@ -36,24 +46,40 @@ test('the two versions send the live prompt, apart only in what the quote is for
 	} finally { server.closeAllConnections(); server.close(); }
 });
 
-test('the sheet never says which version wrote an item', () => {
-	const { sheet, key } = keySheet(whole().map((each) => ({ ...each, goals: each.goals.map(({ line }, at) => ({ goal: `Goal ${at}`, line: line.replace(/ for .*/u, '.') })) })));
+test('the first sheet holds no passage, and neither says which version wrote an item', () => {
+	const { sheet, key } = goalSheet(whole().map((each) => ({ ...each, goals: each.goals.map((_, at) => ({ goal: `Goal ${at}`, line: `Passage ${at}` })) })));
 	assert.equal(Object.keys(key).length, 80);
-	assert.doesNotMatch(sheet, /today|covers\b/u);
+	assert.doesNotMatch(sheet, /Passage|today|covers\b/u);
+	assert.match(passageSheet(key, goalMarks(key)), /A full answer needs: x\n\nPassage: Passage 0/u);
+	assert.doesNotMatch(passageSheet(key, goalMarks(key)), /today|covers\b/u);
+	assert.throws(() => passageSheet(key, goalMarks(key).map((mark) => ({ ...mark, needs: ' ' }))), /Every item needs one whole mark/u);
 });
 
 test('better cover is kept, and each way it can fool us is not', () => {
 	const sets = whole();
-	const { key } = keySheet(sets);
-	const better = (version: KeyVersion, at: number) => version === 'covers' || at % 2 === 0;
-	assert.equal(keyVerdict(sets, key, marked(key, better)).keep, true);
-	assert.equal(keyVerdict(sets, key, marked(key, () => true)).keep, false, 'no better than today');
-	const details = keyVerdict(sets, key, marked(key, better, (version) => version === 'today'));
-	assert.equal(details.rules['details at most 5 points more'], false, 'covered because the goals are small');
+	assert.equal(judged(sets).verdict, 'keep');
+	assert.equal(judged(sets, () => true).verdict, 'drop', 'no better than today');
+	assert.equal(judged(sets, better, (version) => version === 'today').rules['details at most 5 points more'], false, 'covered because the goals are small');
+	assert.equal(judged(sets, better, undefined, (version) => version === 'today').rules['unfair keys at most 5 points more'], false, 'covered because the goal gives the answer away');
 	const fewer = sets.map((each) => each.version === 'covers' && each.run === 2 ? { ...each, goals: [] } : each);
-	const small = keySheet(fewer).key;
-	assert.equal(keyVerdict(fewer, small, marked(small, better)).rules['no more page reads left without one'], false, 'covered because the pages offer less');
-	assert.throws(() => keyVerdict(sets, key, marked(key, better).slice(1)), /Every item needs one mark/u);
+	assert.equal(judged(fewer).rules['no more page reads left without one'], false, 'covered because the pages offer less');
+	const bare = sets.map((each) => each.version === 'covers' ? { ...each, goals: each.goals.map((goal) => ({ ...goal, line: '' })) } : each);
+	assert.equal(judged(bare).covers.covered, 0, 'a goal left with no line is not covered');
+});
+
+test('too few goals, or no person who agrees, decides nothing', () => {
+	const sets = whole();
+	// Astra's case on PR 766: eight of ten documents gave nothing in both versions, and every rule passed.
+	const empty = sets.map((each) => keyPages.indexOf(each.page as typeof keyPages[number]) < 8 ? { ...each, outcome: 'none' as const, goals: [] } : each);
+	assert.equal(judged(empty).verdict, 'decides nothing');
+	const { key } = goalSheet(sets);
+	const passages = passageMarks(key, better);
+	assert.equal(keyVerdict(sets, key, goalMarks(key), passages).verdict, 'decides nothing', 'nobody has marked');
+	const asked = personItems(key, passages);
+	assert.equal(asked.length, 20);
+	assert.equal(asked.filter((item) => !passages.find((mark) => mark.item === item)!.covered).length, 10);
+	const easy = passages.filter(({ item }) => asked.includes(item)).map((mark) => ({ ...mark, covered: true }));
+	assert.equal(keyVerdict(sets, key, goalMarks(key), passages, easy).verdict, 'decides nothing', 'a person who says covered to all');
 });
 
 test('a run with a page read missing is not judged', () => {
