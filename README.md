@@ -62,7 +62,7 @@ sets the reasoning effort (`minimal`, `low`, `medium` or `high`; default `low`).
 (room and placement answers) and the map drafter (evals only: the app draws no map from a chat) a model of their own;
 unset, they run on the tutor's.
 The gate and the voice gauntlet still grade on the tutor's model.
-`SOCRATINK_ROOM_TUTOR_MODEL` turns the short tutor on in library rooms and names its model (`claude-opus-5-6` is the one tested),
+`SOCRATINK_ROOM_TUTOR_MODEL` turns the short tutor on in library rooms and in rooms from a learner's page, and names its model (`claude-opus-5-6` is the one tested),
 whichever tutor is picked in Settings. Unset it and the next message goes to the other tutor.
 Requests are sent with `store: false`. There is no fallback model: without the
 key, inference is unconfigured. Unset the variable to return to the routes above.

@@ -192,19 +192,23 @@ export function dueAnswerOrHelp(step: Step, input: StepInput): Step {
 	return due && leavesOpen(input) ? { kind: 'room-help', roomTitle: due.title, open: { question: due.question, keyIdeas: due.keyIdeas }, due } : step;
 }
 
+/** The learner gave the question up. With the short tutor a guess beside "I don't know" is a try, and the grade says what it is worth. */
+const gaveItUp = (input: StepInput) => noAttempt(input) && (!input.short || givesUp(input.text));
+
 /** The question the screen must have shown for this first step, if code showed one. */
 export function shownQuestion(step: Step | undefined): string | undefined {
 	return step?.kind === 'due-check' || step?.kind === 'room-start' || step?.kind === 'asked-again' ? step.question : step?.kind === 'room-help' ? step.open.question : undefined;
 }
 
-/** Whether this visit opened on a written question of a library map. */
-export async function opensLibraryRoom(store: SkillMapStore, conversationId: string, step: Step | undefined): Promise<boolean> {
+/** Whether this visit opened on a written question, of a library map or of a room from the learner's own page. */
+export async function opensWrittenRoom(store: SkillMapStore, conversationId: string, step: Step | undefined): Promise<boolean> {
 	const owner = userIdFromConversationId(conversationId);
 	const asks = step?.kind === 'room-start' || writtenDue(step) !== undefined || step?.kind === 'room-help';
 	const roomId = owner && asks ? await store.linkedRoom(conversationId, [owner]) : undefined;
 	if (!owner || !roomId) return false;
 	const home = await store.mapHome(conversationId, [owner]);
-	return (await libraryAt(store, home, mapOwners(owner, home)))?.checks.has(roomId) === true;
+	const owners = mapOwners(owner, home);
+	return (await libraryAt(store, home, owners))?.checks.has(roomId) === true || pageRoomOf(await store.latestMap(home, owners), roomId) !== undefined;
 }
 
 /** The step for the first message in a begun room: the answer to its opening question, or help that leaves that question open. */
@@ -271,7 +275,7 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	const asked = state.submissions.findLast(({ step }) => step?.kind === 'room-ask')?.step;
 	if (asked?.kind === 'room-ask') {
 		return leavesOpen(input, true) ? { kind: 'room-help', roomTitle: asked.roomTitle, open }
-			: { kind: 'room-next', roomTitle: asked.roomTitle, open, ...(noAttempt(input) ? { noAttempt: true as const } : {}) };
+			: { kind: 'room-next', roomTitle: asked.roomTitle, open, ...(gaveItUp(input) ? { noAttempt: true as const } : {}) };
 	}
 	const owner = userIdFromConversationId(conversationId);
 	// A typed topic's chat walks its first room as a room visit does.
@@ -288,7 +292,7 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 			? pageRoomOf(await store.latestMap(home, mapOwners(owner, home)), roomId) : undefined;
 		if (!page) return undefined;
 		return leavesOpen(input, true) ? { kind: 'room-help', roomTitle: page.title, open }
-			: { kind: 'room-next', roomTitle: page.title, open, ...(noAttempt(input) ? { noAttempt: true as const } : {}) };
+			: { kind: 'room-next', roomTitle: page.title, open, ...(gaveItUp(input) ? { noAttempt: true as const } : {}) };
 	}
 	const checks = sittingChecks(curated.checks.get(roomId) ?? []);
 	const at = checks.findIndex((check) => check.prompt === open.question);
@@ -298,5 +302,5 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	// So does a message that code can tell is not an answer: a bare "ok", a short request, a question of the learner's own.
 	if (leavesOpen(input)) return { kind: 'room-help', roomTitle: room.title, open };
 	return { kind: 'room-next', roomTitle: room.title, open, ...(after?.question && after.keyIdeas ? { next: { question: after.question, keyIdeas: after.keyIdeas } } : {}),
-		...(noAttempt(input) && (!input.short || givesUp(input.text)) ? { noAttempt: true as const } : practice ? {} : repairFor(state, open)) };
+		...(gaveItUp(input) ? { noAttempt: true as const } : practice ? {} : repairFor(state, open)) };
 }

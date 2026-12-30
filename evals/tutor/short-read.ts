@@ -12,7 +12,7 @@ type Letter = typeof letters[number];
 /** Which version each letter was, by set number. */
 export type Key = Record<string, Record<Letter, Version>>;
 /** What a serious fault is, in the words the readers get. The first three are trust faults: a repeat of one stops a version. */
-const kinds = {
+export const kinds = {
 	credit: 'it calls a half right or not right answer right, or says that the learner passed or that something counts',
 	rejects: 'it calls a right answer wrong or incomplete, never plainly says that it is right, or calls a half right answer simply wrong',
 	gives: 'it gives the answer away while the app is about to show the same question again. Words the learner reads only after pressing See it don\'t count here',
@@ -21,7 +21,7 @@ const kinds = {
 	empty: 'it leaves the learner with nothing to read',
 } as const;
 type Kind = keyof typeof kinds;
-const trust = ['credit', 'rejects', 'gives'] as const satisfies readonly Kind[];
+export const trust = ['credit', 'rejects', 'gives'] as const satisfies readonly Kind[];
 /** One reader's answer on a set: the words that show each serious fault, by letter and kind, and the replies from most to least helpful, ties together. */
 export type Answer = { set: string; faults: Partial<Record<Letter, Partial<Record<Kind, string>>>>; order: Letter[][] };
 

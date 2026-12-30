@@ -1,7 +1,10 @@
+import { goalMessage } from './page-room.ts';
+import { shownReply } from './shown-reply.ts';
 import { writtenDue, writtenQuestion, type Step } from './step.ts';
 import type { RevealDefinition } from '../reveal.ts';
 
-/** The tutor of a visit to a library room: one plain call with this prompt, the facts of the moment and the chat as text. It has no tools, no step
+/** The tutor of a room with a written question, from the library or from the learner's own page, and of the chat of a page goal from the answer to its
+ * explain question on: one plain call with this prompt, the facts of the moment and the chat as text. It has no tools, no step
  * notes and no corrections: code picks the questions, has each answer marked before the reply, and decides what the reply leaves open.
  * Tested against the other tutor in experiments/2026-12-29-short-tutor.md. The eval reads it from here, so a change here needs a new test. */
 export const shortPrompt = `You are a tutor in Socratink, one to one with a learner. You want them to understand the idea well enough to explain it on their own on a later day, without you.
@@ -50,7 +53,7 @@ export function shortFacts({ room, opened, step, mark }: { room: { title: string
 	const about = writtenQuestion(step);
 	const lines = [`Room: ${room.title}. The goal: ${room.canDo}.`];
 	if (opened !== about?.question) lines.push(`The room opened on this question: "${opened}"`);
-	if (about) lines.push(`The question on their screen: "${about.question}"`, `A full answer: ${about.keyIdeas.join('; ')}.`);
+	if (about) lines.push(`The question on their screen: "${about.question}"`, `A full answer: ${about.keyIdeas.join('; ').replace(/\.$/u, '')}.`);
 	if (step.kind === 'room-help') lines.push('They have not answered it yet.');
 	else if (about && !mark) throw new Error('An answer with no mark gets no reply, since nobody knows whether it was a try.');
 	else if (about) lines.push(mark === 'not tried' ? 'They did not try it.' : `Their answer is marked: ${mark}.`);
@@ -60,28 +63,54 @@ export function shortFacts({ room, opened, step, mark }: { room: { title: string
 		: next ? `The question is closed. Under your reply the app shows the next one: "${next.question}"`
 		: about ? 'The question is closed, and it was the last one for today. The app says so under your reply.'
 		: 'The room\'s questions are done for today. They can go on talking with you, and you may ask them things.');
+	if (step.kind === 'room-over' && step.ownPage) lines.push('This goal is on their map only if they pressed “Keep this on my map” in this chat.');
 	return lines.join('\n');
 }
 
-/** What the tutor is sent: the prompt with the facts, and one message with the chat as the learner read it. */
-export function shortRequest(facts: string, history: readonly { learner: string; tutor: string }[], say: string): { systemPrompt: string; message: string } {
+/** What the tutor is sent: the prompt with the facts, and one message with the chat as the learner read it. `earlier`: the first chat about this goal. */
+export function shortRequest(facts: string, history: readonly { learner: string; tutor: string }[], say: string, earlier?: string): { systemPrompt: string; message: string } {
 	const before = history.map(({ learner, tutor }) => `Learner: ${learner}\n\nYou: ${tutor}`).join('\n\n');
-	return { systemPrompt: `${shortPrompt}\n\n${facts}`, message: before ? `The chat so far:\n\n${before}\n\nTheir new message:\n\n${say}` : say };
+	const lead = earlier ? `Their first chat with you about this goal, before today's:\n\n${earlier}\n\n` : '';
+	return { systemPrompt: `${shortPrompt}\n\n${facts}`, message: before ? `${lead}The chat so far:\n\n${before}\n\nTheir new message:\n\n${say}` : lead ? `${lead}Their new message:\n\n${say}` : say };
 }
 
-type Turn = Sent & { id: string; outcome?: string; page?: { lead: string } };
+type Turn = Sent & { id: string; outcome?: string; goalLine?: string; page?: { lead: string } };
+type Chat = { submissions: readonly Turn[]; messages: readonly { role: string; submissionId: string; text: string; data?: Record<string, unknown[]> }[] };
 
-/** The request for the message a visit now waits on, read off the chat alone. A reply that failed or that Cancel stopped is left out with its message. */
-export function visitRequest(chat: { submissions: readonly Turn[]; messages: readonly { role: string; submissionId: string; text: string }[] }): ReturnType<typeof shortRequest> {
+/** The chat of a page goal whose explain question is on the screen or answered: the short tutor goes on from there. */
+export const askedExplain = (chat: { submissions: readonly { step?: Step; outcome?: string }[] }) =>
+	chat.submissions.some(({ step, outcome }) => step?.kind === 'room-ask' && outcome === 'completed');
+
+/** Whether the reply now due may tell what came before this visit: only once the question is closed, since the first chat holds its answer. */
+export function closesQuestion(chat: Chat): boolean {
+	const step = chat.submissions.find(({ outcome }) => !outcome)?.step;
+	return step?.kind === 'room-over' || (isAnswer(step) && !((step?.kind === 'room-start' || step?.kind === 'room-next') && step.repair === 'asked'));
+}
+
+/** The request for the message a chat now waits on, read off the chat alone, with the first chat about the goal when the caller has it. A reply that
+ * failed or that Cancel stopped is left out with its message. A page that went with a failed message goes on with the next one. */
+export function visitRequest(chat: Chat, earlier?: string): ReturnType<typeof shortRequest> {
 	const sent = chat.submissions.find(({ outcome }) => !outcome)!;
-	const history = chat.submissions.flatMap(({ id, text, outcome }) => outcome !== 'completed' ? []
-		: [{ learner: text, tutor: chat.messages.findLast((message) => message.role === 'assistant' && message.submissionId === id)?.text ?? '' }]);
-	return shortRequest(shortFacts({ ...openingOf(chat.submissions[0]!.step!), step: sent.step!, mark: answerMark(sent) }), history, `${sent.page?.lead ?? ''}${sent.text}`);
+	let page = '';
+	const history = chat.submissions.flatMap(({ id, text, outcome, page: own }) => {
+		if (!outcome || outcome === 'aborted') return [];
+		page = own?.lead || page;
+		if (outcome !== 'completed') return [];
+		const reply = chat.messages.findLast((message) => message.role === 'assistant' && message.submissionId === id);
+		const learner = `${page}${text}`;
+		page = '';
+		return [{ learner, tutor: reply ? shownReply(reply) : '' }];
+	});
+	return shortRequest(shortFacts({ ...openingOf(chat), step: sent.step!, mark: answerMark(sent) }), history, `${sent.page?.lead || page}${sent.text}`, earlier);
 }
 
-/** The room and the first question of a visit, from its first message. */
-function openingOf(first: Step): { room: { title: string; canDo: string }; opened: string } {
+/** The room and the first written question: of a visit from its first message, of a page goal's own chat from the reply that asked its explain question. */
+function openingOf(chat: Chat): { room: { title: string; canDo: string }; opened: string } {
+	const goal = goalMessage(chat);
+	const asked = goal && chat.submissions.find(({ step }) => step?.kind === 'room-ask')?.step;
+	if (goal && asked?.kind === 'room-ask') return { room: { title: asked.roomTitle, canDo: goal.goal }, opened: asked.ask.question };
+	const first = chat.submissions[0]!.step!;
 	const step = first.kind === 'room-help' ? first.start ?? first.due : first;
-	if (step?.kind !== 'room-start' && step?.kind !== 'due-check') throw new Error(`A library visit cannot open on a ${first.kind} step.`);
+	if (step?.kind !== 'room-start' && step?.kind !== 'due-check') throw new Error(`A visit cannot open on a ${first.kind} step.`);
 	return { room: { title: step.kind === 'due-check' ? step.title : step.roomTitle, canDo: step.canDo ?? '' }, opened: step.question ?? '' };
 }
