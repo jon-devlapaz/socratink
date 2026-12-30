@@ -56,12 +56,17 @@ type FixedRun = (sides: { runs: number; sonnet: ModelConfig; opus: ModelConfig; 
 /** Tests on fixed chats of their own, named in place of scenarios: a short prompt beside today's tutor on both models (short-tutor.ts), and the same
  * two tutors in rooms from the learner's own page (page-tutor.ts). And markers of answers to a page goal (marker-rule.ts, three-markers.ts), one of them Jev:
  * the workflow hands out Jev's key only to the help job with a Jev setup, so those tests are named that way. */
-const fixedTests: Record<string, { replies: string; run: FixedRun; roles?: string; setups?: string }> = {
+const fixedTests: Record<string, { replies: string; run: FixedRun; roles?: string; setups?: string; runs?: number; most?: number }> = {
 	'short-tutor': { replies: `${shortChats.length} chats x ${versions.length} versions`, run: (sides) => runShort({ chats: shortChats, ...sides }) },
 	'page-tutor': { replies: `${pageChats.length} chats x ${pageVersions.length} versions`, run: (sides) => runPages({ chats: pageChats, ...sides }) },
 	'marker-rule': { replies: `${newGoals.length} new goals and their answers x 3 markers, and ${oldGoals.length} old ones for Jev`, roles: 'help', setups: 'claude-sonnet-5-5@low,jev-1.16.0@plain:50', run: (sides) => runMarkers(sides) },
-	'three-markers': { replies: `${threeGoals.length} goals and their messages x 4 markers`, roles: 'help', setups: 'claude-sonnet-5-5@low,claude-opus-5-6@low,jev-1.16.0@plain:50', run: (sides) => runThree(sides) },
+	'three-markers': { replies: `${threeGoals.length} goals and their messages x 4 markers`, roles: 'help', setups: 'claude-sonnet-5-5@low,claude-opus-5-6@low,jev-1.16.0@plain:50', runs: 3, most: 15, run: (sides) => runThree(sides) },
 };
+/** Refuses a fixed test whose plan sets its runs or its limit, when it is asked for with others. */
+export function matchPlan(only: string, runs: number, limit: number): void {
+	const plan = Object.hasOwn(fixedTests, only.trim()) ? fixedTests[only.trim()]! : undefined;
+	if ((plan?.runs && runs !== plan.runs) || (plan?.most && !(limit <= plan.most))) throw new Error(`${only.trim()} runs with --runs ${plan.runs} and --max-dollars of at most ${plan.most}.`);
+}
 
 /** The tutor job's scenarios: `pack` (the guards and the list above), `guards`, or names. */
 export function parseScenarios(text: string): string[] {
@@ -248,6 +253,7 @@ async function main() {
 	const wanted = parseRoles(values.roles);
 	const setups = parseSetups(values.setups);
 	const fixed = Object.hasOwn(fixedTests, values.only.trim()) && fixedTests[values.only.trim()];
+	matchPlan(values.only, Number(values.runs), Number(values['max-dollars']));
 	if (fixed) return runFixed(fixed, wanted, setups, Number(values.runs), Number(values['max-dollars']), values.live);
 	const scenarios = wanted.includes('tutor') ? parseScenarios(values.only) : [];
 	const runs = Number(values.runs);

@@ -15,7 +15,7 @@ import { operatorComplete } from '../../src/server/durable/provider.ts';
 import { askCost, chanceFrom, type Chance } from './jev.ts';
 import type { Ask } from './key-idea-jev.ts';
 import { jevAsks, jevVersion, lateMs, newGoals, oldGoals, ownCase, withRule, type Goal } from './marker-rule.ts';
-import type { callLedger } from './spend.ts';
+import { turnedAway, type callLedger } from './spend.ts';
 import written from './three-markers.json' with { type: 'json' };
 
 type Kind = 'right' | 'half' | 'wrong';
@@ -27,6 +27,7 @@ export const goals: readonly Goal[] = [...oldGoals, ...newGoals].map(({ answers:
 
 /** Whether the app itself takes a message at a page question as no answer, so no marker ever sees it (room-start.ts). */
 export const held = (words: string) => isNonAnswer(words) || mayAskOwnQuestion(words) || offQuestion(words);
+const reaching = ({ answers }: Goal) => Object.entries(answers).filter(([, words]) => !held(words));
 
 const field = { roomId: { type: 'string', const: pageRoomId }, kind: { type: 'string', enum: ['recall', 'explain', 'apply', 'predict', 'defend', 'teach_back'] }, unprompted: { type: 'boolean' }, aided: { type: 'boolean' } };
 const note = { anyOf: [{ type: 'string' }, { type: 'null' }] };
@@ -69,8 +70,10 @@ type Contender = typeof contenders[number];
 type Marker = 'today' | Contender;
 export type Mark = 'correct' | 'partial' | 'wrong' | 'skipped' | 'failed' | 'late';
 export type Line = { marker: Marker; goal: string; answer: string; run: number; ms: number; mark: Mark; attempts?: number; note?: string; slip?: string; chances?: number[]; aided?: boolean; unprompted?: boolean;
-	/** The first reply, when the app sent it back. */
-	sentBack?: string };
+	/** The first reply that the app sent back. */
+	sentBack?: string;
+	/** What was asked for this mark, over every try. Jev's calls report no tokens. */
+	used?: { calls: number; input?: number; output?: number; cacheRead?: number; cacheWrite?: number } };
 
 export async function runThree({ items = [...goals, ownCase], runs, sonnet, opus, ledger, print, chance, pages }: { items?: readonly Goal[]; runs: number; sonnet: ModelConfig; opus: ModelConfig;
 	ledger?: ReturnType<typeof callLedger>; print: (line: string) => void; chance?: Chance; pages?: (page: string) => Promise<string> }): Promise<Line[]> {
@@ -78,15 +81,27 @@ export async function runThree({ items = [...goals, ownCase], runs, sonnet, opus
 	const ask = chance ?? (key ? chanceFrom(key, jevVersion) : undefined);
 	if (!ask) throw new Error('No key for Jev, so nothing was run.');
 	const pageOf = pages ?? ((page: string) => page === 'own' ? Promise.resolve(ownCase.line) : readFile(new URL(`./pages/${page}.txt`, import.meta.url), 'utf8'));
-	const call = (config: ModelConfig, shaped: boolean, systemPrompt?: string): Complete => async (prompt) => {
+	/** Why the run ended early: nobody has tried the shape on the live API, so a first call that the provider will not take ends it before it costs more. */
+	let stopped: string | undefined;
+	const taken = new Set<string>();
+	const call = (config: ModelConfig, shaped: boolean, used: Required<NonNullable<Line['used']>>, systemPrompt?: string): Complete => async (prompt) => {
+		const kind = `${config.modelId} ${shaped}`;
 		const none = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+		const broke = (reason: string, usage: typeof none) => {
+			const refused = turnedAway(reason);
+			ledger?.ended(config.modelId, usage, refused ? 'refused' : 'broken');
+			if (refused && !/^\D*(?:429|529)\b/u.test(reason) && !taken.has(kind)) stopped ??= `${kind}: ${reason}`;
+		};
+		used.calls += 1;
 		const reply = await operatorComplete({ ...config, maxTokens: longestReply }, normalizeContext({ ...(systemPrompt ? { systemPrompt } : {}), messages: [{ role: 'user', content: prompt, timestamp: Date.now() }] }), { signal: AbortSignal.timeout(60_000),
 			...(shaped ? { onPayload: (body: unknown) => ({ ...body as object, output_config: { ...(body as { output_config?: object }).output_config, format: { type: 'json_schema', schema: replyShape } } }) } : {}) })
-			.catch((error: unknown) => { ledger?.ended(config.modelId, none, 'broken'); throw error; });
+			.catch((error: unknown) => { broke((error as Error).message, none); throw error; });
+		for (const count of ['input', 'output', 'cacheRead', 'cacheWrite'] as const) used[count] += reply.usage[count];
 		if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
-			ledger?.ended(config.modelId, reply.usage, 'broken');
+			broke(reply.errorMessage ?? '', reply.usage);
 			throw new Error(`The call did not complete: ${reply.errorMessage ?? reply.stopReason}`);
 		}
+		taken.add(kind);
 		ledger?.ended(config.modelId, reply.usage, 'answered');
 		return reply.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('');
 	};
@@ -97,12 +112,15 @@ export async function runThree({ items = [...goals, ownCase], runs, sonnet, opus
 		const question = explainQuestion(goal);
 		const map = drawPageRoom({ goal, question, line });
 		if (!map.ok) throw new Error(`${id}: ${map.problems.join(' ')}`);
-		const complete = marker === 'page' ? call(opus, true, pageNote(await pageOf(page))) : call(sonnet, marker === 'rule');
-		const replies: string[] = [];
+		const used = { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 };
+		const complete = marker === 'page' ? call(opus, true, used, pageNote(await pageOf(page))) : call(sonnet, marker === 'rule', used);
+		let last = '';
+		let sentBack: string | undefined;
 		let slip: string | undefined;
 		const asked: Complete = async (prompt) => {
+			if (retryAt(prompt) >= 0) sentBack ??= last;
 			const raw = await complete(marker === 'today' ? prompt : shapedRetry(prompt));
-			replies.push(raw);
+			last = raw;
 			if (marker === 'today') return raw;
 			const plain = unshaped(raw);
 			slip = plain.slip;
@@ -116,13 +134,14 @@ export async function runThree({ items = [...goals, ownCase], runs, sonnet, opus
 		const check = grade.ok && 'check' in grade ? grade.check : undefined;
 		keep({ marker, goal: id, answer, run, ms, mark: ms > lateMs ? 'late' : check ? check.result : grade.ok ? 'skipped' : 'failed', attempts: grade.attempts,
 			...(!grade.ok ? { note: grade.problems.join(' ') } : check?.misconception ? { note: check.misconception } : {}), ...(slip && check ? { slip } : {}),
-			...(check ? { aided: check.aided, unprompted: check.unprompted } : {}), ...(grade.attempts > 1 ? { sentBack: replies[0]!.slice(0, 600) } : {}) });
+			...(check ? { aided: check.aided, unprompted: check.unprompted } : {}), ...(sentBack === undefined ? {} : { sentBack: sentBack.slice(0, 4000) }), used });
 	};
 	const markByJev = async (goal: Goal, answer: string, words: string, run: number) => {
-		const about = { marker: 'jev' as const, goal: goal.id, answer, run };
+		const used = { calls: 0 };
+		const about = { marker: 'jev' as const, goal: goal.id, answer, run, used };
 		const started = Date.now();
 		// Held and never settled: Jev's reply does not say what it cost, and the estimate is small and high (askCost).
-		const once = (each: Ask) => { ledger?.hold(jevVersion, askCost(each)); return ask(each); };
+		const once = (each: Ask) => { used.calls += 1; ledger?.hold(jevVersion, askCost(each)); return ask(each); };
 		const all = () => Promise.all([...jevAsks(goal, words), jevTry(goal, words)].map(once));
 		const chances = await all().catch(all).catch((error: Error) => error.message);
 		const ms = Date.now() - started;
@@ -130,18 +149,20 @@ export async function runThree({ items = [...goals, ownCase], runs, sonnet, opus
 		const [full, part, tried] = chances as [number, number, number];
 		keep({ ...about, ms, chances, mark: ms > lateMs ? 'late' : tried < cuts.try ? 'skipped' : full >= cuts.full ? 'correct' : part >= cuts.part ? 'partial' : 'wrong' });
 	};
-	const each = items.flatMap((goal) => Object.entries(goal.answers).flatMap(([answer, words]) => Array.from({ length: runs }, (_, run) => ({ goal, answer, words, run: run + 1 }))));
+	const each = items.flatMap((goal) => reaching(goal).flatMap(([answer, words]) => Array.from({ length: runs }, (_, run) => ({ goal, answer, words, run: run + 1 }))));
 	// One page's calls go one after another, so all but the first read it from the cache.
-	const byPage = [...new Set(items.map(({ page }) => page))].map((page) => async () => { for (const { goal, answer, words, run } of each.filter(({ goal }) => goal.page === page)) await mark(goal, answer, words, 'page', run); });
+	const byPage = [...new Set(items.map(({ page }) => page))].map((page) => async () => { for (const { goal, answer, words, run } of each.filter(({ goal }) => goal.page === page)) if (!stopped) await mark(goal, answer, words, 'page', run); });
 	const rest = each.flatMap(({ goal, answer, words, run }) => [() => mark(goal, answer, words, 'today', run), () => mark(goal, answer, words, 'rule', run), () => markByJev(goal, answer, words, run)]);
-	const drain = (jobs: (() => Promise<void>)[], size: number) => Promise.all(Array.from({ length: size }, async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job(); }));
+	const drain = (jobs: (() => Promise<void>)[], size: number) => Promise.all(Array.from({ length: size }, async () => { for (let job = jobs.shift(); job && !stopped; job = jobs.shift()) await job(); }));
 	await Promise.all([drain(byPage, 6), drain(rest, 6)]);
+	if (stopped) print(`INCOMPLETE: the provider will not take a call, so the run stopped. ${stopped}`);
 	if (ledger?.refused()) print('INCOMPLETE: the limit stopped a call. Do not judge this run.');
 	return lines;
 }
+const retryAt = (prompt: string) => prompt.lastIndexOf('\n\nYour last reply was rejected: ');
 /** gradeAnswer adds to the prompt's end when it asks again, so the prompt itself is changed and the addition kept. */
 export function shapedRetry(prompt: string): string {
-	const at = prompt.lastIndexOf('\n\nYour last reply was rejected: ');
+	const at = retryAt(prompt);
 	return at < 0 ? shapedPrompt(prompt) : shapedPrompt(prompt.slice(0, at)) + prompt.slice(at);
 }
 
@@ -205,7 +226,7 @@ function faultOf(is: Truth, mark: Mark): 'unfair' | 'passed' | 'harsh' | 'soft' 
 }
 type Fault = NonNullable<ReturnType<typeof faultOf>>;
 const cost: Record<Fault, number> = { unfair: 1, passed: 2, harsh: 1, soft: 0.5, lost: 1, took: 1 };
-/** Simplest first. A contender must beat a simpler one by more than `clear` to be picked over it. */
+/** The simplest contender within this much of the lowest cost is picked. */
 const clear = 3;
 
 /** The decision rule in the experiment file. The first run counts, as in the app. Messages the app holds back itself reach no marker, so they
@@ -223,37 +244,47 @@ export function decide(lines: readonly Line[], truth: Record<string, Truth>) {
 	};
 	const has = (who: Marker, name: string, is: Truth, fault: Fault, run = 1) => faultOf(is, markOf(who, name, run)) === fault;
 	const every = Array.from({ length: runs }, (_, at) => at + 1);
-	/** How many more messages the contender gets wrong in this way than today's marker does. */
-	const more = (who: Contender, fault: Fault, over: readonly number[], worst: boolean) => (worst ? reached : known).map(([name, is]) => Math.max(...(is === 'unclear' ? ['right', 'half', 'not'] as const : [is]).map((each) =>
-		Number(over.some((run) => has(who, name, each, fault, run))) - Number(over.some((run) => has('today', name, each, fault, run)))))).reduce<number>((sum, each) => sum + each, 0);
+	const gave = (who: Marker, name: string, run: number) => ['correct', 'partial', 'wrong'].includes(markOf(who, name, run));
+	/** How many more messages the contender gets wrong in this way than today's marker does: over all of them or over those both marked, whichever is more.
+	 * A mark that never came must not count as a fix, or make room for a wrong one. */
+	const more = (who: Contender, fault: Fault, over: readonly number[], worst: boolean) => {
+		const ever = (each: Marker, name: string, is: Truth) => Number(over.some((run) => has(each, name, is, fault, run)));
+		const sum = (names: typeof reached) => names.map(([name, is]) => Math.max(...(is === 'unclear' ? ['right', 'half', 'not', 'none'] as const : [is]).map((each) => ever(who, name, each) - ever('today', name, each)))).reduce<number>((total, each) => total + each, 0);
+		const from = worst ? reached : known;
+		return Math.max(sum(from), sum(from.filter(([name]) => over.every((run) => gave(who, name, run) && gave('today', name, run)))));
+	};
+	/** An unclear message may have been a try. */
+	const lost = (who: Marker, worst: boolean) => (worst ? reached : known).filter(([name, is]) => every.some((run) => has(who, name, is, 'lost', run))).length;
 	const known = reached.filter(([, is]) => is !== 'unclear');
 	const count = (who: Marker) => {
 		const faults = Object.fromEntries((Object.keys(cost) as Fault[]).map((fault) => [fault, known.filter(([name, is]) => has(who, name, is, fault)).map(([name]) => name)])) as Record<Fault, string[]>;
 		const own = lines.filter(({ marker }) => marker === who);
 		const ms = own.map((line) => line.ms).sort((a, b) => a - b);
-		return { cost: (Object.keys(cost) as Fault[]).reduce((sum, fault) => sum + cost[fault] * faults[fault].length, 0), faults, medianMs: ms[Math.floor(ms.length / 2)]!, slowestMs: ms.at(-1)!, sentBack: own.filter(({ attempts }) => (attempts ?? 1) > 1).length,
-			lostInAnyRun: known.filter(([name, is]) => every.some((run) => has(who, name, is, 'lost', run))).length, ownCase: every.map((run) => markOf(who, 'own fair', run)) };
+		return { cost: (Object.keys(cost) as Fault[]).reduce((sum, fault) => sum + cost[fault] * faults[fault].length, 0), faults, medianMs: ms[Math.floor(ms.length / 2)]!, slowestMs: ms.at(-1)!, sentBack: own.filter(({ sentBack }) => sentBack !== undefined).length,
+			used: own.reduce((sum, { used }) => Object.fromEntries(Object.entries(sum).map(([key, count]) => [key, count + (used?.[key as keyof typeof sum] ?? 0)])) as typeof sum, { calls: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }),
+			lostInAnyRun: lost(who, false), ownCase: every.map((run) => markOf(who, 'own fair', run)) };
 	};
 	const results = Object.fromEntries((['today', ...contenders] as const).map((who) => [who, count(who)])) as Record<Marker, ReturnType<typeof count>>;
 	const gatesOf = (who: Contender, worst: boolean): Record<string, boolean> => ({
 		'fixes at least 5 more unfair marks than it adds': more(who, 'unfair', [1], worst) <= -5,
 		'passes no more answers that are not right': more(who, 'passed', [1], worst) <= 0,
 		'and no more of them in any run': more(who, 'passed', every, worst) <= 0,
-		'leaves at most 1 try without a mark in any run': results[who].lostInAnyRun <= 1,
+		'leaves at most 1 try without a mark in any run': lost(who, worst) <= 1,
 		'marks at most 1 more message that is no try': more(who, 'took', [1], worst) <= 1,
 		'marks the case this began with right every time': results[who].ownCase.every((mark) => mark === 'correct'),
 	});
 	const holds = (who: Contender, worst: boolean) => Object.values(gatesOf(who, worst)).every(Boolean);
 	const gates = { rule: gatesOf('rule', false), page: gatesOf('page', false), jev: gatesOf('jev', false) };
 	const through = contenders.filter((who) => holds(who, false));
-	const pick = through.reduce<Contender | undefined>((best, who) => best === undefined || results[who].cost < results[best].cost - clear ? who : best, undefined);
+	const lowest = Math.min(...through.map((who) => results[who].cost));
+	const pick = through.find((who) => results[who].cost <= lowest + clear);
 	return { pick: pick ?? 'none', heldIfUnclearGoesAgainst: contenders.filter((who) => holds(who, true)), gates, results, reached: reached.length, heldByTheApp: all.filter(([name]) => held(wordsOf(name))).map(([name, is]) => `${name} (${is})`), unclear: all.filter(([, is]) => is === 'unclear').map(([name]) => name) };
 }
 
 /** The lines in a run's log. Throws on a run the limit stopped, and on one that lacks or repeats a mark. */
 export function linesIn(log: string, items: readonly Goal[] = [...goals, ownCase], runs = 3): Line[] {
 	const lines = log.split('\n').flatMap((line) => { const at = /(?:^|\s)MARK (\{.*\})\s*$/u.exec(line); return at ? [JSON.parse(at[1]!) as Line] : []; });
-	const wanted = items.flatMap(({ id, answers }) => Object.keys(answers).flatMap((answer) => (['today', ...contenders] as const).flatMap((marker) => Array.from({ length: runs }, (_, run) => `${marker} ${id} ${answer} ${run + 1}`)))).sort();
+	const wanted = items.flatMap((goal) => reaching(goal).flatMap(([answer]) => (['today', ...contenders] as const).flatMap((marker) => Array.from({ length: runs }, (_, run) => `${marker} ${goal.id} ${answer} ${run + 1}`)))).sort();
 	if (log.includes('INCOMPLETE') || lines.map((line) => `${line.marker} ${line.goal} ${line.answer} ${line.run}`).sort().join('\n') !== wanted.join('\n')) throw new Error('The run is incomplete, or a line is there twice, so it decides nothing.');
 	return lines;
 }
