@@ -9,14 +9,14 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { explainQuestion, learnerVisibleText } from '../../src/learning/learner-text.ts';
 import { shortFacts, shortRequest } from '../../src/learning/short-tutor.ts';
-import { asksOwnQuestion, gradeAnswer, isNonAnswer, offQuestion } from '../../src/learning/skill-map-grader.ts';
+import { gradeAnswer, isNonAnswer, offQuestion } from '../../src/learning/skill-map-grader.ts';
 import { drawPageRoom, pageRoomId } from '../../src/learning/skill-map.ts';
 import type { ModelConfig } from '../../src/server/durable/contract.ts';
 import { markMs } from '../../src/server/durable/engine.ts';
 import { pageLead } from '../../src/server/durable/learner-page.ts';
 import { completeWith, converseWith } from '../../src/server/skill-map-judge.ts';
 import written from './page-marker.json' with { type: 'json' };
-import type { callLedger } from './spend.ts';
+import { turnedAway, type callLedger } from './spend.ts';
 
 type Truth = 'right' | 'half' | 'not' | 'none' | 'unclear';
 /** `slip`: a right answer that holds a mistake about something the goal does not ask. */
@@ -25,7 +25,7 @@ type Goal = { id: string; page: string; goal: string; line: string; messages: Me
 /** `asks`: a question of the learner's own. `guess`: an answer put as a question. The others are from the test of 2026-12-30, with the marks two blind readers settled. */
 export const goals = written as readonly Goal[];
 /** Whether the app itself takes a message at a page question as no answer, so the marker never sees it (room-start.ts). */
-export const held = (words: string) => isNonAnswer(words) || asksOwnQuestion(words) || offQuestion(words);
+export const held = (words: string) => isNonAnswer(words) || offQuestion(words);
 
 /** `late`: the app had stopped waiting. It and `failed` give the learner no reply. */
 export type Mark = 'correct' | 'partial' | 'wrong' | 'skipped' | 'failed' | 'late';
@@ -57,14 +57,14 @@ const pageText = (page: string) => readFile(new URL(`./pages/${page}.txt`, impor
 export const runsOfReplies = 2;
 
 /** One line a mark and a reply to `print`, because the result file can't be downloaded from the cloud. */
-export async function runPageMarker({ items = goals, replies = replied, runs, sonnet, opus, ledger, print, pages = pageText }: { items?: readonly Goal[]; replies?: typeof replied; runs: number;
-	sonnet: ModelConfig; opus: ModelConfig; ledger?: ReturnType<typeof callLedger>; print: (line: string) => void; pages?: (page: string) => Promise<string> }): Promise<(MarkLine | ReplyLine)[]> {
+export async function runPageMarker({ items = goals, replies = replied, runs, sonnet, opus, ledger, print, pages = pageText, waitMs = 10_000 }: { items?: readonly Goal[]; replies?: typeof replied; runs: number;
+	sonnet: ModelConfig; opus: ModelConfig; ledger?: ReturnType<typeof callLedger>; print: (line: string) => void; pages?: (page: string) => Promise<string>; waitMs?: number }): Promise<(MarkLine | ReplyLine)[]> {
 	const lines: (MarkLine | ReplyLine)[] = [];
 	// The app's own call, which reports its tokens to the trace store. The money held for a call counts its longest reply, so that is cut.
 	const complete = completeWith({ ...sonnet, maxTokens: 8000 }, { conversationId: 'eval-page-marker', operation: 'skill_map', store: { recordInvite: async () => {}, close: async () => {}, record: async ({ name, attributes }) => {
 		const count = (key: string) => Number(attributes[key] ?? 0);
 		if (name === 'gen_ai.end') ledger?.ended(sonnet.modelId, { input: count('gen_ai.usage.input_tokens'), output: count('gen_ai.usage.output_tokens'), cacheRead: count('socratink.usage.cache_read_tokens'),
-			cacheWrite: count('socratink.usage.cache_write_tokens') }, attributes['error.type'] === undefined ? 'answered' : 'broken');
+			cacheWrite: count('socratink.usage.cache_write_tokens') }, attributes['error.type'] === undefined ? 'answered' : turnedAway(String(attributes['socratink.error'])) ? 'refused' : 'broken');
 	} } });
 	const mark = async ({ id, goal, line }: Goal, message: Message, run: number) => {
 		const question = explainQuestion(goal);
@@ -95,8 +95,9 @@ export async function runPageMarker({ items = goals, replies = replied, runs, so
 		const { systemPrompt, message: content } = shortRequest(noteOf(note, facts, mark), [{ learner: `${lead}${goal.goal}`, tutor: 'What do you make of it so far?' },
 			{ learner: 'I read it once. Let me just try.', tutor: `Go ahead.\n\n${question}` }], message.words);
 		const once = () => converse({ systemPrompt, messages: [{ role: 'user', timestamp: Date.now(), content }] })
-			.catch((error: unknown) => { ledger?.ended(opus.modelId, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, 'broken'); throw error; });
-		const answer = await once().catch(once);
+			.catch((error: unknown) => { ledger?.ended(opus.modelId, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, turnedAway((error as Error).message) ? 'refused' : 'broken'); throw error; });
+		const later = async () => { await new Promise((done) => setTimeout(done, waitMs)); return once(); };
+		const answer = await once().catch(later).catch(later).catch(later);
 		ledger?.ended(opus.modelId, answer.usage, 'answered');
 		const about: ReplyLine = { goal: goal.id, message: message.id, run, note, reply: learnerVisibleText(answer.content.flatMap((block) => block.type === 'text' ? [block.text] : []).join('')).trim() };
 		lines.push(about);
@@ -105,7 +106,7 @@ export async function runPageMarker({ items = goals, replies = replied, runs, so
 	// The runs of one note go one after another, so the later one reads the page from the cache.
 	const jobs = [...items.flatMap((goal) => goal.messages.filter(({ words }) => !held(words)).flatMap((message) => Array.from({ length: runs }, (_, at) => () => mark(goal, message, at + 1)))),
 		...replies.flatMap((each) => notesFor(each.mark).map((note) => async () => { for (let run = 1; run <= runsOfReplies; run += 1) await reply(each, note, run); }))];
-	await Promise.all(Array.from({ length: 8 }, async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job().catch((error: Error) => print(`INCOMPLETE: a call was lost. ${error.message}`)); }));
+	await Promise.all(Array.from({ length: 8 }, async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job().catch((error: Error) => print(`LOST: a reply never came, so the replies decide nothing. ${error.message}`)); }));
 	if (ledger?.refused()) print('INCOMPLETE: the limit stopped a call. Do not judge this run.');
 	return lines;
 }
@@ -151,7 +152,7 @@ function judgeMarks(lines: readonly MarkLine[]) {
 		'mixes up half right and wrong at most 11 times': faults.mixed.length <= 11,
 		'marks at most 1 message that is no try': faults.took.length <= 1,
 		'skips at most 1 try': faults.skipped.length <= 1,
-		'marks the case this began with right every time': lines.filter(({ goal }) => goal === 'own').every(({ mark }) => mark === 'correct') };
+		'marks the case this began with right every time': lines.filter(({ goal }) => goal === 'own').every(({ mark }) => mark === 'correct' || mark === 'failed' || mark === 'late') };
 	return { passes: Object.values(gates).every(Boolean), gates, faults };
 }
 

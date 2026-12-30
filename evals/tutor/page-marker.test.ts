@@ -7,13 +7,15 @@ import { callLedger } from './spend.ts';
 
 type Body = { model: string; output_config?: { effort?: string; format?: { type: string } }; system?: unknown; messages: unknown };
 /** The run against a stand-in for the Claude API, which marks every answer right and names a slip. */
-async function played(options: Partial<Parameters<typeof runPageMarker>[0]> = {}) {
+async function played({ busy = () => false, ...options }: Partial<Parameters<typeof runPageMarker>[0]> & { busy?: (body: Body, before: number) => boolean } = {}) {
 	const bodies: Body[] = [];
 	const server = createServer(async (request, response) => {
 		let text = '';
 		for await (const chunk of request) text += chunk;
 		const body = JSON.parse(text) as Body;
+		const before = bodies.filter(({ model }) => model === body.model).length;
 		bodies.push(body);
+		if (busy(body, before)) { response.writeHead(529, { 'content-type': 'application/json' }); response.end('{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}'); return; }
 		const said = body.output_config?.format ? JSON.stringify({ roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, result: 'correct', slip: 'says 1850' }) : 'That is it.';
 		response.writeHead(200, { 'content-type': 'text/event-stream' });
 		const events = [{ type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: body.model, content: [], usage: { input_tokens: 5, output_tokens: 1 } } },
@@ -25,7 +27,7 @@ async function played(options: Partial<Parameters<typeof runPageMarker>[0]> = {}
 	const config = (modelId: string) => ({ provider: 'jon-local', modelId, api: 'anthropic-messages', baseUrl: `http://127.0.0.1:${(server.address() as { port: number }).port}`, apiKey: 'synthetic', contextWindow: 200_000, maxTokens: 8000, reasoningEffort: 'low' }) as unknown as ModelConfig;
 	const printed: string[] = [];
 	try {
-		await runPageMarker({ runs: 3, sonnet: config('claude-sonnet-5-5'), opus: config('claude-opus-5-6'), print: (line) => printed.push(line), pages: async () => 'THE WHOLE PAGE', ...options });
+		await runPageMarker({ runs: 3, sonnet: config('claude-sonnet-5-5'), opus: config('claude-opus-5-6'), print: (line) => printed.push(line), pages: async () => 'THE WHOLE PAGE', waitMs: 1, ...options });
 		return { bodies, log: printed.join('\n') };
 	} finally { server.close(); server.closeAllConnections(); }
 }
@@ -48,6 +50,20 @@ test('the whole run asks the app\'s own marker with its shape and the tutor with
 		assert.ok(marks.every(({ mark }) => mark === 'correct'), 'a right mark with a slip is taken');
 		assert.throws(() => linesIn(`${log}\nINCOMPLETE: the limit stopped a call.`, 'MARK'), /incomplete/u);
 		assert.throws(() => linesIn(log.split('\n').slice(1).join('\n'), 'MARK'), /incomplete/u);
+	} finally { globalThis.fetch = send; }
+});
+
+test('a busy provider costs nothing, a reply is asked for again, and one that never comes leaves the marks standing', async () => {
+	const ledger = callLedger(12);
+	const send = globalThis.fetch;
+	globalThis.fetch = ledger.gate(send);
+	try {
+		const some = await played({ ledger, items: goals.slice(-1), replies: replied.slice(0, 1), busy: (_body, before) => before < 3 });
+		assert.ok(ledger.spent() < 0.01, `held $${ledger.spent()}`);
+		assert.equal(some.log.split('\n').filter((line) => line.startsWith('REPLY ')).length, 6);
+		const none = await played({ busy: ({ model }) => model === 'claude-opus-5-6', replies: replied.slice(0, 1) });
+		assert.equal(linesIn(none.log, 'MARK').length, 384);
+		assert.throws(() => linesIn(none.log, 'REPLY'), /incomplete/u);
 	} finally { globalThis.fetch = send; }
 });
 
@@ -91,6 +107,7 @@ test('the marks pass when true, and each gate can fail alone', () => {
 
 test('a mark that failed or came too late is no mark, for a try or for no try, and more than a few decide nothing', () => {
 	assert.equal(decideMarks(marksWith().map((line) => ({ ...line, mark: 'late' as const }))).verdict, 'inconclusive');
+	assert.equal(decideMarks(marksWith({ 'own fair': 'late' })).verdict, 'inconclusive', 'the case this began with was not marked wrong');
 	assert.equal(decideMarks(marksWith().map((line) => line.message === 'nontry' ? { ...line, mark: 'failed' as const } : line)).verdict, 'inconclusive');
 	assert.equal(decideMarks(marksWith({ 'g3 right': 'failed', 'g4 right': 'late' })).verdict, 'pass');
 	const passed = Object.fromEntries(['g1', 'g2', 'g3', 'g4', 'g5'].map((id) => [`${id} wrong`, 'correct' as const]));
@@ -99,8 +116,8 @@ test('a mark that failed or came too late is no mark, for a try or for no try, a
 	assert.equal(decideMarks(marksWith({ ...passed, 'g6 wrong': 'correct', 'g7 wrong': 'late' })).verdict, 'fail');
 });
 
-test('only messages that are no try are held back from the marker', () => {
-	assert.deepEqual(goals.flatMap(({ messages }) => messages.filter(({ words }) => held(words)).map(({ is }) => is)), ['none', 'none', 'none']);
+test('no message is held back from the marker', () => {
+	assert.deepEqual(goals.flatMap(({ id, messages }) => messages.filter(({ words }) => held(words)).map((message) => `${id} ${message.id}`)), []);
 });
 
 const replies: ReplyLine[] = replied.flatMap(({ goal, message, mark }) => notesFor(mark).flatMap((note) => [1, 2].map((run) => ({ goal: goal.id, message: message.id, run, note, reply: 'Yes.' }))));

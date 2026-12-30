@@ -1,6 +1,6 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, laterQuestion, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
-import { explainQuestion } from '../learning/learner-text.ts';
+import { endsOnExplain, explainQuestion } from '../learning/learner-text.ts';
 import { asksExplain, goalMessage, guessStep } from '../learning/page-room.ts';
 import { practiceQueue } from '../learning/practice-queue.ts';
 import { drawPageRoom, pageRoomOf } from '../learning/skill-map.ts';
@@ -179,17 +179,18 @@ export async function roomStartStep(store: SkillMapStore, conversationId: string
 
 /** A message that leaves the written question open: a request for help, or one that code can tell is not an answer
  * (a bare "ok", a short request, a question of the learner's own, an argument about the last grade, another topic).
- * "I don't know" and "just tell me" give the question up instead. What code can't tell goes to the grader, whose skip leaves the question open too.
+ * "I don't know" and "just tell me" give the question up instead. On a goal from the learner's own page code does not guess which messages are questions of
+ * their own: "What happens is the salt pulls water in. How would it get out?" is an answer. The marker reads them, and its skip leaves the question open too.
  * Only the short tutor waits for that. A visit the other tutor answers ends there, and opened again from Home it asks its question again (pageOpening). */
-function leavesOpen(input: StepInput): boolean {
-	return asksHelp(input) || (!noAttempt(input) && (isNonAnswer(input.text) || asksOwnQuestion(input.text) || offQuestion(input.text)));
+function leavesOpen(input: StepInput, question: string): boolean {
+	return asksHelp(input) || (!noAttempt(input) && (isNonAnswer(input.text) || (!endsOnExplain(question) && asksOwnQuestion(input.text)) || offQuestion(input.text)));
 }
 
 /** A message on a later check that shows a written question: the answer to it, or help that leaves it open. A due
  * step with no written key (a room of a drafted map, or one stored before the screen showed a question) goes as it is. */
 export function dueAnswerOrHelp(step: Step, input: StepInput): Step {
 	const due = writtenDue(step);
-	return due && leavesOpen(input) ? { kind: 'room-help', roomTitle: due.title, open: { question: due.question, keyIdeas: due.keyIdeas }, due } : step;
+	return due && leavesOpen(input, due.question) ? { kind: 'room-help', roomTitle: due.title, open: { question: due.question, keyIdeas: due.keyIdeas }, due } : step;
 }
 
 /** The learner gave the question up. With the short tutor a guess beside "I don't know" is a try, and the grade says what it is worth. */
@@ -215,7 +216,7 @@ export async function opensWrittenRoom(store: SkillMapStore, conversationId: str
 export async function roomOpeningStep(store: SkillMapStore, conversationId: string, input: StepInput, shownReading?: string): Promise<Step | undefined> {
 	const start = await roomStartStep(store, conversationId, shownReading);
 	if (start?.kind !== 'room-start') return start;
-	if (!leavesOpen(input)) return start;
+	if (!leavesOpen(input, start.question)) return start;
 	return { kind: 'room-help', roomTitle: start.roomTitle, open: { question: start.question, keyIdeas: start.keyIdeas }, start };
 }
 
@@ -273,7 +274,7 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 	// never leave the answer without a step. It is the only written question of the day.
 	const asked = state.submissions.findLast(({ step }) => step?.kind === 'room-ask')?.step;
 	if (asked?.kind === 'room-ask') {
-		return leavesOpen(input) ? { kind: 'room-help', roomTitle: asked.roomTitle, open }
+		return leavesOpen(input, open.question) ? { kind: 'room-help', roomTitle: asked.roomTitle, open }
 			: { kind: 'room-next', roomTitle: asked.roomTitle, open, ...(gaveItUp(input) ? { noAttempt: true as const } : {}) };
 	}
 	const owner = userIdFromConversationId(conversationId);
@@ -290,7 +291,7 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 		const page = practice?.kind === 'room-start' && open.question === practice.question
 			? pageRoomOf(await store.latestMap(home, mapOwners(owner, home)), roomId) : undefined;
 		if (!page) return undefined;
-		return leavesOpen(input) ? { kind: 'room-help', roomTitle: page.title, open }
+		return leavesOpen(input, open.question) ? { kind: 'room-help', roomTitle: page.title, open }
 			: { kind: 'room-next', roomTitle: page.title, open, ...(gaveItUp(input) ? { noAttempt: true as const } : {}) };
 	}
 	const checks = sittingChecks(curated.checks.get(roomId) ?? []);
@@ -299,7 +300,7 @@ export async function roomNextStep(store: SkillMapStore, conversationId: string,
 		: at < 0 ? undefined : { question: checks[at + 1]?.prompt, keyIdeas: checks[at + 1]?.keyIdeas };
 	// A hint or another choice of how to go on leaves the question open. Code showed it, so the note must name it for the tutor.
 	// So does a message that code can tell is not an answer: a bare "ok", a short request, a question of the learner's own.
-	if (leavesOpen(input)) return { kind: 'room-help', roomTitle: room.title, open };
+	if (leavesOpen(input, open.question)) return { kind: 'room-help', roomTitle: room.title, open };
 	return { kind: 'room-next', roomTitle: room.title, open, ...(after?.question && after.keyIdeas ? { next: { question: after.question, keyIdeas: after.keyIdeas } } : {}),
 		...(gaveItUp(input) ? { noAttempt: true as const } : practice ? {} : repairFor(state, open)) };
 }
