@@ -215,6 +215,7 @@ test('the ending says the check time and offers the map once, and the map strip 
 	await page.getByRole('button', { name: 'Send message', exact: true }).click();
 	await stream('You are welcome.');
 	assert.equal(await foot.count(), 0, 'while the reply runs');
+	assert.equal(await page.locator('#active-turn > .turn:empty').evaluate((turn) => turn.getClientRects().length), 0, 'nothing to keep leaves no gap');
 	await strip('while the reply runs');
 	await settle('You are welcome.');
 	await page.locator('#message:enabled').waitFor();
@@ -227,6 +228,8 @@ test('the ending says the check time and offers the map once, and the map strip 
 	await page.waitForTimeout(200);
 	assert.equal(await foot.count(), 0, 'after a reload');
 	await strip('after a reload');
+	await page.locator('.map-strip').click();
+	await page.locator('#skill-map-dialog').waitFor({ state: 'visible' });
 });
 
 // The line a pass earns adds to the ending on a phone. Failure case: it pushes "Open your map" behind the answer box.
@@ -331,7 +334,7 @@ test('the ending of a goal not on the map offers to keep it, in view, and says w
 });
 
 // The later replies lost the ending's lines (Jon, 2026-12-30), but nothing else can keep the goal, so that offer goes on.
-test('a goal not kept at the ending can still be kept while a later reply runs and after it, with no gap once it is', async (t) => {
+test('a goal not kept at the ending can still be kept while a later reply runs', async (t) => {
 	const { page, stream, settle } = await openChat(t, { kind: 'registered', messages: ended(feedback), keep: {} });
 	const offer = page.getByRole('button', { name: 'Keep this on my map' });
 	await offer.waitFor();
@@ -344,11 +347,18 @@ test('a goal not kept at the ending can still be kept while a later reply runs a
 	await settle('You are welcome.');
 	assert.equal(await offer.count(), 0, 'not asked again');
 	assert.equal(await page.locator('#room-done-map').count(), 0);
-	await page.locator('#message:enabled').fill('one more');
+});
+
+test('a goal not kept while a later reply ran can be kept once it is there', async (t) => {
+	const { page, stream, settle } = await openChat(t, { kind: 'registered', messages: ended(feedback), keep: {} });
+	const offer = page.getByRole('button', { name: 'Keep this on my map' });
+	await offer.waitFor();
+	await page.locator('#message:enabled').fill('thanks');
 	await page.getByRole('button', { name: 'Send message', exact: true }).click();
-	const empty = page.locator('#active-turn > .turn:empty');
-	await empty.waitFor({ state: 'attached' });
-	assert.equal(await empty.evaluate((turn) => turn.getClientRects().length), 0, 'the empty turn takes no room');
+	await stream('You are welcome.');
+	await settle('You are welcome.');
+	await offer.click();
+	await page.getByText('On your map.', { exact: true }).waitFor();
 });
 
 // Live walk with the real tutor, 2026-12-29: after a reply that fills a phone, the line that says so came under two new ones, out of view.
