@@ -11,10 +11,12 @@ export function KeepOnMap() {
 	const [state, setState] = useState<'rest' | 'busy' | 'failed' | 'kept'>('rest');
 	const said = useRef<HTMLParagraphElement>(null);
 	// The button that had the focus is gone, so the words that took its place get it. The map takes room at the top of the view, so they are brought
-	// into view when that pushed them out, and nothing moves when they can be read.
+	// into view when that pushed them out, and nothing moves when they can be read. Latest comes for the same reason and takes room at the end, so the
+	// transcript settles that first (its own scroll listener): a moment later it would cover the words again.
 	useEffect(() => {
 		if (state !== 'kept') return;
 		said.current?.focus({ preventScroll: true });
+		said.current?.closest('.active-scroll')?.dispatchEvent(new Event('scroll'));
 		said.current?.scrollIntoView({ block: 'nearest' });
 	}, [state]);
 	if (state === 'kept') return <div className="keep-on-map"><p ref={said} role="status" tabIndex={-1}>On your map.</p></div>;
