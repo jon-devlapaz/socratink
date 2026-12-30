@@ -4,6 +4,9 @@
 		"page": "ai-judges-chapter",
 		"goal": "Explain why a fully automated AI judge would break the right to a fair trial",
 		"line": "An entirely autonomous AI judge would violate core safeguards of Article 6(1) of the ECHR. Lacking a public courtroom and a human authority to pronounce rulings, it cannot deliver the public and oral hearing or the public pronouncement of judgments",
+		"checked": [
+			"Explain how fully automated judging would deny at least one fair trial safeguard, such as being heard, understanding or challenging the decision, or having a human judge accountable for the ruling."
+		],
 		"answers": {
 			"min": "Nobody human is actually judging you or answering for the decision, and a fair trial needs that.",
 			"other": "You can't have a real public hearing with only a machine. Nobody hears you out in open court and nobody stands up and gives the ruling, so you never get the trial you're owed.",
@@ -43,6 +46,9 @@
 		"page": "ai-tutoring-trial",
 		"goal": "Explain why AI tutoring needs a human checking every message",
 		"line": "we assigned a group of expert (human) tutors to directly supervise LearnLM, assuming ultimate responsibility for each of its interactions with students.",
+		"checked": [
+			"Any one reason is enough: AI can make factual errors, frustrate students with its pacing, or misjudge emotional needs, so a human must catch and fix problems before sending each message."
+		],
 		"answers": {
 			"min": "The AI can say something wrong or unhelpful, and someone needs to catch it before the student sees it.",
 			"other": "Kids are on the other end, so a person has to be responsible for what gets sent. In the study the tutors could approve it, change it or write their own.",
@@ -69,6 +75,10 @@
 		"page": "causal-modelling",
 		"goal": "Understand why we can never see one person's true treatment effect",
 		"line": "Because, for each individual, we can ever observe at most one of the two potential outcomes, the pair (Y 0 i , Y 1 i ) is never jointly observed, making ∆i intrinsically unidentifiable.",
+		"checked": [
+			"A person's treatment effect is the difference between what would happen to them with and without treatment.",
+			"We can observe only one of those outcomes for the same person in the same circumstances, so the other remains unknown."
+		],
 		"answers": {
 			"min": "You'd need to see the same person both with and without the treatment, and you only ever get one of those.",
 			"other": "Say I take the pill and my headache goes. Maybe it would have gone anyway. I can't rewind and not take it, so I never know what the pill did for me.",
@@ -95,6 +105,10 @@
 		"page": "covid-evolution-review",
 		"goal": "Explain why mutations that bind cells more tightly tend to spread",
 		"line": "Stated differently, mutations that can increase virus infectivity will prevail.",
+		"checked": [
+			"Tighter binding makes it easier for the virus to infect cells.",
+			"Viruses that infect more easily are more likely to spread to other people, making those mutations more common."
+		],
 		"answers": {
 			"min": "If it sticks to cells better it infects people more easily, so that version gets passed on more than the others.",
 			"other": "Natural selection. Mutations are random but a virus with better grip gets into more cells and more people, so over time it takes over from the weaker ones.",
@@ -121,6 +135,10 @@
 		"page": "fisher-matrix",
 		"goal": "Work out how precisely an experiment can pin down unknowns before running it",
 		"line": "The whole point of the Fisher matrix formalism is to predict how well the experiment will be able to constrain the model parameters, before doing the experiment and in fact without even simulating the experiment in any detail.",
+		"checked": [
+			"Build the Fisher matrix from how sensitive the predicted measurements are to each unknown and how uncertain those measurements are expected to be.",
+			"Invert the Fisher matrix to forecast the parameter variances, whose square roots give the expected uncertainties."
+		],
 		"answers": {
 			"min": "Take your model and how uncertain each measurement will be, build the Fisher matrix from that and invert it. That gives the best error bars you could get.",
 			"other": "You don't need any data. How much would each measurement change if an unknown changed a bit? Weigh that by the measurement error, add it all up into a matrix, flip it, and read off the uncertainties.",
@@ -147,6 +165,9 @@
 		"page": "hopfield-chapter",
 		"goal": "Tell apart modern attention and the original Hopfield network",
 		"line": "Thus \"attention is a modern Hopfield update\" can be a precise statement; \"a transformer is the 1982 Hopfield network\" is not.",
+		"checked": [
+			"Any one clear difference is enough: for example, attention weights and combines values based on a query, while the original Hopfield network repeatedly updates binary units until it settles."
+		],
 		"answers": {
 			"min": "The original flips on/off units until it settles on one stored memory. Attention just takes one weighted mix of everything it has stored.",
 			"other": "The 1982 one is a loop that runs downhill in energy till it stops. Attention is one softmax step, no waiting to settle. It lines up with a newer Hopfield model, not the first one.",
@@ -173,6 +194,10 @@
 		"page": "radio-universe-lecture",
 		"goal": "Explain why new tools, not theory, drove most radio astronomy discoveries",
 		"line": "Generally, theory played no role in these discoveries, and in some cases incorrect theory pointed in a wrong direction and actually delayed a discovery.",
+		"checked": [
+			"New instruments and techniques made it possible to detect signals that earlier tools could not reveal.",
+			"Most discoveries came from noticing unexpected signals rather than deliberately looking for phenomena predicted by theory."
+		],
 		"answers": {
 			"min": "People built a new instrument, pointed it at the sky and found things no one had predicted. Theory mostly didn't come into it.",
 			"other": "They were mostly accidents. Someone was looking for something else with better equipment, saw something odd and followed it up. Theory sometimes even sent people the wrong way.",
@@ -186,6 +211,10 @@
 		"page": "right-hand-rule-history",
 		"goal": "Explain why current is defined opposite to the electrons that carry it",
 		"line": "the direction of conventional current was set as traveling from a source with positive charge toward a negative charge, but it was later found that the carriers of charge in Leyden jars were sourced from the resinous fluid, which Franklin had called negative.",
+		"checked": [
+			"Conventional current is defined as the direction positive charges would move.",
+			"Electrons carry negative charge, so their movement is opposite to conventional current."
+		],
 		"answers": {
 			"min": "Franklin guessed which charge was positive before anyone knew about electrons. Current was set as positive to negative, and electrons turned out to be negative.",
 			"other": "it's a historical accident. the direction was picked first, then later they found the thing that moves has the charge he'd called negative, and nobody changed the convention",
@@ -212,6 +241,10 @@
 		"page": "rl-for-neuroscience",
 		"goal": "Explain why a prediction error moves backward from reward to earlier cues",
 		"line": "it leads to learning dynamics where the temporal difference error δt := −V (st ) + rt + γV (st +1 ) gradually propagates from the rewarding state to prior states that predict the upcoming reward (Figure 2C).",
+		"checked": [
+			"As the reward becomes expected through learning, receiving it produces less prediction error.",
+			"Each earlier cue learns from the predicted value of what follows, so the surprise shifts backward to cues that predict the reward."
+		],
 		"answers": {
 			"min": "Once the step before the reward has learned to expect it, the reward is no surprise. Now the surprise is reaching that step, and it keeps moving back like that.",
 			"other": "Think of a dog. First the treat is the surprise. Then the sound of the bag means treat, so the bag is the surprise. Then you walking to the cupboard. Each step learns from the one after it.",
@@ -238,6 +271,9 @@
 		"page": "what-is-work-for",
 		"goal": "Explain why a basic income might not fully make up for losing a job",
 		"line": "Guaranteeing a basic income may indeed be necessary for managing any future AI labor shock, yet it could ultimately fail to compensate workers for any loss of the non-monetary benefits they derive from work.",
+		"checked": [
+			"Basic income can replace lost wages but may not replace the non-financial benefits of a job, such as a sense of purpose, belonging or social status; any one benefit is enough."
+		],
 		"answers": {
 			"min": "It replaces the money, but it can't necessarily replace the sense of purpose you got from working.",
 			"other": "My uncle got full pay when his plant closed and was still miserable. He missed the people. Money covers the bills, not that.",
