@@ -10,24 +10,14 @@ export function KeepOnMap() {
 	const keep = useContext(Keep);
 	const [state, setState] = useState<'rest' | 'busy' | 'failed' | 'kept'>('rest');
 	const said = useRef<HTMLParagraphElement>(null);
-	// The button that had the focus is gone, so the words that took its place get it. The map takes room at the top of the view, now or a
-	// moment later, so they are brought back when the view changes size, until the learner scrolls or puts the focus elsewhere. Nothing moves when they can be read.
+	// The button that had the focus is gone, so the words that took its place get it. The map takes room at the top of the view, so they are brought
+	// into view when that pushed them out, and nothing moves when they can be read. Latest comes for the same reason and takes room at the end, so the
+	// transcript settles that first (its own scroll listener): a moment later it would cover the words again.
 	useEffect(() => {
-		const words = said.current;
-		const view = words?.closest('.active-scroll');
-		if (state !== 'kept' || !words || !view) return;
-		words.focus({ preventScroll: true });
-		let placed: number | undefined;
-		const sized = new ResizeObserver(() => {
-			// A view that grew can pull itself up to its new end: that is not the learner.
-			const pulled = placed !== undefined && view.scrollTop < placed && view.scrollHeight - view.clientHeight - view.scrollTop <= 1;
-			if (placed !== undefined && Math.abs(view.scrollTop - placed) > 1 && !pulled) return sized.disconnect();
-			words.scrollIntoView({ block: 'nearest' });
-			placed = view.scrollTop;
-		});
-		sized.observe(view);
-		words.addEventListener('blur', () => sized.disconnect(), { once: true });
-		return () => sized.disconnect();
+		if (state !== 'kept') return;
+		said.current?.focus({ preventScroll: true });
+		said.current?.closest('.active-scroll')?.dispatchEvent(new Event('scroll'));
+		said.current?.scrollIntoView({ block: 'nearest' });
 	}, [state]);
 	if (state === 'kept') return <div className="keep-on-map"><p ref={said} role="status" tabIndex={-1}>On your map.</p></div>;
 	if (!keep) return null;
