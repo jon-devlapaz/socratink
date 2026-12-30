@@ -20,7 +20,7 @@ export const keyPages = ['ai-judges-chapter', 'ai-tutoring-trial', 'causal-model
 export const keyVersions = ['today', 'covers'] as const;
 export type KeyVersion = typeof keyVersions[number];
 /** The app gives up on a slower read (goals-route.ts), so its learner sees no goal. */
-export const lateMs = 30_000;
+const lateMs = 30_000;
 /** The words on main before this experiment. */
 const todayRule = 'For each goal also give "quote": one or two sentences from the document that teach it, copied exactly, character for character, 40 to 400 characters, no ellipsis.';
 

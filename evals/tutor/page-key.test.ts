@@ -46,6 +46,33 @@ test('the two versions send the live prompt, apart only in what the quote is for
 	} finally { server.closeAllConnections(); server.close(); }
 });
 
+test('a read the app would give up on offers nothing, and a provider that keeps failing stops the run', async (t) => {
+	let status = 200;
+	let calls = 0;
+	const server = createServer((request, response) => {
+		calls += 1;
+		request.resume();
+		if (status !== 200) return void response.writeHead(status, { 'content-type': 'application/json' }).end('{"error":{"message":"no"}}');
+		t.mock.timers.tick(31_000);
+		response.writeHead(200, { 'content-type': 'text/event-stream' });
+		response.write(`data: ${JSON.stringify({ id: 's', model: 's', choices: [{ index: 0, delta: { role: 'assistant', content: '{"none":true}' }, finish_reason: 'stop' }] })}\n\n`);
+		response.end('data: [DONE]\n\n');
+	});
+	await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+	const { port } = server.address() as { port: number };
+	const sonnet: ModelConfig = { provider: 'jon-local', modelId: 's', apiKey: 'none', baseUrl: `http://127.0.0.1:${port}/v1`, contextWindow: 128_000, maxTokens: 4096 };
+	const lines: string[] = [];
+	const run = () => runKeys({ names: ['fisher-matrix', 'what-is-work-for', 'causal-modelling'], runs: 2, sonnet, print: (line) => lines.push(line) });
+	try {
+		t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+		assert.ok((await run()).every(({ outcome, goals }) => outcome === 'late' && goals.length === 0));
+		[status, calls] = [400, 0];
+		assert.deepEqual(await run(), []);
+		assert.ok(calls <= 8, `${calls} calls: each of the four at work asks twice, then no more are started`);
+		assert.ok(lines.at(-1)!.startsWith('INCOMPLETE'));
+	} finally { server.closeAllConnections(); server.close(); }
+});
+
 test('the first sheet holds no passage, and neither says which version wrote an item', () => {
 	const { sheet, key } = goalSheet(whole().map((each) => ({ ...each, goals: each.goals.map((_, at) => ({ goal: `Goal ${at}`, line: `Passage ${at}` })) })));
 	assert.equal(Object.keys(key).length, 80);
