@@ -32,13 +32,15 @@ In code: `decide`. The first run counts, as in the app. A contender must, agains
 
 Of those that do, the lowest cost wins. Costs: a right answer marked down 1, one that is not right passed 2 (a learner does not notice it), a half-right one called wrong 1, a wrong one called half right 0.5, a try with no mark 1, a mark on no try 1. Every contender within 3 of the lowest cost is tied with it, and the simplest of those wins: `rule` (same model and provider), then `page` (same provider, more cost), then `jev` (a new provider sees learners' words, and something else must write the note).
 
+If a contender fails only on tries without a mark, and those notes show 429, 529 or a timeout, the run decides nothing about that contender: the provider was busy.
+
 If none pass, nothing changes in the app and the marks are read by hand.
 
 ## Limits
 About 31 messages of each kind, so only a clear difference shows. An AI wrote the messages and AIs set the true marks. The writer and both readers share a maker, and the first reader is the writer's own model, so they may share blind spots. The goals were used before, and Jev's cuts were set on other answers to 20 of them. The rule and the readers' sheet share one standard. No message says "I can't remember", which real learners do. In 5 of the 8 slips the learner sounds unsure of the slip, which may make them easier to forgive. Help given before the answer is not tried here: every message follows a bare question, so `aided` and `unprompted` are only recorded. Nothing here is about learning. Whether the tutor names the slip is a later test.
 
 ## Spend cap
-1,224 marks through `pnpm eval:tutor:ci`: about 920 calls to Claude and 920 to Jev, before retries. Expected $5 to $7. Hard stop at $15, and the runner takes no other number of runs and no higher limit. A call the provider refuses costs nothing. If it will not take the forced reply shape, the run stops at once.
+1,224 marks through `pnpm eval:tutor:ci`: about 920 calls to Claude and 920 to Jev, before retries. Expected $5 to $7. Hard stop at $15, and the runner takes no other number of runs and no higher limit. A call the provider refuses costs nothing. If it will not take the forced reply shape, the run starts no new marks and decides nothing.
 
 ## Result
 Fill after the run.
