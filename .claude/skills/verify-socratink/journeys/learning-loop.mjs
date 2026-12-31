@@ -238,7 +238,7 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	assert.ok(readyText.includes(room.title), 'Home leads with the due room');
 	await ready.click();
 	await tab.locator('.room-opening-question, #room-opening-question').first().waitFor();
-	assert.ok((await text(tab.locator('#active-turn'))).includes(squash(written[3])), 'the check opens on the written question held back for this day');
+	assert.ok((await text(tab.locator('#active-turn'))).includes(squash(written[0])), 'the check opens on the question the learner missed at placement');
 	const { due } = plan;
 	await answer(due);
 	const day2 = await mapUntil((seen) => /on your own/.test(seen.answers ?? ''), 'the due check reaches the map');

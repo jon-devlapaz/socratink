@@ -11,7 +11,8 @@ type Answer = Pick<Check, 'roomId' | 'kind' | 'result' | 'aided' | 'seenHelp' | 
  * Astra, 2026-12-18). Practice retrieves before it teaches: it asks the question the learner last missed, then one
  * they got right only with help, then one not tried yet, then the one tried longest ago. It never asks the question
  * held back for the room's check, the first question when placement spent it, or the question the next check asks
- * (`next`), so the check still asks something practice did not just rehearse. An answer stored before questions were
+ * (`next`, which the caller leaves out for a missed question: practice opens on a miss), so the check still asks
+ * something practice did not just rehearse. An answer stored before questions were
  * named (`item`) says nothing, so a room with only such answers is asked in its written order. Practice answers are
  * not stored, so each earlier practice visit to the room (`rounds`) moves the start one question on: the same miss
  * does not open every visit. */

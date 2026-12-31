@@ -243,7 +243,7 @@ test('the tutor judges the first answer in a begun room against its key ideas, n
 	} finally { await store.close(); }
 });
 
-test('a due room opens on a written question held back for that day, and the first message is graded on that question\'s key', async (t) => {
+test('a due room opens on a written question, the missed one first, and the first message is graded on that question\'s key', async (t) => {
 	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
 	const { dueCheckStep } = await import('../src/server/due-check.ts');
 	const store = await studied(await placed({ 'base-case': { result: 'dontKnow' } }), 'base-case');
@@ -253,15 +253,15 @@ test('a due room opens on a written question held back for that day, and the fir
 		prompts.push(prompt);
 		return JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
 	};
-	// Three later checks, days apart: the held-back last question, then the first question again, then round again.
-	for (const [later, expected, day] of [[0, written.at(-1), '07'], [1, written[0], '14'], [2, written.at(-1), '28']]) {
+	// Three later checks, days apart: the question missed at placement, then the held-back last question, then round again.
+	for (const [later, expected, day] of [[0, written[0], '07'], [1, written.at(-1), '14'], [2, written[0], '28']]) {
 		const id = `${owner}:due-asked-${later}`;
 		await store.linkMap(id, home, 'base-case');
 		const now = new Date(`2026-12-${day}T20:00:00Z`);
 		const step = await dueCheckStep(store, id, now);
 		assert.deepEqual(step, { kind: 'due-check', roomId: 'base-case', title: 'Base case', canDo: step.canDo, question: expected.prompt, keyIdeas: expected.keyIdeas, later },
 			`later check ${later}`);
-		if (later === 0) assert.ok(!(await roomStartStep(store, id) ?? {}).question?.includes(step.question), 'a question no sitting in the room asks');
+		if (later === 1) assert.ok(!(await roomStartStep(store, id) ?? {}).question?.includes(step.question), 'a question no sitting in the room asks');
 		const opening = await conversationOpening(store, id, { now: () => now });
 		assert.deepEqual(opening, { move: 'due', roomTitle: step.title, question: step.question }, 'the screen shows the question, never a key');
 		const note = stepNote(step);
@@ -286,7 +286,7 @@ test('a due room opens on a written question held back for that day, and the fir
 		assert.equal(check.roomId, 'base-case');
 		assert.equal(check.aided, false, 'nothing above the question helped');
 		assert.equal(check.seenHelp, false);
-		assert.equal(check.later, later, 'the stored answer says which later check it was, so the north star can count the unseen one');
+		assert.equal(check.later, later, 'the stored answer says which later check it was, so two chats cannot both answer it');
 	}
 	// No other stored answer carries the mark.
 	assert.ok((await store.mapChecks(home, [owner])).filter((entry) => entry.later === undefined).length >= 2);

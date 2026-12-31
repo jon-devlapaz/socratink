@@ -16,7 +16,7 @@ import { pathToFileURL } from 'node:url';
 import pg from 'pg';
 import { resolveDatabaseTarget } from '../src/config/database.ts';
 import { ladder } from '../src/learning/rungs.ts';
-import { latestJudgments } from '../src/learning/skill-map.ts';
+import { atAnswerTime, latestJudgments } from '../src/learning/skill-map.ts';
 import { taughtThenRight } from '../src/learning/taught-then-right.ts';
 
 const sql = {
@@ -108,16 +108,25 @@ export function helpAgreement(rows, { since } = {}) {
 }
 
 /** Answers to a room's written check on a later day (due-check.ts), kept in two counts that must not be added up.
- * `unseen`: the held-back question, which the learner had never seen (the stored check says `later: 0`).
- * `again`: a question the learner has answered before, with feedback (`later` of 1 or more): spaced practice. */
+ * `unseen`: a question the learner had not answered before in that room.
+ * `again`: a question the learner has answered before, with feedback: spaced practice. A missed question comes back
+ * first (curated-maps.ts laterQuestion), so a room's first later check can be either.
+ * An answer that names no question (page rooms, and checks stored before `item`) goes by `later`: 0 is unseen. */
 export function laterChecks(rows, { since } = {}) {
 	const tally = { unseen: { answered: 0, right: 0 }, again: { answered: 0, right: 0 } };
-	const checks = latestJudgments(rows.checks.map((row) => ({ ...JSON.parse(row.check_json), submissionId: `${row.conversation_id}/${JSON.parse(row.check_json).submissionId}` })));
-	for (const check of checks) {
-		if (check.later === undefined || (since && check.at < since)) continue;
-		const count = tally[check.later === 0 ? 'unseen' : 'again'];
-		count.answered += 1;
-		if (check.result === 'correct') count.right += 1;
+	for (const { checks } of mapsOf(rows).values()) {
+		// Placement asks the room's first question and stores no place.
+		const place = (check) => check.item ?? (check.kind === 'placement' ? 0 : undefined);
+		const seen = new Set();
+		for (const check of latestJudgments(atAnswerTime(checks)).sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
+			const question = `${check.roomId}/${place(check)}`;
+			const unseen = place(check) === undefined ? check.later === 0 : !seen.has(question);
+			seen.add(question);
+			if (check.later === undefined || (since && check.at < since)) continue;
+			const count = tally[unseen ? 'unseen' : 'again'];
+			count.answered += 1;
+			if (check.result === 'correct') count.right += 1;
+		}
 	}
 	return tally;
 }

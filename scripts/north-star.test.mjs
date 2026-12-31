@@ -70,3 +70,16 @@ test('written checks on a later day are counted apart: a question never seen, an
 	assert.deepEqual(laterChecks(rows), { unseen: { answered: 2, right: 1 }, again: { answered: 2, right: 2 } }, 'an answer in a sitting is in neither count');
 	assert.deepEqual(laterChecks(rows, { since: '2026-12-06' }), { unseen: { answered: 0, right: 0 }, again: { answered: 0, right: 0 } });
 });
+
+// A missed question comes back first (2026-12-31), so a room's first later check can repeat one: `later: 0` no longer means unseen.
+test('a missed question that comes back first is counted as seen before, and the last question after it as never seen', () => {
+	const row = (at, fields) => ({ conversation_id: 'ada:1', owner_user_id: 'ada', check_json: check('moon', at, fields) });
+	const rows = { links: [], checks: [
+		row('2026-12-01T09:00:00.000Z', { submissionId: 'a', kind: 'placement', result: 'wrong' }),
+		row('2026-12-01T10:00:00.000Z', { submissionId: 'b', item: 1, result: 'wrong' }),
+		row('2026-12-02T15:00:00.000Z', { submissionId: 'c', item: 0, later: 0 }),
+		row('2026-12-09T15:00:00.000Z', { submissionId: 'd', item: 1, later: 1 }),
+		row('2026-12-16T15:00:00.000Z', { submissionId: 'e', item: 3, later: 2, result: 'wrong' }),
+	] };
+	assert.deepEqual(laterChecks(rows), { unseen: { answered: 1, right: 0 }, again: { answered: 2, right: 2 } });
+});

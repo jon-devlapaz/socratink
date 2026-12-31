@@ -32,7 +32,7 @@ export type FixedQuestion = { question: string; keyIdeas: string[] };
 type Repair = 'offer' | 'asked' | 'used';
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
 export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string; question?: string;
-		/** A curated room: `question` is a written question held back for a later day, these are its key ideas, and `later` says which later check of the room this is (curated-maps.ts laterQuestion). */
+		/** A curated room: `question` is the written question this check asks, these are its key ideas, and `later` says which later check of the room this is (curated-maps.ts laterQuestion). */
 		keyIdeas?: string[]; later?: number }
 	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string;
 		/** The first room and the key of `question`: the chat then walks that room's written questions (room-start.ts roomNextStep). */
