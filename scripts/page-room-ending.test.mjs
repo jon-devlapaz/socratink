@@ -73,8 +73,8 @@ async function openChat(t, { kind, map = pageMap(), messages, graded = true, hel
 			await page.waitForFunction((end) => document.querySelector('#active-turn > .turn.pending')?.textContent.includes(end), text.slice(-12));
 			await page.waitForTimeout(100);
 		},
-		async settle(text) {
-			messages.push(sent, say('assistant', text, 's2'));
+		async settle(text, metadata) {
+			messages.push(sent, { ...say('assistant', text, 's2'), ...(metadata && { metadata }) });
 			settlements.push({ submissionId: 's2', outcome: 'completed' });
 			await page.locator('#active-turn > .turn.pending').waitFor({ state: 'detached' });
 			await page.waitForTimeout(200);
@@ -396,4 +396,17 @@ test('a press whose answer was lost shows what is stored: kept, or still not', a
 	await offer.click();
 	await page.getByText('On your map.', { exact: true }).waitFor();
 	assert.equal(await page.getByRole('alert').filter({ hasText: 'Couldn’t tell' }).count(), 0);
+});
+
+// Review of PR 769: the notice has to come with the live reply, not only after a reload.
+test('a live reply to a goal with no line on the page says that the chat has no question to keep', async (t) => {
+	const { page, stream, settle } = await openChat(t, { kind: 'guest', messages: [say('user', 'Hello'), say('assistant', 'What would you like to understand?')], keep: {} });
+	await page.locator('#message').fill('Explain osmosis');
+	await page.getByRole('button', { name: 'Send message', exact: true }).click();
+	const reply = 'What do you think happens to a cell in fresh water?';
+	await stream(reply);
+	const notice = page.getByText('won\u2019t end with a question to keep');
+	assert.equal(await notice.count(), 0);
+	await settle(reply, { noLine: true });
+	await notice.waitFor();
 });

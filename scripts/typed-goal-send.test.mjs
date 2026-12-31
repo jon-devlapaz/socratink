@@ -243,10 +243,14 @@ describe('no line is looked for', () => {
 	for (const [name, text, sent, fields] of [['with the option off', pageGoal, { page }, { pageRooms: undefined }], ['with library maps off', pageGoal, { page }, { curatedMaps: false }],
 		['for a suggested goal', pageGoal, { page, line: pageLine }], ['for a suggested goal whose line is not on the page', pageGoal, { page, line: 'Salt moves across the membrane toward the fresh side.' }],
 		['with no page', pageGoal, {}], ['for two words', 'Explain osmosis', { page }], ['for 201 characters', long, { page }], ['for a goal that is on the page', otherLine, { page }]]) {
-		it(name, () => sitting({ ...fields }, async ({ send, submissions, picks, logged }) => {
+		it(name, () => sitting({ ...fields }, async ({ send, submissions, picks, logged, engine }) => {
 			await send(text, sent);
+			await send(first);
+			// Whatever the reason, a page with no line to check against is said once, on the first reply (review of PR 769).
+			assert.deepEqual(project(id, await engine().snapshot(id)).messages.map(({ metadata }) => metadata?.noLine === true),
+				[false, Boolean(sent.page) && sent.line !== pageLine, false, false]);
 			assert.deepEqual([picks, logged], [[], []]);
-			assert.deepEqual((await submissions()).map(({ goalLine, pick }) => [goalLine, pick]), [[sent.line === pageLine ? pageLine : undefined, undefined]]);
+			assert.deepEqual((await submissions()).map(({ goalLine, pick }) => [goalLine, pick]), [[sent.line === pageLine ? pageLine : undefined, undefined], [undefined, undefined]]);
 		}));
 	}
 

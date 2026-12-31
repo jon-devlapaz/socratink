@@ -44,7 +44,7 @@ export type DisplayedTurn = {
 	page?: string;
 	/** That page's own id (LearnerPage). */
 	pageId?: string;
-	/** The reply to a goal that no line of the learner's page was found for (chat-wire.ts). */
+	/** The first reply in a chat whose page has no line to check an answer against (chat-wire.ts). */
 	noLine?: true;
 	/** The reply to this turn, or this reply, was stopped or failed. Set on the last turn its message shows (#303). */
 	stopped?: 'aborted' | 'failed';

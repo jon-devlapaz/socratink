@@ -138,7 +138,7 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
 		{/* Practice said so only in its opening, which folds away after the first answer (Fable audit, 2026-12-19). */}
 		{practice && role === 'Assistant' && text.trim() && <p className="turn-practice">Practice. Answers here don’t count.</p>}
-		{item.noLine && <p className="turn-practice">I couldn’t find one passage in your page to check this goal against, so this chat won’t end with a question to keep. We can still work on it here, or start again with another goal.</p>}
+		{item.noLine && <p className="turn-practice">I don’t have one passage from your page to check an answer against, so this chat won’t end with a question to keep. We can still work on it here, or you can start again and say your goal another way.</p>}
 		{roomDone === 'earlier' ? <KeepOnMap /> : roomDone && <RoomFoot dealt={dealt} room={room} practice={practice} />}
 		{activeCard ? <Questionnaire key={item.submissionId} definition={activeCard} draft={questionDraft}
 			canAskForHelp={Boolean(item.submissionId)} onSubmit={onQuestionnaireSubmit} /> : null}
