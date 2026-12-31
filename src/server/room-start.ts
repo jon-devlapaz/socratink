@@ -1,5 +1,5 @@
 import { userIdFromConversationId } from '../config/session.ts';
-import { curatedAtHome, laterQuestion, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
+import { curatedAtHome, laterQuestion, missedQuestions, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
 import { endsOnExplain, explainQuestion } from '../learning/learner-text.ts';
 import { asksExplain, goalMessage, guessStep } from '../learning/page-room.ts';
 import { practiceQueue } from '../learning/practice-queue.ts';
@@ -63,7 +63,8 @@ export async function findOpening(store: SkillMapStore, conversationId: string, 
 	if (await store.linkMode(conversationId, [owner]) === 'practice') {
 		const all = curated.checks.get(roomId)!;
 		const history = await store.mapChecks(home, owners);
-		const due = laterQuestion(curated, roomId, history);
+		// Practice leaves the check's question alone, unless the learner missed it: practice opens on a miss, and the check brings it back on a later day.
+		const due = missedQuestions(roomId, history).length ? undefined : laterQuestion(curated, roomId, history);
 		const visits = (await store.mapLinks(home, owners)).filter((link) => link.roomId === roomId && link.mode === 'practice');
 		const rounds = Math.max(0, visits.findIndex((link) => link.conversationId === conversationId));
 		const [first, then] = practiceQueue(all, history, { roomId, placed: asked !== undefined, rounds, next: due ? all.findIndex((check) => check.prompt === due.prompt) : undefined })

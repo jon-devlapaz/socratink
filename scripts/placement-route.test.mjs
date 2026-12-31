@@ -295,7 +295,7 @@ test('a due room returns its question, never a lesson or reading; history keeps 
 		now = new Date('2026-12-09T12:00:00Z');
 		const step = await dueCheckStep(store, id, now);
 		const neutral = { move: 'due', roomTitle: step.title, question: step.question };
-		assert.equal(neutral.question, curatedAtHome(from).checks.get(roomId).at(-1).prompt, 'the written question held back for a later day, without its key');
+		assert.equal(neutral.question, curatedAtHome(from).checks.get(roomId)[0].prompt, 'the written question they missed at placement, without its key');
 		assert.deepEqual(await get(), neutral);
 		histories.set(id, [{ step: { kind: 'room-start', ...ordinary, keyIdeas: ['private'] } }]);
 		assert.deepEqual(await get(), ordinary, 'a later due date cannot replace the original opening');

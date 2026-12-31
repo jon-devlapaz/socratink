@@ -199,7 +199,7 @@ test('a library map started by typing its topic opens its rooms, practice and la
 		const due = `${owner}:typed-due`;
 		await openVisit(made, due, typed, roomId, day(3));
 		const check = await dueCheckStep(made, due, day(3));
-		assert.equal(check?.question, curated.checks.get(roomId).at(-1).prompt, 'the later check asks the held-back written question');
+		assert.equal(check?.question, written[0].prompt, 'the later check asks the written question that has waited longest since a miss');
 	} finally { await made.close(); }
 });
 

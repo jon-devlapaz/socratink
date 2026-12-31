@@ -41,7 +41,7 @@ async function dueRoom(t) {
 }
 const facts = (check) => [check.roomId, check.later, check.item, check.result, check.dontKnow, check.aided, check.seenHelp, check.unprompted];
 
-test('just tell me on a library room\'s later check is stored on its own question, and the next check asks the other one a day on', async (t) => {
+test('just tell me on a library room\'s later check is stored on its own question, and the next check asks it again a day on', async (t) => {
 	for (const text of ['just tell me', 'just tell me the answer', 'tell me the answer', 'give me the answer please', 'Tell me the answer, please.']) {
 		const { store, check, say } = await dueRoom(t);
 		const { step, grade } = await say(`${owner}:told`, text);
@@ -51,7 +51,7 @@ test('just tell me on a library room\'s later check is stored on its own questio
 		const room = mapView(curated.map, await store.mapChecks(home, [owner])).rooms.find((entry) => entry.id === roomId);
 		assert.equal(room.nextCheckAt, '2026-12-08T20:00:00.000Z');
 		const next = await check(`${owner}:told-again`, new Date('2026-12-08T21:00:00Z'));
-		assert.deepEqual([next.later, next.question], [1, written[0].prompt], text);
+		assert.deepEqual([next.later, next.question], [1, written.at(-1).prompt], text);
 	}
 });
 
