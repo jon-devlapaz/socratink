@@ -43,6 +43,28 @@ or classify a source before writing. When the tutor suggests a connection,
 let the learner explain it, question it or pass. A line on a graph cannot
 show whether the learner understands why two ideas belong together.
 
+## Each piece has one job
+
+Put an idea on a card. Work on it at the desk with the tutor. Another day, the
+gate hands back the same card, blank. The map shows how cards connect.
+
+| Piece | Its one job | It never |
+| --- | --- | --- |
+| **Card** | Keeps the learner's words on one question, and the help they had | Grades |
+| **Desk** | Holds what is in front of the learner now | Lists work to clear |
+| **Tray** | Brings in the learner's own pages | Starts anything by itself |
+| **Shelf** | Holds the books we prepared | Mixes with the learner's own work |
+| **Tutor** | Helps | Decides what counts |
+| **Gate** | Tests from memory and gives credit | Teaches, hints or shows a result before the last answer |
+| **Map** | Shows how cards connect | Appears for a single card |
+| **Reminder** | Says the gate is open | Says anything else |
+
+Say **gate** for the test. A **door** is only a link between two rooms on the map.
+
+This is where the design is going. Today a room's later check gives credit too, the
+gate opens only for library rooms and has a tutor of its own, one kept goal still
+makes a map, and there is no reminder yet.
+
 ## How to use this north star
 
 Start with a moment in a learner’s day. What are they trying to do? How should

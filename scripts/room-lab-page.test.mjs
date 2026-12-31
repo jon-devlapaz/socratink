@@ -32,7 +32,7 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		await page.locator('#hand-in').click();
 
 		await expect(page.locator('#stage')).toContainText('Not through');
-		await expect(page.locator('#room-state')).toHaveText('Door opens tomorrow');
+		await expect(page.locator('#room-state')).toHaveText('Gate opens tomorrow');
 		for (const idea of today.flatMap((check) => check.keyIdeas)) await expect(page.locator('#stage')).not.toContainText(idea);
 		await expect(page.locator('#stage')).not.toContainText('new questions');
 		// Each missed question is named once, by its first sentence, with how many ideas the door did not see: both full
@@ -63,7 +63,7 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		// As in the live room, the closing question alone sits on the card; its lead-in stays plain above it.
 		await expect(page.locator('#active-turn .turn.assistant')).toContainText('A doctor lies to calm a patient');
 		await expect(page.locator('#active-turn .turn-question')).toHaveText('Which speaker would allow it, and what do they look at?');
-		await expect(page.locator('.room-lab-gaps')).toContainText('4 gaps from the door · 0 worked');
+		await expect(page.locator('.room-lab-gaps')).toContainText('4 gaps from the gate · 0 worked');
 		await shot('tutor-opens');
 		await fits();
 		await answer(page, 'The second, because it looks at the results for the patient.');
@@ -103,7 +103,7 @@ test('a miss at the door sends the learner to the tutor and shuts the door for t
 		net.doorDown = false;
 		await page.locator('#hand-in').click();
 		await expect(page.locator('#stage')).toContainText('You showed every idea.');
-		await expect(page.locator('#room-state')).toHaveText('Door passed');
+		await expect(page.locator('#room-state')).toHaveText('Gate passed');
 		assert.equal((await stored()).tries.length, 2, 'one try a day');
 		await shot('door-passed');
 		await fits();
@@ -151,7 +151,7 @@ for (const viewport of [desktop, phone]) {
 		await page.getByRole('button', { name: 'Your maps' }).click();
 		await page.locator('.maps-book').first().click();
 		const bar = page.locator('.skill-map-bar');
-		const step = bar.getByRole('link', { name: 'Step up to the door' });
+		const step = bar.getByRole('link', { name: 'Step up to the gate' });
 		const back = page.getByRole('link', { name: 'Back to your map' });
 		const practice = bar.getByRole('button', { name: 'Study this room' });
 		// Once the room has a check still to come, the same key says it is practice (onboarding, 2026-12-18).
@@ -159,7 +159,7 @@ for (const viewport of [desktop, phone]) {
 		// The door's state is stamped on the room's back (map page redesign, 2026-12-17); a tapped stone turns the card to it.
 		const stamp = page.locator('.skill-map-details .skill-map-stamp');
 		await page.locator('.skill-map-room[data-id="principle-of-utility"] button').click();
-		await expect(stamp).toHaveText('Door · Not tried');
+		await expect(stamp).toHaveText('Gate · Not tried');
 		await expect(practice).toBeVisible();
 		await expect(step).toBeInViewport();
 		await fits();
@@ -167,7 +167,7 @@ for (const viewport of [desktop, phone]) {
 		await step.click();
 		await expect(page.locator('#room-title')).toHaveText('Principle of utility');
 		await expect(page.locator('body')).not.toContainText('prototype');
-		await expect(page.locator('.room-lab-foot')).toContainText('Door answers count on your map');
+		await expect(page.locator('.room-lab-foot')).toContainText('Gate answers count on your map');
 		await expect(page.locator('.room-lab-foot')).toContainText('at least 20 hours apart');
 		await expect(page.locator('#reset')).toBeHidden();
 		await page.getByRole('button', { name: 'Start', exact: true }).click();
@@ -175,20 +175,20 @@ for (const viewport of [desktop, phone]) {
 		await expect(page.locator('#room-state')).toContainText('2 of 2');
 		await back.click();
 		await expect(page.locator('.skill-map-details h3')).toHaveText('Principle of utility');
-		await expect(stamp).toHaveText('Door · Try in progress');
+		await expect(stamp).toHaveText('Gate · Try in progress');
 		await expect(page.locator('#skill-map-answers')).toHaveCount(0);
 		assert.deepEqual(await maps.mapChecks(home, [userId]), []);
 		await step.click();
 		await expect(page.locator('#room-state')).toContainText('2 of 2');
 		await answer(page, 'RIGHT two');
-		await expect(page.locator('#room-state')).toHaveText('Door passed');
+		await expect(page.locator('#room-state')).toHaveText('Gate passed');
 		await expect(page.locator('body')).not.toContainText('prototype');
-		await expect(page.locator('#stage')).toContainText('Passing the door alone does not clear the room');
+		await expect(page.locator('#stage')).toContainText('Passing the gate alone does not clear the room');
 		await shot('live-pass');
 		await fits();
 		await back.click();
 		// A passed door is a stamp on the card, not a key that leads back to it (audit thread, 2026-12-17).
-		await expect(stamp).toHaveText('Door · Through');
+		await expect(stamp).toHaveText('Gate · Through');
 		await expect(step).toHaveCount(0);
 		// The pass set the room's check for a later day, so practice now is not that check (onboarding, 2026-12-18).
 		await expect(practiceNow).toBeVisible();
@@ -202,10 +202,10 @@ for (const viewport of [desktop, phone]) {
 		await page.locator('#skill-map-face').click();
 		const rows = page.locator('.skill-map-rows');
 		await expect(rows.locator('[data-id="principle-of-utility"]')).toContainText('Through');
-		await expect(rows.locator('[data-id="measuring-pleasure"]')).toContainText('Door: Open again');
-		await expect(rows.locator('[data-id="consequences"]')).toContainText('Door: Not tried');
+		await expect(rows.locator('[data-id="measuring-pleasure"]')).toContainText('Gate: Open again');
+		await expect(rows.locator('[data-id="consequences"]')).toContainText('Gate: Not tried');
 		await rows.locator('[data-id="consequences"] button').click();
-		await expect(stamp).toHaveText('Door · Not tried');
+		await expect(stamp).toHaveText('Gate · Not tried');
 		await shot('map-rows');
 		await step.click();
 		await page.getByRole('button', { name: 'Start', exact: true }).click();
@@ -220,7 +220,7 @@ for (const viewport of [desktop, phone]) {
 		// A door missed today is a quiet line that says when it opens again, not a stamp that reads like a verdict (map page
 		// dogfood, 2026-12-17); the filled key is the room's conversation, which is open now.
 		await expect(stamp).toHaveCount(0);
-		await expect(page.locator('.skill-map-details .skill-map-door-line')).toHaveText('Door: opens again tomorrow.');
+		await expect(page.locator('.skill-map-details .skill-map-door-line')).toHaveText('Gate: opens again tomorrow.');
 		await expect(step).toHaveCount(0);
 		await expect(practiceNow).toHaveClass(/maps-primary/u);
 		await fits();
@@ -241,7 +241,7 @@ test('a new library card opens its map without starting chat or recording placem
 	await page.getByRole('button', { name: 'Utilitarianism', exact: true }).click();
 	await expect(page.locator('.discovery-preview')).toBeVisible();
 	await page.getByRole('button', { name: 'Open the map' }).click();
-	await expect(page.locator('.skill-map-bar a')).toHaveText('Step up to the door');
+	await expect(page.locator('.skill-map-bar a')).toHaveText('Step up to the gate');
 	assert.deepEqual(await maps.mapChecks(home, [userId]), []);
 	assert.deepEqual(await maps.mapLinks(home, [userId]), []);
 });
@@ -302,12 +302,12 @@ test('return from a door selects the original conversation map, not a different 
 	await page.locator('#map-trigger').click();
 	await page.locator('.maps-book').filter({ hasText: 'My philosophy notes' }).click();
 	await expect(page.locator('#skill-map-practice')).toBeVisible();
-	await page.locator('.skill-map-bar').getByRole('link', { name: 'Step up to the door' }).click();
+	await page.locator('.skill-map-bar').getByRole('link', { name: 'Step up to the gate' }).click();
 	await page.getByRole('button', { name: 'Start', exact: true }).click();
 	await answer(page, 'RIGHT one');
 	await expect(page.locator('#room-state')).toContainText('2 of 2');
 	await answer(page, 'RIGHT two');
-	await expect(page.locator('#room-state')).toHaveText('Door passed');
+	await expect(page.locator('#room-state')).toHaveText('Gate passed');
 	await page.getByRole('link', { name: 'Back to your map' }).click();
 	await expect(page.locator('#skill-map-answers')).toContainText('2 on your own');
 	await expect(page.locator('#skill-map-switch')).toContainText('My philosophy notes');
@@ -348,7 +348,7 @@ for (const viewport of [desktop, phone]) {
 		for (const [index, draft] of ['My first reason', 'My second reason'].entries()) {
 			await page.locator('#door-answer').fill(draft);
 			await answer(other, 'RIGHT in the other tab');
-			await expect(other.locator('#room-state')).toContainText(index ? 'Door passed' : '2 of 2');
+			await expect(other.locator('#room-state')).toContainText(index ? 'Gate passed' : '2 of 2');
 			await page.locator('#hand-in').click();
 			await expect(page.locator('#stage')).toContainText(`Question ${index + 1} was already answered in another tab.`);
 			const unsent = page.getByRole('textbox', { name: 'Unsent answer' });
@@ -357,7 +357,7 @@ for (const viewport of [desktop, phone]) {
 			if (!index) {
 				await expect(page.locator('#stage .room-lab-card-q')).toHaveText(second.prompt);
 				await expect(page.locator('#door-answer')).toHaveValue('');
-			} else await expect(page.locator('#room-state')).toHaveText('Door passed');
+			} else await expect(page.locator('#room-state')).toHaveText('Gate passed');
 			await shot(`conflict-${index}`);
 			await fits();
 		}
@@ -377,12 +377,12 @@ for (const viewport of [desktop, phone]) {
 		await answer(page, 'RIGHT one');
 		await expect(page.locator('#room-state')).toContainText('2 of 2');
 		await answer(page, 'RIGHT two');
-		await expect(page.locator('#room-state')).toHaveText('Door passed');
+		await expect(page.locator('#room-state')).toHaveText('Gate passed');
 		await page.goto(`${origin}/#${new URLSearchParams({ map: copy, room: room.roomId })}`);
 		const bar = page.locator('.skill-map-bar');
 		// The room opens on its back (map page redesign, 2026-12-17): the pass is stamped there, and viewing it is a
 		// pencil, since it is not the next step. The room's conversation keeps the filled key.
-		await expect(page.locator('.skill-map-details .skill-map-stamp')).toHaveText('Door · Passed on another map');
+		await expect(page.locator('.skill-map-details .skill-map-stamp')).toHaveText('Gate · Passed on another map');
 		await expect(page.locator('#skill-map-answers')).toHaveText('None here yet');
 		await expect(bar.getByRole('link', { name: 'View pass' })).toHaveClass(/maps-manage/u);
 		await expect(bar.locator('.maps-primary')).toHaveCount(1);

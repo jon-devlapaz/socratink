@@ -43,7 +43,7 @@ Use Socratink when you need to find out what you can still explain after the tut
 Stage 1 is one learner and one conversation. Test explanation and defense here. Keep Gauntlet a prototype. Defer audience practice (Stage 2) and debate (Stage 3) until independent performance holds up with outside learners.
 
 ## Brand Commitments
-Think deeply. Speak clearly. Seek truth. Use calm, direct language. No model provider names in learner-facing copy. No streaks, badges, points or push reminders.
+Think deeply. Speak clearly. Seek truth. Use calm, direct language. No model provider names in learner-facing copy. No streaks, badges or points. Send a reminder only when the learner asks for one, about an idea they kept. It never shows the idea or an answer.
 
 ## Evidence on Hand
 Tests can show what the software did. Simulations can suggest what to investigate. Neither establishes what real learners remember. No demonstrated Socratink learning benefit yet. Do not invent usage, learner quotes, partnerships or results.
