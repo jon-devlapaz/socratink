@@ -6,6 +6,9 @@ import { openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { chunk, finish, finishTool, fixture, until } from './durable-engine-fixture.mjs';
 
+/** Whether a grade in another chat takes the first reply's words, written before its mark, as read (room-help.ts). */
+const readIn = ({ submissions: [{ shown }] }) => shown.held !== true && shown.beforeMark === true;
+
 // Failure case (Astra's read of PR 732 with PR 731, 2026-12-28): the tutor told the answer, wrote the room's next question, and then "The answer is
 // zero." A running reply stops at that question, so the page never got those words and did not hold the reply back: the learner read the first
 // sentence. Credit judged the whole text, took the reply as held back, and did not count the help.
@@ -34,9 +37,9 @@ async function readBeforeCard(words) {
 			assert.doesNotMatch(live.messages.at(-1).text, /The answer is zero\.$/u, 'nothing shows after the next question');
 			finishTool(first, 'mark_reveal', { kind: 'full_answer' });
 			finish(await tutorAt(2), '');
-			const { submissions, messages } = await until(() => engine.snapshot(id), (value) => value.submissions[0]?.outcome);
+			const { messages } = await until(() => engine.snapshot(id), (value) => value.submissions[0]?.outcome);
 			assert.equal(messages.at(-1).data?.questionnaire?.length, 1, 'the reply went behind the See it card');
-			found = submissions[0].readBeforeCard ?? false;
+			found = readIn(await engine.readChat(id));
 		} finally {
 			for (const response of responses) if (!response.writableEnded) response.end();
 			await engine.close(); await store.close();

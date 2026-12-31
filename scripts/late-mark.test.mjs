@@ -8,6 +8,9 @@ import { openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { chunk, finish, finishTool, fixture, until } from './durable-engine-fixture.mjs';
 
+/** Whether a grade in another chat takes the first reply's words, written before its mark, as read (room-help.ts). */
+const readIn = ({ submissions: [{ shown }] }) => shown.held !== true && shown.beforeMark === true;
+
 // Failure case (Astra's read of PR 728, 2026-12-27): the tutor wrote the answer and marked it last, so the learner read it, saw it turn
 // into a See it card, pressed Try once more and copied it. The copy was stored as the learner's own work.
 const { map } = curatedAtHome(curatedHomeId('learner-late', 'recursion'));
@@ -36,9 +39,8 @@ const readEarly = (learner, rounds) => {
 				finishTool(stream, 'mark_reveal', { kind: mark }, `mark-${count}`);
 			}
 			const shown = project(id, await settled(0));
-			assert.doesNotMatch(JSON.stringify(shown), /readBeforeCard/, 'credit alone reads it');
 			assert.ok(card(shown.messages.at(-1)), 'the answer went behind the card');
-			found = (await engine.snapshot(id)).submissions[0].readBeforeCard ?? false;
+			found = readIn(await engine.readChat(id));
 		} finally { await engine.close(); await store.close(); }
 	}).then(() => found);
 };
@@ -99,9 +101,9 @@ test('in a room, the next written question counts as help too, because it can gi
 				for (const word of words.match(/\s*\S+/gu)) chunk(first, { content: word });
 				finishTool(first, 'mark_reveal', { kind: 'full_answer' });
 				finish(await tutorAt(2), '');
-				const { submissions, messages } = await until(() => engine.snapshot(id), (value) => value.submissions[0]?.outcome);
+				const { messages } = await until(() => engine.snapshot(id), (value) => value.submissions[0]?.outcome);
 				assert.equal(messages.at(-1).data?.questionnaire?.length, 1, 'the reply went behind the See it card');
-				found = submissions[0].readBeforeCard ?? false;
+				found = readIn(await engine.readChat(id));
 			} finally {
 				for (const response of responses) if (!response.writableEnded) response.end();
 				await engine.close(); await store.close();

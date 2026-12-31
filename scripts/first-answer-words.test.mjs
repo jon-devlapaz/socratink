@@ -77,7 +77,7 @@ test('the first answer keeps its label beside later ones, and a later answer wit
 	const helped = roomAfter({}, { aided: true });
 	assert.deepEqual(helped.view.rooms[0].marks, ['first', 'helped']);
 	assert.equal(helped.view.rooms[0].helped, true);
-	assert.equal(details(helped.view).querySelector('.skill-map-helped').textContent, 'You practiced here with the tutor. Only a later check from memory counts.');
+	assert.equal(details(helped.view).querySelector('.skill-map-helped').textContent, 'You practiced here with the tutor. Only answers from memory count.');
 	assert.equal(details(helped.view).querySelector('.skill-map-first'), null, 'one line, not two');
 	assert.deepEqual(mapNews(roomAfter({}).view, helped.view), { roomId: 'page-1', text: 'Last answer: practiced' });
 });

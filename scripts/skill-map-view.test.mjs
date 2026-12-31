@@ -837,7 +837,7 @@ test('a room shows what is left to clear it as the rules that clear it, never a 
 	const view = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack', aided: true }]));
 	assert.deepEqual(room(view, 'base-case').toClear.steps.map((each) => [clearStepWords[each.step], each.done]),
 		[['Right on your own', true], ['Written from memory, no hint', true], ['Right again on a later day', false]]);
-	assert.equal(toClearLine(room(view, 'call-stack').toClear), 'Only a later check from memory counts.');
+	assert.equal(toClearLine(room(view, 'call-stack').toClear), 'Only answers from memory count.');
 	assert.equal(room(view, 'trace-tree').toClear, undefined, 'a fogged room shows nothing');
 	assert.ok(view.rooms.every((each) => !('level' in each)));
 	const cleared = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'base-case' }, { roomId: 'base-case' }, { roomId: 'base-case' }]));
@@ -892,7 +892,7 @@ test('practice copy promises only what practice does, and warns when the check i
 	const now = Date.parse('2026-12-18T10:00:00Z');
 	assert.equal(practiceLine(new Date(now + 26 * 3_600_000).toISOString(), now), 'Practice won\'t move your check or change your progress.');
 	assert.equal(practiceLine(new Date(now + 5 * 3_600_000).toISOString(), now),
-		'Practice won\'t move your check or change your progress. Practicing now can make that check count as with help.');
+		'Practice won\'t move your check or change your progress. Practicing now can make that check count as practice.');
 });
 
 // One room, 2026-12-24: the day-one chat of a room from the learner's own page has no room mark, so its ending never said

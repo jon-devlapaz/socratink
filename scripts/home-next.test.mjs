@@ -84,7 +84,7 @@ test('the line says what a pass earned before the check time, only for the map t
 
 // Dogfood, 2026-12-24: practice is help for 12 hours in every room, so Home warns only when the check is that close.
 test('practice warns that it can cost the check only when the check is close, in a map of any size', () => {
-	const warning = 'Practicing now can make that check count as with help.';
+	const warning = 'Practicing now can make that check count as practice.';
 	const warned = (rooms, hours) => {
 		const checkAt = new Date(now + hours * 3_600_000).toISOString();
 		return notes(render([map('Osmosis', { rooms, nextCheckAt: checkAt, next: { id: 'a', title: 'Why a cell swells', here: true, checkAt } })]))[0].endsWith(` ${warning}`);

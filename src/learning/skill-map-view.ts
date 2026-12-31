@@ -248,7 +248,7 @@ function earnedLine(room: RoomView): string | undefined {
 }
 
 /** The one rule of credit, in the learner's words (skill-map-judge.ts). */
-export const onlyChecksCount = 'Only a later check from memory counts.';
+export const onlyChecksCount = 'Only answers from memory count.';
 
 /** The line under a room's steps to clear: what is left once every step is met, and the rooms that must clear first.
  * A restore after a miss can take fewer answers, so more than one reads "up to". */
@@ -529,7 +529,7 @@ export function myMapsParts<Entry extends { id: string }>(maps: readonly MapList
 /** What practice before a room's check does (PR 587): it stores no check, so the check and progress stay. The tutor's
  * help still makes a check within one sitting (`spacedClearMs`) count as with help, so a close check says so (practice rules, 2026-12-18). */
 export const practiceSoon = (at: string, now: number) => Date.parse(at) - now < spacedClearMs;
-export const practiceWarning = 'Practicing now can make that check count as with help.';
+export const practiceWarning = 'Practicing now can make that check count as practice.';
 /** What a check says before it is answered, on Home, on Your maps and on the check itself. The help was given `spacedClearMs` before
  * `helpedUntil`. A part of a minute counts as the next one, so the time is never too early. */
 export function checkHint(helpedUntil: string | undefined, now: number): string {
@@ -537,7 +537,7 @@ export function checkHint(helpedUntil: string | undefined, now: number): string 
 	if (!helpedUntil || !(Date.parse(helpedUntil) > now)) return 'Answer from memory, without help.';
 	const [day, time] = checkTimeWords(new Date(until).toISOString(), now).split(' at ');
 	const helped = calendarDay(new Date(Date.parse(helpedUntil) - spacedClearMs)) === calendarDay(new Date(now)) ? 'today' : 'yesterday';
-	return `You worked on this room with the tutor ${helped}, so this check will count as with help. It counts on your own after ${time}${day === 'today' ? '' : ` ${day}`}.`;
+	return `You worked on this room with the tutor ${helped}, so this check will count as practice. It counts after ${time}${day === 'today' ? '' : ` ${day}`}.`;
 }
 export function practiceLine(at: string, now: number): string {
 	return `Practice won't move your check or change your progress.${practiceSoon(at, now) ? ` ${practiceWarning}` : ''}`;

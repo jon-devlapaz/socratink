@@ -6,7 +6,6 @@ import { againId } from '../learning/ask-again.ts';
 import { gradeAnswer, type Complete } from '../learning/skill-map-grader.ts';
 import { goalMessage } from '../learning/page-room.ts';
 import { pageRoomOf, recordCheck, spacedClearMs, type Check, type RoomReveal, type SkillMap } from '../learning/skill-map.ts';
-import { sawHelp } from '../learning/seen-help.ts';
 import { asksForAnswer } from '../learning/mark-reveal.ts';
 import { parseQuestionnaireDefinition, questionnaireAnswerPrefix, type QuestionnaireDefinition } from '../questionnaire.ts';
 import type { ModelConfig, ProductMessage, Snapshot } from './durable/contract.ts';
@@ -244,6 +243,8 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 		return { grade: 'recorded' };
 	}
 	const check = withItem(graded.check);
+	// The first chat of a drawn map never ends. Once a sitting there has set a room's check, more practice in a later one moves nothing.
+	if (!due && drafted(previousMap) && checks.some((each) => each.roomId === check.roomId && each.kind !== 'placement' && now.getTime() - Date.parse(each.at) >= spacedClearMs)) return { grade: 'practice' };
 	// Only a later check earns credit (Jon, 2026-12-28). Work with the tutor is practice, whatever the reply before the answer held, so nobody
 	// has to judge whether that reply was help.
 	const fromMemory = due !== undefined && !dueHelped && !await taughtIn(check.roomId);
@@ -261,7 +262,7 @@ const drafted = (map: SkillMap) => curatedForMap(map) === undefined && pageRoomO
 
 /** Whether a reply in another chat of a drafted map, in the hours before this answer that help counts, was help on this room (#668:
  * the tutor explained an idea in the first chat, and the same words in a fresh room were stored as the learner's own work). Read
- * from the chats themselves when an answer is graded, by the rule each chat's own answers are read by, so no copy can drift.
+ * from the chats themselves when an answer is graded, so no copy can drift.
  * `asked` is when the answer was sent: a grade can come much later. A chat that cannot be read twice counts as help, since unsure
  * does, and the grade is kept. */
 async function taughtInOtherChat(options: JudgeOptions, home: string, owner: string, roomId: string, asked: number): Promise<boolean> {
@@ -282,7 +283,7 @@ async function taughtInOtherChat(options: JudgeOptions, home: string, owner: str
 	}))).some(Boolean);
 }
 
-/** Whether a chat gave help in the hours before `asked`. A visit's help is on the room it was opened from. The first chat covers many
+/** Whether the learner read a reply in a chat in the hours before `asked`. A visit's help is on the room it was opened from. The first chat covers many
  * rooms, so there `roomId` is given: help between two graded answers is on the rooms either was graded or placed in, and any
  * other help there may be on every room. */
 function helpedIn({ submissions, messages }: Snapshot, checks: readonly Check[], roomId: string | undefined, asked: number): boolean {
@@ -293,11 +294,7 @@ function helpedIn({ submissions, messages }: Snapshot, checks: readonly Check[],
 		if (entry.shown?.held && !entry.outcome) return false;
 		const reply = helpIn(messages.findLast((message) => message.role === 'assistant' && message.submissionId === entry.id));
 		const answered = graded(entry.id);
-		const afterRight = answered.length > 0 && answered.every((check) => check.kind !== 'placement' && check.result === 'correct');
-		const early = entry.shown?.held ? undefined : entry.shown;
-		const helped = entry.readBeforeCard === true || early?.beforeMark === true || (entry.cardHelp !== undefined && reply.visible)
-			|| sawHelp({ ...reply, afterRight }) || (entry.openedOnNote === true && sawHelp(reply))
-			|| (early !== undefined && sawHelp({ text: early.text, revealed: false, afterRight }));
+		const helped = reply.visible || (!entry.shown?.held && (entry.shown?.beforeMark === true || Boolean(entry.shown?.text.trim())));
 		if (!helped || roomId === undefined) return helped;
 		const next = graded(submissions[index + 1]?.id);
 		return !answered.length || !next.length || [...answered, ...next].some((check) => check.roomId === roomId);

@@ -99,9 +99,9 @@ test('room details list what is left to clear the room, each rule marked done or
 	assert.deepEqual([...row.querySelectorAll('li')].map((item) => [item.textContent, item.hasAttribute('data-done')]), [
 		['Right on your own, done', true], ['Written from memory, no hint, done', true], ['Right again on a later day, not yet', false]]);
 	// The help rule shows once, where help happened (map page redesign, 2026-12-17), not under every checklist.
-	assert.ok(!/Only a later check from memory counts/u.test(doc.body.textContent), 'no help rule in a room with no help');
+	assert.ok(!/Only answers from memory count/u.test(doc.body.textContent), 'no help rule in a room with no help');
 	const helped = { ...answered.rooms.find((room) => room.id === 'base-case'), helped: true };
-	assert.match(details(answered, helped).querySelector('.skill-map-helped').textContent, /^You practiced here with the tutor\. Only a later check from memory counts\.$/u);
+	assert.match(details(answered, helped).querySelector('.skill-map-helped').textContent, /^You practiced here with the tutor\. Only answers from memory count\.$/u);
 	assert.ok(!/level/iu.test(doc.body.textContent), 'no level is shown');
 	assert.equal(details(plain, plain.rooms.find((room) => room.id === 'write-recursion')).getElementById('skill-map-to-clear'), null,
 		'the goal room shows no checklist until it is open');
@@ -121,14 +121,14 @@ test('a page room\'s day-one line is the event, and its rule moves to To clear',
 		});
 		const view = mapView(pageMap(), checks, 'page-1');
 		const doc = details(view, view.rooms[0]);
-		assert.ok(!/Only a later check from memory counts/u.test(details(view, { ...view.rooms[0], helped: false }).body.textContent), 'no help rule in a room with no help');
+		assert.ok(!/Only answers from memory count/u.test(details(view, { ...view.rooms[0], helped: false }).body.textContent), 'no help rule in a room with no help');
 		return [doc.querySelector('.skill-map-first, .skill-map-helped').textContent, doc.querySelector('#skill-map-to-clear .skill-map-quiet')?.textContent];
 	};
 	for (const answer of [{}, { result: 'partial' }, { result: 'wrong' }, { result: 'wrong', dontKnow: true }]) {
 		assert.deepEqual(lines(day(1), answer), ['First answer saved. Comes back tomorrow.', 'Your first answer does not count. Checks from memory do.'], JSON.stringify(answer));
 	}
 	assert.deepEqual(lines(day(2), {}), ['Your first answer does not count. Checks from memory do.', undefined], 'the check opens today');
-	assert.deepEqual(lines(day(2), {}, {}), ['You practiced here with the tutor. Only a later check from memory counts.', undefined], 'a later check with help');
+	assert.deepEqual(lines(day(2), {}, {}), ['You practiced here with the tutor. Only answers from memory count.', undefined], 'a later check with help');
 });
 
 /** A page room after these answers, each in its own chat and a day apart, the first stored as helped, as day one always is. */
@@ -154,7 +154,7 @@ test('after an answer on their own, no place on the map says the room had help, 
 	assert.deepEqual(places(passed), [undefined, false, false, false]);
 	assert.equal(details(passed, passed.rooms[0]).getElementById('skill-map-answers').textContent, '1 on your own, 1 first answer', 'the count stays');
 	const told = pageAfter({}, own, { result: 'wrong', dontKnow: true });
-	assert.deepEqual(places(told), ['You practiced here with the tutor. Only a later check from memory counts.', true, true, true]);
+	assert.deepEqual(places(told), ['You practiced here with the tutor. Only answers from memory count.', true, true, true]);
 	const left = (view) => details(view, view.rooms[0]).querySelector('#skill-map-to-clear .skill-map-quiet')?.textContent;
 	assert.deepEqual([left(passed), left(told)], Array(2).fill('Up to 2 more right answers on your own clear it.'));
 	assert.equal(left(pageAfter({}, own, own)), '1 more right answer on your own clears it.');
@@ -254,19 +254,18 @@ test('Practice and Continue on a room with an authored opening leave the answer 
 });
 
 // Phone dogfood, 2026-12-17: a room opened on its lesson, the learner answered right, and only the map said later that
-// the answer was "with help". The room says the rule under the question, before the answer (PEDAGOGY.md rule 5).
-// It shows before the learner can have read a word, so it says why the mark comes, never that they read (swarm, 2026-12-26).
-test('a room that opens on its lesson or reading says that answers after it count as with help', async () => {
+// it did not count. The room says so under the question, before the answer (PEDAGOGY.md rule 5).
+test('a room says before the first answer that this is practice', async () => {
 	const { RoomOpening } = await import('../src/ui/room-opening.tsx');
 	const room = { roomTitle: 'Call stack', canDo: 'Trace the calls a recursion makes' };
 	const hint = (opening, props = {}) => new JSDOM(renderToStaticMarkup(createElement(RoomOpening, { room, opening, ...props })))
 		.window.document.querySelector('.room-opening-hint')?.textContent;
 	const question = 'What does f(2) print, and why?';
-	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }), 'With help. Your answer is marked this way because the lesson comes first. Later, try without it.');
-	assert.equal(hint({ ...room, move: 'finish', lesson: 'Each call waits.', question }), 'With help. Your answer is marked this way because the lesson comes first. Later, try without it.');
+	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }), 'This is practice with the tutor. Only answers from memory count.');
+	assert.equal(hint({ ...room, move: 'finish', lesson: 'Each call waits.', question }), 'This is practice with the tutor. Only answers from memory count.');
 	const reading = { title: 'Utilitarianism', author: 'J. S. Mill', section: 'Chapter 2', url: 'https://example.test/mill', minutes: 5 };
-	assert.equal(hint({ ...room, move: 'teach', reading, question }), 'With help. Your answer is marked this way because the reading comes first. Later, try without it.');
-	assert.equal(hint({ ...room, move: 'ask', question }), undefined, 'a room that opens on its question had no help');
+	assert.equal(hint({ ...room, move: 'teach', reading, question }), 'This is practice with the tutor. Only answers from memory count.');
+	assert.equal(hint({ ...room, move: 'ask', question }), 'This is practice with the tutor. Only answers from memory count.', 'also with no lesson above it');
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { earlier: true }), undefined, 'not again once it is an earlier step');
 });
 
@@ -285,16 +284,16 @@ test('a room opened for practice before its check says it is practice and when t
 	const check = { title: 'Call stack', at, guest: false };
 	const when = checkTimeWords(at, Date.now());
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, check),
-		`Practice, with help. Your answer is marked this way because the lesson comes first. Your check from memory still opens ${when}, on Home.`);
+		`Practice. Your check from memory still opens ${when}, on Home.`);
 	// No lesson on screen: say only what is always true (audit thread, 2026-12-18: an answer here can count as unaided).
 	assert.equal(hint({ ...room, move: 'ask', question }, check), `Practice. Your check from memory still opens ${when}, on Home.`);
 	const soon = new Date(Date.now() + 5 * 3_600_000).toISOString();
 	assert.equal(hint({ ...room, move: 'ask', question }, { ...check, at: soon }),
-		`Practice. Your check from memory still opens ${checkTimeWords(soon, Date.now())}, on Home. Practicing now can make that check count as with help.`);
+		`Practice. Your check from memory still opens ${checkTimeWords(soon, Date.now())}, on Home. Practicing now can make that check count as practice.`);
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { ...check, title: 'Base case' }),
-		'With help. Your answer is marked this way because the lesson comes first. Later, try without it.', 'another room\'s check is not this room\'s');
+		'This is practice with the tutor. Only answers from memory count.', 'another room\'s check is not this room\'s');
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, { ...check, at: new Date(Date.now() - 60_000).toISOString() }),
-		'With help. Your answer is marked this way because the lesson comes first. Later, try without it.', 'a check already open is not ahead');
+		'This is practice with the tutor. Only answers from memory count.', 'a check already open is not ahead');
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question }, check, { earlier: true }), undefined);
 });
 
@@ -310,7 +309,7 @@ test('practice in a room from the learner\'s page warns about the check only whe
 	const hint = (opening, check) => new JSDOM(renderToStaticMarkup(createElement(RoomCheck.Provider, { value: check },
 		createElement(RoomOpening, { room, opening })))).window.document.querySelector('.room-opening-hint')?.textContent;
 	for (const opening of [{ ...library, page: true }, library]) {
-		for (const [hours, warning] of [[72, ''], [26, ''], [5, ' Practicing now can make that check count as with help.']]) {
+		for (const [hours, warning] of [[72, ''], [26, ''], [5, ' Practicing now can make that check count as practice.']]) {
 			const at = new Date(Date.now() + hours * 3_600_000).toISOString();
 			assert.equal(hint(opening, { title: goal, at, guest: false }), `Practice. Your check from memory still opens ${checkTimeWords(at, Date.now())}, on Home.${warning}`);
 		}
@@ -338,7 +337,7 @@ test('the stored visit mode decides whether a room opening is practice', async (
 		'Practice. This won\'t move your check.', 'practice with no time for this room still says it is practice');
 	assert.equal(hint({ ...room, move: 'ask', question, mode: 'practice' }, undefined), 'Practice. This won\'t move your check.');
 	assert.equal(hint({ ...room, move: 'teach', lesson: 'Each call waits.', question, mode: 'study' }, check),
-		'With help. Your answer is marked this way because the lesson comes first. Later, try without it.', 'a study visit is never called practice');
+		'This is practice with the tutor. Only answers from memory count.', 'a study visit is never called practice');
 	assert.equal(page({ ...room, move: 'ask', question, mode: 'practice' }, check, { said: 'It loops.' }).querySelector('.room-opening-said'), null,
 		'no old placement answer in practice');
 	assert.equal(page({ ...room, move: 'ask', question, mode: 'practice' }, check, { skipped: true }).querySelector('.room-opening-said'), null);
@@ -372,7 +371,7 @@ test('the key of a one-room map warns about the check only when it is close, as 
 		const html = renderToStaticMarkup(createElement(RoomKey, { map, room, named: false, onPractice: async () => true }));
 		return new JSDOM(`<body>${html}</body>`).window.document.querySelector('#skill-map-check-time').textContent;
 	};
-	const warned = /\. Practice won't move your check or change your progress\. Practicing now can make that check count as with help\.$/u;
+	const warned = /\. Practice won't move your check or change your progress\. Practicing now can make that check count as practice\.$/u;
 	for (const others of [[], plain.rooms.filter((each) => each.id !== 'base-case')]) {
 		assert.match(line(26, others), /\. Practice won't move your check or change your progress\.$/u, `${others.length + 1} rooms`);
 		assert.match(line(5, others), warned, `${others.length + 1} rooms`);

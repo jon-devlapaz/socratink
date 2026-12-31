@@ -584,7 +584,7 @@ describe('a visit to a room of a drafted map', () => {
 });
 
 describe('a visit to a library room', () => {
-	it('a study visit to a library room leaves no note of help, and its answers are practice', async () => {
+	it('every reply in a study visit to a library room is help for its next check, and its answers are practice', async () => {
 		const library = curatedHomeId(owner, 'base-rates');
 		const kept = await stores({ day: false });
 		await kept.store.saveMap(library, curatedAtHome(library).map, at(0));
@@ -596,7 +596,7 @@ describe('a visit to a library room', () => {
 			const [check, ...more] = await kept.store.checks(id, [owner]);
 			assert.deepEqual([check.aided, check.seenHelp, check.unprompted, more.length], [true, true, false, 0], id);
 		}
-		assert.equal(await taughtAt(kept, library, 'test-accuracy'), undefined);
+		assert.equal(await taughtAt(kept, library, 'test-accuracy'), at(2).toISOString());
 	});
 });
 

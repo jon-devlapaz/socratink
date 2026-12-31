@@ -802,8 +802,6 @@ p.room-opening-said {
 	font-size: calc(var(--text-sm) * var(--type-scale, 1));
 }
 
-.room-opening-help { color: var(--tutor-help); font-weight: 500; } /* help is lettered in ochre (DESIGN.md) */
-
 /* Once answered, the opening is the first earlier step: the same words, smaller. */
 .room-opening-earlier {
 	gap: var(--space-3);

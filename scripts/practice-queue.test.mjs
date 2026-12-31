@@ -26,14 +26,14 @@ const written = curated.checks.get(roomId);
 const day = (n, hour = 10, minute = 0) => new Date(Date.UTC(2026, 0, n, hour, minute));
 const answer = (item, fields = {}) => ({ roomId, kind: 'recall', result: 'correct', aided: false, item, ...fields });
 
-test('practice asks the latest miss first, then a helped right answer, then an untried question, and never the held-back one', () => {
+test('practice asks the latest miss first, then an untried question, then one they got right in practice, and never the held-back one', () => {
 	assert.equal(written.length, 4);
 	const queue = (history, options = {}) => practiceQueue(written, history, { roomId, placed: false, ...options });
 	assert.deepEqual(queue([]), [0, 1], 'no history: the sitting\'s questions in order, two at most');
 	assert.deepEqual(queue([], { placed: true }), [1, 2], 'placement spent the first question');
 	assert.deepEqual(queue([answer(1), answer(2, { result: 'wrong' })], { placed: true }), [2, 1], 'the miss comes first');
-	assert.deepEqual(queue([answer(0, { aided: true }), answer(1, { result: 'partial' })]), [1, 0], 'a miss, then a helped right answer');
-	assert.deepEqual(queue([answer(0), answer(1, { aided: true })]), [1, 2], 'helped, then untried, before a clean right answer');
+	assert.deepEqual(queue([answer(0, { aided: true }), answer(1, { result: 'partial' })]), [1, 2], 'a miss, then an untried question');
+	assert.deepEqual(queue([answer(0), answer(1, { aided: true })]), [2, 1], 'untried, then practised, before a clean right answer');
 	assert.deepEqual(queue([answer(2, { result: 'wrong' }), answer(2)], { placed: true }), [1, 2], 'a later clean answer retires the miss');
 	assert.deepEqual(queue([answer(0, { result: 'wrong' })], { next: 0 }), [1, 2], 'the question the next check asks is left for the check');
 	assert.deepEqual(queue([answer(3, { result: 'wrong', later: 0 })]), [0, 1], 'the held-back question is never practised');
@@ -317,7 +317,7 @@ test('a stopped reply that showed words in a room is help for that room; one sto
 			const snapshot = { submissions: [sent('t0', 'I want to learn recursion', opened), { ...sent('h1', 'Can I get a hint?', step), outcome: 'aborted' }],
 				messages: [{ role: 'assistant', submissionId: 't0', text: written[0].prompt }, { role: 'assistant', submissionId: 'h1', text }] };
 			await judgeSubmission({ store: made, roomLab, complete: grader({}), conversationId: typed, snapshot, submissionId: 'h1', now: day(1, 9) });
-			assert.deepEqual(await helpFor({ store: made, roomLab }, typed, roomId), helps ? [{ by: `${typed}/h1`, at: day(1, 9).toISOString() }] : []);
+			assert.equal((await helpFor({ store: made, roomLab }, typed, roomId)).some(({ by }) => by === `${typed}/h1`), helps);
 		} finally { await roomLab.close(); await made.close(); }
 	}
 });

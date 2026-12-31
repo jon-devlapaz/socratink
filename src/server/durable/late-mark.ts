@@ -1,7 +1,6 @@
 import type { EntryRecord } from '@earendil-works/pi-durable';
 import { holdsBackAnswer, markRevealRetryReason } from '../../learning/mark-reveal.ts';
 import { everShownText } from '../../learning/learner-text.ts';
-import { parseQuestionnaireDefinition } from '../../questionnaire.ts';
 import { parseRevealDefinition, revealToolName } from '../../reveal.ts';
 import type { ProductMessage, Snapshot } from './contract.ts';
 
@@ -27,21 +26,6 @@ export function answerMark(entry: EntryRecord, before: boolean, reply: ProductMe
 		return { wrote: wroteFirst || before, marked: marks > message.content.filter(isMark).length };
 	}
 	return undefined;
-}
-
-/** Notes, for credit alone, each reply that the tutor wrote anything in before it marked an answer, and that then went behind the See it
- * card. The page may have shown those words, and they may be the answer, which the learner can copy once they press Try once more
- * (Astra's read of PR 728). Reading what showed out of the finished reply missed a case in every review of PRs 731 and 732: a reply
- * arrives word by word, and the page can show a clue that the finished text has lost. The room's next question counts too, because it
- * can give away the answer to this one. The one exception needs no guess: the learner's own message kept the reply off the page until
- * it ended (live-reply.ts). This can only add help. */
-export function noteReadAnswers(projected: Snapshot, marks: ReadonlyMap<string, AnswerMark>) {
-	for (const submission of projected.submissions) {
-		const mark = marks.get(submission.id);
-		const reply = projected.messages.findLast((message) => message.role === 'assistant' && message.submissionId === submission.id);
-		if (!mark?.wrote || parseQuestionnaireDefinition(reply?.data?.questionnaire?.at(-1))?.kind !== 'reveal-consent') continue;
-		if (!heldUntilItEnds(submission, mark.marked)) submission.readBeforeCard = true;
-	}
 }
 
 /** The learner's own message kept the reply off the page until it ended (live-reply.ts). `marked`: a mark came before its words. */

@@ -365,7 +365,7 @@ test('the underline draws itself the first time a device shows Home, and only th
 test('Your maps says the same as Home about a check that will count as with help', async (t) => {
 	const room = { ...recursionMap.due[0], helpedUntil: new Date(Date.now() + 3_600_000).toISOString() };
 	const { page } = await openApp(t, { maps: [{ ...recursionMap, due: [room] }] });
-	const warned = /^You worked on this room with the tutor .* will count as with help/;
+	const warned = /^You worked on this room with the tutor .* will count as practice/;
 	await expect(page.getByRole('region', { name: 'Your next step' }).getByText(warned)).toBeVisible();
 	await page.getByRole('button', { name: 'Your maps' }).click();
 	await expect(page.locator('#maps-ready').getByText(warned)).toBeVisible();
