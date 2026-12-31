@@ -515,7 +515,7 @@ test('a wrong or partly right answer after help says so, and keeps the help', ()
 	]));
 	assert.deepEqual(room(view, 'base-case').marks, ['notYetHelped', 'partlyHelped', 'helped']);
 	assert.equal(evidenceSentence(room(view, 'base-case').marks),
-		'3 answers: 1 partly there, with help; 1 with help; 1 not there yet, with help.', 'a semicolon keeps each count apart');
+		'3 answers: 1 partly there, in practice; 1 practiced; 1 not there yet, in practice.', 'a semicolon keeps each count apart');
 	assert.equal(evidenceSentence(['notYetHelped'], true), '1 answer: 1 not there yet, after the reading.');
 });
 
@@ -541,7 +541,7 @@ test('a room shows one mark per standing answer, in plain words', () => {
 		{ roomId: 'base-case', aided: true, unprompted: false },
 	]));
 	assert.deepEqual(room(view, 'base-case').marks, ['own', 'partly', 'notYet', 'helped']);
-	assert.equal(evidenceSentence(room(view, 'base-case').marks), '4 answers: 1 on your own, 1 partly there, 1 with help, 1 not there yet.');
+	assert.equal(evidenceSentence(room(view, 'base-case').marks), '4 answers: 1 on your own, 1 partly there, 1 practiced, 1 not there yet.');
 	assert.equal(evidenceSentence(['own']), '1 answer: 1 on your own.');
 	assert.equal(evidenceSentence([]), 'No answers here yet.');
 });
@@ -569,7 +569,7 @@ test('map news names a fresh answer mark, or a cleared room, on its room', () =>
 	const views = [0, 1, 3, 4].map((count) => mapView(map, checksFor(answers.slice(0, count))));
 	assert.equal(mapNews(views[0], views[0]), undefined, 'nothing changed, nothing to say');
 	assert.deepEqual(mapNews(views[0], views[1]), { roomId: 'base-case', text: 'Last answer: on your own' });
-	assert.deepEqual(mapNews(views[2], views[3]), { roomId: 'call-stack', text: 'Last answer: with help' });
+	assert.deepEqual(mapNews(views[2], views[3]), { roomId: 'call-stack', text: 'Last answer: practiced' });
 	const cleared = mapView(map, checksFor([...answers.slice(0, 3), { roomId: 'base-case', kind: 'predict' }]));
 	assert.equal(room(cleared, 'base-case').state, 'cleared');
 	assert.deepEqual(mapNews(views[2], cleared), { roomId: 'base-case', text: 'Cleared' }, 'a cleared room wins over its new mark');
@@ -584,7 +584,7 @@ test('rail news belongs to one answer: the next answer takes it down until its o
 	const answers = [{ roomId: 'call-stack', aided: true }, { roomId: 'call-stack' }];
 	const [none, helped, own] = [0, 1, 2].map((count) => mapView(map, checksFor(answers.slice(0, count))));
 	const shown = railAfterRead(railAfterRead(undefined, none), helped);
-	assert.deepEqual(shown.news, { roomId: 'call-stack', text: 'Last answer: with help' });
+	assert.deepEqual(shown.news, { roomId: 'call-stack', text: 'Last answer: practiced' });
 	assert.equal(railAfterRead(shown, helped), shown, 'a read that finds nothing new keeps the rail as it is');
 	// The judge grades an answer only after its reply settles, and can take a minute, so reads after a send can find nothing new.
 	const sent = railAfterSend(shown);
@@ -593,7 +593,7 @@ test('rail news belongs to one answer: the next answer takes it down until its o
 	const moved = mapView(map, checksFor(answers.slice(0, 1)), 'base-case');
 	assert.equal(railAfterRead(sent, moved).news, undefined, 'a changed map with no new mark says nothing about the new answer');
 	// The answer right after help does not count as the learner's own, so its mark says so (audit, 2026-12-15).
-	assert.deepEqual(railAfterRead(railAfterRead(sent, moved), own).news, { roomId: 'call-stack', text: 'Last answer: with help' });
+	assert.deepEqual(railAfterRead(railAfterRead(sent, moved), own).news, { roomId: 'call-stack', text: 'Last answer: practiced' });
 	// Without a send, a later read with no new mark keeps the news: it is still about the latest answer.
 	assert.deepEqual(railAfterRead(shown, moved).news, shown.news);
 	assert.equal(railAfterSend(undefined), undefined, 'no map yet, nothing to take down');
@@ -609,7 +609,7 @@ test('a room whose only help was its reading says "after the reading" in its cou
 	// Any other help in the room, such as a lesson, keeps "with help".
 	const lesson = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack', aided: true }]));
 	assert.equal(room(lesson, 'call-stack').helpWasReading, undefined);
-	assert.deepEqual(mapNews(before, lesson), { roomId: 'call-stack', text: 'Last answer: with help' });
+	assert.deepEqual(mapNews(before, lesson), { roomId: 'call-stack', text: 'Last answer: practiced' });
 });
 
 /** The view of a page room after these answers, each in its own chat and a day apart, the first given with help as day one always is. */
@@ -643,7 +643,7 @@ test('help stops standing once the learner answers on their own, and later help 
 
 	const library = [{ roomId: 'base-case', aided: true }, ...Array(3).fill({ roomId: 'call-stack' }), { roomId: 'base-case' }];
 	const after = room(mapView(map, checksFor(library)), 'base-case');
-	assert.deepEqual([after.helped, evidenceSentence(after.marks)], [false, '2 answers: 1 on your own, 1 with help.'], 'the count keeps the help');
+	assert.deepEqual([after.helped, evidenceSentence(after.marks)], [false, '2 answers: 1 on your own, 1 practiced.'], 'the count keeps the help');
 	// Help on this room stored with an answer in another room.
 	const elsewhere = checksFor([...library, { roomId: 'call-stack' }]);
 	assert.equal(room(mapView(map, elsewhere), 'base-case').helped, false);
@@ -660,8 +660,8 @@ test('a page room\'s first answer, right, partial, wrong or given up, is news of
 });
 
 test('a page room\'s later checks keep their words', () => {
-	assert.deepEqual(mapNews(pageAfter({}), pageAfter({}, { result: 'partial' })), { roomId: 'page-1', text: 'Last answer: partly there, with help' });
-	assert.deepEqual(mapNews(pageAfter({}), pageAfter({}, {})), { roomId: 'page-1', text: 'Last answer: with help' });
+	assert.deepEqual(mapNews(pageAfter({}), pageAfter({}, { result: 'partial' })), { roomId: 'page-1', text: 'Last answer: partly there, in practice' });
+	assert.deepEqual(mapNews(pageAfter({}), pageAfter({}, {})), { roomId: 'page-1', text: 'Last answer: practiced' });
 	assert.deepEqual(mapNews(pageAfter({}), pageAfter({}, { result: 'wrong', dontKnow: true })),
 		{ roomId: 'page-1', text: 'Last answer: didn’t know yet' });
 });
@@ -837,7 +837,7 @@ test('a room shows what is left to clear it as the rules that clear it, never a 
 	const view = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'call-stack', aided: true }]));
 	assert.deepEqual(room(view, 'base-case').toClear.steps.map((each) => [clearStepWords[each.step], each.done]),
 		[['Right on your own', true], ['Written from memory, no hint', true], ['Right again on a later day', false]]);
-	assert.equal(toClearLine(room(view, 'call-stack').toClear), 'Answers with help do not count.');
+	assert.equal(toClearLine(room(view, 'call-stack').toClear), 'Only a later check from memory counts.');
 	assert.equal(room(view, 'trace-tree').toClear, undefined, 'a fogged room shows nothing');
 	assert.ok(view.rooms.every((each) => !('level' in each)));
 	const cleared = mapView(map, checksFor([{ roomId: 'base-case' }, { roomId: 'base-case' }, { roomId: 'base-case' }, { roomId: 'base-case' }]));

@@ -17,7 +17,7 @@ function checksFor(on, answers) {
 test('the label of the answer that ended a room stays through a follow-up, a reload and a reopened chat', () => {
 	const answers = checksFor(map, [{ roomId: 'base-case' }, { roomId: 'call-stack', aided: true }]);
 	const id = answers[1].submissionId;
-	const news = { roomId: 'call-stack', text: 'Last answer: with help' };
+	const news = { roomId: 'call-stack', text: 'Last answer: practiced' };
 	const found = { ...rail.mapView(map, answers), lastAnswer: rail.lastAnswerOf(answers, 'chat', 'chat') };
 	assert.deepEqual(found.lastAnswer, { roomId: 'call-stack', submissionId: id });
 	const shown = rail.railAfterRead(rail.railAfterRead(undefined, rail.mapView(map, answers.slice(0, 1))), found, id);
@@ -42,7 +42,7 @@ test('an ending never shows the mark of an answer given in another conversation'
 	const helped = checksFor(map, [{ roomId: 'base-case', aided: true }]);
 	const id = helped[0].submissionId;
 	const ended = rail.railAfterRead(rail.railAfterRead(undefined, read([])), read(helped), id);
-	assert.equal(ended.news.text, 'Last answer: with help');
+	assert.equal(ended.news.text, 'Last answer: practiced');
 	for (const roomId of ['base-case', 'call-stack']) {
 		const elsewhere = read([...helped, { ...helped[0], roomId, aided: false, unprompted: true, kind: 'recall', submissionId: 'visit/1', callId: 'later', turn: 1_000_000,
 			at: '2026-12-03T09:00:00.000Z' }]);

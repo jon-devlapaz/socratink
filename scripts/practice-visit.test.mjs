@@ -39,21 +39,22 @@ const snapshot = { revision: 1, submissions: [{ id: 'first', text: said, outcome
 const grader = (grade) => async () => JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct', ...grade });
 const roomOf = async (store) => mapView(curated.map, await store.mapChecks(home, [owner])).rooms.find((room) => room.id === roomId);
 
-/** Placement had this room right, so it opens on a bare question. The learner answers it on their own on Jan 1 (a study
- * visit) and passes its check on Jan 2: the next check is a week later, Jan 9. */
+/** The learner studies the room on Dec 31, and passes its checks on Jan 1 and Jan 2: the next check is a week later, Jan 9. */
 async function studiedAndChecked() {
 	const store = createSqliteSkillMapStore(':memory:');
 	await store.saveMap(home, curated.map);
 	const placement = await gradePlacement(async () => '{"result":"correct"}', { map: await store.latestMap(home, [owner]), checks: [], roomId,
-		check: curated.checks.get(roomId)[0], answer: 'an answer', at: day(1, 9).toISOString(), model: 'test' });
+		check: curated.checks.get(roomId)[0], answer: 'an answer', at: day(0, 9).toISOString(), model: 'test' });
 	await store.recordCheck(home, placement);
 	const study = `${owner}:study`;
-	assert.equal(await visitMode(store, study, home, roomId, day(1)), 'study', 'a room with no check to come is studied');
-	assert.deepEqual(await judgeSubmission({ store, complete: grader({}), conversationId: study, snapshot, submissionId: 'first', now: day(1) }), { grade: 'recorded' });
+	assert.equal(await visitMode(store, study, home, roomId, day(0)), 'study', 'a room with no check to come is studied');
+	assert.deepEqual(await judgeSubmission({ store, complete: grader({}), conversationId: study, snapshot, submissionId: 'first', now: day(0) }), { grade: 'recorded' });
 	const [first] = await store.checks(study, [owner]);
-	const check = `${owner}:check`;
-	assert.equal(await visitMode(store, check, home, roomId, day(2, 11)), 'due', 'a room whose check time has come is due');
-	await store.recordCheck(check, { ...first, at: day(2, 11).toISOString(), later: 0, submissionId: 'due-1', callId: 'grade-due-1' });
+	for (const [later, at] of [day(1), day(2, 11)].entries()) {
+		const check = `${owner}:check${later}`;
+		assert.equal(await visitMode(store, check, home, roomId, at), 'due', 'a room whose check time has come is due');
+		await store.recordCheck(check, { ...first, aided: false, seenHelp: false, unprompted: true, at: at.toISOString(), later, submissionId: `due-${later}`, callId: `grade-due-${later}` });
+	}
 	return store;
 }
 
@@ -62,7 +63,7 @@ test('an answer in a practice visit keeps the check date, the rung and the level
 		const store = await studiedAndChecked();
 		try {
 			const before = await roomOf(store);
-			assert.equal(before.nextCheckAt, day(9, 11).toISOString(), 'two right answers on two days: the next check is a week on');
+			assert.equal(before.nextCheckAt, day(9, 11).toISOString(), 'two checks passed on two days: the next check is a week on');
 			const visit = `${owner}:practice`;
 			assert.equal(await visitMode(store, visit, home, roomId, day(5)), 'practice', 'a visit before the check time is practice');
 			const stored = (await store.mapChecks(home, [owner])).length;

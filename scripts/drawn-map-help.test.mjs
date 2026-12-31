@@ -41,9 +41,10 @@ async function answerIn({ first, checks = [], roomId = 'load', linked = roomId, 
 		for (const [id, { room }] of Object.entries(others)) await store.linkMap(id, home, room, at(0));
 		await store.linkMap(visit, home, linked, at(hour));
 		const chats = { [home]: first, ...Object.fromEntries(Object.entries(others).map(([id, { snapshot }]) => [id, snapshot])), ...returned };
-		const snapshot = chat({ text: 'I want to practice this.', reply: 'What load does it see?', hour }, { text: 'Four times the load.', reply: 'Yes.', hour });
+		const { title, canDo } = map().rooms.find((room) => room.id === linked);
+		const snapshot = chat({ text: 'Four times the load.', reply: 'Yes.', hour, step: { kind: 'due-check', roomId: linked, roomTitle: title, canDo, question: 'What load does it see?' } });
 		const complete = async () => JSON.stringify({ roomId, kind: 'recall', unprompted: true, aided: false, result: 'correct' });
-		assert.deepEqual(await judgeSubmission({ store, complete, conversationId: visit, snapshot, submissionId: '2', now: at(gradedAt),
+		assert.deepEqual(await judgeSubmission({ store, complete, conversationId: visit, snapshot, submissionId: '1', now: at(gradedAt),
 			readChat: readChat ?? (async (id) => chats[id]), recentChats: async () => Object.keys(returned) }), { grade: 'recorded' });
 		const [stored] = await store.checks(visit, [owner]);
 		const all = await store.mapChecks(home, [owner]);
@@ -136,7 +137,7 @@ describe('help in another chat of a map drawn from the learner\'s own question',
 async function throughEngine(replies, { words = 'Go on.', stop = false, running = false, right = false } = {}) {
 	let stored;
 	const grade = JSON.stringify({ roomId: 'load', kind: 'recall', unprompted: true, aided: false, result: 'correct' });
-	const script = [asked.reply, ...replies, 'What load does it see?', 'Yes.'];
+	const script = [asked.reply, ...replies, 'Yes.'];
 	await engineFixture({ script, judge: (prompt) => prompt.startsWith('You grade') ? grade : '{"skip": true}' }, async ({ options }) => {
 		const store = createSqliteSkillMapStore(':memory:');
 		const engine = await openEngine({ ...options, skillMap: store });
@@ -146,13 +147,14 @@ async function throughEngine(replies, { words = 'Go on.', stop = false, running 
 		try {
 			await send(home, asked.text);
 			await store.saveMap(home, map());
+			// The room was answered weeks ago, so the fresh visit opens on its later check.
+			await store.recordCheck(home, check('old', 'load', 0, { turn: 0 }));
 			const sent = await engine.submit(home, words);
-			if (stop || running) { await until(() => script.length === 2); await delay(500); }
+			if (stop || running) { await until(() => script.length === 1); await delay(500); }
 			if (stop) await engine.abort(home, sent);
 			if (!running) await ended(home, sent);
 			if (right) await store.recordCheck(home, check(sent, 'load', 0));
-			await store.linkMap(visit, home, 'load');
-			await send(visit, 'I want to practice this.');
+			await store.linkMap(visit, home, 'load', new Date(), 'due');
 			await send(visit, 'Four times the load.');
 			await until(async () => { stored = (await store.checks(visit, [owner])).at(-1); return stored; });
 			if (running) await engine.abort(home, sent);

@@ -82,7 +82,7 @@ test('help read in another chat after an answer was sent does not make that answ
 	finish(late, 'A reply.');
 	await ended('a', sent); await settle();
 	assert.deepEqual((await checks('a')).map(words), [ownWork]);
-}));
+}, { due: true }));
 
 test('help on the screen of one chat counts for an answer in another, though its reply still runs', async (t) => {
 	for (const due of [false, true]) await t.test(due ? 'later check' : 'study', () => visits(async ({ says, send, ended, checks, engine, chat }) => {
@@ -122,7 +122,7 @@ test('a correction stored a day later moves neither its answer nor the help befo
 	const corrected = [first, second, { ...first, result: 'partial', callId: 'again', at: '2026-12-02T09:00:00.000Z' }];
 	assert.deepEqual(seen(corrected), [['partlyHelped', 'helped'], '2026-12-02T09:05:00.000Z']);
 	assert.equal(lastAnswerOf(corrected, 'home', 'home').submissionId, 'two', 'the corrected answer is not the latest');
-	assert.deepEqual(['one', 'two'].map((id) => footLine(curated.map, corrected, id, Date.parse('2026-12-02T10:00:00.000Z')).split('.')[0]), ['Last answer: partly there, with help', 'Last answer: with help']);
+	assert.deepEqual(['one', 'two'].map((id) => footLine(curated.map, corrected, id, Date.parse('2026-12-02T10:00:00.000Z')).split('.')[0]), ['Last answer: partly there, in practice', 'Last answer: practiced']);
 });
 
 // Astra's second read of PR 753: a note lost in an outage was never written again, so the answer it gave could be copied for credit.
@@ -162,16 +162,16 @@ test('help from the door before its record kept a list still counts after more o
 });
 
 // The short tutor gives no reply to an answer it has no mark for, so only the other tutor leaves completed answers with no grade.
-test('an answer keeps the help it had when it was sent, however late its grade is stored', () => visits(async ({ says, say, checks, store, lab, engine, chat }) => {
-	const grade = async (name, submissionId) => judgeSubmission({ store, roomLab: lab, readChat: engine.readChat, conversationId: chat(name), snapshot: await engine.snapshot(chat(name)), submissionId,
-		catchUp: true, now: new Date(Date.now() + 13 * 3_600_000), complete: async () => graded('correct') });
-	says.grader = undefined;
-	const own = await say('a', 'An answer of my own.');
-	await say('b', 'Can I get a hint?');
-	const copied = await say('c', 'A copied answer.');
-	await grade('a', own); await grade('c', copied);
-	assert.deepEqual([...await checks('a'), ...await checks('c')].map(({ submissionId, aided, unprompted }) => [submissionId, aided, unprompted]), [[own, false, true], [copied, true, false]]);
-}, { roomTutor: false }));
+test('an answer keeps the help it had when it was sent, however late its grade is stored', async (t) => {
+	for (const hinted of [false, true]) await t.test(hinted ? 'after a hint in another chat' : 'with no help', () => visits(async ({ says, say, checks, store, lab, engine, chat }) => {
+		says.grader = undefined;
+		if (hinted) await say('b', 'Can I get a hint?');
+		const sent = await say('a', 'An answer.');
+		await judgeSubmission({ store, roomLab: lab, readChat: engine.readChat, conversationId: chat('a'), snapshot: await engine.snapshot(chat('a')), submissionId: sent,
+			catchUp: true, now: new Date(Date.now() + 13 * 3_600_000), complete: async () => graded('correct') });
+		assert.deepEqual((await checks('a')).map((check) => [check.submissionId, ...words(check)]), [[sent, ...hinted ? helped : ownWork]]);
+	}, { due: true, roomTutor: false }));
+});
 
 test('help after an answer in one chat leaves that answer its credit on the map', () => visits(async ({ say, store, checks }) => {
 	const own = await say('b', 'An answer of my own.');
@@ -181,8 +181,8 @@ test('help after an answer in one chat leaves that answer its credit on the map'
 	const helped = helpInForce(all);
 	assert.equal((await checks('b'))[0].submissionId, own);
 	// The chat linked first has the lower turns, though its answer came second.
-	assert.deepEqual(all.filter((check) => check.kind !== 'placement').map((check) => [check.submissionId.startsWith(`${owner}:b/`), helped(check)]), [[false, true], [true, false]]);
-}));
+	assert.deepEqual(all.filter((check) => check.kind !== 'placement').map((check) => [check.submissionId.startsWith(`${owner}:b/`), helped(check)]), [[false, false], [false, true], [true, false]]);
+}, { due: true }));
 
 test('a full answer read in one open study visit is help for the same question in another', () => visits(async ({ says, say, checks }) => {
 	says.grader = graded('wrong');

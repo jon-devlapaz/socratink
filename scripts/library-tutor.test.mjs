@@ -89,7 +89,7 @@ test('an answer in a library room is marked first, then answered in one plain ca
 	assert.deepEqual(request.messages.map(({ role }) => role), ['system', 'user']);
 	assert.equal(reply.text, `A reply.\n\n${second}`);
 	const [check] = await checks();
-	assert.deepEqual([check.result, check.aided, check.seenHelp], ['correct', false, false]);
+	assert.deepEqual([check.result, check.aided, check.seenHelp], ['correct', true, true], 'work with the tutor is practice');
 }));
 
 test('a first half right answer keeps its question open once; the second try closes it, stored with help', () => visit(async ({ say, says, facts, checks, asked }) => {
@@ -102,7 +102,7 @@ test('a first half right answer keeps its question open once; the second try clo
 	assert.match(facts(), /marked: half right\.\nThe question is closed\./u);
 	assert.equal(asked.room.at(-1).messages[1].content,
 		`The chat so far:\n\nLearner: It never gets to 0.\n\nYou: A reply.\n\n${first}\n\nTheir new message:\n\nIt never gets to 0, so it goes on.`);
-	assert.deepEqual((await checks()).map(({ result, seenHelp }) => [result, seenHelp]), [['partial', false], ['partial', true]]);
+	assert.deepEqual((await checks()).map(({ result, seenHelp }) => [result, seenHelp]), [['partial', true], ['partial', true]]);
 	await say('The third answer.');
 	assert.match(facts(), new RegExp(`The room opened on this question: "${first.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}`, 'u'));
 }));
@@ -147,7 +147,7 @@ test('with no mark in time there is no reply: nothing is told or stored, the que
 		assert.equal(setup.due ? next.step.question : next.step.open.question, setup.due ? later : first, 'the same question');
 		assert.equal(next.mark.result, 'partial');
 		await settle();
-		assert.deepEqual((await checks()).slice(before.length).map(({ result, seenHelp, submissionId }) => [result, seenHelp, submissionId.endsWith(next.id)]), setup.mode === 'practice' ? [] : [['partial', false, true]]);
+		assert.deepEqual((await checks()).slice(before.length).map(({ result, seenHelp, submissionId }) => [result, seenHelp, submissionId.endsWith(next.id)]), setup.mode === 'practice' ? [] : [['partial', !setup.due, true]]);
 	}, { ...setup, options: { markMs: 50 } });
 });
 
@@ -250,8 +250,7 @@ test('Cancel while the answer is being marked, or while the reply runs, stores n
 		assert.equal(again.text, `A reply.\n\n${second}`);
 		assert.doesNotMatch(asked.room.at(-1).messages[1].content, /Half a/u);
 		assert.ok(facts());
-		// Words they read before they stopped it are help. A stop before any word is not.
-		assert.deepEqual((await checks()).map(({ result, seenHelp }) => [result, seenHelp]), [['correct', stage === 'room']]);
+		assert.deepEqual((await checks()).map(({ result, seenHelp }) => [result, seenHelp]), [['correct', true]]);
 	});
 });
 

@@ -230,8 +230,7 @@ test('with a trace store, every grade call keeps its prompt and raw reply, and e
 			assert.match(JSON.stringify(gradeEnd.attributes['gen_ai.output.messages']), /base-case/u, 'the raw grader reply is kept');
 			assert.match(JSON.stringify(judging.at(-2).attributes['gen_ai.input.messages']), /It just stops after enough runs/u);
 			assert.deepEqual(rows.filter((row) => row.name === 'socratink.judge').map((row) => row.attributes),
-				[{ map: 'waiting' }, { map: 'waiting' }, { grade: 'recorded', 'socratink.help.marked': false, 'socratink.help.statement_words': 5, 'socratink.help.after_right': false }],
-				'a graded turn also says what help code saw in its question');
+				[{ map: 'waiting' }, { map: 'waiting' }, { grade: 'recorded' }]);
 			const tutorTurn = rows.find((row) => row.attributes['socratink.operation'] === 'tutor' && row.submissionId === answered);
 			assert.equal(tutorTurn.traceId, gradeEnd.traceId, 'a turn\'s tutor call and grade call share one trace');
 		} finally { await engine.close(); await store.close(); await trace.close(); await rm(directory, { recursive: true, force: true }); }
@@ -895,7 +894,7 @@ test('an answer after a stopped first hint in a study room answers the opening q
 				const [check] = (await store.checks(id, owners)).filter((each) => each.kind !== 'placement');
 				assert.equal(check?.submissionId, answered, 'the answer is graded');
 				assert.equal(check.item, 0, 'the record names the opening question');
-				assert.equal(helpedFor('roomCredit', check), Boolean(words), words ? 'hint words that showed are help' : 'a hint that showed nothing is no help');
+				assert.equal(helpedFor('roomCredit', check), true, 'an answer in a study room is practice');
 				const { journal } = await (await app.request(`/${encodeURIComponent(home)}/journal`)).json();
 				const entry = journal.rooms.flatMap((each) => each.entries).find((each) => each.words === answer);
 				assert.equal(entry?.card?.question, authored[check.item].prompt, 'the card shows the question the record graded');

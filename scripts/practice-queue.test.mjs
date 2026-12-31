@@ -262,7 +262,7 @@ test('a typed topic\'s room catches up a written answer whose grade was lost', a
 // room fresh from the map and answered the same question. The hint was only in the typed chat's transcript, so the
 // fresh visit stored the answer as their own work. Help a reply gave a room is noted on the room, as talk after a room
 // ends already is, so a fresh visit reads it. A later answer in the same chat already reads it from its own transcript.
-test('a hint in a typed topic\'s room is help in a fresh visit of that room, and not on the next question in the same chat', async () => {
+test('a hint in a typed topic\'s room is help in a fresh visit of that room, and every answer in that chat is practice', async () => {
 	const made = createSqliteSkillMapStore(':memory:');
 	const roomLab = createSqliteRoomLabStore(':memory:');
 	try {
@@ -281,9 +281,8 @@ test('a hint in a typed topic\'s room is help in a fresh visit of that room, and
 		assert.deepEqual(hint.judged, { grade: 'skipped' });
 		await say('a0', 'An answer.', 'Yes.', day(1, 9, 5));
 		await say('a1', 'Another answer.', 'Yes.', day(1, 9, 10));
-		const [first, second] = (await made.mapChecks(typed, [owner])).filter((check) => check.kind !== 'placement').slice(-2);
-		assert.equal(first.seenHelp, true, 'the answer after the hint is helped, as before');
-		assert.equal(second.aided, false, 'the next question in the same chat is still the learner\'s own');
+		const answers = (await made.mapChecks(typed, [owner])).filter((check) => check.kind !== 'placement').slice(-2);
+		assert.deepEqual(answers.map(({ aided }) => aided), [true, true]);
 
 		const fresh = createSqliteSkillMapStore(':memory:');
 		try {

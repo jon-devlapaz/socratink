@@ -24,8 +24,8 @@ export function sawHelp(question: { text: string; revealed: boolean; afterRight?
 	return question.revealed || teachingWordsIn(question) >= teachingWords;
 }
 
-/** The statement words `sawHelp` counted in a question, so a trace can say why an answer was stored as seen-help. */
-export function teachingWordsIn(question: { text: string; afterRight?: boolean }): number {
+/** The statement words `sawHelp` counts in a question. */
+function teachingWordsIn(question: { text: string; afterRight?: boolean }): number {
 	return statementWords(question.afterRight ? withoutFeedback(question.text) : question.text);
 }
 

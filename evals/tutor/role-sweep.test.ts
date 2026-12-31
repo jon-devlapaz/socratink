@@ -142,7 +142,9 @@ const generous = async (prompt: string) => JSON.stringify({ roomId: /must be "([
 
 test('a pair takes the result from one and help from the other, and every answer with no usable grade is a mistake', async () => {
 	const conversations = practised(await roomed());
-	const { items } = await gradeGold(generous, conversations, 1, true);
+	const graded = await gradeGold(generous, conversations, 1, true);
+	// A grader that never sees help. A run takes help from the labels now, so it is put in by hand.
+	const items = graded.items.map((item) => ({ ...item, judgments: item.judgments.map((judgment) => judgment.check ? { ...judgment, check: { ...judgment.check, aided: false, seenHelp: false } } : judgment) }));
 	const alone = score(items, conversations);
 	assert.ok(alone.wrongCredit > 0);
 	assert.equal(alone.falseHelp, 0);
