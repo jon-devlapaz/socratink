@@ -609,7 +609,8 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 
 .turn-room-check-room { font-weight: 500; }
 
-/* Under each tutor reply in a practice visit: its opening said so, but it folds away after the first answer (Fable audit, 2026-12-19). */
+/* Under each tutor reply in a practice visit: its opening said so, but it folds away after the first answer (Fable audit, 2026-12-19).
+ * Under the reply to a goal, when the page has no line to check it against. */
 .turn > .turn-practice {
 	margin: var(--space-3) 0 0;
 	color: var(--muted);

@@ -42,7 +42,8 @@ export type WireMessage = {
 	display: 'visible';
 	submissionId?: string;
 	parts: WirePart[];
-	metadata?: Record<string, unknown> & { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { id: string; name: string } };
+	/** `noLine`, on the reply to a goal: no line of the learner's page was found to check it against, so this chat has no written question. */
+	metadata?: Record<string, unknown> & { noLine?: true; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { id: string; name: string } };
 };
 
 export type WireSettlement = {

@@ -645,6 +645,7 @@ export function mountChatSurface(options: Readonly<{
 			submissionId: reply.submissionId,
 			reveal: revealFromReply(reply.data),
 			modelRoute: modelRouteLabel(reply.metadata),
+			noLine: reply.metadata?.noLine === true,
 			tools: liveTools,
 		});
 		liveTools.length = 0;

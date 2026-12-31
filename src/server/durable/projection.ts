@@ -115,6 +115,10 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 			: upToNextQuestion(reply.text, submission.step);
 	}
 	withoutRestoredQuestion(projected, hintCards);
+	for (const { id, pick, goalLine, outcome } of projected.submissions) {
+		const reply = pick && !goalLine && outcome === 'completed' && projected.messages.find((message) => message.role === 'assistant' && message.submissionId === id);
+		if (reply) reply.metadata = { ...reply.metadata, noLine: true };
+	}
 	projected.messages = projected.messages.filter((message) => message.role === 'user'
 		|| message.text || message.reasoning || message.tools?.length || Object.keys(message.data ?? {}).length);
 	return projected;
