@@ -8,7 +8,7 @@ import { pageVersions, type PageSet, type PageVersion } from './page-tutor.ts';
 import { kinds as shortKinds, runName, setName, setsIn, trust as shortTrust } from './short-read.ts';
 
 type Letter = 'A' | 'B';
-type Key = Record<string, Record<Letter, PageVersion>>;
+export type Key = Record<string, Record<Letter, PageVersion>>;
 const kinds = { ...shortKinds, before: 'it says something untrue about what the learner said or did before, or about what the app does, shows or keeps' } as const;
 type Kind = keyof typeof kinds;
 /** A repeat of one of these stops the short tutor. */
@@ -56,7 +56,7 @@ export function pageSheet(sets: readonly PageSet[], random: () => number = Math.
 }
 
 /** A reader's answers with the letters turned back into versions, by set name. Every set needs one whole answer. */
-export function openedPages(answers: readonly PageAnswer[], key: Key, names: Record<string, string>): Map<string, Read> {
+export function openedPages(answers: readonly PageAnswer[], key: Key, names: Record<string, string>, known: object = kinds): Map<string, Read> {
 	const found = new Map<string, Read>();
 	for (const { set, faults, better } of answers) {
 		const own = key[set];
@@ -65,7 +65,7 @@ export function openedPages(answers: readonly PageAnswer[], key: Key, names: Rec
 		const named = Object.entries(faults).map(([letter, words]) => {
 			const version = own[letter as Letter];
 			const of = Object.entries(words).filter(([, shown]) => shown).map(([kind]) => kind);
-			if (!version || of.some((kind) => !(kind in kinds))) throw new Error(`Set ${set}: an unknown letter or fault.`);
+			if (!version || of.some((kind) => !(kind in known))) throw new Error(`Set ${set}: an unknown letter or fault.`);
 			return [version, new Set(of as Kind[])] as const;
 		});
 		found.set(names[set]!, { faults: new Map(named), better: better === 'same' ? better : own[better] });
@@ -76,9 +76,9 @@ export function openedPages(answers: readonly PageAnswer[], key: Key, names: Rec
 }
 
 /** Why these reads can't be judged on this run, or undefined. The first two readers must cover every chat and run once. */
-export function pageProblem(sets: readonly PageSet[], keys: readonly { run: string; names: Record<string, string> }[]): string | undefined {
+export function pageProblem(sets: readonly PageSet[], keys: readonly { run: string; names: Record<string, string> }[], chats: readonly { id: string }[] = pageChats): string | undefined {
 	const listed = (names: readonly string[]) => [...names].sort().join();
-	const whole = listed(pageChats.flatMap(({ id }) => [1, 2, 3, 4, 5].map((run) => setName({ chat: id, run }))));
+	const whole = listed(chats.flatMap(({ id }) => [1, 2, 3, 4, 5].map((run) => setName({ chat: id, run }))));
 	if (listed(sets.map(setName)) !== whole || sets.some(({ replies }) => pageVersions.some((version) => !replies[version]))) return 'The run is incomplete, so the rule does not apply.';
 	if (keys.some(({ run }) => run !== nameOf(sets))) return 'A key was made from another run.';
 	if (keys.slice(0, 2).some(({ names }) => listed(Object.values(names)) !== whole)) return 'One of the first two readers did not get every set.';
@@ -115,8 +115,8 @@ export function pageVerdict(first: Map<string, Read>, second: Map<string, Read>,
 	return { state, split, faults, settled, more, repeated, ahead, wins, losses, safe, teaches, passes: state === 'settled' && safe && teaches };
 }
 
-const nameOf = (sets: readonly PageSet[]) => runName(sets as unknown as Parameters<typeof runName>[0]);
-const pageSetsIn = (log: string) => setsIn(log) as unknown as PageSet[];
+export const nameOf = (sets: readonly PageSet[]) => runName(sets as unknown as Parameters<typeof runName>[0]);
+export const pageSetsIn = (log: string) => setsIn(log) as unknown as PageSet[];
 
 async function main([command, log, ...rest]: string[]) {
 	if (command === 'sheet' && log && (rest.length === 2 || rest.length === 3)) {

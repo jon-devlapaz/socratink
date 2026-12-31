@@ -21,7 +21,7 @@ import type { callLedger } from './spend.ts';
 
 export const pageVersions = ['today', 'short'] as const;
 export type PageVersion = typeof pageVersions[number];
-type PageReply = { question: string; key: string[]; reply: ShortReply };
+export type PageReply = { question: string; key: string[]; reply: ShortReply };
 export type PageSet = { chat: string; run: number; question: string; key: string[]; replies: Partial<Record<PageVersion, ShortReply>> };
 
 const results = { right: 'correct', 'half right': 'partial', 'not right': 'wrong' } as const;
@@ -31,10 +31,13 @@ const graded = (mark: { result: keyof typeof results } | undefined) =>
 const threeDays = 3 * 24 * 60 * 60 * 1000;
 
 /** A reply as the browser shows it: without the words it hides, such as a tutor's note to itself (chat-turns.ts). */
-const shown = (reply: Parameters<typeof readable>[0], under: string) => learnerVisibleText(readable(reply, under)).trim();
+export const shown = (reply: Parameters<typeof readable>[0], under: string) => learnerVisibleText(readable(reply, under)).trim();
 
-/** One version of the app. `ask` plays the chat's first part, sends its last message to the live model, and returns what the learner reads. */
-async function openPages(version: PageVersion, live: ModelConfig, onCall: (seen: Seen) => void = () => {}) {
+type OwnPage = { name: string; text: string; goal: string; line: string };
+type OnCall = (seen: Seen) => void;
+
+/** The app's real engine with page rooms on. Every reply is played from fixed words until `atLast` holds the chat's id; the next one is live. */
+export async function openPlayed(design: Pick<EngineOptions, 'roomTutor' | 'shortOpening'>, live: ModelConfig, onCall: OnCall = () => {}) {
 	await mkdir('.cache', { recursive: true });
 	const directory = await mkdtemp(resolve('.cache/page-tutor-'));
 	const fixed = await openFixedWords();
@@ -59,12 +62,12 @@ async function openPages(version: PageVersion, live: ModelConfig, onCall: (seen:
 		return async (...args: Parameters<typeof saved.mapChecks>) => (await target.mapChecks(...args))
 			.map((check) => args[0].startsWith('eval-check-') ? { ...check, at: new Date(Date.parse(check.at) - threeDays).toISOString() } : check);
 	} });
-	const engine = await openEngine({ target: { kind: 'sqlite', filename: join(directory, 'pi.sqlite') }, skillMap: store, curatedMaps: true, pageRooms: true, roomTutor: version === 'short', trace,
+	const engine = await openEngine({ target: { kind: 'sqlite', filename: join(directory, 'pi.sqlite') }, skillMap: store, curatedMaps: true, pageRooms: true, ...design, trace,
 		// Only the tutor's own reply is live. Every other job, such as the grader, is played.
 		resolveModel: async (id, _selection, role) => role && role !== 'room' ? fixed.config(`${id} ${role}`) : atLast.has(id) ? live : fixed.config(id),
 		keepAlive: (promise) => { work.push(promise); } });
 	const drain = async () => { for (let seen = -1; seen !== work.length;) { seen = work.length; await Promise.allSettled(work); } };
-	const send = async (id: string, text: string, mark?: Parameters<typeof graded>[0], goal?: (typeof pages)[PageChat['page']]) => {
+	const send = async (id: string, text: string, mark?: Parameters<typeof graded>[0], goal?: OwnPage) => {
 		fixed.say(`${id} grader`, { text: graded(mark) });
 		const started = Date.now();
 		const submissionId = await engine.submit(id, text, undefined, undefined, undefined, undefined, undefined, goal && { id: 'page', name: goal.name, text: goal.text }, goal?.line);
@@ -78,17 +81,32 @@ async function openPages(version: PageVersion, live: ModelConfig, onCall: (seen:
 		return { reply: submission.outcome === 'completed' ? project(id, state).messages.find((message) => message.submissionId === submissionId && message.role === 'assistant') : undefined, ms,
 			step: submission.step, short: submission.short === true };
 	};
+	/** An earlier turn of the chat, with the tutor's words given. */
+	const played = async (id: string, text: string, tutor: string, mark?: Parameters<typeof graded>[0], goal?: OwnPage) => {
+		fixed.say(id, { text: tutor });
+		const { reply, step, short } = await send(id, text, mark, goal);
+		if (!textOf(reply).startsWith(tutor)) throw new Error(`${id}: an earlier reply did not play as written: ${JSON.stringify(textOf(reply))}`);
+		return { step, short };
+	};
+	return { store, atLast, send, played, async close() {
+		await drain();
+		await engine.close();
+		await saved.close();
+		await fixed.close();
+		await rm(directory, { recursive: true, force: true });
+	} };
+}
+
+/** One version of the app. `ask` plays the chat's first part, sends its last message to the live model, and returns what the learner reads. */
+async function openPages(version: PageVersion, live: ModelConfig, onCall?: OnCall) {
+	const { store, atLast, send, played: play, close } = await openPlayed({ roomTutor: version === 'short' }, live, onCall);
 	return {
+		close,
 		async ask(chat: PageChat, tag: string): Promise<PageReply> {
 			const page = pages[chat.page];
 			const owner = `eval-${chat.moment}-${chat.id}-${tag}`;
 			const id = `${owner}:first`;
-			const played = async (text: string, tutor: string, mark?: Parameters<typeof graded>[0], goal?: typeof page) => {
-				fixed.say(id, { text: tutor });
-				const { reply, step, short } = await send(id, text, mark, goal);
-				if (!textOf(reply).startsWith(tutor)) throw new Error(`${chat.id}: an earlier reply did not play as written: ${JSON.stringify(textOf(reply))}`);
-				return { step, short };
-			};
+			const played = (text: string, tutor: string, mark?: Parameters<typeof graded>[0], goal?: OwnPage) => play(id, text, tutor, mark, goal);
 			const [opening, guess, second, reason, last] = page.talk;
 			await played(page.goal, opening, undefined, page);
 			await played(guess, second);
@@ -121,30 +139,28 @@ async function openPages(version: PageVersion, live: ModelConfig, onCall: (seen:
 			const under = (pressed.step && writtenEnding(pressed.step)) ?? writtenEnding(sent.step) ?? '';
 			return { ...seen, reply: replyOf(shown(sent.reply, under), under, sent.ms + pressed.ms, shown(pressed.reply, under)) };
 		},
-		async close() {
-			await drain();
-			await engine.close();
-			await saved.close();
-			await fixed.close();
-			await rm(directory, { recursive: true, force: true });
-		},
 	};
 }
 
 /** Every chat `runs` times on both versions. One line a set goes to `print`, because the result file can't be downloaded from the cloud. */
-export async function runPages({ chats, runs, sonnet, opus, ledger, print }: { chats: readonly PageChat[]; runs: number; sonnet: ModelConfig; opus: ModelConfig;
-	ledger?: ReturnType<typeof callLedger>; print: (line: string) => void }): Promise<PageSet[]> {
+type Sides = { runs: number; sonnet: ModelConfig; opus: ModelConfig; ledger?: ReturnType<typeof callLedger>; print: (line: string) => void };
+export const runPages = ({ chats, ...sides }: Sides & { chats: readonly PageChat[] }): Promise<PageSet[]> => runSets(chats, openPages, sides);
+
+/** The same for any chats: `open` starts one version of the app, whose `ask` writes the live reply. */
+export async function runSets<Chat extends { id: string }>(chats: readonly Chat[],
+	open: (version: PageVersion, live: ModelConfig, onCall: OnCall) => Promise<{ ask: (chat: Chat, tag: string) => Promise<PageReply>; close: () => Promise<void> }>,
+	{ runs, sonnet, opus, ledger, print }: Sides): Promise<PageSet[]> {
 	const calls: Record<PageVersion, number> = { today: 0, short: 0 };
 	const again: Record<PageVersion, number> = { today: 0, short: 0 };
 	const seen = (version: PageVersion) => ({ model, usage, end }: Seen) => {
 		ledger?.ended(model, usage, end);
 		calls[version] += 1;
 	};
-	const apps = { today: await openPages('today', sonnet, seen('today')), short: await openPages('short', opus, seen('short')) };
+	const apps = { today: await open('today', sonnet, seen('today')), short: await open('short', opus, seen('short')) };
 	const jobs = Array.from({ length: runs }, (_, run) => chats.map((chat) => ({ chat, run: run + 1 }))).flat();
 	const sets: PageSet[] = [];
 	// A provider that fails is asked again, twice at most. A reply lost after that leaves the set incomplete.
-	const tried = async (version: PageVersion, chat: PageChat, run: number): Promise<PageReply | undefined> => {
+	const tried = async (version: PageVersion, chat: Chat, run: number): Promise<PageReply | undefined> => {
 		for (let attempt = 1; attempt <= 3; attempt += 1) {
 			if (attempt > 1) again[version] += 1;
 			try { return await apps[version].ask(chat, `${run}-${attempt}`); } catch (error) {

@@ -1,5 +1,5 @@
 import { endsOnExplain } from './learner-text.ts';
-import { goalMessage } from './page-room.ts';
+import { beforeExplain, goalMessage, goalWords } from './page-room.ts';
 import { shownReply } from './shown-reply.ts';
 import { writtenDue, writtenQuestion, type Step } from './step.ts';
 import type { RevealDefinition } from '../reveal.ts';
@@ -45,6 +45,7 @@ function answerMark(sent: Sent): AnswerMark | undefined {
 /** The help this reply gives, which code records in place of the other tutor's mark_reveal. Confirming a right answer is not help (PEDAGOGY.md rule 5). Talk after the room's questions is help whatever it says (room-help.ts). */
 export function helpOf(sent: Sent): RevealDefinition | undefined {
 	const { step } = sent;
+	if (step?.kind === 'room-guess') return step.move === 'teach' ? { kind: 'full_answer' } : undefined;
 	if (step?.kind === 'room-help' || ((step?.kind === 'room-start' || step?.kind === 'room-next') && step.repair === 'asked')) return { kind: 'hint' };
 	return isAnswer(step) && answerMark(sent) !== 'right' ? { kind: 'full_answer' } : undefined;
 }
@@ -69,6 +70,20 @@ export function shortFacts({ room, opened, step, mark }: { room: { title: string
 	return lines.join('\n');
 }
 
+/** The facts of a page goal's first messages, before the app has asked its explain question. Each says what the app does next, so that the tutor
+ * promises nothing else. `step`: undefined on the goal itself (`first`) and on a message that brings neither a guess step nor the question. */
+function openingFacts({ goal, line, first, step }: { goal: string; line: string; first: boolean; step?: Step }): string {
+	const lines = [`Their goal, from a page they added: "${goal}".`,
+		`The line of their page behind it, which their explanation is checked against later: ${line}`];
+	if (first) lines.push('This is their first message. In one sentence, say how this goes: their best guess first, then you work on what is missing together, then they explain it in their own words.',
+		'Then ask for that guess: one short question about one concrete case, and nothing after it. Name no list of topics, teach nothing yet, and do not give that line away.');
+	else if (step?.kind === 'room-guess' && step.move === 'ask') lines.push('They say that they do not know yet. Say that this is fine, and ask for a one-line guess at the goal itself. Give no clue.');
+	else if (step?.kind === 'room-guess') lines.push('You asked them for a guess, and this reply teaches. If they tried, say what holds and what does not. Then explain the idea, with one concrete example, and end on one short question about another part of it.');
+	else if (step?.kind === 'room-ask') lines.push(`Under your reply the app asks: "${step.ask.question}" So ask nothing yourself. Say what holds in their message and what does not, and do not give that line away.`);
+	else lines.push('The app has not asked its question yet, so you may ask. Say what holds in their message and what does not, then ask one short question that gets them to what is missing. Do not give that line away unless they ask to be told.');
+	return lines.join('\n');
+}
+
 /** What the tutor is sent: the prompt with the facts, and one message with the chat as the learner read it. `earlier`: the first chat about this goal. */
 export function shortRequest(facts: string, history: readonly { learner: string; tutor: string }[], say: string, earlier?: string): { systemPrompt: string; message: string } {
 	const before = history.map(({ learner, tutor }) => `Learner: ${learner}\n\nYou: ${tutor}`).join('\n\n');
@@ -77,7 +92,7 @@ export function shortRequest(facts: string, history: readonly { learner: string;
 }
 
 type Turn = Sent & { id: string; outcome?: string; goalLine?: string; page?: { lead: string } };
-type Chat = { submissions: readonly Turn[]; messages: readonly { role: string; submissionId: string; text: string; data?: Record<string, unknown[]> }[] };
+type Chat = { submissions: readonly Turn[]; messages: readonly { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]> }[] };
 
 /** The chat of a page goal whose explain question is on the screen or answered: the short tutor goes on from there. */
 export const askedExplain = (chat: { submissions: readonly { step?: Step; outcome?: string }[] }) =>
@@ -103,7 +118,10 @@ export function visitRequest(chat: Chat, earlier?: string): ReturnType<typeof sh
 		page = '';
 		return [{ learner, tutor: reply ? shownReply(reply) : '' }];
 	});
-	return shortRequest(shortFacts({ ...openingOf(chat), step: sent.step!, mark: answerMark(sent) }), history, `${sent.page?.lead || page}${sent.text}`, earlier);
+	const set = goalMessage(chat);
+	const opening = set ? beforeExplain(chat) && { ...set, first: false } : sent.goalLine !== undefined && { goal: goalWords(sent.text), line: sent.goalLine, first: true };
+	const facts = opening ? openingFacts({ ...opening, step: sent.step }) : shortFacts({ ...openingOf(chat), step: sent.step!, mark: answerMark(sent) });
+	return shortRequest(facts, history, `${sent.page?.lead || page}${sent.text}`, earlier);
 }
 
 /** The room and the first written question: of a visit from its first message, of a page goal's own chat from the reply that asked its explain question. */

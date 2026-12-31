@@ -339,7 +339,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				if (told && !told.ok) report('room_handover_failed', { conversationId: id });
 				const opensRoom = state.submissions.length === 0 && options.roomTutor && skillMap ? await bounded(opensWrittenRoom(skillMap, id, step)) : undefined;
 				if (opensRoom && !opensRoom.ok) report('room_tutor_lookup_failed', { conversationId: id });
-				const short = step !== undefined && (goesOnShort || (opensRoom?.ok === true && opensRoom.value));
+				const opensShort = options.roomTutor === true && options.shortOpening === true && step === undefined && keyLine !== undefined;
+				const short = opensShort || (step !== undefined ? goesOnShort || (opensRoom?.ok === true && opensRoom.value) : goesOnShort && beforeExplain(state));
 				const input = { type: 'input', content: `${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
 										entry: { kind: inputKind, data: { requestId, ...(short ? { short: true as const } : keepsRevealBack(step) ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use?.ok && use.value ? { use: use.value } : {}),
