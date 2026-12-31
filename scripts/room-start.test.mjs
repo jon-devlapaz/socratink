@@ -113,11 +113,11 @@ test('only a conversation begun at a room of a curated map gets this opening', a
 // answered no tutor message, so the judge skipped it. The north star lost a real answer, and an answer
 // given right under the room's lesson was never marked as help. It is graded against the opening's
 // question, and counts as help when the screen showed the lesson.
-test('the first answer in a begun room is graded against its opening, as help when the lesson showed', async () => {
+test('the first answer in a begun room is graded against its opening as practice, and says when a lesson was the help', async () => {
 	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
 	const store = await placed({ 'base-case': { result: 'dontKnow' }, 'recursive-step': { result: 'partial' }, 'call-stack': { result: 'correct' } });
 	try {
-		for (const [n, roomId, helped] of [[1, 'base-case', true], [2, 'call-stack', false], [3, 'recursive-step', true]]) {
+		for (const [n, roomId, lesson] of [[1, 'base-case', true], [2, 'call-stack', false], [3, 'recursive-step', true]]) {
 			await begin(store, roomId, n);
 			const id = `${owner}:room-${n}`;
 			const prompts = [];
@@ -129,13 +129,12 @@ test('the first answer in a begun room is graded against its opening, as help wh
 			assert.ok(prompts.length === 1 && prompts[0].includes(opening.question), 'graded against the question the screen showed');
 			const [check] = await store.checks(id, [owner]);
 			assert.equal(check.roomId, roomId);
-			assert.equal(check.seenHelp, helped, helped ? 'an answer under the lesson is help' : 'a bare question is the learner\'s own work');
 			const state = deriveMap(curated.map, await store.mapChecks(home, [owner]), []);
 			const room = state.rooms.find((room) => room.id === roomId);
 			const independent = room.toClear.steps.filter(({ step }) => step === 'own' || step === 'recall');
-			assert.deepEqual(independent.map(({ done }) => done), [!helped, !helped], roomId);
-			assert.equal(check.aided, helped);
-			assert.equal(check.helpFrom, helped ? 'lesson' : undefined, 'the check says the lesson was the help');
+			assert.deepEqual(independent.map(({ done }) => done), [false, false], roomId);
+			assert.deepEqual([check.aided, check.seenHelp], [true, true]);
+			assert.equal(check.helpFrom, lesson ? 'lesson' : undefined, 'the check says when the lesson was the help');
 			assert.equal(room.helpWasReading, false, 'a lesson is help, not a reading');
 		}
 		// Any other conversation's first message still answers nothing.
@@ -292,7 +291,7 @@ test('a due room opens on a written question, the missed one first, and the firs
 	assert.ok((await store.mapChecks(home, [owner])).filter((entry) => entry.later === undefined).length >= 2);
 });
 
-test('the due request is not an answer; the next submission answers the tutor without opening help', async (t) => {
+test('the due request is not an answer; the next submission answers the tutor, as practice', async (t) => {
 	const { judgeSubmission } = await import('../src/server/skill-map-judge.ts');
 	const { dueCheckStep } = await import('../src/server/due-check.ts');
 	const store = await studied(await placed({ 'base-case': { result: 'dontKnow' } }), 'base-case');
@@ -323,7 +322,7 @@ test('the due request is not an answer; the next submission answers the tutor wi
 	assert.ok(prompts[0].includes(question));
 	const [check] = await store.checks(id, [owner]);
 	assert.equal(check.submissionId, 'answer');
-	assert.equal(check.seenHelp, false);
+	assert.equal(check.seenHelp, true, 'the tutor had spoken, so this is no check from memory');
 });
 
 // Real-model run 49613693899 (2026-12-15): after a wrong answer the tutor's reply held the answer, so the app kept it
@@ -606,9 +605,8 @@ test('after the first answer the tutor asks the room\'s next written question, a
 		assert.ok(prompts[0].includes(second.question));
 		for (const idea of second.keyIdeas) assert.ok(prompts[0].includes(`- ${idea}`), `graded against the key idea "${idea}"`);
 		assert.match(prompts[0], new RegExp(`roomId: must be "${roomId}"`));
-		// The answer after a reply that failed or was cancelled is graded on the question that stayed open. A failed reply
-		// showed nothing, so it is no help; words that a cancelled reply had already shown may have been.
-		for (const [lostId, outcome, partial, seenHelp] of [['room-2', 'failed', undefined, false], ['room-3', 'aborted', 'It never reaches', true]]) {
+		// The answer after a reply that failed or was cancelled is graded on the question that stayed open.
+		for (const [lostId, outcome, partial] of [['room-2', 'failed', undefined], ['room-3', 'aborted', 'It never reaches']]) {
 			const lostConversation = `${owner}:${lostId}`;
 			await store.linkMap(lostConversation, home, roomId);
 			const answer = 'It keeps calling itself on a larger input.';
@@ -622,7 +620,7 @@ test('after the first answer the tutor asks the room\'s next written question, a
 			assert.ok(prompts[0].includes(second.question), `after a reply that ${outcome}, graded against the written question that stayed open`);
 			for (const idea of second.keyIdeas) assert.ok(prompts[0].includes(`- ${idea}`), `graded against the key idea "${idea}"`);
 			const check = (await store.checks(lostConversation, [owner])).find((entry) => entry.submissionId === '3');
-			assert.equal(check.seenHelp, seenHelp, `help seen after a reply that ${outcome}`);
+			assert.ok(check, `stored after a reply that ${outcome}`);
 		}
 	} finally { await store.close(); }
 });

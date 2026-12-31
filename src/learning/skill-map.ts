@@ -83,7 +83,7 @@ export type Check = v.InferOutput<typeof RecordCheckInputSchema> & {
 	early: boolean;
 	/** What made this judgment, so checks from a grader later found wrong can be set aside and levels derived again. */
 	by?: CheckSource;
-	/** Code's own view of help (seen-help.ts): the tutor's reveal marks or a long explanation, with no grader judgment. Absent on placements and on checks stored before it. */
+	/** Code's own view of help: this was no later check from memory (skill-map-judge.ts). Until 2026-12-31 it was the tutor's reveal marks or a long explanation. Absent on placements and on checks stored before it. */
 	seenHelp?: boolean;
 	/** The room the help in the answered question was about, when the tutor marked that question as a reveal.
 	 * Named by the grader, checked against the map by code. It ties the tutor's reveal to a room, so the

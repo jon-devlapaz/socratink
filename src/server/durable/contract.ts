@@ -66,10 +66,6 @@ type Submission = { id: string; text: string; outcome?: Outcome; error?: string;
 	mark?: RoomMark;
 	/** For credit alone, never sent to a browser: when the learner sent it, in milliseconds. */
 	at?: number;
-	/** For credit alone, never sent to a browser: the tutor's note that was cut from this finished reply took its first paragraph. */
-	openedOnNote?: true;
-	/** For credit alone, never sent to a browser: the tutor wrote the answer first and marked it last, so it showed and then turned into a See it card. */
-	readBeforeCard?: true;
 	/** For credit alone, and only in a read made for it (projection.ts `forCredit`): what the page may have shown of the reply while it ran.
 	 * `held`: the page shows none of it until it ends. `beforeMark`: it wrote words before it marked an answer. `text`: with no such mark, every word
 	 * it wrote outside its reasoning, those the finished reply lost included. */

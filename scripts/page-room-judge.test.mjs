@@ -60,14 +60,14 @@ describe('a chat with no page goal', () => {
 		assert.deepEqual([model.prompts, await store.latestMap(chat, [owner])], [[], undefined]);
 	});
 
-	it('library rooms are judged as before', async () => {
+	it('library rooms are graded on their own question, and their answers are practice too', async () => {
 		const topic = await storeOf({ map: false });
 		const start = await storedTypedStart(topic, chat);
 		const open = { question: start.question, keyIdeas: start.keyIdeas };
 		const library = pageSnapshot({ text: 'I want to learn recursion.', step: start },
 			{ text: 'It checks for zero, or it never stops.', step: { kind: 'room-next', roomTitle: start.roomTitle, open }, reply: 'Yes.' });
 		assert.deepEqual(await judge(topic, fakeModel({ grade: { roomId: 'base-case' } }), library, '2'), { grade: 'recorded' });
-		assert.deepEqual((await checksOf(topic)).map(facts), [['2', 'base-case', 'explain', 'correct', false, false]]);
+		assert.deepEqual((await checksOf(topic)).map(facts), [['2', 'base-case', 'explain', 'correct', true, true]]);
 		assert.deepEqual([...answerCards(library, answerRooms(library), false)].map(([id, card]) => [id, card.room.id, card.helpShown]), [['2', 'base-case', undefined]]);
 
 		const visits = await storeOf({ map: false });
@@ -76,7 +76,7 @@ describe('a chat with no page goal', () => {
 		await visits.linkMap(chat, home, 'call-stack', undefined, 'study');
 		const visit = pageSnapshot({ text: 'The last call returns first.', reply: 'Yes. What comes next?' }, { text: 'The one before it.', reply: 'Good.' });
 		assert.deepEqual(await judge(visits, fakeModel({ grade: { roomId: 'call-stack' } }), visit, '2'), { grade: 'recorded' });
-		assert.deepEqual((await visits.checks(chat, [owner])).map(facts), [['2', 'call-stack', 'explain', 'correct', false, false]]);
+		assert.deepEqual((await visits.checks(chat, [owner])).map(facts), [['2', 'call-stack', 'explain', 'correct', true, true]]);
 	});
 });
 
@@ -140,12 +140,10 @@ describe('a chat that works toward a goal from the learner\'s page', () => {
 		};
 		for (const [name, turns] of Object.entries(talks)) {
 			const store = await storeOf();
-			const why = {};
-			assert.deepEqual(await judge(store, fakeModel(), pageSnapshot(...turns, explained), '4', { why: (found) => Object.assign(why, found) }), { grade: 'recorded' }, name);
+			assert.deepEqual(await judge(store, fakeModel(), pageSnapshot(...turns, explained), '4'), { grade: 'recorded' }, name);
 			const [check] = await checksOf(store);
 			assert.equal(check.result, 'correct');
 			assertHelped(check);
-			assert.equal(why['socratink.help.page_sitting'], true, 'the trace says that the rule, not the reply, made it help');
 		}
 	});
 

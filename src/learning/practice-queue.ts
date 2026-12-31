@@ -9,7 +9,7 @@ type Answer = Pick<Check, 'roomId' | 'kind' | 'result' | 'aided' | 'seenHelp' | 
 
 /** The written questions a practice visit asks, as places in the room's list, first to last (practice rule 1, Jon and
  * Astra, 2026-12-18). Practice retrieves before it teaches: it asks the question the learner last missed, then one
- * they got right only with help, then one not tried yet, then the one tried longest ago. It never asks the question
+ * not tried yet, then one they got right in practice, then the one tried longest ago. It never asks the question
  * held back for the room's check, the first question when placement spent it, or the question the next check asks
  * (`next`, which the caller leaves out for a missed question: practice opens on a miss), so the check still asks
  * something practice did not just rehearse. An answer stored before questions were
@@ -26,9 +26,9 @@ export function practiceQueue(written: readonly CuratedCheck[], history: readonl
 	const latest = new Map<number, { rank: number; at: number }>();
 	history.forEach((answer, at) => {
 		if (answer.roomId !== options.roomId || answer.kind === 'placement' || answer.item === undefined) return;
-		latest.set(answer.item, { rank: answer.result !== 'correct' ? 0 : helpOf(answer) === 'own' ? 3 : 1, at });
+		latest.set(answer.item, { rank: answer.result !== 'correct' ? 0 : helpOf(answer) === 'own' ? 3 : 2, at });
 	});
-	const untried = { rank: 2, at: -1 };
+	const untried = { rank: 1, at: -1 };
 	const ranked = pool.map((place) => ({ place, ...(latest.get(place) ?? untried) }))
 		.sort((a, b) => a.rank - b.rank || a.at - b.at || a.place - b.place).map((entry) => entry.place);
 	const start = (options.rounds ?? 0) % ranked.length;

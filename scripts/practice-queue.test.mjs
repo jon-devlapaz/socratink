@@ -26,14 +26,14 @@ const written = curated.checks.get(roomId);
 const day = (n, hour = 10, minute = 0) => new Date(Date.UTC(2026, 0, n, hour, minute));
 const answer = (item, fields = {}) => ({ roomId, kind: 'recall', result: 'correct', aided: false, item, ...fields });
 
-test('practice asks the latest miss first, then a helped right answer, then an untried question, and never the held-back one', () => {
+test('practice asks the latest miss first, then an untried question, then one they got right in practice, and never the held-back one', () => {
 	assert.equal(written.length, 4);
 	const queue = (history, options = {}) => practiceQueue(written, history, { roomId, placed: false, ...options });
 	assert.deepEqual(queue([]), [0, 1], 'no history: the sitting\'s questions in order, two at most');
 	assert.deepEqual(queue([], { placed: true }), [1, 2], 'placement spent the first question');
 	assert.deepEqual(queue([answer(1), answer(2, { result: 'wrong' })], { placed: true }), [2, 1], 'the miss comes first');
-	assert.deepEqual(queue([answer(0, { aided: true }), answer(1, { result: 'partial' })]), [1, 0], 'a miss, then a helped right answer');
-	assert.deepEqual(queue([answer(0), answer(1, { aided: true })]), [1, 2], 'helped, then untried, before a clean right answer');
+	assert.deepEqual(queue([answer(0, { aided: true }), answer(1, { result: 'partial' })]), [1, 2], 'a miss, then an untried question');
+	assert.deepEqual(queue([answer(0), answer(1, { aided: true })]), [2, 1], 'untried, then practised, before a clean right answer');
 	assert.deepEqual(queue([answer(2, { result: 'wrong' }), answer(2)], { placed: true }), [1, 2], 'a later clean answer retires the miss');
 	assert.deepEqual(queue([answer(0, { result: 'wrong' })], { next: 0 }), [1, 2], 'the question the next check asks is left for the check');
 	assert.deepEqual(queue([answer(3, { result: 'wrong', later: 0 })]), [0, 1], 'the held-back question is never practised');
@@ -262,7 +262,7 @@ test('a typed topic\'s room catches up a written answer whose grade was lost', a
 // room fresh from the map and answered the same question. The hint was only in the typed chat's transcript, so the
 // fresh visit stored the answer as their own work. Help a reply gave a room is noted on the room, as talk after a room
 // ends already is, so a fresh visit reads it. A later answer in the same chat already reads it from its own transcript.
-test('a hint in a typed topic\'s room is help in a fresh visit of that room, and not on the next question in the same chat', async () => {
+test('a hint in a typed topic\'s room is help in a fresh visit of that room, and every answer in that chat is practice', async () => {
 	const made = createSqliteSkillMapStore(':memory:');
 	const roomLab = createSqliteRoomLabStore(':memory:');
 	try {
@@ -281,9 +281,8 @@ test('a hint in a typed topic\'s room is help in a fresh visit of that room, and
 		assert.deepEqual(hint.judged, { grade: 'skipped' });
 		await say('a0', 'An answer.', 'Yes.', day(1, 9, 5));
 		await say('a1', 'Another answer.', 'Yes.', day(1, 9, 10));
-		const [first, second] = (await made.mapChecks(typed, [owner])).filter((check) => check.kind !== 'placement').slice(-2);
-		assert.equal(first.seenHelp, true, 'the answer after the hint is helped, as before');
-		assert.equal(second.aided, false, 'the next question in the same chat is still the learner\'s own');
+		const answers = (await made.mapChecks(typed, [owner])).filter((check) => check.kind !== 'placement').slice(-2);
+		assert.deepEqual(answers.map(({ aided }) => aided), [true, true]);
 
 		const fresh = createSqliteSkillMapStore(':memory:');
 		try {
@@ -318,7 +317,7 @@ test('a stopped reply that showed words in a room is help for that room; one sto
 			const snapshot = { submissions: [sent('t0', 'I want to learn recursion', opened), { ...sent('h1', 'Can I get a hint?', step), outcome: 'aborted' }],
 				messages: [{ role: 'assistant', submissionId: 't0', text: written[0].prompt }, { role: 'assistant', submissionId: 'h1', text }] };
 			await judgeSubmission({ store: made, roomLab, complete: grader({}), conversationId: typed, snapshot, submissionId: 'h1', now: day(1, 9) });
-			assert.deepEqual(await helpFor({ store: made, roomLab }, typed, roomId), helps ? [{ by: `${typed}/h1`, at: day(1, 9).toISOString() }] : []);
+			assert.equal((await helpFor({ store: made, roomLab }, typed, roomId)).some(({ by }) => by === `${typed}/h1`), helps);
 		} finally { await roomLab.close(); await made.close(); }
 	}
 });

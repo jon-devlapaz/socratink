@@ -79,11 +79,6 @@ export function withoutTutorNote(raw: string, arriving = false): string {
 	return raw.replace(/\r\n?/gu, '\n').split(paragraphStart).filter((paragraph) => !namesLearner.test(paragraph)).join('').trimEnd();
 }
 
-/** Whether a reply opened with a paragraph that `withoutTutorNote` cuts, so its next paragraph is not the opening feedback (seen-help.ts). */
-export function opensOnTutorNote(raw: string): boolean {
-	return namesLearner.test(raw.trimStart().replace(/\r\n?/gu, '\n').split(paragraphStart)[0] ?? '');
-}
-
 /** Whether all that a finished reply says is the tutor's note to itself, whatever else in it the learner never sees. */
 export function onlyTutorNote(raw: string): boolean {
 	const { text } = splitReasoning(raw);

@@ -281,13 +281,9 @@ test('a short "I don\'t know" or "never studied this" is a pass, not an attempt 
 	]) assert.equal(saysNoIdea(text), false, text);
 });
 
-test('hints and clues in the plural count for credit only: what a room does with a message is unchanged', async () => {
-	const { asksForHint, namesHint } = await import('./mark-reveal.ts');
+test('an answer that holds the word "hints" is no request for one', async () => {
+	const { asksForHint } = await import('./mark-reveal.ts');
 	// Astra's sixth read of PR 718: sent to the room's help step, a real answer lost its grade.
-	for (const text of ['Any hints?', 'Any clues?', 'No hints: check n==0 or recurse forever.', 'No clues needed: n==0 or recursion never ends.']) {
-		assert.equal(asksForHint(text), false, text);
-		assert.equal(namesHint(text), true, text);
-	}
+	for (const text of ['No hints: check n==0 or recurse forever.', 'No clues needed: n==0 or recursion never ends.']) assert.equal(asksForHint(text), false, text);
 	assert.equal(asksForHint('Can I get a hint?'), true);
-	assert.equal(namesHint('Check n == 0 or the calls never end.'), false);
 });

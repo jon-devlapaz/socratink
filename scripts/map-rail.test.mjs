@@ -49,10 +49,10 @@ test('once opened, the rail and strip go back to the room', () => {
 });
 
 test('room news takes the strip back from the ready note, and the rail keeps both', () => {
-	const doc = render({ ready: true, news: { roomId: 'moon', text: 'Last answer: with help' } });
+	const doc = render({ ready: true, news: { roomId: 'moon', text: 'Last answer: practiced' } });
 	assert.equal(doc.querySelector('.map-strip-ready'), null);
 	assert.equal(doc.querySelector('.map-strip-room')?.textContent, "The Moon's pull");
-	assert.equal(doc.querySelector('.map-strip-news')?.textContent, 'with help');
+	assert.equal(doc.querySelector('.map-strip-news')?.textContent, 'practiced');
 	assert.equal(doc.querySelector('.map-rail-ready')?.textContent, 'Your map is ready');
 });
 
@@ -60,7 +60,7 @@ test('room news takes the strip back from the ready note, and the rail keeps bot
 // was in Recursive step, because the grader filed one answer there.
 test('the strip names the room in work, and news from another room stays on the rail', () => {
 	const inGravity = mapView(drawn.value, [], 'gravity');
-	const html = renderToStaticMarkup(createElement(MapRail, { map: inGravity, onOpen() {}, news: { roomId: 'bulge', text: 'Last answer: with help' } }));
+	const html = renderToStaticMarkup(createElement(MapRail, { map: inGravity, onOpen() {}, news: { roomId: 'bulge', text: 'Last answer: practiced' } }));
 	const doc = new JSDOM(`<body>${html}</body>`).window.document;
 	assert.equal(doc.querySelector('.map-strip-room')?.textContent, 'Gravity');
 	assert.equal(doc.querySelector('.map-strip-news'), null);
@@ -92,8 +92,8 @@ test('the map button counts only due rooms, including when the map is new', () =
 });
 
 test('current feedback keeps the phone line while the rail and both labels give the count', () => {
-	const doc = render({ map: scheduled(future, past), news: { roomId: 'gravity', text: 'Last answer: with help' } });
-	assert.equal(doc.querySelector('.map-strip-news').textContent, 'with help');
+	const doc = render({ map: scheduled(future, past), news: { roomId: 'gravity', text: 'Last answer: practiced' } });
+	assert.equal(doc.querySelector('.map-strip-news').textContent, 'practiced');
 	assert.doesNotMatch(doc.querySelector('.map-strip').textContent, /ready to check/);
 	assert.match(doc.querySelector('.map-rail').textContent, /1 room ready to check/);
 	for (const button of doc.querySelectorAll('button')) assert.match(button.ariaLabel, /1 room ready to check/);
@@ -114,7 +114,7 @@ test('returning to an unchanged map replaces old phone news with newly due check
 	const map = scheduled(future, past);
 	const update = (text) => act(() => root.render(createElement(MapRail, { map, news: { roomId: 'gravity', text }, onOpen: assert.fail })));
 	const clock = t.mock.method(Date, 'now', () => Date.parse(past) - 86400000);
-	update('Last answer: with help');
+	update('Last answer: practiced');
 	assert.doesNotMatch(document.body.innerHTML, /ready to check/);
 	clock.mock.mockImplementation(() => Date.parse(past));
 	const visibility = (state) => {

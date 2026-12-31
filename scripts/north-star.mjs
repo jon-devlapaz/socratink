@@ -5,7 +5,7 @@
 //   node scripts/north-star.mjs [--since 2026-12-03] [--later-hours 12]
 //
 // Counts twice: once with help as graded (the grader plus the tutor's marks), once with help as code
-// saw it (seen-help.ts), and prints how often the two views of help agree. Then counts how far up the
+// saw it, and prints how often the two views of help agree. Then counts how far up the
 // spaced-check ladder helped rooms got (rungs.ts), under the old rule and the fair rule check-schedule.ts uses since 2026-12-07.
 //
 // Reads DATABASE_URL when set, else the local SQLite file.

@@ -81,7 +81,7 @@ describe('the foot line of an answer in a page room', () => {
 			turn, at: at(turn / 60).toISOString(), ...fields });
 		const checks = [answer('aa', 1, { unprompted: false, aided: true, seenHelp: true }), answer('bb', 2, { unprompted: true, aided: false, seenHelp: false })];
 		const line = (submissionId) => view.footLine(wide, checks, submissionId, at(1).getTime());
-		assert.match(line('1'), /^Last answer: with help\./u);
+		assert.match(line('1'), /^Last answer: practiced\./u);
 		assert.match(line('2'), /^Last answer: on your own\./u);
 	});
 });

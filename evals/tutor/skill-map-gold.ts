@@ -246,8 +246,11 @@ async function judgeConversation(complete: Complete, conversation: GoldConversat
 		}
 		const grade = judged.grade;
 		if (judged.map || grade === 'already') throw new Error(`${conversation.id}: the judge found no seeded map or a stored check; the run store is wrong.`);
-		const check = grade === 'recorded'
+		const stored = grade === 'recorded'
 			? (await store.checks(conversationId, ['gold'])).findLast((entry) => entry.submissionId === submissionId) : undefined;
+		// Code decides help, by whether this was a later check (skill-map-judge.ts), and these conversations are none. So help is taken from
+		// the label, and a run scores what the grader is asked to judge: the answer.
+		const check = stored && gold.answer ? { ...stored, aided: gold.aided, seenHelp: gold.aided, unprompted: gold.unprompted } : stored;
 		judgments.push({ outcome: grade ?? 'unasked', ...(check ? { check } : {}) });
 	}
 	await store.close();

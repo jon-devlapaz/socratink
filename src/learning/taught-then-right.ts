@@ -15,7 +15,7 @@ export type TaughtThenRight = {
 };
 
 /** Whose view of help counts: `graded`, the stored `aided` (the grader's judgment plus the tutor's marks),
- * or `seen`, code's own (seen-help.ts), falling back to `aided` on checks stored before it existed. */
+ * or `seen`, code's own, falling back to `aided` on checks stored before it existed. */
 export type HelpView = 'graded' | 'seen';
 
 // The seen audit compares raw signals, independent of helpOf. Older checks lack seenHelp.

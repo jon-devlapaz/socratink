@@ -221,14 +221,14 @@ export function markOf(check: Check, helped: boolean): Mark {
 }
 
 export const markWords: Record<Mark, string> = { own: 'on your own', picked: 'picked right', placed: 'right at the start', placedPartly: 'partly there at the start',
-	placedNew: 'new at the start', partly: 'partly there', partlyHelped: 'partly there, with help', helped: 'with help',
-	notYet: 'not there yet', notYetHelped: 'not there yet, with help', unknown: 'didn’t know yet', first: 'first answer' };
+	placedNew: 'new at the start', partly: 'partly there', partlyHelped: 'partly there, in practice', helped: 'practiced',
+	notYet: 'not there yet', notYetHelped: 'not there yet, in practice', unknown: 'didn’t know yet', first: 'first answer' };
 
 /** A mark's words in one room: where the room's only help was its assigned reading, a helped answer reads
  * "after the reading", as the room's Help row does (#497), so the strip, the counts and the row agree. */
 function markWord(mark: Mark, helpWasReading?: boolean): string {
 	if (!helpWasReading) return markWords[mark];
-	return mark === 'helped' ? 'after the reading' : markWords[mark].replace(/with help$/u, 'after the reading');
+	return mark === 'helped' ? 'after the reading' : markWords[mark].replace(/in practice$/u, 'after the reading');
 }
 
 export const clearStepWords: Record<ClearStep, string> = { own: 'Right on your own', recall: 'Written from memory, no hint',
@@ -247,6 +247,9 @@ function earnedLine(room: RoomView): string | undefined {
 	return `Right on your own. ${left === 1 ? '1 more check like this clears' : `${left} more checks like this clear`} this room.`;
 }
 
+/** The one rule of credit, in the learner's words (skill-map-judge.ts). */
+export const onlyChecksCount = 'Only answers from memory count.';
+
 /** The line under a room's steps to clear: what is left once every step is met, and the rooms that must clear first.
  * A restore after a miss can take fewer answers, so more than one reads "up to". */
 export function toClearLine(toClear: ToClear): string {
@@ -256,22 +259,22 @@ export function toClearLine(toClear: ToClear): string {
 	}
 	if (toClear.answersLeft === 1) return '1 more right answer on your own clears it.';
 	if (toClear.answersLeft) return `Up to ${toClear.answersLeft} more right answers on your own clear it.`;
-	return 'Answers with help do not count.';
+	return onlyChecksCount;
 }
 
-/** One plain sentence for a room's answers, such as "3 answers: 2 on your own, 1 with help." */
+/** One plain sentence for a room's answers, such as "3 answers: 2 on your own, 1 practiced." */
 export function evidenceSentence(marks: readonly Mark[] | undefined, helpWasReading?: boolean): string {
 	if (!marks?.length) return 'No answers here yet.';
 	return `${marks.length === 1 ? '1 answer' : `${marks.length} answers`}: ${evidenceCounts(marks, helpWasReading)}.`;
 }
 
-/** The counts alone, such as "2 on your own, 1 with help", for the room details beside the marks. */
+/** The counts alone, such as "2 on your own, 1 practiced", for the room details beside the marks. */
 export function evidenceCounts(marks: readonly Mark[], helpWasReading?: boolean): string {
 	const counts = (['own', 'picked', 'partly', 'partlyHelped', 'helped', 'notYet', 'notYetHelped', 'unknown', 'first', 'placed', 'placedPartly', 'placedNew'] as const).flatMap((mark) => {
 		const count = marks.filter((each) => each === mark).length;
 		return count ? [`${count} ${markWord(mark, helpWasReading)}`] : [];
 	});
-	// "not there yet, with help" has its own comma, so a list that holds one keeps each count apart with a semicolon.
+	// "not there yet, in practice" has its own comma, so a list that holds one keeps each count apart with a semicolon.
 	return counts.join(counts.some((each) => each.includes(',')) ? '; ' : ', ');
 }
 
@@ -526,7 +529,7 @@ export function myMapsParts<Entry extends { id: string }>(maps: readonly MapList
 /** What practice before a room's check does (PR 587): it stores no check, so the check and progress stay. The tutor's
  * help still makes a check within one sitting (`spacedClearMs`) count as with help, so a close check says so (practice rules, 2026-12-18). */
 export const practiceSoon = (at: string, now: number) => Date.parse(at) - now < spacedClearMs;
-export const practiceWarning = 'Practicing now can make that check count as with help.';
+export const practiceWarning = 'Practicing now can make that check count as practice.';
 /** What a check says before it is answered, on Home, on Your maps and on the check itself. The help was given `spacedClearMs` before
  * `helpedUntil`. A part of a minute counts as the next one, so the time is never too early. */
 export function checkHint(helpedUntil: string | undefined, now: number): string {
@@ -534,7 +537,7 @@ export function checkHint(helpedUntil: string | undefined, now: number): string 
 	if (!helpedUntil || !(Date.parse(helpedUntil) > now)) return 'Answer from memory, without help.';
 	const [day, time] = checkTimeWords(new Date(until).toISOString(), now).split(' at ');
 	const helped = calendarDay(new Date(Date.parse(helpedUntil) - spacedClearMs)) === calendarDay(new Date(now)) ? 'today' : 'yesterday';
-	return `You worked on this room with the tutor ${helped}, so this check will count as with help. It counts on your own after ${time}${day === 'today' ? '' : ` ${day}`}.`;
+	return `You worked on this room with the tutor ${helped}, so this check will count as practice. It counts after ${time}${day === 'today' ? '' : ` ${day}`}.`;
 }
 export function practiceLine(at: string, now: number): string {
 	return `Practice won't move your check or change your progress.${practiceSoon(at, now) ? ` ${practiceWarning}` : ''}`;

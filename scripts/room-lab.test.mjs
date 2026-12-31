@@ -736,22 +736,22 @@ test('asking for the map in a finished room is help once the tutor has answered'
 	assert.equal((await checks()).at(-1).aided, true);
 });
 
-// A library room's first step with no written question after it goes on with the tutor's own questions, so it has not ended.
-for (const [name, step, outcome, helped] of [
-	['is help after the library room ended', { kind: 'room-next' }, 'completed', true],
-	['is no help when the reply that would end the room failed', { kind: 'room-next' }, 'failed', false],
-	['is no help while another written question is open', { kind: 'room-next', next: { question: held.prompt, keyIdeas: held.keyIdeas } }, 'completed', false],
-	['is no help while the room goes on with the tutor', { kind: 'room-start', move: 'ask', question: held.prompt, keyIdeas: held.keyIdeas }, 'completed', false],
-]) test(`the reply to a message stored with no step ${name}`, async (t) => {
-	const { maps, post, checks } = await liveDoor(t);
+// Failure case (fresh review of PR 771): the tutor added an idea in a study visit, the learner answered in another room, then took this room's gate minutes
+// later, repeated the idea and got credit. Any reply about the room in the 12 hours before is help now, at the gate and at a later check.
+test('answers at the gate or a later check within 12 hours of any reply in the room are practice, and count again after that', async (t) => {
+	const { maps, post, send, checks } = await liveDoor(t);
 	const visit = `${owner}:visit`;
 	await maps.linkMap(visit, home, room.roomId);
-	const before = { ...step, roomTitle: room.title, ...(step.kind === 'room-next' ? { open: { question: held.prompt, keyIdeas: held.keyIdeas } } : {}) };
-	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: visit, now: new Date(start), complete: async () => JSON.stringify({ skip: true }), submissionId: 'b',
-		snapshot: { submissions: [{ id: 'a', outcome, text: 'An answer.', step: before }, { id: 'b', outcome: 'completed', text: 'Only what happens next matters.' }],
-			messages: [{ role: 'assistant', submissionId: 'a', text: 'What matters here?' }, { role: 'assistant', submissionId: 'b', text: 'Only what happens next counts.' }] } });
+	const step = { kind: 'room-start', roomTitle: room.title, move: 'ask', question: held.prompt, keyIdeas: held.keyIdeas };
+	await judgeSubmission({ store: maps, roomLab: post.store, conversationId: visit, now: new Date(start), complete: async () => JSON.stringify({ skip: true }), submissionId: 'a',
+		snapshot: { submissions: [{ id: 'a', outcome: 'completed', text: 'An answer.', step }], messages: [{ role: 'assistant', submissionId: 'a', text: 'Yes. One thing to add: only what happens next counts.' }] } });
+	await send({ action: 'step' });
+	for (const question of [0, 1]) await send({ ...right, question, attempt: 0 });
+	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[true, false], [true, false]], 'the gate');
 	await freshAnswer(maps, post.store, 'soon', start + 60_000);
-	assert.deepEqual((await checks()).map((check) => [check.aided, check.unprompted]), [[helped, !helped]]);
+	assert.equal((await checks()).find((check) => check.submissionId.endsWith('/soon')).aided, true, 'a later check');
+	await freshAnswer(maps, post.store, 'later', start + 13 * 3_600_000, { ...laterCheck, later: 1 });
+	assert.equal((await checks()).find((check) => check.submissionId.endsWith('/later')).aided, false);
 });
 
 test('help in a finished room keeps a door try in progress, and counts for its next answer', async (t) => {

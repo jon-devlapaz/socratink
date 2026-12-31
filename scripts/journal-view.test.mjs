@@ -93,7 +93,7 @@ test('"I don\'t know" stays in its room with no mark against it', () => {
 	assert.equal(entry.note, undefined);
 });
 
-test('what was missing shows on an answer that was not there yet, with help or without', () => {
+test('what was missing shows on an answer that was not there yet, in practice or without', () => {
 	const checks = checksFor([{ result: 'wrong', misconception: 'Mixes up the step and the stop' }, { result: 'partial', aided: true, misconception: 'Forgets the stop' }]);
 	assert.deepEqual(room(journal(checks, said(2)), 'base-case').entries.map((entry) => entry.note), [
 		{ mark: 'notYet', missing: 'Mixes up the step and the stop' }, { mark: 'partlyHelped', missing: 'Forgets the stop' },

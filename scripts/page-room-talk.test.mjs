@@ -106,15 +106,13 @@ describe('help outside the sitting, in a room from the learner\'s page', () => {
 		const turns = [...sitting, failed, { text: 'Are you there?', reply: 'Yes.' }];
 		await judge(kept, home, pageSnapshot(...turns), '5', 1);
 		assert.deepEqual(await judge(kept, home, pageSnapshot(...turns, explained), '6', 1.1), { grade: 'recorded' });
-		assert.equal((await kept.store.checks(home, [owner]))[0].aided, false);
 	});
 
-	it('the reply to the explain answer is help for other chats on the line, on each of its sentences and on the goal, and not for the answer itself', async () => {
+	it('the reply to the explain answer is help for other chats on the line, on each of its sentences and on the goal', async () => {
 		const last = 'A cell in fresh water gains water until its wall pushes back.';
 		const goalLine = `${pageLine} ${last}`;
 		const kept = await stores({ day: false, map: pageMap({ line: goalLine }) });
 		assert.deepEqual(await judge(kept, home, pageSnapshot({ ...sitting[0], goalLine }, ...sitting.slice(1), explained), '4', 1), { grade: 'recorded' });
-		assert.equal((await kept.store.checks(home, [owner]))[0].aided, false);
 		const others = [pageMap({ line: 'Another line of another page.' }), ...[goalLine, pageLine, last].map((line) => pageMap({ goal: 'Say when a plant stands firm', line }))];
 		for (const [index, map] of others.entries()) {
 			await kept.store.saveMap(`${owner}:other-${index}`, map, at(2));
@@ -427,22 +425,8 @@ describe('the same page line in two chats', () => {
 		await kept.store.saveMap(second, pageMap(), at(25.04));
 		await sit(kept, [...sitting, explained], 25.05);
 		const [explain] = await kept.store.checks(second, [owner]);
-		assert.deepEqual([explain.seenHelp, explain.aided], [true, false], 'its own replies are read from its own chat');
+		assert.deepEqual([explain.seenHelp, explain.aided], [true, true]);
 		assertHelped(await laterCheck(kept, 26));
-	});
-
-	it('a long sitting does not turn its own first replies into help from outside, and a visit before it still is', async () => {
-		const chat = Array.from({ length: 12 }, (_, turn) => ({ text: `The water goes in, I think (${turn}).`, reply: 'What makes you say that?' }));
-		for (const [visited, aided] of [[false, false], [true, true]]) {
-			const kept = await stores({ day: false });
-			if (visited) {
-				await kept.store.linkMap(visit, home, 'page-1', at(24), 'study');
-				await judge(kept, visit, chatted, '1', 24);
-			}
-			await sit(kept, [sitting[0], ...chat, sitting[2], explained], 25, home);
-			const [explain] = await kept.store.checks(home, [owner]);
-			assert.deepEqual([explain.seenHelp, explain.aided], [true, aided], `a visit before it: ${visited}`);
-		}
 	});
 
 	it('the first reply of a second sitting marks it, while it runs and after Cancel stopped it', async () => {
@@ -600,7 +584,7 @@ describe('a visit to a room of a drafted map', () => {
 });
 
 describe('a visit to a library room', () => {
-	it('a graded answer and its reply in one visit leave the answer in the next visit the learner\'s own', async () => {
+	it('every reply in a study visit to a library room is help for its next check, and its answers are practice', async () => {
 		const library = curatedHomeId(owner, 'base-rates');
 		const kept = await stores({ day: false });
 		await kept.store.saveMap(library, curatedAtHome(library).map, at(0));
@@ -610,9 +594,9 @@ describe('a visit to a library room', () => {
 			await kept.store.linkMap(id, library, 'test-accuracy', at(hour), 'study');
 			assert.deepEqual(await judgeSubmission({ ...kept, complete: model.complete, conversationId: id, snapshot: turns, submissionId: '2', now: at(hour) }), { grade: 'recorded' });
 			const [check, ...more] = await kept.store.checks(id, [owner]);
-			assert.deepEqual([check.aided, check.seenHelp, check.unprompted, more.length], [false, false, true, 0], id);
+			assert.deepEqual([check.aided, check.seenHelp, check.unprompted, more.length], [true, true, false, 0], id);
 		}
-		assert.equal(await taughtAt(kept, library, 'test-accuracy'), undefined);
+		assert.equal(await taughtAt(kept, library, 'test-accuracy'), at(2).toISOString());
 	});
 });
 

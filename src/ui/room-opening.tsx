@@ -1,6 +1,6 @@
 import { useContext } from 'react';
 import { Button } from '@/components/ui/button';
-import { checkHint, checkTimeWords, practiceSoon, practiceWarning } from '../learning/skill-map-view.ts';
+import { checkHint, checkTimeWords, onlyChecksCount, practiceSoon, practiceWarning } from '../learning/skill-map-view.ts';
 import { RoomCheck } from './turn-view.tsx';
 import { goalLine } from '../learning/placement-view.ts';
 import type { ConversationOpening as Opening } from '../server/room-start.ts';
@@ -25,11 +25,9 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 	const practice = opening?.mode ? opening.mode === 'practice' : practiceAt !== undefined;
 	const soon = practiceAt && practiceSoon(practiceAt, Date.now()) ? ` ${practiceWarning}` : '';
 	const checkLine = practiceAt ? `Your check from memory still opens ${checkTimeWords(practiceAt, Date.now())}, on Home.${soon}` : 'This won\'t move your check.';
-	// The judge marks any answer under a lesson or reading as help (skill-map-judge.ts). Shown before the learner has read, so it never says they did.
 	if (opening?.move === 'again') return earlier
 		? <li className="history-step room-opening room-opening-earlier again-earlier"><p className="room-opening-question">{opening.question}</p></li>
 		: <section><h2 className="again-question" id="room-opening-question">{opening.question}</h2></section>;
-	const helpLine = `Your answer is marked this way because the ${opening?.move !== 'due' && opening?.reading ? 'reading' : 'lesson'} comes first.`;
 	// A due room asks the question Home showed (due-check.ts). One stored before that asks the learner to start it.
 	const body = opening?.move === 'due' ? <>
 		<p className="room-opening-room">{room.roomTitle}</p>
@@ -56,15 +54,8 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 			<p className="room-opening-reading-how">Read it once, alone. Then close it and answer from memory.</p>
 		</figure>}
 		{opening && <p className="room-opening-question" id={earlier ? undefined : 'room-opening-question'}>{opening.question}</p>}
-		{/* The map marks an answer under the lesson or reading as help (room-start.ts). The room says so before the
-			answer: the learner was told only on the map, afterwards (phone dogfood, 2026-12-17). */}
-		{/* "With help" only when a lesson or reading shows: a bare question can count as unaided (audit thread). */}
-		{!earlier && opening && practice ? (opening.lesson || opening.reading
-			? <p className="room-opening-hint"><span className="room-opening-help">Practice, with help.</span> {helpLine} {checkLine}</p>
-			: <p className="room-opening-hint">Practice. {checkLine}</p>
-		) : !earlier && (opening?.lesson || opening?.reading) && (
-			<p className="room-opening-hint"><span className="room-opening-help">With help.</span> {helpLine} Later, try without it.</p>
-		)}
+		{/* Before the answer, not only on the map afterwards (phone dogfood, 2026-12-17): what is written here is practice. */}
+		{!earlier && opening && <p className="room-opening-hint">{practice ? `Practice. ${checkLine}` : `This is practice with the tutor. ${onlyChecksCount}`}</p>}
 		{!opening && failed && !earlier && <p className="room-opening-failed" role="alert">
 			The question did not load. <Button variant="ghost" className="discovery-quiet" type="button" onClick={onRetry}>Try again</Button>
 		</p>}

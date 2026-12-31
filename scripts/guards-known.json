@@ -94,7 +94,6 @@
 		"src/ui/tray.css": 1
 	},
 	"left-from-last-turn": {
-		"src/learning/seen-help.ts": 1,
 		"src/learning/skill-map-grader.ts": 2,
 		"src/server/durable/engine.ts": 1,
 		"src/server/postgres-pool.ts": 1

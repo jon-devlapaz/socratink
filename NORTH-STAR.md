@@ -17,7 +17,7 @@ A learner who can multiply percentages may still choose the wrong group. Ask whi
 
 `pnpm north-star` reports **rooms, not ideas or people**. For each room on a learner's map:
 
-1. `helped`: start at the first answer marked as helped. Guidance and direct teaching both count.
+1. `helped`: start at the first answer marked as helped. Guidance and direct teaching both count. Since 30 December 2026 every answer given while working with the tutor is marked so.
 2. `triedLater`: count the room once if the learner makes a qualifying attempt at least **12 hours** later by default. It must be unaided, not placement, and free response or reasoned, not a bare choice.
 3. `rightLater`: was the **first** such attempt correct? A later correction does not replace a wrong first attempt.
 
