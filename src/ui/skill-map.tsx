@@ -490,7 +490,7 @@ function drawOrder<T extends { kind: string }>(doors: T[]): T[] {
 /** Starts with the words the node shows, in the same order, so a voice user can say what they see. */
 export function roomLabel(room: Room, due = false): string {
 	const state = room.here && room.state === 'later' ? undefined : room.door && room.state === 'open' ? 'open for practice' : stateLabel[room.state].toLowerCase();
-	return [room.title, due ? 'ready to check' : undefined, room.here ? 'you are here' : undefined, room.goal ? 'goal' : undefined, state, room.door && `Door: ${doorWords[room.door]}`,
+	return [room.title, due ? 'ready to check' : undefined, room.here ? 'you are here' : undefined, room.goal ? 'goal' : undefined, state, room.door && `Gate: ${doorWords[room.door]}`,
 		room.marks === undefined ? undefined : evidenceSentence(room.marks, room.helpWasReading).toLowerCase().replace(/\.$/u, ''), room.helped && !room.helpWasReading ? 'had help' : undefined]
 		.filter(Boolean).join(', ');
 }
@@ -553,8 +553,8 @@ export function RoomDetails({ map, room, onWords, journal }: { map: MapView; roo
 			{(room.door || words) && (
 				<div className="skill-map-back-foot">
 					{/* A door missed today says when it opens again, quietly: a stamp there read like a verdict. */}
-					{room.door === 'missed' ? <span className="skill-map-door-line">Door: opens again tomorrow.</span>
-						: room.door && <span className="skill-map-stamp" data-door={room.door}>Door · {doorWords[room.door]}</span>}
+					{room.door === 'missed' ? <span className="skill-map-door-line">Gate: opens again tomorrow.</span>
+						: room.door && <span className="skill-map-stamp" data-door={room.door}>Gate · {doorWords[room.door]}</span>}
 					{words && <button type="button" className="skill-map-all" id="skill-map-words" onClick={() => onWords?.(room.id)}>
 						{room.state === 'cleared' ? 'Your words and share' : 'Your words here'}</button>}
 				</div>
@@ -607,18 +607,18 @@ export function RoomKey({ map, room, named, onPractice }: { map: MapView; room: 
 				<p className="skill-map-bar-room" aria-live="polite">
 					<span className="skill-map-bar-name">{room.title}</span>
 					<span className="skill-map-bar-dot"> · </span>
-					{room.door ? <span>Door: {doorWords[room.door]}</span> : <RoomState room={room} due={due} className="skill-map-bar-state" />}
+					{room.door ? <span>Gate: {doorWords[room.door]}</span> : <RoomState room={room} due={due} className="skill-map-bar-state" />}
 				</p>
 			)}
 			<div className="skill-map-actions">
-				{door?.filled && <a className="maps-primary" href={door.href}>Step up to the door</a>}
+				{door?.filled && <a className="maps-primary" href={door.href}>Step up to the gate</a>}
 				{chat && <Button id="skill-map-practice" variant={chatFilled ? 'default' : 'ghost'} className={chatFilled ? 'maps-primary' : 'maps-manage'} type="button" disabled={practice === 'opening'} onClick={() => {
 					setPractice('opening');
 					void onPractice?.(map, room, stillWanted()).then((started) => { if (!started) setPractice('failed'); });
 				}}>
 					{practice === 'opening' ? 'Opening…' : due ? 'Check this room' : checkAt ? 'Practice now' : 'Study this room'}
 				</Button>}
-				{door && !door.filled && <a className="maps-manage" href={door.href}>{room.door === 'elsewhere' ? 'View pass' : 'Step up to the door'}</a>}
+				{door && !door.filled && <a className="maps-manage" href={door.href}>{room.door === 'elsewhere' ? 'View pass' : 'Step up to the gate'}</a>}
 			</div>
 			{chat && checkAt && <p className="skill-map-quiet" id="skill-map-check-time">
 				Check from memory {checkTimeWords(checkAt, Date.now())}. {practiceLine(checkAt, Date.now())}</p>}

@@ -247,25 +247,25 @@ async function start() {
 		$('door-credit').textContent = state.standIn ? 'Preview only. Passing does not count as a map check or clear the room.'
 			: state.passedElsewhere ? 'You passed on another map. This try added no answers here.'
 			: !state.counts ? 'This try does not count on a saved map.'
-			: 'Door answers count on your map. To clear this room, you need right answers at least 20 hours apart.';
+			: 'Gate answers count on your map. To clear this room, you need right answers at least 20 hours apart.';
 		const last = state.tries.at(-1);
 		if (last?.passed) return passed();
 		if (state.door !== undefined) return door();
 		if (last && !doorOpen(state.tries, state.today)) return shut(last);
-		setState('The door', 'door');
+		setState('The gate', 'door');
 		setMode('threshold');
 		const returning = state.tries.length > 0;
 		sheet.dataset.under = String(state.count);
 		show(heading(`${returning ? 'A new day. ' : ''}Can you ${state.goal.charAt(0).toLowerCase()}${state.goal.slice(1)}?`),
 			el('p', 'room-lab-lead', `${state.count} ${returning && state.tries.length === 1 ? 'new ' : ''}questions${state.tries.length > 1 ? ' from an earlier try, since this room has two sets' : ''}. Answer from what you know. There are no hints, each answer is final once you hand it in, and the result comes after the last one.`),
-			el('p', 'room-lab-lead', 'To pass, show every idea. If one is missing, the tutor works on it with you, and the door opens again tomorrow.'));
+			el('p', 'room-lab-lead', 'To pass, show every idea. If one is missing, the tutor works on it with you, and the gate opens again tomorrow.'));
 		next(button('Start', true, async () => {
 			if (busy) return;
 			lock(true);
 			const stepped = take(await call({ action: 'step' }));
 			lock(false);
 			stage.querySelector('.room-lab-status')?.remove();
-			if (!stepped) return void stage.append(el('p', 'room-lab-status', 'The door could not be opened. Check your connection, then press Start again.'));
+			if (!stepped) return void stage.append(el('p', 'room-lab-status', 'The gate could not be opened. Check your connection, then press Start again.'));
 			turnSheet();
 			home();
 		}));
@@ -308,18 +308,18 @@ async function start() {
 	}
 
 	function passed() {
-		setState('Door passed', 'open');
+		setState('Gate passed', 'open');
 		setMode('threshold');
 		sheet.dataset.under = '0';
 		show(stamp('Through'), heading('You showed every idea.'),
-			el('p', 'room-lab-lead', 'Passing the door alone does not clear the room.'));
+			el('p', 'room-lab-lead', 'Passing the gate alone does not clear the room.'));
 		const map = el('a', 'gauntlet-button is-primary', 'See your map');
 		map.href = $<HTMLAnchorElement>('back-map').href;
 		next(map);
 	}
 
 	function shut(last: Try) {
-		setState('Door opens tomorrow', 'shut');
+		setState('Gate opens tomorrow', 'shut');
 		// One row for each missed question: its first sentence, the learner's own words, and how many ideas the door did not
 		// see in them. The ideas themselves stay with the tutor.
 		const missed = [...new Set(last.gaps.map((gap) => gap.prompt))];
@@ -338,7 +338,7 @@ async function start() {
 		setMode('threshold');
 		sheet.dataset.under = '0';
 		show(stamp('Not through'), heading(done ? 'You worked on every missing idea.' : `${left} ${left === 1 ? 'idea' : 'ideas'} to work on.`), list,
-			el('p', 'room-lab-lead', `${done ? 'That was with the tutor, so it does not open the door.' : 'The tutor can work on these with you now.'} The door opens again tomorrow with the other set of questions.`));
+			el('p', 'room-lab-lead', `${done ? 'That was with the tutor, so it does not open the gate.' : 'The tutor can work on these with you now.'} The gate opens again tomorrow with the other set of questions.`));
 		next(button(teach.turns.length === 0 ? 'Go to the tutor' : done ? 'Read the session again' : 'Back to the tutor', true, () => void teachView(last)));
 	}
 
@@ -390,8 +390,8 @@ async function start() {
 			const left = last.gaps.length - worked.length;
 			setState(left === 0 ? 'Gaps worked' : 'With the tutor', 'teach');
 			gaps.replaceChildren(pips('is-help', last.gaps.length, worked.length, `${worked.length} of ${last.gaps.length} gaps worked`),
-				el('span', '', left === 0 ? `${last.gaps.length === 1 ? 'The gap is' : `All ${last.gaps.length} gaps are`} worked today. This does not open the door: tomorrow's test does.`
-					: `${last.gaps.length} ${last.gaps.length === 1 ? 'gap' : 'gaps'} from the door · ${worked.length} worked. Nothing here is graded.`));
+				el('span', '', left === 0 ? `${last.gaps.length === 1 ? 'The gap is' : `All ${last.gaps.length} gaps are`} worked today. This does not open the gate: tomorrow's test does.`
+					: `${last.gaps.length} ${last.gaps.length === 1 ? 'gap' : 'gaps'} from the gate · ${worked.length} worked. Nothing here is graded.`));
 			// The last tutor turn is the active one, as in the live room: its question sits on the card (#active-turn).
 			const lastTutor = all.at(-1)?.who === 'tutor' ? all.length - 1 : -1;
 			const active = el('div', '');
@@ -501,7 +501,7 @@ async function start() {
 		if (user.kind === 'guest') {
 			const link = el('a', 'gauntlet-button is-primary', 'Sign in');
 			link.href = '/login.html';
-			show(heading('Sign in to use this room.'), el('p', 'room-lab-lead', 'Your tries at the door are kept with your account.'));
+			show(heading('Sign in to use this room.'), el('p', 'room-lab-lead', 'Your tries at the gate are kept with your account.'));
 			next(link);
 		} else show(heading('This room could not be opened.'), el('p', 'room-lab-lead', 'Check your connection, then open it again from your map.'));
 		return;

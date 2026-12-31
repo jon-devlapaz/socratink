@@ -468,7 +468,7 @@ test('on a due room the due check is the filled key and the door is a pencil', a
 	await expect(bar.locator('.maps-primary')).toHaveCount(1);
 	await expect(bar.locator('#skill-map-practice')).toHaveText('Check this room');
 	await expect(bar.locator('#skill-map-practice')).toHaveClass(/maps-primary/u);
-	await expect(bar.getByRole('link', { name: 'Step up to the door' })).toHaveClass(/maps-manage/u);
+	await expect(bar.getByRole('link', { name: 'Step up to the gate' })).toHaveClass(/maps-manage/u);
 });
 
 // Final dogfood 2026-12-15, item 12: before any answer in a room was read, Your words said "Everything you wrote …,

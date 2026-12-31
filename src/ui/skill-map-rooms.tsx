@@ -40,7 +40,7 @@ export function RoomsFace({ map, selected, onSelect, label }: { map: MapView; se
 										</span>
 										{/* The learner's own room is listed under "You are here", so its row says when it is due. */}
 										{key !== 'due' && due.has(room.id) && <span className="skill-map-row-due">Ready to check</span>}
-										{room.door && <span className="skill-map-row-can">Door: {doorWords[room.door]}</span>}
+										{room.door && <span className="skill-map-row-can">Gate: {doorWords[room.door]}</span>}
 										<span className="skill-map-row-can" id={`skill-map-can-${room.id}`}>{room.canDo}</span>
 									</span>
 								</button>
