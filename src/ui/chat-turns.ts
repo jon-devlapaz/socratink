@@ -44,6 +44,8 @@ export type DisplayedTurn = {
 	page?: string;
 	/** That page's own id (LearnerPage). */
 	pageId?: string;
+	/** The first reply in a chat whose page has no line to check an answer against (chat-wire.ts). */
+	noLine?: true;
 	/** The reply to this turn, or this reply, was stopped or failed. Set on the last turn its message shows (#303). */
 	stopped?: 'aborted' | 'failed';
 };
@@ -54,6 +56,7 @@ export function displayedAssistantTurn(input: {
 	submissionId?: string;
 	reveal?: RevealDefinition;
 	modelRoute?: string;
+	noLine?: boolean;
 	tools?: readonly DisplayedToolCall[];
 }): DisplayedTurn | undefined {
 	if (!assistantTurnHasVisibleContent(input)) return undefined;
@@ -65,6 +68,7 @@ export function displayedAssistantTurn(input: {
 		...(input.submissionId ? { submissionId: input.submissionId } : {}),
 		...(input.reveal ? { reveal: input.reveal } : {}),
 		...(input.modelRoute ? { modelRoute: input.modelRoute } : {}),
+		...(input.noLine ? { noLine: true } : {}),
 		...(tools.length ? { tools } : {}),
 	};
 }
@@ -259,6 +263,7 @@ export function visibleTurnsFromHistory(
 			submissionId: message.submissionId,
 			reveal: revealFromParts(message.parts),
 			modelRoute: modelRouteLabel(message.metadata),
+			noLine: message.metadata?.noLine === true,
 			tools,
 		});
 		if (!turn) {

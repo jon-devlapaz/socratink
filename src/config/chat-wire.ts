@@ -42,7 +42,8 @@ export type WireMessage = {
 	display: 'visible';
 	submissionId?: string;
 	parts: WirePart[];
-	metadata?: Record<string, unknown> & { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { id: string; name: string } };
+	/** `noLine`, on the first finished reply to a message sent with a page: no line of the page was kept to check an answer against, so this chat has no written question. */
+	metadata?: Record<string, unknown> & { noLine?: true; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { id: string; name: string } };
 };
 
 export type WireSettlement = {

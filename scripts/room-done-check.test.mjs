@@ -4,6 +4,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
 import { OpenSkillMap } from '../src/ui/chat-markdown.tsx';
+import { visibleTurnsFromHistory } from '../src/ui/chat-turns.ts';
 import { ActiveTurn, PageRoom, RoomCheck } from '../src/ui/turn-view.tsx';
 
 // Onboarding, 2026-12-18: a room ended on "That was the last written question" and the map key, and nothing said when
@@ -238,4 +239,15 @@ test('in a practice visit every tutor reply says it is practice; a study visit s
 	const learner = new JSDOM(`<body>${renderToStaticMarkup(createElement(ActiveTurn,
 		{ item: { role: 'You', text: 'you stop at n equals zero', submissionId: 's3' }, room: 'Base case', practice: true, onQuestionnaireSubmit() {} }))}</body>`).window.document;
 	assert.equal(learner.querySelector('.turn-practice'), null, 'the learner\'s own words carry no line');
+});
+
+// First-encounter walk, 2026-12-30: a typed goal with no line on the page lost its written question, its Keep and its check, and nothing said so.
+test('the reply to a goal the page has no line for says the chat ends without a question to keep', () => {
+	const line = (item) => new JSDOM(`<body>${renderToStaticMarkup(createElement(ActiveTurn, { item, onQuestionnaireSubmit() {} }))}</body>`)
+		.window.document.querySelector('.turn-practice')?.textContent;
+	const say = (role, text, metadata) => ({ role, display: 'visible', submissionId: '1', parts: [{ type: 'text', text, state: 'done' }], ...(metadata && { metadata }) });
+	const reply = (metadata) => visibleTurnsFromHistory({ settlements: [{ submissionId: '1', outcome: 'completed' }],
+		messages: [say('user', 'Say why tides come twice a day'), say('assistant', 'What do you think pulls the water?', metadata)] }).at(-1);
+	assert.match(line(reply({ noLine: true })), /won\u2019t end with a question to keep/u);
+	assert.equal(line(reply()), undefined);
 });

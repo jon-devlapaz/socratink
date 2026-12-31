@@ -6,6 +6,7 @@ import { helpedFor } from '../src/learning/help.ts';
 import { explainQuestion } from '../src/learning/learner-text.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { mountBrowserBridge } from '../src/server/durable/browser-bridge.ts';
+import { project } from '../src/server/durable/browser-projection.ts';
 import { DurableBusyError, openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
@@ -106,7 +107,7 @@ describe('when no line can be verified the chat is a plain one', () => {
 		['the call fails', 'threw', { pick: () => undefined }],
 		['the call never ends', 'timeout', { pick: never, ...slow }],
 		['the trace write never ends', 'timeout', { trace: { record: (event) => event.attributes['socratink.operation'] === 'goal_pick' ? never() : Promise.resolve() }, ...slow }],
-	]) it(name, () => sitting(fields, async ({ send, submissions, reply, logged, store }) => {
+	]) it(name, () => sitting(fields, async ({ send, submissions, reply, logged, store, engine }) => {
 		for (const [text, sent] of [[pageGoal, { page }], [first], [second], [explained]]) assert.equal((await reply(await send(text, sent))).text.includes('Give it your best try'), false, text);
 		const sent = await submissions();
 		assert.deepEqual(lines(sent), Array(4).fill(['completed', undefined]));
@@ -114,6 +115,15 @@ describe('when no line can be verified the chat is a plain one', () => {
 		assert.equal(sent[0].pick, true, 'its replies still count as help for the goal');
 		assert.deepEqual(logged.map((record) => record.outcome), [outcome]);
 		assert.equal(await store.latestMap(id, [owner]), undefined);
+		// Said once, on the reply to the goal, and never why or which words were looked at.
+		const { messages } = project(id, await engine().snapshot(id));
+		assert.deepEqual(messages.filter(({ metadata }) => metadata?.noLine).map(({ id }) => id), [`${sent[0].id}:assistant`]);
+	}));
+
+	it('a goal whose line was found says nothing of it to the browser', () => sitting({}, async ({ send, engine }) => {
+		await send(pageGoal, { page });
+		const wire = JSON.stringify(project(id, await engine().snapshot(id)));
+		assert.equal(wire.includes('noLine') || wire.includes(sentinel), false);
 	}));
 
 	it('the model look-up fails or never ends', async () => {
@@ -233,10 +243,14 @@ describe('no line is looked for', () => {
 	for (const [name, text, sent, fields] of [['with the option off', pageGoal, { page }, { pageRooms: undefined }], ['with library maps off', pageGoal, { page }, { curatedMaps: false }],
 		['for a suggested goal', pageGoal, { page, line: pageLine }], ['for a suggested goal whose line is not on the page', pageGoal, { page, line: 'Salt moves across the membrane toward the fresh side.' }],
 		['with no page', pageGoal, {}], ['for two words', 'Explain osmosis', { page }], ['for 201 characters', long, { page }], ['for a goal that is on the page', otherLine, { page }]]) {
-		it(name, () => sitting({ ...fields }, async ({ send, submissions, picks, logged }) => {
+		it(name, () => sitting({ ...fields }, async ({ send, submissions, picks, logged, engine }) => {
 			await send(text, sent);
+			await send(first);
+			// Whatever the reason, a page with no line to check against is said once, on the first reply (review of PR 769).
+			assert.deepEqual(project(id, await engine().snapshot(id)).messages.map(({ metadata }) => metadata?.noLine === true),
+				[false, Boolean(sent.page) && sent.line !== pageLine, false, false]);
 			assert.deepEqual([picks, logged], [[], []]);
-			assert.deepEqual((await submissions()).map(({ goalLine, pick }) => [goalLine, pick]), [[sent.line === pageLine ? pageLine : undefined, undefined]]);
+			assert.deepEqual((await submissions()).map(({ goalLine, pick }) => [goalLine, pick]), [[sent.line === pageLine ? pageLine : undefined, undefined], [undefined, undefined]]);
 		}));
 	}
 

@@ -115,6 +115,11 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
 			: upToNextQuestion(reply.text, submission.step);
 	}
 	withoutRestoredQuestion(projected, hintCards);
+	// The chat's goal is set by its first finished reply (page-room.ts goalMessage). Sent with a page and stored with no line of it, for whatever
+	// reason, it gets no written question.
+	const begun = projected.submissions.find(({ outcome }) => outcome === 'completed');
+	const unchecked = begun?.page && !begun.goalLine && !begun.step && projected.messages.find((message) => message.role === 'assistant' && message.submissionId === begun.id);
+	if (unchecked) unchecked.metadata = { ...unchecked.metadata, noLine: true };
 	projected.messages = projected.messages.filter((message) => message.role === 'user'
 		|| message.text || message.reasoning || message.tools?.length || Object.keys(message.data ?? {}).length);
 	return projected;
