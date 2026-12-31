@@ -1,6 +1,9 @@
 # Must a second marker agree before an answer counts as right?
 
-Date: 2026-12-30 | Owner: Jon | Status: planned
+**Paused 2026-12-31, not run, nothing spent.** Jon chose landing the loop over a stricter marker. 9 of the 30 goals
+are written; the marker that is live is unchanged. Pick it up if his real answers show wrong ones marked right.
+
+Date: 2026-12-30 | Owner: Jon | Status: paused, not run
 
 ## Question
 If a second marker has to agree before an answer to a goal from the learner's own page is marked right, do fewer answers pass that are not right, and what does it cost the right ones?
