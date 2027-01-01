@@ -25,7 +25,9 @@ import type { Reading } from './curated-maps.ts';
  * `asked-again`: a question of the learner's own came back days after they kept it (ask-again.ts). The screen asked it, so the first message is their answer. No key, no grade.
  *   `from` is the message it was kept from: what is said about it here is help for that chat's room (server/room-help.ts). */
 /** A question a person wrote for a room, with the key ideas of a right answer (curated-maps.ts). */
-export type FixedQuestion = { question: string; keyIdeas: string[] };
+export type FixedQuestion = { question: string; keyIdeas: string[];
+	/** Socratink wrote the key itself, for a goal typed with no page (written-key.ts). */
+	written?: true };
 /** One repair before the tutor tells, on a library room's written question. `offer`: their first answer to it, stored with the step.
  * `asked`: that reply marked a hint and nothing more, so the question stays open and shows again. Read off the finished reply
  * (withRepairAsked), never stored. `used`: the answer after that; the tutor then explains and the room goes on. */
@@ -33,7 +35,7 @@ type Repair = 'offer' | 'asked' | 'used';
 type Recheck = { kind: 'recheck'; teachSubmissionId: string; target?: string; turnsAgo: number };
 export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string; canDo?: string; question?: string;
 		/** A curated room: `question` is the written question this check asks, these are its key ideas, and `later` says which later check of the room this is (curated-maps.ts laterQuestion). */
-		keyIdeas?: string[]; later?: number }
+		keyIdeas?: string[]; later?: number; written?: true }
 	| { kind: 'curated-start'; topic: string; rooms: string[]; roomTitle: string; question: string;
 		/** The first room and the key of `question`: the chat then walks that room's written questions (room-start.ts roomNextStep). */
 		roomId?: string; keyIdeas?: string[] }
@@ -48,6 +50,7 @@ export type Step = Recheck | { kind: 'due-check'; roomId: string; title: string;
 		/** A visit to a room from the learner's own page that has no stored answer yet (room-start.ts): the screen showed only
 		 * `question`, its one written question, and the answer is stored as the room's first, with help. */
 		firstAnswer?: true;
+		written?: true;
 		repair?: Repair }
 	| { kind: 'room-next'; roomTitle: string; open: FixedQuestion; next?: FixedQuestion; seeIt?: true; noAttempt?: true; repair?: Repair }
 	| { kind: 'room-help'; roomTitle: string; open: FixedQuestion;
@@ -76,7 +79,7 @@ export function holdsKey(step: Step | undefined): boolean {
 
 type Reply = { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]>;
 	tools?: readonly { name: string; input: unknown; isError?: boolean }[] };
-type Sent = { id: string; text?: string; outcome?: string; step?: Step; goalLine?: string; cardHelp?: unknown; tryOnceMore?: boolean };
+type Sent = { id: string; text?: string; outcome?: string; step?: Step; goalLine?: string; written?: true; cardHelp?: unknown; tryOnceMore?: boolean };
 export type StepState = { messages: readonly Reply[]; submissions: readonly Sent[] };
 /** What the learner did with the message being submitted now. */
 export type StepInput = { text: string; cardHelp?: unknown; tryOnceMore?: boolean;
@@ -125,14 +128,14 @@ function ownMove(input: StepInput): boolean {
 
 /** The written question a room step's message answered. */
 function answered(step: Extract<Step, { kind: 'room-start' | 'room-next' }>): FixedQuestion {
-	return step.kind === 'room-next' ? step.open : { question: step.question, keyIdeas: step.keyIdeas };
+	return step.kind === 'room-next' ? step.open : { question: step.question, keyIdeas: step.keyIdeas, ...(step.written ? { written: true as const } : {}) };
 }
 
 /** The written question a step's message is about, with its key: the one it answers, or the one that help leaves open. */
 export function writtenQuestion(step: Step | undefined): FixedQuestion | undefined {
 	if (step?.kind === 'room-start' || step?.kind === 'room-next') return answered(step);
 	const due = writtenDue(step);
-	return step?.kind === 'room-help' ? step.open : due && { question: due.question, keyIdeas: due.keyIdeas };
+	return step?.kind === 'room-help' ? step.open : due && { question: due.question, keyIdeas: due.keyIdeas, ...(due.written ? { written: true as const } : {}) };
 }
 
 /** The step as its finished reply left it: a first answer whose reply marked only a hint was asked for one repair. */

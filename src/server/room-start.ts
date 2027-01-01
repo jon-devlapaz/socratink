@@ -6,7 +6,7 @@ import { practiceQueue } from '../learning/practice-queue.ts';
 import { drawPageRoom, pageRoomOf } from '../learning/skill-map.ts';
 import { asksOwnQuestion, isNonAnswer, offQuestion } from '../learning/skill-map-grader.ts';
 import { givesUp } from '../learning/give-up.ts';
-import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, repairFor, roomOver, typedRoom, writtenDue, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
+import { asksHelp, keptRoomStep, noAttempt, openDueCheck, openFixedQuestion, repairFor, roomOver, typedRoom, writtenDue, writtenQuestion, type FixedQuestion, type Step, type StepInput, type StepState } from '../learning/step.ts';
 import { againId } from '../learning/ask-again.ts';
 import { dueCheckStep } from './due-check.ts';
 import type { Engine, EngineOptions } from './durable/contract.ts';
@@ -100,7 +100,7 @@ async function pageOpening(store: SkillMapStore, conversationId: string, home: s
 	const room = map?.rooms.find((entry) => entry.id === roomId);
 	const mode = await store.linkMode(conversationId, [owner]);
 	if (!page || !room || mode === 'due') return undefined;
-	return { roomId, roomTitle: page.title, canDo: room.canDo, move: 'ask', ...(mode === 'practice' ? { practice: true } : { firstAnswer: true }), question: page.question, keyIdeas: [page.line], placed: [] };
+	return { roomId, roomTitle: page.title, canDo: room.canDo, move: 'ask', ...(mode === 'practice' ? { practice: true } : { firstAnswer: true }), question: page.question, keyIdeas: [page.line], ...(page.written ? { written: true as const } : {}), placed: [] };
 }
 
 /** `mode`: what the visit was stored as when it opened (visit-mode.ts), so the page can say that practice changes nothing.
@@ -191,7 +191,7 @@ function leavesOpen(input: StepInput, question: string): boolean {
  * step with no written key (a room of a drafted map, or one stored before the screen showed a question) goes as it is. */
 export function dueAnswerOrHelp(step: Step, input: StepInput): Step {
 	const due = writtenDue(step);
-	return due && leavesOpen(input, due.question) ? { kind: 'room-help', roomTitle: due.title, open: { question: due.question, keyIdeas: due.keyIdeas }, due } : step;
+	return due && leavesOpen(input, due.question) ? { kind: 'room-help', roomTitle: due.title, open: writtenQuestion(due)!, due } : step;
 }
 
 /** The learner gave the question up. With the short tutor a guess beside "I don't know" is a try, and the grade says what it is worth. */
@@ -218,7 +218,7 @@ export async function roomOpeningStep(store: SkillMapStore, conversationId: stri
 	const start = await roomStartStep(store, conversationId, shownReading);
 	if (start?.kind !== 'room-start') return start;
 	if (!leavesOpen(input, start.question)) return start;
-	return { kind: 'room-help', roomTitle: start.roomTitle, open: { question: start.question, keyIdeas: start.keyIdeas }, start };
+	return { kind: 'room-help', roomTitle: start.roomTitle, open: writtenQuestion(start)!, start };
 }
 
 /** The reply that ends on the explain question of the learner's own page goal (page-room.ts). Its one-room map is written
@@ -245,7 +245,7 @@ async function pageAskStep(store: SkillMapStore, conversationId: string, state: 
 	if (!page || map?.goal !== goal.goal) return undefined;
 	// The reply that asked the question here failed or was stopped, and the learner answered it in a visit from Home since.
 	if ((await store.mapChecks(conversationId, [owner])).length) return { kind: 'room-over', roomTitle: page.title, ownPage: true };
-	return { kind: 'room-ask', roomId: page.roomId, roomTitle: page.title, ask: { question: page.question, keyIdeas: [page.line] } };
+	return { kind: 'room-ask', roomId: page.roomId, roomTitle: page.title, ask: { question: page.question, keyIdeas: [page.line], ...(page.written ? { written: true as const } : {}) } };
 }
 
 /** The step the chat alone decides while no written question is open. No map is read for it, so it holds when the map cannot

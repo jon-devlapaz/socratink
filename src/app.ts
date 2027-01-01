@@ -44,7 +44,9 @@ const engine = await openEngine({ target, roomLab: roomHelp, recentChats, askedA
 	// The short tutor in rooms from a learner's page (short-tutor.ts). Unset the setting and the next message goes to the other tutor.
 	roomTutor: Boolean(process.env.SOCRATINK_ROOM_TUTOR_MODEL?.trim()),
 	// It writes the opening too, on a preview only, until Jon has tried it (experiments/2026-12-30-one-tutor-opening.md).
-	shortOpening: process.env.VERCEL_ENV === 'preview' });
+	shortOpening: process.env.VERCEL_ENV === 'preview',
+	// A goal typed with no page gets the same loop, also on a preview only until its test passes (experiments/2027-01-01-goal-without-a-page.md).
+	writtenKeys: process.env.VERCEL_ENV === 'preview' });
 const chats = { readChat: engine.readChat, recentChats };
 const chat = new Hono();
 

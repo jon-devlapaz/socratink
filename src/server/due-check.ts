@@ -37,7 +37,7 @@ export async function dueCheckStep(store: SkillMapStore, conversationId: string,
 	const written = laterQuestion(curatedAtHome(home) ?? curatedForMap(map), roomId, checks)
 		?? (page && { prompt: page.question, keyIdeas: [page.line], later: laterCheckOf(roomId, checks) });
 	return { kind: 'due-check', roomId, title: room.title, ...(room.canDo ? { canDo: room.canDo } : {}),
-		...(written ? { question: written.prompt, keyIdeas: written.keyIdeas, later: written.later } : room.canDo ? { question: checkQuestion(room.canDo) } : {}) };
+		...(written ? { question: written.prompt, keyIdeas: written.keyIdeas, later: written.later, ...(page?.written ? { written: true as const } : {}) } : room.canDo ? { question: checkQuestion(room.canDo) } : {}) };
 }
 
 /** Which later check of the room comes next, counted from the stored ones as laterQuestion counts them. */
