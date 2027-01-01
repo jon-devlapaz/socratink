@@ -10,7 +10,7 @@ import { opensOnEarlierWork, pageFirstChat, roomHandover } from '../room-handove
 import { feedbackExtension } from './feedback-extension.ts';
 import { hiddenQuestionRounds, readSnapshot, tutorNoteEdits } from './projection.ts';
 import { conversationModels, modelRef, providerErrorType, providerHttpStatus } from './provider.ts';
-import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
+import { consentChoice, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { beforeExplain, keptGoalLine } from '../../learning/page-room.ts';
@@ -292,7 +292,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const sentPage = page ? pageLead(page) : last?.page && last.outcome === 'aborted' ? last.page
 					: last?.page && last.outcome === 'failed' ? { ...last.page, lead: '' } : undefined;
 				const requestId = randomUUID();
-				const tryOnceMore = choseTryOnceMore(state, text);
+				const choice = sentPage ? undefined : consentChoice(state, text);
+				const tryOnceMore = choice === 'try-once-more';
 				const cardHelp = help && resolveCardHelp(state, text, help);
 				const cardAnswer = answer && resolveCardAnswer(state, text, answer);
 				// The map as this conversation's learner has it now, resolved once for this send. Without it a first message
@@ -308,7 +309,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const opener = first?.step ? first : state.submissions.find(({ outcome }) => outcome === 'completed');
 				const goesOnShort = options.roomTutor === true && (opener?.short === true || askedExplain(state));
 				const inRoom = state.submissions.length > 0 && skillMap && options.curatedMaps === true
-					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, short: goesOnShort, seeIt: choseSeeIt(state, text) })) : undefined;
+					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, short: goesOnShort, seeIt: choice === 'see-it' })) : undefined;
 				if (inRoom && !inRoom.ok && writtenOpen) throw new DueLookupError();
 				// The answer to a question of the learner's own that came back. One that failed or was stopped leaves the question on their screen.
 				const again = options.askedAgain && againId(id) && state.submissions.every(({ outcome }) => outcome !== 'completed') ? await bounded(options.askedAgain(id)) : undefined;
@@ -320,7 +321,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading)
 					// No written question is open and the map could not be read. The chat goes on, and a room that ended is still ended:
 					// stored with no step, a message after it was graded, where the page had said that replies there are not.
-					: (inRoom?.ok ? inRoom.value : options.curatedMaps === true ? stepWithoutMap(state, { text, tryOnceMore, seeIt: choseSeeIt(state, text) }) : undefined)
+					: (inRoom?.ok ? inRoom.value : options.curatedMaps === true ? stepWithoutMap(state, { text, tryOnceMore, seeIt: choice === 'see-it' }) : undefined)
 						?? await recheckStep(options.pageRooms === true ? skillMap : undefined, id, state, { text, cardHelp, tryOnceMore });
 				const line = options.pageRooms === true && !step ? keptGoalLine({ pageText: page?.text, goalLine, text, last,
 					begun: state.submissions.some(({ outcome }) => outcome === 'completed') }) : undefined;

@@ -1,6 +1,6 @@
 import type { Context } from '@earendil-works/chord/context';
 import type { ContextEdit, Conversation, Cursor } from '@earendil-works/pi-durable';
-import { formatQuestionnaireAnswers, parseQuestionnaireDefinition, questionnaireFromPresentQuestion, type QuestionnaireDefinition } from '../../questionnaire.ts';
+import { formatQuestionnaireAnswers, parseQuestionnaireDefinition, questionnaireAnswerPrefix, questionnaireFromPresentQuestion, type QuestionnaireDefinition } from '../../questionnaire.ts';
 import { parseRevealDefinition, revealToolName, type RevealDefinition } from '../../reveal.ts';
 import { allowsAnswer, refusesAnswer, revealCue } from '../../learning/mark-reveal.ts';
 import type { Step } from '../../learning/step.ts';
@@ -8,22 +8,25 @@ import { inputKind, type ProductMessage, type Snapshot } from './contract.ts';
 
 const tryOnceMoreCorrection = 'The learner chose Try once more. Ask one short, open-ended question about the exact situation in their last substantive message. Ask them what their own idea predicts in that situation. Do not switch topics or examples. Use only the question, ending with a question mark. Give no new facts, hints, options, preface, or comment about the choice. Do not use tools.';
 
-export function choseTryOnceMore(snapshot: Snapshot, text: string): boolean {
-	const last = snapshot.submissions.at(-1);
-	if (last?.tryOnceMore && last.outcome === 'failed' && last.text === text) return true;
-	const message = snapshot.messages.at(-1);
-	if (message?.role !== 'assistant') return false;
-	const card = parseQuestionnaireDefinition(message.data?.questionnaire?.at(-1));
-	return card?.kind === 'reveal-consent'
-		&& text === formatQuestionnaireAnswers(card, [{ name: card.items[0]!.name, values: ['try-once-more'] }]);
-}
+type Choice = 'see-it' | 'try-once-more';
+const choiceText = (card: QuestionnaireDefinition, choice: Choice) => formatQuestionnaireAnswers(card, [{ name: card.items[0]!.name, values: [choice] }]);
 
-/** The learner pressed See it on the consent card that keeps the last reply back. */
-export function choseSeeIt(snapshot: Snapshot, text: string): boolean {
-	const message = snapshot.messages.at(-1);
-	if (message?.role !== 'assistant') return false;
-	const card = parseQuestionnaireDefinition(message.data?.questionnaire?.at(-1));
-	return card?.kind === 'reveal-consent' && text === formatQuestionnaireAnswers(card, [{ name: card.items[0]!.name, values: ['see-it'] }]);
+/** Only the actual card authorizes a choice. Send again can reach it through an uninterrupted run of identical
+ * failed or stopped presses, never through a different message or a completed turn. */
+export function consentChoice(snapshot: Snapshot, text: string): Choice | undefined {
+	if (!text.startsWith(questionnaireAnswerPrefix)) return;
+	for (let index = snapshot.submissions.length - 1; index >= 0; index--) {
+		const sent = snapshot.submissions[index]!;
+		if (sent.outcome === 'failed' || sent.outcome === 'aborted') {
+			if (sent.text !== text || sent.page) return;
+			continue;
+		}
+		if (sent.outcome !== 'completed') return;
+		const reply = snapshot.messages.findLast((message) => message.submissionId === sent.id && message.role === 'assistant');
+		const card = parseQuestionnaireDefinition(reply?.data?.questionnaire?.at(-1));
+		if (card?.kind !== 'reveal-consent') return;
+		return (['see-it', 'try-once-more'] as const).find((choice) => text === choiceText(card, choice));
+	}
 }
 
 function isTryOnceMoreQuestion(text: string): boolean {
@@ -95,7 +98,7 @@ function consentCard(reveal: RevealDefinition): QuestionnaireDefinition {
 }
 
 export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlySet<string>): Snapshot {
-	let pending: RevealDefinition | undefined;
+	let pending: string | undefined;
 	let permission = false;
 	let refused = false;
 	const completed = new Set(snapshot.submissions.filter((s) => s.outcome === 'completed').map((s) => s.id));
@@ -103,11 +106,11 @@ export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlyS
 	const failed = new Set<string>();
 	const messages = snapshot.messages.flatMap((message): ProductMessage[] => {
 		if (message.role === 'user') {
-			const card = pending ? consentCard(pending) : undefined;
-			permission = (card !== undefined && message.text === formatQuestionnaireAnswers(card, [{ name: 'item', values: ['see-it'] }]))
-				|| allowsAnswer(message.text);
+			// Keep only the exact See it response while interrupted. A new request in words grants no permission for later.
+			const pressed = pending === message.text && !message.metadata?.page;
+			permission = pressed || allowsAnswer(message.text);
 			refused = refusesAnswer(message.text);
-			pending = undefined;
+			if (!pressed || completed.has(message.submissionId)) pending = undefined;
 			return [message];
 		}
 		const rule = attempts.get(message.submissionId);
@@ -122,9 +125,10 @@ export function withRevealConsent(snapshot: Snapshot, consentRequired: ReadonlyS
 		const reveal = protectedReveal(message, permission, refused);
 		if (reveal) {
 			if (completed.has(message.submissionId)) {
-				pending = reveal;
+				const card = consentCard(reveal);
+				pending = choiceText(card, 'see-it');
 				return [{ role: 'assistant', submissionId: message.submissionId, text: '',
-					data: { questionnaire: [consentCard(reveal)] }, metadata: message.metadata }];
+					data: { questionnaire: [card] }, metadata: message.metadata }];
 			}
 			return [{ role: 'assistant', submissionId: message.submissionId, text: '' }];
 		}
