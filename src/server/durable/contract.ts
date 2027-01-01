@@ -117,7 +117,7 @@ export type EngineOptions = {
 	askedAgain?: (conversationId: string) => Promise<AskedAgain | undefined>;
 	/** The short tutor takes library rooms and rooms from the learner's page, on the `room` model. Off when absent. */
 	roomTutor?: boolean;
-	/** With `roomTutor`, the short tutor also opens the chat of a goal from the learner's page, from its first message. The app does not set it: experiments/2026-12-30-one-tutor-opening.md. */
+	/** With `roomTutor`, the short tutor also opens the chat of a goal from the learner's page, from its first message. See experiments/2026-12-30-one-tutor-opening.md. */
 	shortOpening?: boolean;
 	/** The longest its reply waits for the answer's mark; then the turn fails. 15 seconds when absent. */
 	markMs?: number;

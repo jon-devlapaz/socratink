@@ -1,5 +1,8 @@
+import { questionnaireAnswerPrefix } from '../questionnaire.ts';
+import { asksForHint } from './mark-reveal.ts';
+import { asksOwnQuestion } from './skill-map-grader.ts';
 import { endsOnExplain } from './learner-text.ts';
-import { beforeExplain, goalMessage, goalWords } from './page-room.ts';
+import { asksToBeTold, beforeExplain, goalMessage, goalWords } from './page-room.ts';
 import { shownReply } from './shown-reply.ts';
 import { writtenDue, writtenQuestion, type Step } from './step.ts';
 import type { RevealDefinition } from '../reveal.ts';
@@ -20,7 +23,7 @@ The app runs the lesson: it picks the questions, marks the answers and shows the
  * from the same `reply`, the grader's own words, so the two cannot disagree. `skipped`: the grader found that the message answers nothing. An answer
  * that got none of these gets no reply (engine.ts markFirst); chats from before 2026-12-30 may hold an empty one. A message with no mark at all gave the question up in words code can read. */
 export type RoomMark = { result?: 'correct' | 'partial' | 'wrong'; dontKnow?: true; skipped?: true; reply?: string; ms?: number };
-type Sent = { text: string; step?: Step; mark?: RoomMark };
+type Sent = { text: string; step?: Step; mark?: RoomMark; goalLine?: string };
 
 /** Whether the message came while a written question was open and may answer it. */
 export const isAnswer = (step: Step | undefined) => step?.kind === 'room-start' || step?.kind === 'room-next' || step?.kind === 'due-check';
@@ -44,7 +47,12 @@ function answerMark(sent: Sent): AnswerMark | undefined {
 
 /** The help this reply gives, which code records in place of the other tutor's mark_reveal. Confirming a right answer is not help (PEDAGOGY.md rule 5). Talk after the room's questions is help whatever it says (room-help.ts). */
 export function helpOf(sent: Sent): RevealDefinition | undefined {
-	const { step } = sent;
+	const { step, text } = sent;
+	if ((!step || step.kind === 'room-ask') && !sent.goalLine) {
+		if (asksForHint(text)) return { kind: 'hint' };
+		if (asksToBeTold(text)) return { kind: 'full_answer' };
+		if (asksOwnQuestion(text)) return { kind: 'partial' };
+	}
 	if (step?.kind === 'room-guess') return step.move === 'teach' ? { kind: 'full_answer' } : undefined;
 	if (step?.kind === 'room-help' || ((step?.kind === 'room-start' || step?.kind === 'room-next') && step.repair === 'asked')) return { kind: 'hint' };
 	return isAnswer(step) && answerMark(sent) !== 'right' ? { kind: 'full_answer' } : undefined;
@@ -72,14 +80,17 @@ export function shortFacts({ room, opened, step, mark }: { room: { title: string
 
 /** The facts of a page goal's first messages, before the app has asked its explain question. Each says what the app does next, so that the tutor
  * promises nothing else. `step`: undefined on the goal itself (`first`) and on a message that brings neither a guess step nor the question. */
-function openingFacts({ goal, line, first, step }: { goal: string; line: string; first: boolean; step?: Step }): string {
+function openingFacts({ goal, line, first, sent }: { goal: string; line: string; first: boolean; sent: Sent }): string {
+	const { step } = sent;
 	const lines = [`Their goal, from a page they added: "${goal}".`,
 		`The line of their page behind it, which their explanation is checked against later: ${line}`];
 	if (first) lines.push('This is their first message. In one sentence, say how this goes: their best guess first, then you work on what is missing together, then they explain it in their own words.',
 		'Then ask for that guess: one short question about one concrete case, and nothing after it. Name no list of topics, teach nothing yet, and do not give that line away.');
 	else if (step?.kind === 'room-guess' && step.move === 'ask') lines.push('They say that they do not know yet. Say that this is fine, and ask for a one-line guess at the goal itself. Give no clue.');
+	else if (step?.kind === 'room-guess' && sent.text.startsWith(questionnaireAnswerPrefix)) lines.push('They pressed See it. They have not seen your explanation. Explain the idea now with one concrete example, then ask one short question about another part of it.');
 	else if (step?.kind === 'room-guess') lines.push('You asked them for a guess, and this reply teaches. If they tried, say what holds and what does not. Then explain the idea, with one concrete example, and end on one short question about another part of it.');
 	else if (step?.kind === 'room-ask') lines.push(`Under your reply the app asks: "${step.ask.question}" So ask nothing yourself. Say what holds in their message and what does not, and do not give that line away.`);
+	else if (helpOf(sent)?.kind === 'full_answer') lines.push('They asked to be told. Explain the idea with one concrete example, then ask one short question about another part of it.');
 	else lines.push('The app has not asked its question yet, so you may ask. Say what holds in their message and what does not, then ask one short question that gets them to what is missing. Do not give that line away unless they ask to be told.');
 	return lines.join('\n');
 }
@@ -91,7 +102,7 @@ export function shortRequest(facts: string, history: readonly { learner: string;
 	return { systemPrompt: `${shortPrompt}\n\n${facts}`, message: before ? `${lead}The chat so far:\n\n${before}\n\nTheir new message:\n\n${say}` : lead ? `${lead}Their new message:\n\n${say}` : say };
 }
 
-type Turn = Sent & { id: string; outcome?: string; goalLine?: string; page?: { lead: string } };
+type Turn = Sent & { id: string; outcome?: string; page?: { lead: string } };
 type Chat = { submissions: readonly Turn[]; messages: readonly { role: 'user' | 'assistant'; submissionId: string; text: string; data?: Record<string, unknown[]> }[] };
 
 /** The chat of a page goal whose explain question is on the screen or answered: the short tutor goes on from there. */
@@ -120,7 +131,7 @@ export function visitRequest(chat: Chat, earlier?: string): ReturnType<typeof sh
 	});
 	const set = goalMessage(chat);
 	const opening = set ? beforeExplain(chat) && { ...set, first: false } : sent.goalLine !== undefined && { goal: goalWords(sent.text), line: sent.goalLine, first: true };
-	const facts = opening ? openingFacts({ ...opening, step: sent.step }) : shortFacts({ ...openingOf(chat), step: sent.step!, mark: answerMark(sent) });
+	const facts = opening ? openingFacts({ ...opening, sent }) : shortFacts({ ...openingOf(chat), step: sent.step!, mark: answerMark(sent) });
 	return shortRequest(facts, history, `${sent.page?.lead || page}${sent.text}`, earlier);
 }
 

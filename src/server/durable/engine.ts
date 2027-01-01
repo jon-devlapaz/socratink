@@ -303,9 +303,10 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				// and the next one would be graded against it (#658). So a map that could not be read refuses the message.
 				const writtenOpen = options.curatedMaps === true && (openDueCheck(state) ?? openFixedQuestion(state)) !== undefined;
 				if (learnersMap && !learnersMap.ok && (state.submissions.length === 0 || writtenOpen)) throw new DueLookupError();
-				// One tutor for the whole visit: the one its first message had. In the chat of a page goal the short tutor takes over at the answer to the
-				// explain question. With the setting off, the next message goes to the other tutor.
-				const goesOnShort = options.roomTutor === true && (state.submissions[0]?.short === true || askedExplain(state));
+				// A visit starts on a written step even if its first reply failed. A page goal starts only when a reply completed.
+				const first = state.submissions[0];
+				const opener = first?.step ? first : state.submissions.find(({ outcome }) => outcome === 'completed');
+				const goesOnShort = options.roomTutor === true && (opener?.short === true || askedExplain(state));
 				const inRoom = state.submissions.length > 0 && skillMap && options.curatedMaps === true
 					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, short: goesOnShort, seeIt: choseSeeIt(state, text) })) : undefined;
 				if (inRoom && !inRoom.ok && writtenOpen) throw new DueLookupError();
@@ -340,9 +341,13 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const opensRoom = state.submissions.length === 0 && options.roomTutor && skillMap ? await bounded(opensWrittenRoom(skillMap, id, step)) : undefined;
 				if (opensRoom && !opensRoom.ok) report('room_tutor_lookup_failed', { conversationId: id });
 				const opensShort = options.roomTutor === true && options.shortOpening === true && step === undefined && keyLine !== undefined;
-				const short = opensShort || (step !== undefined ? goesOnShort || (opensRoom?.ok === true && opensRoom.value) : goesOnShort && beforeExplain(state));
+				// Before the explain question, protect full answers just as in ordinary chat. Try once more uses the guarded
+				// question request in extension.ts, which excludes the hidden answer and retries an invalid question.
+				const opening = goesOnShort && beforeExplain(state);
+				const short = opensShort || (opening ? !tryOnceMore : step !== undefined && (goesOnShort || (opensRoom?.ok === true && opensRoom.value)));
+				const consent = (!short || opening) && keepsRevealBack(step);
 				const input = { type: 'input', content: `${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
-										entry: { kind: inputKind, data: { requestId, ...(short ? { short: true as const } : keepsRevealBack(step) ? { revealConsent: true as const } : {}),
+										entry: { kind: inputKind, data: { requestId, ...(short ? { short: true as const } : {}), ...(consent ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use?.ok && use.value ? { use: use.value } : {}),
 						...(told?.ok && told.value ? { handover: true as const } : {}),
 						...(sentPage ? { page: { id: sentPage.id, name: sentPage.name, length: sentPage.lead.length } } : {}), ...(keyLine ? { goalLine: keyLine } : {}), ...(found ? { pick: true as const } : {}),
