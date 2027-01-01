@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import { curatedAtHome, curatedById, curatedLibrary, placementRooms } from './curated-maps.ts';
-import { gradePlacement, placementMark, placementPrompt, placementVersion } from './placement.ts';
-import { curatedHomeId, goalLine, placementHeadline, suggestedStart } from './placement-view.ts';
+import { gradePlacement, placementPrompt, placementVersion } from './placement.ts';
+import { curatedHomeId, goalLine, suggestedStart } from './placement-view.ts';
 import { evidenceSentence, mapView } from './skill-map-view.ts';
 
 // Failure cases: the model, not code, names the room or the kind of a placement answer; "I don't know yet"
@@ -57,7 +57,6 @@ test('code names the room and the kind: the model only says how much of the key 
 	assert.deepEqual(graded, { roomId: room.id, kind: 'placement', unprompted: false, aided: false, response: 'free', result: 'partial',
 		misconception: 'Thinks the stop is optional', submissionId: `placement:${room.id}`, callId: `placement-${recursion.map.version}-${at}`,
 		turn: 0, at, early: false, by: { grader: placementVersion, model: 'test/model' } });
-	assert.equal(placementMark(graded), 'partly');
 });
 
 test('"I don\'t know yet" and a typed "no idea" are recorded with no model call', async () => {
@@ -67,20 +66,17 @@ test('"I don\'t know yet" and a typed "no idea" are recorded with no model call'
 		assert.equal(graded?.result, 'wrong');
 		assert.equal(graded?.dontKnow, true);
 		assert.equal(graded?.by, undefined);
-		assert.equal(placementMark(graded), 'new');
 	}
 });
 
 test('a reply that is not a valid grade is asked for once more, then the room stays not checked', async () => {
 	let calls = 0;
-	const fixed = await gradePlacement(async () => (calls += 1) === 1 ? 'Looks right to me!' : '{"result":"correct"}', context('Stop at n == 0, or it never ends.'));
+	await gradePlacement(async () => (calls += 1) === 1 ? 'Looks right to me!' : '{"result":"correct"}', context('Stop at n == 0, or it never ends.'));
 	assert.equal(calls, 2);
-	assert.equal(placementMark(fixed), 'solid');
 	calls = 0;
 	const failed = await gradePlacement(async () => { calls += 1; return '{"result":"great"}'; }, context('Stop at n == 0.'));
 	assert.equal(calls, 2);
 	assert.equal(failed, undefined);
-	assert.equal(placementMark(failed), 'unchecked');
 });
 
 test('a wrong-idea note over the stored limit is cut at a word end, not rejected (prod walk, 2026-12-18)', async () => {
@@ -89,7 +85,6 @@ test('a wrong-idea note over the stored limit is cut at a word end, not rejected
 	let calls = 0;
 	const graded = await gradePlacement(async () => { calls += 1; return JSON.stringify({ result: 'wrong', misconception: note }); }, context('It just stops when n is small.'));
 	assert.equal(calls, 1, 'one model call: a long note is no reason to ask again');
-	assert.equal(placementMark(graded), 'new');
 	assert.ok(graded!.misconception!.length <= 140);
 	assert.ok(graded!.misconception!.endsWith('…'));
 	assert.ok(note.startsWith(graded!.misconception!.slice(0, -1)));
@@ -113,25 +108,6 @@ test('the start room is the first asked room that is not solid, or the room afte
 	assert.equal(suggestedStart(['solid', 'solid', 'solid'], 7), 3);
 	assert.equal(suggestedStart(['solid', 'solid', 'solid'], 3), 2);
 	assert.equal(suggestedStart([], 7), 0);
-});
-
-test('the headline says the result in plain words, and names the start room and why', () => {
-	const titles = ['Base case', 'Recursive step', 'Call stack'];
-	assert.equal(placementHeadline(titles, ['solid', 'partly', 'new']), 'Base case looks solid. Recursive step is partly there.');
-	assert.equal(placementHeadline(titles, ['solid', 'new', 'partly']), 'Base case looks solid. Recursive step is new to you.');
-	assert.equal(placementHeadline(titles, ['solid', 'solid', 'new']), 'Base case and Recursive step look solid. Call stack is new to you.');
-	assert.equal(placementHeadline(titles, ['solid', 'solid', 'solid']), 'Base case, Recursive step and Call stack look solid. On to what comes next.');
-	assert.equal(placementHeadline(titles, ['new', 'partly', 'new']), 'Base case is new to you. Recursive step is partly there.');
-	assert.equal(placementHeadline(titles, ['partly', 'partly', 'new']), 'Base case and Recursive step are partly there.');
-	assert.equal(placementHeadline(titles, ['solid', 'unchecked', 'solid']), 'Base case and Call stack look solid. Recursive step is not checked yet.');
-	assert.equal(placementHeadline(titles, ['new', 'new', 'new']), 'All of this is new to you. Good place to start.');
-	// One failed check among new answers names that room only (prod walk, 2026-12-18): "could not check your
-	// answers" read as if every answer had failed.
-	assert.equal(placementHeadline(titles, ['new', 'new', 'unchecked']), 'Base case and Recursive step are new to you. Socratink could not check Call stack.');
-	assert.equal(placementHeadline(titles, ['unchecked', 'new', 'new']), 'Socratink could not check Base case. Recursive step and Call stack are new to you.');
-	assert.equal(placementHeadline(titles, ['new', 'unchecked', 'unchecked']), 'Base case is new to you. Socratink could not check Recursive step and Call stack.');
-	assert.equal(placementHeadline(titles, ['unchecked', 'unchecked', 'unchecked']), 'Socratink could not check your answers. Start at the beginning.');
-	assert.equal(placementHeadline(titles, []), 'Start at the beginning.');
 });
 
 test('a begun room states what the learner will be able to do, in their own sentence', () => {

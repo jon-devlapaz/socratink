@@ -8,16 +8,14 @@ import { resolveDatabaseTarget } from './config/database.ts';
 import { appInference } from './inference/index.ts';
 import { askedAgain, mountAskAgainRoute, waitingQuestions } from './server/ask-again.ts';
 import { mountBrowserBridge } from './server/durable/browser-bridge.ts';
-import { mountGauntletRoute } from './server/gauntlet-route.ts';
 import { mountGoalsRoute } from './server/goals-route.ts';
-import { mountRoomLabRoute } from './server/room-lab-route.ts';
 import { createRoomLabStore } from './server/room-lab-store.ts';
 import { mountJournalRoute } from './server/journal-route.ts';
 import { createRevisionStore } from './server/revision-store.ts';
 import { openEngine } from './server/durable/engine.ts';
 import { logJudged, logTurn, reportFailure } from './server/logging.ts';
-import { mountLibraryRoute, mountPlacementRoute } from './server/placement-route.ts';
-import { completeWith, converseWith } from './server/skill-map-judge.ts';
+import { mountOpeningRoute } from './server/opening-route.ts';
+import { completeWith } from './server/skill-map-judge.ts';
 import { mountSkillMapRoute } from './server/skill-map-route.ts';
 import { createSkillMapStore } from './server/skill-map-store.ts';
 import { getTraceStore } from './server/trace-store.ts';
@@ -25,9 +23,8 @@ import { learnerIdsFrom } from './server/learner-ids.ts';
 
 const target = resolveDatabaseTarget(process.env);
 const inference = appInference(process.env);
-// Skill maps and the course map library are always on (Jon, 2026-12-08: no more switches for them). Each judged turn
-// costs extra model calls (#290 slice 2). Home lists the curated maps and code asks their placement questions
-// (placement-route.ts). A curated map opens only when the learner picks it there, never from typed words.
+// Skill maps are always on (Jon, 2026-12-08). Each judged turn costs extra model calls (#290 slice 2).
+// No library since 2026-12-31 (Jon): a learner brings a page or types a goal. Rooms begun from it before stay readable.
 const skillMap = createSkillMapStore(target);
 // Each send and grade reads the map under every id of the conversation's learner now (a guest id and the user who took it over).
 const learnerIds = learnerIdsFrom({ findAliases: (user) => getAuthDb().findAliases(user), findAliasOwner: (guest) => getAuthDb().findAliasOwner(guest) });
@@ -49,40 +46,22 @@ const engine = await openEngine({ target, roomLab: roomHelp, recentChats, askedA
 const chats = { readChat: engine.readChat, recentChats };
 const chat = new Hono();
 
-async function registeredLearner(context: Context) {
-	const session = await readSession(context, resolveSessionSecret(process.env), getAuthDb());
-	return session?.kind === 'registered' ? session.userId : undefined;
-}
 /** The signed-in learner and the guest ids they took over at sign-in, from the session (never from a conversation id). */
 async function sessionPeople(context: Context): Promise<string[]> {
 	const session = await readSession(context, resolveSessionSecret(process.env), getAuthDb());
 	return session ? [session.userId, ...await getAuthDb().findAliases(session.userId)] : [];
 }
-mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId), { store: roomLab, learner: registeredLearner }, engine, sessionPeople);
+mountSkillMapRoute(chat, skillMap, (userId) => getAuthDb().findAliases(userId), engine, sessionPeople);
 // A learner's own question, kept to come back in three days (ask-again.ts).
 mountAskAgainRoute(chat, { store: roomLab, snapshot: engine.snapshot });
 mountJournalRoute(chat, skillMap, engine, Date.now, sessionPeople, revisions);
-mountPlacementRoute(chat, { store: skillMap, snapshot: engine.snapshot, askedAgain: (id) => askedAgain(roomLab, id, learnerIds), roomLab: roomHelp, chats, learnerIds, modelFor: async (id, tutor) => {
-	const config = await inference.resolveModel(id, await inference.selection(tutor), 'grader');
-	return { complete: completeWith(config, { store: trace, conversationId: id, operation: 'placement' }), model: config.modelId };
-} });
-// The voice gauntlet grades with the model this learner's tutor uses, and stores nothing (gauntlet-route.ts).
-mountGauntletRoute(chat, { modelFor: async (id, tutor) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor)),
-	{ store: trace, conversationId: id, operation: 'gauntlet' }) }) });
+mountOpeningRoute(chat, { store: skillMap, snapshot: engine.snapshot, askedAgain: (id) => askedAgain(roomLab, id, learnerIds), roomLab: roomHelp, chats, learnerIds });
 // Goals from a page the learner adds on Home come from the model their tutor uses. No trace: the page is not kept until they send it.
 mountGoalsRoute(chat, { modelFor: async (id, tutor, signal) => ({ complete: completeWith(await inference.resolveModel(id, await inference.selection(tutor)), undefined, signal) }) });
-// The room lab (door test + teach agent, room-lab-route.ts) uses the learner's tutor model. Its tries live in
-// socratink_room_lab (room-lab-store.ts). Stand-in days, "start over" and guests are for previews, never production.
-mountRoomLabRoute(chat, { store: roomLab, maps: skillMap, chats, standIn, aliasesOf: (owner) => getAuthDb().findAliases(owner),
-	registered: async (context) => Boolean(await registeredLearner(context)), modelFor: async (id, tutor) => {
-	const config = await inference.resolveModel(id, await inference.selection(tutor));
-	const scope = { store: trace, conversationId: id, operation: 'room_lab' } as const;
-	return { complete: completeWith(config, scope), converse: converseWith(config, scope), model: config.modelId };
-} });
 mountBrowserBridge(chat, engine, inference.selection);
 
 /** On a preview a kept question is back at once, so both halves can be tried in one sitting (Jon tries PR 754 there first). */
 const waiting = async (owners: readonly string[]) => (await waitingQuestions({ store: roomLab, peek: engine.peek }, owners))
 	.map((kept) => process.env.VERCEL_ENV === 'preview' ? { ...kept, back: kept.at.slice(0, 4) } : kept);
 
-export default createApp(chat, inference, skillMap, mountLibraryRoute, pageRooms ? engine.peek : undefined, roomHelp, engine.readChat, waiting);
+export default createApp(chat, inference, skillMap, pageRooms ? engine.peek : undefined, roomHelp, engine.readChat, waiting);

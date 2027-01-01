@@ -133,8 +133,7 @@ a:not(.turn-markdown a) {
 	.maps-primary,
 	.maps-action,
 	.journal-share-actions a,
-	.maps-manage,
-	.gauntlet-button
+	.maps-manage
 ):focus-visible,
 .maps-book:focus-visible .maps-title,
 #history-list button:focus-visible .history-title,
@@ -281,7 +280,7 @@ p {
 body.conversation-unread .dock {
 	visibility: hidden;
 	transition: none;
-	animation: library-wait-ends 0s 10s forwards;
+	animation: home-wait-ends 0s 10s forwards;
 }
 
 :is(html:has(.active-node .questionnaire), body.questionnaire-active) .dock:has(#storage-notice:empty) {

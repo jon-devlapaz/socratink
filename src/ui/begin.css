@@ -1,6 +1,5 @@
-/* Begin (discovery.tsx): Home with the library. The heading and its line, then the real composer brought up
- * from the dock under them, then the library as a shelf of covers. From Experience Astra's prototype
- * (Socratink-Begin.html, 2026-12-20). Ink, paper and rule, as the rest of Home. */
+/* Begin (discovery.tsx): Home. The heading and its line, then the real composer brought up from the dock under them, then
+ * the learner's next step and the way to their maps. Ink, paper and rule, as the rest of Home. */
 
 #home-shelf {
 	display: none;
@@ -90,7 +89,7 @@
 	display: none;
 }
 
-/* The shelf: a rule, its name, then the covers in one row that scrolls sideways. */
+/* Under the box: the next step, then the way to Your maps. */
 .conversation-empty.discovery-begin #home-shelf {
 	display: block;
 	margin-top: var(--space-10);
@@ -98,165 +97,14 @@
 
 .begin-shelf-head {
 	display: flex;
-	align-items: baseline;
-	justify-content: space-between;
-	gap: var(--space-4);
-	margin: 0 3px;
-	padding-block: var(--space-4) var(--space-2);
-	border-top: var(--line-hair) solid var(--rule);
+	justify-content: center;
+	padding-block: var(--space-2);
 }
 
 .begin-shelf-head .begin-maps {
 	min-height: var(--tap);
 }
 
-.begin-shelf h2 {
-	margin: 0;
-	font: 400 var(--serif-md) / var(--leading-snug) var(--font-serif);
-	letter-spacing: var(--tracking-tight);
-}
-
-.begin-books {
-	display: flex;
-	gap: clamp(var(--space-5), 4vw, var(--space-10));
-	margin: 0;
-	padding: var(--space-3) var(--space-2) var(--space-8);
-	overflow-x: auto;
-	overscroll-behavior-inline: contain;
-	scroll-snap-type: x proximity;
-	scroll-padding-inline: var(--space-2);
-	list-style: none;
-}
-
-.begin-books > li {
-	/* Holds the cover's hidden description, so it never widens the page. */
-	position: relative;
-	flex: none;
-	width: calc((100% - 112px) / 4);
-	min-width: 106px;
-	scroll-snap-align: start;
-}
-
-/* A cloth-bound volume: page edges at the fore-edge, a spine's crease at the left, the cloth's weave over all.
- * The cloth and the pages are drawn behind the binding's words, inside the button's own layer. */
-.begin-book {
-	position: relative;
-	display: block;
-	width: 100%;
-	aspect-ratio: 0.742;
-	padding: 0;
-	isolation: isolate;
-	container-type: inline-size;
-	border: 0;
-	/* free-shape: a bound book, square at the spine and rounded at the fore-edge. */
-	border-radius: 4px 8px 8px 4px;
-	color: var(--book-label);
-	background: transparent;
-	box-shadow: var(--shadow-book);
-	cursor: pointer;
-	transition: transform 260ms var(--ease-out);
-	-webkit-tap-highlight-color: transparent;
-}
-
-.begin-book::before {
-	position: absolute;
-	inset: 2% -1% -1.5% 2%;
-	z-index: -2;
-	border: var(--line-hair) solid var(--book-page-edge);
-	/* free-shape: the page block inside the boards, as the cover's own shape. */
-	border-radius: 3px 5px 7px 3px;
-	background: repeating-linear-gradient(0deg, var(--book-page-line) 0 1px, var(--book-page) 1px 3px);
-	content: '';
-}
-
-.begin-book::after {
-	position: absolute;
-	inset: 0;
-	z-index: -1;
-	border-radius: inherit;
-	background-color: var(--cloth);
-	/* The spine's crease is one flat line, not a shade. */
-	background-image: linear-gradient(90deg, transparent 5.5%, var(--book-crease) 5.5% 6.5%, transparent 6.5%), var(--grain);
-	background-blend-mode: normal, soft-light;
-	content: '';
-}
-
-.begin-book:active {
-	transform: translateY(1px) scale(0.98);
-	transition-duration: 100ms;
-}
-
-.begin-book:focus-visible {
-	outline: var(--line-focus) solid var(--accent);
-	outline-offset: 3px;
-}
-
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-	.begin-book:hover {
-		transform: translateY(-4px) rotate(-1.25deg);
-	}
-}
-
-.begin-binding {
-	position: absolute;
-	inset: 6% 7% 6% 11%;
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-	justify-content: space-between;
-	padding: 6% 0;
-	border-block: var(--line-hair) solid color-mix(in srgb, currentColor 56%, transparent);
-	text-align: center;
-}
-
-.begin-series {
-	font: 500 3.3cqw / 1.1 var(--font-sans); /* off-scale: lettering drawn to the cover's width. */
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-}
-
-.begin-binding b {
-	max-width: 100%;
-	font: 400 max(var(--text-label), 11.3cqw) / 0.98 var(--font-serif); /* off-scale: lettering drawn to the cover's width, never under 12px. */
-	letter-spacing: var(--tracking-tight);
-	text-wrap: balance;
-	overflow-wrap: anywhere;
-}
-
-.begin-engraving {
-	display: block;
-	width: 70%;
-	height: 40%;
-	stroke: currentColor;
-	stroke-width: 1.4;
-	stroke-linecap: round;
-	stroke-linejoin: round;
-	opacity: 0.85;
-}
-
-.begin-subject {
-	font: italic 400 5cqw / 1.1 var(--font-serif); /* off-scale: lettering drawn to the cover's width. */
-}
-
-/* Past a phone the shelf is wider than the writing column, so all five books stand on it with nothing to scroll. */
-@media (min-width: 40rem) {
-	.conversation-empty.discovery-begin #home-shelf {
-		position: relative;
-		left: 50%;
-		width: min(47.5rem, 100vw - 2 * var(--space-8));
-		translate: -50% 0;
-	}
-
-	.begin-books {
-		gap: var(--space-8);
-	}
-
-	.begin-books > li {
-		width: calc((100% - 4 * var(--space-8)) / 5);
-	}
-}
-
-/* A phone: the covers run off the right edge, so the row reads as one that scrolls. */
 @media (max-width: 39.99rem) {
 	.begin-line {
 		margin-top: var(--space-3);
@@ -264,29 +112,11 @@
 	}
 
 	.conversation-empty.discovery-begin #home-shelf {
-		margin: var(--space-8) calc(-1 * var(--space-4)) 0 0;
-	}
-
-	.begin-shelf-head {
-		margin-right: var(--space-4);
-	}
-
-	.begin-shelf h2 {
-		font-size: var(--serif-sm);
-	}
-
-	.begin-books {
-		gap: var(--space-4);
-		padding-right: var(--space-4);
-	}
-
-	.begin-books > li {
-		width: 28.6%;
-		min-width: 92px;
+		margin-top: var(--space-8);
 	}
 }
 
-/* A short screen: two lines to write on, and the shelf comes closer. */
+/* A short screen: two lines to write on, and what is under them comes closer. */
 @media (max-height: 690px) {
 	.conversation-empty.discovery-begin #message {
 		min-height: calc(2 * 1.7rem + 1.1rem + 3.6rem);
@@ -300,11 +130,5 @@
 @media (prefers-reduced-motion: reduce) {
 	.begin-ink[data-draws] path {
 		animation: none;
-	}
-
-	.begin-book,
-	.begin-book:active {
-		transform: none;
-		transition: none;
 	}
 }

@@ -72,7 +72,7 @@
 	display: none;
 }
 
-.conversation-empty.discovery-on:not(.discovery-deep) .goal-next {
+.conversation-empty.discovery-on .goal-next {
 	display: inline-flex;
 	flex: none;
 	align-items: center;
@@ -120,7 +120,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-	.conversation-empty.discovery-on:not(.discovery-deep) .goal-next:hover {
+	.conversation-empty.discovery-on .goal-next:hover {
 		color: var(--ink);
 	}
 
@@ -146,7 +146,7 @@
 
 /* Where the words still don't fit, the arrow stands alone, as wide as the + was. */
 @container (max-width: 7rem) {
-	.conversation-empty.discovery-on:not(.discovery-deep) .goal-next {
+	.conversation-empty.discovery-on .goal-next {
 		justify-content: center;
 	}
 

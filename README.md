@@ -59,17 +59,16 @@ OpenAI's Responses API with `JON_LOCAL_API_KEY`, or to Anthropic's Messages API 
 `ANTHROPIC_API_KEY` for a Claude model, on Vercel and locally. `SOCRATINK_TUTOR_EFFORT`
 sets the reasoning effort (`minimal`, `low`, `medium` or `high`; default `low`).
 `SOCRATINK_GRADER_MODEL` and `SOCRATINK_DRAFTER_MODEL`, each with an `_EFFORT`, give the grader
-(room and placement answers) and the map drafter (evals only: the app draws no map from a chat) a model of their own;
+(room answers) and the map drafter (evals only: the app draws no map from a chat) a model of their own;
 unset, they run on the tutor's.
-The gate and the voice gauntlet still grade on the tutor's model.
-`SOCRATINK_ROOM_TUTOR_MODEL` turns the short tutor on in library rooms and in rooms from a learner's page, and names its model (`claude-opus-5-6` is the one tested),
+`SOCRATINK_ROOM_TUTOR_MODEL` turns the short tutor on in rooms from a learner's page, and names its model (`claude-opus-5-6` is the one tested),
 whichever tutor is picked in Settings. Unset it and the next message goes to the other tutor.
 Requests are sent with `store: false`. There is no fallback model: without the
 key, inference is unconfigured. Unset the variable to return to the routes above.
 Every learner gets that model. `SOCRATINK_TUTOR_MODEL_B` names a second tutor (OpenAI or Claude,
 with its own key; never the AI Gateway). When both are set, the session lists both model ids and a
 browser opened once with `?models=1` shows a Tutor pick in Settings; the pick goes with each message,
-placement answer and gauntlet grade as `tutor: "b"`. Learners never see it: the old Tutor A/B row
+answer as `tutor: "b"`. Learners never see it: the old Tutor A/B row
 confused them (Impeccable critique fix 10). Each `socratink_turn` line names the model used.
 Each `socratink_turn` log line carries the turn's token counts.
 
@@ -81,7 +80,7 @@ rules. Do not infer a grade from a successful chat response.
 See [what the counts mean](NORTH-STAR.md). `--since <date>` filters the inputs
 before counting. `--later-hours <n>` changes reporting, not clearance or scheduling.
 
-Every model call (tutor, map, grade, placement, gauntlet) writes a start and an end row to
+Every model call (tutor, map, grade) writes a start and an end row to
 `socratink_events`, with the whole request and reply and OpenTelemetry GenAI attribute names;
 judging outcomes, skips included, get a row too ([trace-store.ts](src/server/trace-store.ts)).
 A start with no end is a call that was cut off. For a study, give each participant a link

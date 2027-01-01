@@ -39,7 +39,6 @@ function renderPages(): Plugin {
 const htmlConstants: Record<string, string> = {
 	THEME_STORAGE_KEY: appConfig.themeStorageKey,
 	TYPE_SIZE_STORAGE_KEY: appConfig.typeSizeStorageKey,
-	LIBRARY_STORAGE_KEY: appConfig.libraryStorageKey,
 	MAP_STRIP_STORAGE_KEY: appConfig.mapStripStorageKey,
 	CHAT_CONVERSATION_STORAGE_KEY: appConfig.chatConversationStorageKey,
 };
@@ -90,8 +89,6 @@ export default defineConfig({
 				main: resolve(rootDir, 'src/ui/index.html'),
 				login: resolve(rootDir, 'src/ui/login.html'),
 				notFound: resolve(rootDir, 'src/ui/404.html'),
-				gauntlet: resolve(rootDir, 'src/ui/gauntlet.html'),
-				roomLab: resolve(rootDir, 'src/ui/room-lab.html'),
 				skillGraph: resolve(rootDir, 'src/ui/skill-graph.html'),
 			},
 		},

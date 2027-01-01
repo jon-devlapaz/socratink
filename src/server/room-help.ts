@@ -8,7 +8,6 @@ import { curatedHomeId } from '../learning/placement-view.ts';
 import { cleanPageLine, pageRoomId, pageRoomOf, spacedClearMs, type SkillMap } from '../learning/skill-map.ts';
 import { roomOver, typedRoom, writtenDue } from '../learning/step.ts';
 import { revealDataName, revealToolName } from '../reveal.ts';
-import { doorHelp } from './door-checks.ts';
 import type { ProductMessage, Snapshot } from './durable/contract.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { mapOwners, type SkillMapStore } from './skill-map-store.ts';
@@ -39,7 +38,6 @@ export async function roomHelp(sources: HelpSources & Asker, room: HelpRoom, at:
 	const ids = [...new Set([owner, ...sources.learnerIds ?? []])];
 	const library = room.map && curatedForMap(room.map);
 	const found: Date[] = [];
-	for (const id of library ? ids : []) found.push(...doorHelp((await roomLab.read(id, library!.id, room.roomId)).record, at));
 	if (!readChat) return found;
 	const homes = [...new Set([room.home, ...library ? ids.map((id) => curatedHomeId(id, library.id)) : []])];
 	const chats = new Set(homes.filter((home) => ids.includes(userIdFromConversationId(home)!)));

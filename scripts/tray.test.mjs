@@ -46,7 +46,7 @@ async function drag(page, type, name = 'notes.txt', text = 'Osmosis') {
 	return page.evaluate(() => window.lastDragStopped);
 }
 
-test('a file goes in the tray, shows in the writing field, stays through another screen and comes out, and no message is sent', async (t) => {
+test('a file goes in the tray, shows in the writing field, and comes out, and no message is sent', async (t) => {
 	const { page, posts, asked } = await openApp(t, { fresh: true });
 	await begin(page).waitFor();
 	const before = asked.length;
@@ -64,13 +64,9 @@ test('a file goes in the tray, shows in the writing field, stays through another
 	// The lip stays, without its words: the folder has the name.
 	await expect(lip(page)).toHaveAccessibleName('Your pages');
 	await expect(lip(page).locator('span')).toHaveCSS('opacity', '0');
-	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
-	await expect(lip(page)).toBeHidden();
-	await page.goBack();
 	await page.getByRole('button', { name: 'Open Chapter 5.pdf' }).click();
 	await expect(tray.getByText('PDF, 1 KB')).toBeVisible();
 	await expect(tray.locator('.tray-sheet')).toContainText('Osmosis moves water.');
-	await expect(tray.getByText('Opening a library topic takes the file out.')).toBeVisible();
 	await tray.getByRole('button', { name: 'Take it out' }).click();
 	await expect(tray.getByRole('button', { name: 'Choose a file' })).toBeFocused();
 	await page.keyboard.press('Escape');
@@ -192,11 +188,10 @@ test('a press of Send is for the page that lay there: one swapped while who is h
 	await expect.poll(() => posts.map(({ body }) => body.page?.name)).toEqual(['notes.txt']);
 });
 
-for (const [what, before, after, sent, back] of [
+for (const [what, before, after, sent] of [
 	['a page swapped', layWords, async (page) => { await takeOut(page); await drag(page, 'drop'); }, ['Why 42?', 'notes.txt']],
 	['a page taken out', layWords, takeOut, ['Why 42?', undefined]],
 	['a page added', async () => {}, layWords, ['Why 42?', 'Your words']],
-	['Home left', layWords, (page) => page.getByRole('button', { name: 'Recursion', exact: true }).click(), ['Why 42?', 'Your words'], (page) => page.goBack()],
 	['words changed', async () => {}, (page) => page.locator('#message').fill('Why 43?'), ['Why 43?', undefined]],
 ]) test(`${what} while Send waits for the opening needs its own press`, async (t) => {
 	const { page, posts } = await openApp(t, { fresh: true, init: () => {
@@ -214,7 +209,6 @@ for (const [what, before, after, sent, back] of [
 	await page.evaluate(() => window.openingAnswers());
 	await page.waitForTimeout(500);
 	assert.equal(posts.length, 0);
-	await back?.(page);
 	await send(page).click();
 	await expect.poll(() => posts.map(({ body }) => [body.body, body.page?.name])).toEqual([sent]);
 });
@@ -551,7 +545,7 @@ test('words this browser cannot keep say so, and leaving asks first', async (t) 
 	const full = page.getByRole('button', { name: 'Open Your words' });
 	await full.click();
 	const tray = page.getByRole('dialog', { name: 'Your pages' });
-	await expect(tray.getByText('This browser couldn’t keep these words. Opening a library topic takes them out.')).toBeVisible();
+	await expect(tray.getByText('This browser couldn’t keep these words.')).toBeVisible();
 	const asked = page.waitForEvent('dialog');
 	const leaving = page.evaluate(() => location.reload()).catch(() => {});
 	const question = await asked;
@@ -963,18 +957,3 @@ test('a page laid in while who is here is being checked is not read for goals un
 	await expect.poll(reads).toBe(1);
 });
 
-test('goals that land while a library topic is open can be sent back on Home', async (t) => {
-	let answer;
-	const { page, posts } = await withGoals(t, { goals: () => new Promise((resolve) => { answer = resolve; }) });
-	await expect(page.getByText('Reading it for goals')).toBeVisible();
-	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
-	await expect(lip(page)).toBeHidden();
-	answer({ json: { goals: offered } });
-	await page.waitForTimeout(200);
-	await page.goBack();
-	await expect(page.locator('#message')).toHaveAttribute('placeholder', offered[0]);
-	await expect(send(page)).toBeEnabled();
-	await send(page).click();
-	await expect.poll(() => posts.length).toBe(1);
-	assert.equal(posts[0].body.body, offered[0]);
-});

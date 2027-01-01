@@ -19,7 +19,6 @@ import { mountSessionRoutes } from './server/session.ts';
 import { getTraceStore } from './server/trace-store.ts';
 import { mountFeedbackRoute } from './server/feedback-route.ts';
 import { reportFailure } from './server/logging.ts';
-import { logPlacementRefusals } from './server/placement-route.ts';
 import type { RoomLabStore } from './server/room-lab-store.ts';
 import type { HelpSources } from './server/room-help.ts';
 import { mountMapListRoute } from './server/skill-map-route.ts';
@@ -40,11 +39,10 @@ const chatRateLimiter = createRateLimiter({
 });
 
 /** The app always passes `skillMap` (src/app.ts); tests may leave it out, and then `/api/maps` answers 404.
- * The app always passes `mountLibrary` too; without it `/api/library` answers 404.
  * `roomLab` and `readChat` are the room help the grades read, so Home can warn before a check that help reaches.
  * With `peek`, the map list can also name a page goal left before its map; the app passes it only with page rooms on. */
 export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operatorStatus'> & Partial<Pick<Inference, 'tutorModels'>>, skillMap?: SkillMapStore,
-	mountLibrary?: (app: Hono) => void, peek?: OpenGoalSource['peek'], roomLab?: RoomLabStore, readChat?: HelpSources['readChat'],
+	peek?: OpenGoalSource['peek'], roomLab?: RoomLabStore, readChat?: HelpSources['readChat'],
 	/** The learner's kept questions that wait to come back, for Home. */
 	waiting?: (ownerIds: readonly string[]) => Promise<WaitingQuestion[]>) {
 	const app = new Hono();
@@ -65,7 +63,7 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 			? context.json({ status: 'ok', inference: status.route })
 			: context.json({ status: 'unconfigured', inference: 'unconfigured' }, 503);
 	});
-	mountSessionRoutes(app, { secret: sessionSecret, authDb, tutorModels: () => inference.tutorModels?.(), library: mountLibrary !== undefined,
+	mountSessionRoutes(app, { secret: sessionSecret, authDb, tutorModels: () => inference.tutorModels?.(), library: skillMap !== undefined,
 		invites: { recordInvite: (code, userId) => getTraceStore().recordInvite(code, userId) } });
 	mountFeedbackRoute(app, { secret: sessionSecret, authDb });
 	if (authConfig) {
@@ -76,8 +74,6 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 			onRekey: async () => {},
 		});
 	}
-	// First, so a placement answer refused by any check below still leaves a log line.
-	app.use(`${appConfig.chatAgentPath}/*`, logPlacementRefusals);
 	app.use(
 		`${appConfig.chatAgentPath}/*`,
 		guestTurnGateMiddleware({ secret: sessionSecret, authDb }),
@@ -89,14 +85,12 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 	mountConversationHistory(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, index: conversationIndex, skillMap });
 	mountMapListRoute(app, { secret: sessionSecret, rateLimiter: chatRateLimiter, authDb, store: skillMap, roomLab, chats: { readChat, recentChats }, waiting,
 		goals: peek && { index: conversationIndex, peek } });
-	mountLibrary?.(app);
-
 	app.route(appConfig.chatAgentPath, chatRouter);
 	app.all('/api/*', (context) =>
 		context.json({ error: { type: 'not_found', message: 'API route not found.' } }, 404),
 	);
-	// Page aliases keep the query, as Vercel's redirects do (/gauntlet?topic=agent-loop).
-	for (const [alias, page] of [['/login', '/login.html'], ['/gauntlet', '/gauntlet.html'], ['/room-lab', '/room-lab.html']] as const) {
+	// Page aliases keep the query, as Vercel's redirects do. The two pages that went with the library lead Home.
+	for (const [alias, page] of [['/login', '/login.html'], ['/gauntlet', '/'], ['/room-lab', '/']] as const) {
 		app.get(alias, (context) => context.redirect(page + new URL(context.req.url).search));
 	}
 	// Vercel serves the built UI from its CDN, and its function bundle has no

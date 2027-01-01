@@ -5,7 +5,7 @@ import { pageGoals } from './client/page-goals.ts';
 import { watchTrayOwner } from './client/tray-owner.ts';
 import { readOrCreateSession } from './session.ts';
 import { homeFirst } from './client/home-first.ts';
-import { askForLibrary, showHomeWithoutLibrary } from './client/discovery.ts';
+import { showPlainHome } from './client/discovery.ts';
 import { mountChatSurface, type TranscriptContent } from './chat-surface.tsx';
 import { forgetLegacyHistory } from './history.tsx';
 import { watchSystemAppearance } from './theme.ts';
@@ -23,7 +23,6 @@ import './paper-sheet.css';
 import './journal.css';
 import './map-rail.css';
 import './discovery.css';
-import './discovery-map.css';
 import './begin.css';
 import './tray.css';
 import './hand.css';
@@ -39,10 +38,9 @@ import './tool-card.css';
 import './dictation.css';
 import './buttons.css';
 
-// The page asks for the session and the library as its script starts, not once React has hydrated and the session
+// The page asks for the session as its script starts, not once React has hydrated and the session
 // has answered: on a slow phone those were round trips in a row (slow-4G audit, 2026-12-14).
 const sessionAnswer = readOrCreateSession();
-const libraryAnswer = askForLibrary();
 const decideHome = homeFirst();
 
 async function startChat(
@@ -61,7 +59,7 @@ async function startChat(
 	pageGoals.watch(user.userId);
 	forgetLegacyHistory();
 	// Show Home before the composer turns on, so focus never lands on a hidden field.
-	if (user.library !== true) showHomeWithoutLibrary();
+	if (user.library !== true) showPlainHome();
 	const controls = mountChatSurface({
 		userId: user.userId,
 		aliases: user.aliases,
@@ -74,4 +72,4 @@ async function startChat(
 
 unlockTutorPickFromUrl(location.search);
 watchSystemAppearance();
-hydrateRoot(requireElement('#root'), <ChatPage startChat={startChat} libraryAnswer={libraryAnswer} />);
+hydrateRoot(requireElement('#root'), <ChatPage startChat={startChat} />);

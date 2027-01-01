@@ -4,7 +4,7 @@
 // after it settles, and nothing jumps when the reply finishes. Desktop and phone sizes.
 // The settled reply's question is a taller card than the streamed line: the learner's words and the tutor's
 // lead-in above it snapped up 100 to 150px in one frame (expensive audit 2026-12-14, item 6). They now start the
-// first settled frame where they were, also when a room's first reply moves the room's opening to Earlier steps.
+// first settled frame where they were.
 import assert from 'node:assert/strict';
 import { composerGap, holdStream, journey, send, trackLastTurn, view, waitForReply } from '../learner.mjs';
 
@@ -29,33 +29,17 @@ async function trackAboveCard(page) {
 	return async () => page.evaluate(() => { cancelAnimationFrame(window.__aboveCardFrame); return window.__aboveCard; });
 }
 
-/** Home -> the Recursion book -> Find where I stand -> I don't know yet (3) -> Begin: the room's opening and question. */
-async function beginRoom(tab) {
-	await tab.getByRole('button', { name: 'Recursion', exact: true }).click();
-	await tab.getByRole('button', { name: 'Find where I stand' }).click();
-	for (let n = 0; n < 3; n += 1) {
-		await tab.locator('.discovery-question:not([data-checking])').waitFor();
-		await tab.getByRole('button', { name: 'I don’t know yet' }).click();
-	}
-	await tab.getByRole('button', { name: /^Start with/ }).click();
-	await tab.locator('#room-opening-question').waitFor();
-}
-
 await journey('composer-rest', async ({ newLearner, model, record, shot }) => {
-	for (const { viewport, room } of [{ viewport: { width: 1440, height: 1080 } }, { viewport: { width: 390, height: 844 } },
-		{ viewport: { width: 390, height: 844 }, room: true }]) {
-		const size = `${viewport.width}x${viewport.height}${room ? '-room' : ''}`;
+	for (const { viewport } of [{ viewport: { width: 1440, height: 1080 } }, { viewport: { width: 390, height: 844 } }]) {
+		const size = `${viewport.width}x${viewport.height}`;
 		const learner = await newLearner({ viewport });
 		const tab = await learner.newTab();
-		if (room) await beginRoom(tab);
-		else {
-			await shot(tab, `${size}-empty`);
-			assert.equal(await tab.locator('#message').getAttribute('placeholder'), 'I’m trying to understand why prices rise…', 'Begin, a new guest’s Home');
-		}
+		await shot(tab, `${size}-empty`);
+		assert.equal(await tab.locator('#message').getAttribute('placeholder'), 'I’m trying to understand why prices rise…', 'Begin, a new guest’s Home');
 
 		const frames = await trackLastTurn(tab);
 		const aboveFrames = await trackAboveCard(tab);
-		await holdStream(tab, model, () => send(tab, room ? 'It stops when n is zero.' : 'Why do tides happen?'));
+		await holdStream(tab, model, () => send(tab, 'Why do tides happen?'));
 		await shot(tab, `${size}-streaming`);
 		await model.release();
 		const reply = await waitForReply(tab);

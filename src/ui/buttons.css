@@ -38,10 +38,8 @@
 	.turn-map-open,
 	.code-block-copy,
 	.dictation-toggle:not([hidden]),
-	.gauntlet-button,
 	.composer-send .composer-stop,
 	.composer-send button[type='submit'],
-	.ink-key-body,
 	.menu-orbs > a > svg,
 	.menu-orbs > button > svg
 ) {
@@ -82,7 +80,6 @@
 	.turn-map-open,
 	.code-block-copy,
 	.dictation-toggle:not([hidden]),
-	.gauntlet-button,
 	.composer-send .composer-stop,
 	.composer-send button[type='submit'] {
 	display: inline-flex;
@@ -145,7 +142,6 @@
 	.journal-try,
 	.maps-primary,
 	#feedback-send,
-	.gauntlet-button.is-primary,
 	.composer-send .composer-stop,
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
@@ -176,7 +172,6 @@
 	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
-	.gauntlet-button:not(.is-primary),
 	.code-block-copy {
 	/* One stamp per screen (Jon 2026-12-14): only the ink key is filled and lies on a soft shadow. A card key is
 	 * plain outlined paper, and a press moves it 1px. */
@@ -223,7 +218,6 @@
 		.journal-try,
 		.maps-primary,
 		#feedback-send,
-		.gauntlet-button.is-primary,
 		.composer-send .composer-stop,
 		.composer-send button[type='submit'],
 		.dictation-toggle[data-state='listening'],
@@ -248,7 +242,6 @@
 		.intro-starter,
 		.jump-latest,
 		.turn-map-open,
-		.gauntlet-button:not(.is-primary),
 		.code-block-copy
 	):hover:not(:disabled, [aria-busy='true'], [aria-pressed='true']) {
 		translate: 0 -1px;
@@ -281,7 +274,6 @@
 	.journal-try,
 	.maps-primary,
 	#feedback-send,
-	.gauntlet-button.is-primary,
 	.composer-send .composer-stop,
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
@@ -306,7 +298,6 @@
 	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
-	.gauntlet-button:not(.is-primary),
 	.code-block-copy
 ):active:not(:disabled),
 :is(
@@ -317,7 +308,6 @@
 	.journal-try,
 	.maps-primary,
 	#feedback-send,
-	.gauntlet-button.is-primary,
 	.composer-send .composer-stop,
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
@@ -342,7 +332,6 @@
 	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
-	.gauntlet-button:not(.is-primary),
 	.code-block-copy
 )[aria-busy='true'] {
 	translate: 0 var(--key-travel);
@@ -388,7 +377,6 @@
 	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
-	.gauntlet-button:not(.is-primary),
 	.code-block-copy
 )[aria-pressed='true'] {
 	translate: 0 var(--key-travel);
@@ -405,7 +393,6 @@
 	.journal-try,
 	.maps-primary,
 	#feedback-send,
-	.gauntlet-button.is-primary,
 	.composer-send .composer-stop,
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
@@ -430,7 +417,6 @@
 	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
-	.gauntlet-button:not(.is-primary),
 	.code-block-copy
 ):disabled {
 	border: var(--line-hair) dashed var(--key-cut);
@@ -501,7 +487,6 @@
 	.turn-map-open,
 	.code-block-copy,
 	.dictation-toggle:not([hidden]),
-	.gauntlet-button,
 	.composer-send .composer-stop,
 	.composer-send button[type='submit'],
 	.chat-gate-btn
@@ -518,7 +503,6 @@
 	.journal-try,
 	.maps-primary,
 	#feedback-send,
-	.gauntlet-button.is-primary,
 	.composer-send .composer-stop,
 	.composer-send button[type='submit'],
 	.dictation-toggle[data-state='listening'],
@@ -543,7 +527,6 @@
 	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
-	.gauntlet-button:not(.is-primary),
 	.code-block-copy
 ):focus-visible {
 	text-decoration: none;
@@ -614,7 +597,6 @@
 	.turn-map-open,
 	.code-block-copy,
 	.dictation-toggle:not([hidden]),
-	.gauntlet-button,
 	.composer-send .composer-stop,
 	.composer-send button[type='submit']
 	),
@@ -623,108 +605,5 @@
 	.menu-orbs > button > svg {
 		transition-property: background-color, color, border-color, box-shadow;
 		translate: none !important;
-	}
-}
-
-/* The liquid ink key (ink-key.tsx, ink-pool.ts): one pool of ink, the arrow inside, no glass. A 44px target
- * around 36px of ink, at its own width. The face is flat ink until the pool's first frame is drawn (the same
- * frame), and stays flat without WebGL. The pool canvas reaches 6px past the face for the seep. A long press while
- * the ink blooms selects nothing and raises no callout. */
-.ink-key {
-	position: relative;
-	isolation: isolate;
-	display: inline-flex;
-	align-self: flex-start;
-	align-items: center;
-	max-width: 100%;
-	min-height: var(--tap);
-	padding: var(--space-1) 0;
-	border: 0;
-	background: none;
-	color: var(--paper);
-	font-family: var(--font-sans);
-	font-size: calc(var(--text-base) * var(--type-scale, 1));
-	font-weight: 500;
-	letter-spacing: -0.005em;
-	cursor: pointer;
-	touch-action: manipulation;
-	-webkit-tap-highlight-color: transparent;
-	user-select: none;
-	-webkit-user-select: none;
-	-webkit-touch-callout: none;
-}
-
-.ink-key[aria-disabled] {
-	cursor: default;
-}
-
-.ink-key-pool {
-	position: absolute;
-	left: -6px;
-	top: 50%;
-	translate: 0 -50%;
-	pointer-events: none;
-	transition: translate 100ms var(--ease-out);
-}
-
-/* Press, and while it opens: the face goes down 1px onto the paper and stays there, as every ink key. */
-.ink-key:active:not([aria-disabled]) .ink-key-body,
-.ink-key:not([data-state="idle"], [data-state="failed"]) .ink-key-body {
-	translate: 0 var(--key-travel);
-	box-shadow: var(--key-down);
-}
-
-.ink-key:active:not([aria-disabled]) .ink-key-pool,
-.ink-key:not([data-state="idle"], [data-state="failed"]) .ink-key-pool {
-	translate: 0 calc(-50% + var(--key-travel));
-}
-
-.ink-key-body {
-	position: relative;
-	transition: translate 100ms var(--ease-out), box-shadow 100ms var(--ease-out);
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-2);
-	min-height: 36px;
-	padding: var(--space-1) var(--space-4) var(--space-1) var(--space-5);
-	border-radius: var(--radius-pill);
-	background: var(--ink);
-	box-shadow: var(--key-rest);
-	text-align: start;
-}
-
-.ink-key[data-ink-ready] .ink-key-body {
-	background: none;
-}
-
-.ink-key-label {
-	flex: 1;
-}
-
-.ink-key-arrow {
-	width: 1rem;
-	height: 1rem;
-	flex: none;
-	transition: translate 0.3s cubic-bezier(0.3, 0.7, 0.2, 1);
-}
-
-.ink-key:not([data-state="idle"], [data-state="failed"]) .ink-key-arrow {
-	translate: 3px 0;
-}
-
-.ink-key:focus-visible {
-	outline: none;
-}
-
-.ink-key:focus-visible .ink-key-body {
-	outline: var(--line-focus) solid var(--accent);
-	outline-offset: 4px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-	.ink-key-arrow,
-	.ink-key-pool,
-	.ink-key-body {
-		transition: none;
 	}
 }

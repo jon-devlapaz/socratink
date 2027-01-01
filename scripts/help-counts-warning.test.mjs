@@ -5,13 +5,11 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { JSDOM } from 'jsdom';
 import { appConfig } from '../src/config/app.config.ts';
-import { labRoom } from '../src/learning/room-lab.ts';
 import { helpedFor } from '../src/learning/help.ts';
-import { curatedHomeId } from '../src/learning/placement-view.ts';
 import * as view from '../src/learning/skill-map-view.ts';
 import { createSqliteAuthDb } from '../src/server/auth-db.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
-import { mountPlacementRoute } from '../src/server/placement-route.ts';
+import { mountOpeningRoute } from '../src/server/opening-route.ts';
 import { createRateLimiter } from '../src/server/rate-limit.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { mintSessionUserId } from '../src/server/session.ts';
@@ -22,6 +20,7 @@ import { openVisit } from '../src/server/visit-mode.ts';
 import { HomeNext } from '../src/ui/home-next.tsx';
 import { RoomOpening } from '../src/ui/room-opening.tsx';
 import { fakeModel, pageSnapshot } from './page-room-fixture.mjs';
+import { curatedById } from '../src/learning/curated-maps.ts';
 
 // Browser walk, 2026-12-26: a learner asked about a room and then opened its check. Home and the check both said "without
 // help", and the answer was stored with help.
@@ -58,14 +57,14 @@ test('Home says it under the check that is ready, and the check says it in place
 const hour = 3_600_000;
 const start = Date.now() - 60 * hour;
 const at = (hours) => new Date(start + hours * hour);
-const room = labRoom('utilitarianism', 'consequences');
+const room = { mapId: 'utilitarianism', roomId: 'consequences', title: curatedById('utilitarianism').map.rooms.find(({ id }) => id === 'consequences').title, curated: curatedById('utilitarianism') };
 const secretWords = 'A zyxwv answer that taught it.';
 
 /** A library room answered alone at hour 0, so its check is due from the next day. */
 async function answeredRoom(owner) {
 	const store = createSqliteSkillMapStore(':memory:');
 	const roomLab = createSqliteRoomLabStore(':memory:');
-	const home = curatedHomeId(owner, room.mapId);
+	const home = `${owner}:${room.mapId}`;
 	await store.saveMap(home, room.curated.map, at(0));
 	await store.recordCheck(home, { roomId: room.roomId, kind: 'explain', unprompted: true, aided: false, result: 'correct', response: 'free',
 		submissionId: 'd', callId: 'g', turn: 3, at: at(0).toISOString() });
@@ -103,9 +102,9 @@ test('the server gives that time to Home and to the check, and nothing of the he
 	const owner = (await session.json()).userId;
 	const cookie = session.headers.get('set-cookie').split(';')[0];
 	const { store, roomLab, home, talk, close } = await answeredRoom(owner);
-	const dueRoom = async (lab = roomLab) => {
+	const dueRoom = async (chats = savedChats(store)) => {
 		const app = new Hono();
-		mountMapListRoute(app, { secret, rateLimiter: createRateLimiter({ windowMs: 1_000, max: 120 }), authDb, store, roomLab: lab, chats: savedChats(store) });
+		mountMapListRoute(app, { secret, rateLimiter: createRateLimiter({ windowMs: 1_000, max: 120 }), authDb, store, roomLab, chats });
 		return (await (await app.request(appConfig.mapsPath, { headers: { cookie } })).json()).maps[0].due[0];
 	};
 	try {
@@ -113,14 +112,15 @@ test('the server gives that time to Home and to the check, and nothing of the he
 		await talk();
 		const due = await dueRoom();
 		assert.equal(due.helpedUntil, at(70).toISOString());
-		const lost = { ...roomLab, read: async () => { throw new Error('the read failed'); } };
+		const fails = async () => { throw new Error('the read failed'); };
+		const lost = { readChat: fails, recentChats: fails };
 		assert.equal('helpedUntil' in await dueRoom(lost), false, 'a failed read never takes Home down');
 
 		const check = `${owner}:check`;
 		await openVisit(store, check, home, room.roomId, at(60));
 		const openingWith = async (lab) => {
 			const chat = new Hono();
-			mountPlacementRoute(chat, { store, roomLab: lab, chats: savedChats(store), now: () => at(60), modelFor: async () => { throw new Error('no model call'); } });
+			mountOpeningRoute(chat, { store, roomLab: lab, chats: savedChats(store), now: () => at(60) });
 			return (await (await chat.request(`/${encodeURIComponent(check)}/opening`)).json()).opening;
 		};
 		const opening = await openingWith(roomLab);

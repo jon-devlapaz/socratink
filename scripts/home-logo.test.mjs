@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { expect, openApp, openTopic } from './home-browser.mjs';
+import { expect, openApp, openRoom } from './home-browser.mjs';
 import { menuHarness } from './menu-browser-harness.mjs';
 import { startOverBrowser } from './start-over-browser.mjs';
 
@@ -98,9 +98,8 @@ test('a flag from a closed tab: the logo says what is safe in plain words, and G
 // sent is saved. You can open it again from History", and History then said "No conversations yet". Failure case: the
 // dialog promises History a conversation it will not list.
 test('in a room with nothing sent, the logo says the draft will be deleted and promises nothing in History', async (t) => {
-	const { page } = await openApp(t, { guest: true });
-	await openTopic(page, /calling itself/);
-	await page.getByRole('button', { name: 'Start at the beginning' }).click();
+	const { page, step } = await openRoom(t, { guest: true });
+	await step.click();
 	await expect(page.locator('#room-opening-question')).toBeVisible();
 	await page.locator('#message').fill('A draft, not sent.');
 	await page.locator('#home-trigger').click();
@@ -111,20 +110,3 @@ test('in a room with nothing sent, the logo says the draft will be deleted and p
 	await expect(page.locator('#message')).toHaveValue('A draft, not sent.');
 });
 
-test("on a library map the logo goes back to Home and keeps the composer draft", async (t) => {
-	const harness = await menuHarness();
-	t.after(() => harness.close());
-	const page = await harness.page(t, 500, { library: true });
-	const before = await id(page);
-	const begin = page.getByRole('heading', { name: 'What would you like to understand?' });
-	await page.locator('#message').fill('My own topic, not sent.');
-	await page.getByRole('button', { name: 'Recursion', exact: true }).click();
-	await page.getByRole('button', { name: 'Find where I stand' }).waitFor();
-	const draft = await page.locator('#message').inputValue();
-	await page.locator('#home-trigger').click();
-	await begin.waitFor();
-	assert.equal(await page.getByRole('button', { name: 'Find where I stand' }).count(), 0);
-	assert.equal(await page.getByRole('dialog').count(), 0, 'Home itself needs no question');
-	assert.equal(await page.locator('#message').inputValue(), draft, 'the composer keeps what it held');
-	assert.equal(await id(page), before);
-});

@@ -311,7 +311,7 @@ test('GET :id/journal and GET :id/map read nothing through a link to a map someo
 	const journalApp = new Hono();
 	mountJournalRoute(journalApp, store, engine, () => start, people);
 	const mapApp = new Hono();
-	mountSkillMapRoute(mapApp, store, undefined, undefined, undefined, people);
+	mountSkillMapRoute(mapApp, store, undefined, undefined, people);
 	try {
 		await store.saveMap(home, map);
 		await store.recordCheck(home, checksFor([{ submission: '1', result: 'correct' }])[0]);

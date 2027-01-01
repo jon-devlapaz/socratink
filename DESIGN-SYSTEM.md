@@ -27,7 +27,7 @@ line is one pixel of ink at 10% opacity. Keep the sign-in page’s grain faint.
 Reserve verdigris teal for a room that is due and for keyboard focus.
 Three map pins name places, never grades. Cobalt (`#395895`; `#afc4f1` in dark)
 marks where the learner is: the room they are in wherever a map is drawn (its node,
-name, title and key), the room they will start in after placement, and, as a light
+name, title and key), and, as a light
 wash with the words “Open now”, the current conversation in History. Moss
 (`#385b3d`; `#afcba2`) fills the stone of a room they have cleared; its name stays
 ink. Oxblood (`#853c46`; `#e4a5a8`) rings the goal and letters its name, with the
@@ -94,17 +94,11 @@ choice to reveal an answer, “Try once more” is ink and “See it” is a pap
 
 ### Liquid ink
 
-For an async commit that opens or keeps something (Start
-with a room), use the liquid ink key: one hand-laid pool of ink in one flat tone,
-its outline a little uneven, with its arrow inside, flat on a soft shadow as every ink key, 36px of ink in a 44px target, at its own width. Hover soaks more ink in;
-a press blooms slowly from where it landed and the pool settles darker. One per screen, never for instant
-navigation or a repeated Send.
-
 ### Settings and navigation
 
 In Settings, the pick in a set of choices (appearance, text size) is an
 ink thumb that slides to the new pick. No glass anywhere (Jon, 2026-12-14).
-[Buttons](src/ui/buttons.css) · [Liquid ink key](src/ui/ink-key.tsx)
+[Buttons](src/ui/buttons.css)
 
 Give each thing one name everywhere: the menu, the map and the page title.
 The wordmark goes Home. The menu opens from its own key beside Settings; on a touch phone that key hides, and the pull-down handle opens the menu.
@@ -121,12 +115,11 @@ pasted words (Jon, 2026-12-21). Nothing else goes in it, and nowhere else takes 
 Its name on screen is Your pages. Shut, it is a little bevel along the foot of Home, with a grab bar and two words, Add pages
 (Jon, 2026-12-22). A tap, a pull up, a dropped file or the + in the writing field opens it over the desk.
 
-Home has one shape, the First Encounter: the writing field under "What would you like to understand?", then the library
-as a shelf of books. A learner with maps has their next step as one quiet line under the writing box, in place of the line under the heading. The library's question cards are gone (Jon, 2026-12-27).
+Home has one shape, the First Encounter: the writing field under "What would you like to understand?". A learner with maps has their next step as one quiet line under the writing box, in place of the line under the heading.
 
 The tutor reads what is in it with the learner's first message (Jon, 2026-12-22), and the chat shows its name over their
 words. A page's text goes to the tutor's model when it is laid in, for goals, and the tray says so before a file is picked. Socratink
-stores none of it until Send: until then words are kept in the tab as an unsent draft is, and a file until a library topic opens
+stores none of it until Send: until then words are kept in the tab as an unsent draft is, and a file until the tab closes
 ([tray](src/ui/tray.tsx)). Words that come back after a reload bring their goals with them, and are not sent for goals again. A message never leaves without the page beside it.
 
 It holds one thing at a time, and a second never replaces the first. A page that can be read shuts the tray by itself and

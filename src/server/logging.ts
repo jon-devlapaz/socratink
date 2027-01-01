@@ -34,12 +34,6 @@ export function logJudged(record: JudgeRecord): void {
 		submission: record.submissionId, ...record.judged }));
 }
 
-/** One line per placement answer: how the grade ended and the mark it gave. Ids and words code chose, never learner text. */
-export function logPlacement(conversationId: string, detail: { map: string; roomId: string;
-	outcome: 'graded' | 'rejected' | 'threw' | 'timeout'; mark: string; latencyMs: number }): void {
-	console.log(JSON.stringify({ event: 'socratink_placement', session: sessionHash(conversationId), ...detail }));
-}
-
 /** How a page added on Home was read for goals: counts only, never the page or the goals. */
 export function logGoals(conversationId: string, detail: { outcome: 'read' | 'none' | 'threw' | 'timeout'; goals: number; pageLength: number; latencyMs: number }): void {
 	console.log(JSON.stringify({ event: 'socratink_goals', session: sessionHash(conversationId), ...detail }));

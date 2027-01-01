@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { curatedAtHome } from '../src/learning/curated-maps.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 import { gradePlacement } from '../src/learning/placement.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { mapView } from '../src/learning/skill-map-view.ts';
@@ -17,7 +17,7 @@ import { helpFor, judgeSubmission } from './saved-chats-fixture.mjs';
 import { learnerIdsFrom, storeForConversation } from '../src/server/learner-ids.ts';
 import { mapOwners } from '../src/server/skill-map-store.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
-import { mountPlacementRoute } from '../src/server/placement-route.ts';
+import { mountOpeningRoute } from '../src/server/opening-route.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
 import { explainQuestion } from '../src/learning/learner-text.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
@@ -31,7 +31,7 @@ import { explainStep, pageGoal, pageLine, pageMap, pageSnapshot, roomAsk, sentin
 const visitMode = async (...visit) => (await openVisit(...visit)).mode;
 const owner = 'learner-practice';
 const home = curatedHomeId(owner, 'recursion');
-const curated = curatedAtHome(home);
+const curated = curatedById('recursion');
 const roomId = 'call-stack';
 const day = (n, hour = 10) => new Date(Date.UTC(2026, 0, n, hour));
 const said = 'Each call waits on the stack until the one it made returns.';
@@ -218,11 +218,12 @@ test('Practice now never goes back into a visit whose answers count', async (t) 
 	t.mock.timers.enable({ apis: ['Date'], now: day(20) });
 	const store = createSqliteSkillMapStore(':memory:');
 	t.after(() => store.close());
+	const home = `${owner}:own`;
 	await store.saveMap(home, curated.map);
 	const histories = new Map();
 	const snapshot = async (id) => histories.get(id) ?? { revision: 0, messages: [], submissions: [] };
 	const app = new Hono();
-	mountSkillMapRoute(app, store, undefined, undefined, { snapshot });
+	mountSkillMapRoute(app, store, undefined, { snapshot });
 	const link = async (id) => {
 		const response = await app.request(`/${encodeURIComponent(id)}/map/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ from: home, roomId, resume: true }) });
@@ -238,8 +239,7 @@ test('Practice now never goes back into a visit whose answers count', async (t) 
 	// The learner answered the first question an hour ago and left: the second waits, and the room has a check tomorrow.
 	const hourAgo = new Date(Date.now() - 3_600_000);
 	histories.set(study, { revision: 1, messages: [], submissions: [{ id: 'first', text: said, outcome: 'completed', step: asked(q1, q2) }] });
-	assert.deepEqual(await judgeSubmission({ store, complete: grader({}), conversationId: study, snapshot: { ...snapshot, submissions: [{ id: 'first', text: said, outcome: 'completed' }], messages: [{ role: 'user', submissionId: 'first', text: said }] }, submissionId: 'first', now: hourAgo }), { grade: 'recorded' });
-	assert.ok(Date.parse((await roomOf(store)).nextCheckAt) > Date.now());
+	await store.recordCheck(study, { roomId, kind: 'recall', result: 'correct', unprompted: true, aided: false, response: 'free', submissionId: 'first', callId: 'grade-first', turn: 0, at: hourAgo.toISOString() });
 	const practice = `${owner}:practice`;
 	// Links are ordered by the millisecond they were made, then by id. Two made in one millisecond put the study visit
 	// last, so the learner's second press comes later on a clock this test moves: without it this fails every run, not one in six.
@@ -261,8 +261,8 @@ async function answeredHome(t, map, id) {
 		submissionId: '4', callId: 'grade-4', turn: 3, at: before.toISOString() });
 	const app = new Hono();
 	const snapshot = async () => ({ revision: 0, messages: [], submissions: [] });
-	mountSkillMapRoute(app, store, undefined, undefined, { snapshot });
-	mountPlacementRoute(app, { store, modelFor: async () => { throw new Error('no model call'); }, snapshot });
+	mountSkillMapRoute(app, store, undefined, { snapshot });
+	mountOpeningRoute(app, { store, snapshot });
 	const visit = `${owner}:practice`;
 	const link = await (await app.request(`/${encodeURIComponent(visit)}/map/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify({ from, roomId: id, resume: true }) })).json();
@@ -307,7 +307,7 @@ async function pageChat(t, turns, { from = pageHome, aliases = [] } = {}) {
 	await store.saveMap(from, pageMap());
 	const app = new Hono();
 	const snapshot = async (id) => (id === from ? pageSnapshot(...turns) : { revision: 0, messages: [], submissions: [] });
-	mountSkillMapRoute(app, store, async () => aliases, undefined, { snapshot });
+	mountSkillMapRoute(app, store, async () => aliases, { snapshot });
 	const link = async (id, resume = true) => {
 		const response = await app.request(`/${encodeURIComponent(id)}/map/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ from, roomId: 'page-1', ...(resume && { resume }) }) });

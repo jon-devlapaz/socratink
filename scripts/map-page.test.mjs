@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedAtHome, curatedLibrary } from '../src/learning/curated-maps.ts';
+import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { listingOf } from '../src/learning/skill-map-view.ts';
 import { drawPageRoom } from '../src/learning/skill-map.ts';
 import { expect, home, openApp, openMap, placedRooms, recursion, userId } from './map-browser.mjs';
@@ -34,41 +34,21 @@ test('the map page opens on the map the rail already holds, without waiting for 
 	await expect(page.locator('#skill-map-dialog .skill-map-graph')).toBeVisible();
 });
 
-// Map cards build, step 4 (2026-12-14): the map page is the card the learner picked on Home. A head gives the map's
-// field and size over a rule, as the Home card does, and the map's question sits on ruled lines over the drawing, with
-// the legend and the map's course on the same card. A map Socratink drafted has no field or question: its head gives
-// the size alone. Failure cases: the page opens on a bare drawing that no longer reads as the card it came from; the
-// question pushes the drawing under the pinned key on a short phone.
-test('the map page is the map\'s card: field and size head it, and its question sits over the drawing', async (t) => {
+// The map page is one card (map cards build, 2026-12-14): a head with the map's size, then the drawing. Failure case: the
+// drawing runs under the pinned key on a short phone.
+test('the map page is one card: its size heads it, and the whole drawing stays above the key', async (t) => {
 	const { page } = await openApp(t, { viewport: { width: 390, height: 659 } });
 	await openMap(page);
 	const card = page.locator('#skill-map-dialog .skill-map-card');
-	await expect(card.locator('.skill-map-band > *')).toHaveText(['Computer science', 'All 7 rooms']);
-	await expect(card.locator('.skill-map-question')).toHaveText(recursion.hook);
-	assert.match(await card.locator('.skill-map-question').evaluate((p) => getComputedStyle(p).backgroundImage), /linear-gradient/, 'the question sits on ruled lines');
-	// No legend or notes under the drawing (map page redesign, 2026-12-17): each mark is named in words beside its room,
-	// and the map's source is credited once, on its All rooms face.
+	await expect(card.locator('.skill-map-band > *')).toHaveText(['All 7 rooms']);
+	// No legend or notes under the drawing (map page redesign, 2026-12-17): each mark is named in words beside its room.
 	await expect(card.locator('.skill-map-legend, .skill-map-note')).toHaveCount(0);
-	const at = await page.locator('#skill-map-dialog').evaluate((dialog) => Object.fromEntries(['.skill-map-band', '.skill-map-question', '.skill-map-graph', '.skill-map-bar']
+	const at = await page.locator('#skill-map-dialog').evaluate((dialog) => Object.fromEntries(['.skill-map-band', '.skill-map-graph', '.skill-map-bar']
 		.map((selector) => [selector.slice(11), dialog.querySelector(selector).getBoundingClientRect().toJSON()])));
-	assert.ok(at.band.bottom <= at.question.top && at.question.bottom <= at.graph.top, 'head, question, then the drawing');
+	assert.ok(at.band.bottom <= at.graph.top, 'head, then the drawing');
 	assert.ok(at.graph.bottom <= at.bar.top, `the whole drawing shows above the pinned key (drawing ends at ${at.graph.bottom}, key at ${at.bar.top})`);
-	await card.locator('#skill-map-face').click();
-	await expect(page.locator('#skill-map-dialog .skill-map-course')).toHaveText('Rooms from Harvard CS50x.');
 	// The map's status line follows its card, for a screen reader; on screen the drawing says it.
 	await expect(page.locator('#skill-map-summary')).toHaveClass(/sr-only/u);
-	assert.ok(await page.locator('#skill-map-summary').evaluate((summary) => Boolean(summary.compareDocumentPosition(document.querySelector('.skill-map-card')) & Node.DOCUMENT_POSITION_PRECEDING)),
-		'the status line comes after the card');
-});
-
-test('a map Socratink drafted wears the same card, headed by its size alone', async (t) => {
-	const { page } = await openApp(t, { shape: ({ field, hook, course, ...view }) => view });
-	await openMap(page);
-	const card = page.locator('#skill-map-dialog .skill-map-card');
-	await expect(card.locator('.skill-map-band > *')).toHaveText(['All 7 rooms']);
-	await expect(card.locator('.skill-map-question')).toHaveCount(0);
-	await expect(card.locator('.skill-map-graph')).toBeVisible();
-	await expect(card.locator('.skill-map-note')).toHaveCount(0);
 });
 
 // Map cards build, step 7 (2026-12-15): the card's size turns it over to All rooms: every room the learner can see in
@@ -229,31 +209,24 @@ test('a cover on the shelf opens the map page itself, with no smaller page in be
 	await expect(page.locator('.maps-closeup')).toHaveCount(0);
 });
 
-// Map cards build, step 5 (2026-12-15): the shelf showed each map as a bare cover with its name and a count, and
-// the library as a row that scrolled sideways, so on a phone a card the keyboard reached could sit off the screen.
-// Now each map is the card its page opens on: its cover and the room to work in, over a band with its name and
-// field. A library map is a book, as on Home (founder, 2026-12-27: the question cards go). Each shows keyboard focus.
-test('each map on the shelf is a card that says where to work next, and the library is Home\'s shelf of books', async (t) => {
+// Map cards build, step 5 (2026-12-15): the shelf showed each map as a bare cover with its name and a count.
+// Now each map is the card its page opens on: its cover and the room to work in, over a band with its name.
+// It shows keyboard focus.
+test('each map on the shelf is a card that says where to work next, in view and ringed when the keyboard reaches it', async (t) => {
 	const { page } = await openApp(t, { library: true });
 	await openMap(page);
 	await page.locator('#skill-map-switch').click();
 	await page.getByRole('button', { name: 'Your maps', exact: true }).click();
 	const card = page.locator('#maps-list .maps-book');
 	await expect(card).toHaveCount(1);
-	await expect(card.locator('.maps-band > *')).toHaveText(['Recursion', 'Computer science']);
+	await expect(card.locator('.maps-band > *')).toHaveText(['Recursion']);
 	await expect(card.locator('.maps-where > *')).toHaveText(['Start here', 'Base case', '7 rooms']);
 	const parts = await card.evaluate((button) => ({ band: button.querySelector('.maps-band').getBoundingClientRect().toJSON(),
 		face: button.querySelector('.maps-face').getBoundingClientRect().toJSON(), first: button.firstElementChild.className }));
 	assert.ok(parts.band.top >= parts.face.bottom - 1, 'the band sits at the card\'s foot');
 	assert.equal(parts.first, 'maps-band', 'a screen reader hears the map\'s name first');
-	const books = page.locator('#maps-library .begin-book');
-	await expect(books).toHaveCount(4);
-	const utilitarianism = curatedLibrary().find((entry) => entry.id === 'utilitarianism');
-	const book = page.getByRole('button', { name: utilitarianism.topic, exact: true });
-	await expect(book).toHaveAccessibleDescription(utilitarianism.hook);
-	await expect(book.locator('.begin-series')).toHaveText('Socratink · 03');
 	// Every card on the page is in view when the keyboard reaches it, and shows a ring.
-	for (const target of [card, ...(await books.all())]) {
+	for (const target of [card]) {
 		await target.focus();
 		await page.keyboard.press('Shift+Tab');
 		await page.keyboard.press('Tab');
@@ -456,19 +429,6 @@ test('a due room says Ready to check on its key over the drawing and on the band
 	await expect(dialog.locator('#skill-map-next-check')).toHaveCount(0);
 	await expect(dialog.locator('#skill-map-words')).toHaveText('Your words here');
 	await expect(dialog.locator('#skill-map-practice')).toHaveText('Check this room');
-});
-
-// Map page dogfood (2026-12-17, audit thread read of 266181c): a door pass alone never clears a room, so on a due room
-// the filled key is the due check, the one thing that can clear it, and the door is a pencil under it.
-test('on a due room the due check is the filled key and the door is a pencil', async (t) => {
-	const { page } = await openApp(t, { due: await placedRooms(t), shape: (view) => ({ ...view, library: 'recursion',
-		rooms: view.rooms.map((room) => (room.id === 'base-case' ? { ...room, door: 'untried' } : room)) }) });
-	await openMap(page);
-	const bar = page.locator('#skill-map-dialog .skill-map-bar');
-	await expect(bar.locator('.maps-primary')).toHaveCount(1);
-	await expect(bar.locator('#skill-map-practice')).toHaveText('Check this room');
-	await expect(bar.locator('#skill-map-practice')).toHaveClass(/maps-primary/u);
-	await expect(bar.getByRole('link', { name: 'Step up to the gate' })).toHaveClass(/maps-manage/u);
 });
 
 // Final dogfood 2026-12-15, item 12: before any answer in a room was read, Your words said "Everything you wrote …,
@@ -741,7 +701,7 @@ test('Tab past a sheet\'s last control brings its first into view, and Shift+Tab
 		if (dialog === '#maps-dialog') await openShelf(page);
 		await expect(page.locator(dialog)).toBeVisible();
 		// While the shelf loads, Done is its only control. Measure the loop after its cards arrive.
-		if (dialog === '#maps-dialog') await expect(page.locator('#maps-library .begin-book').last()).toBeVisible();
+		if (dialog === '#maps-dialog') await expect(page.locator('#maps-list .maps-book').last()).toBeVisible();
 		const controls = page.locator(`${dialog} :is(button, a[href], input):visible:not([disabled]):not([tabindex="-1"])`);
 		const name = (control) => control.evaluate((each) => each.id || each.textContent.trim().slice(0, 24));
 		const [first, last] = [await name(controls.first()), await name(controls.last())];
@@ -754,7 +714,6 @@ test('Tab past a sheet\'s last control brings its first into view, and Shift+Tab
 		await expect.poll(focused, { message: `${dialog}: Shift+Tab past the first control loops to the last, in view` }).toEqual({ control: last, inView: true });
 	}
 });
-
 
 test('on a phone, Check this room opens on the room\'s question with an empty draft', async (t) => {
 	const { page, posts } = await openApp(t, { due: await placedRooms(t) });

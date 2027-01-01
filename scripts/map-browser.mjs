@@ -5,9 +5,10 @@ import { chromium } from 'playwright';
 import { expect as baseExpect } from 'playwright/test';
 import { startStaticServer } from './static-test-server.mjs';
 import { appConfig } from '../src/config/app.config.ts';
-import { curatedById, curatedLibrary } from '../src/learning/curated-maps.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 import { listingOf, mapView } from '../src/learning/skill-map-view.ts';
-import { mountPlacementRoute } from '../src/server/placement-route.ts';
+import { gradePlacement } from '../src/learning/placement.ts';
+import { mountOpeningRoute } from '../src/server/opening-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
@@ -31,18 +32,15 @@ export async function openApp(t, { viewport = { width: 390, height: 844 }, due, 
 	const patches = [];
 	const posts = [];
 	const linked = new Map();
-	// As the map route sends a library map: its course, and the Home card's field and question.
-	const view = () => shape({ ...mapView(source.map, due?.checks ?? []), id: home, title: saved.title ?? 'Recursion', course: 'Harvard CS50x',
-		field: source.field, hook: source.hook });
+	const view = () => shape({ ...mapView(source.map, due?.checks ?? []), id: home, title: saved.title ?? 'Recursion' });
 	await context.route('**/*', async (route) => {
 		const request = route.request();
 		const url = new URL(request.url());
 		if (url.origin !== origin) return route.abort();
 		if (url.pathname === appConfig.sessionPath) return route.fulfill({ json: { userId, aliases: [], kind: 'registered', library } });
-		if (url.pathname === appConfig.libraryPath) return library ? route.fulfill({ json: { library: curatedLibrary() } }) : route.fulfill({ status: 404, json: {} });
 		if (url.pathname === appConfig.mapsPath) {
 			return route.fulfill({ json: { maps: saved.archived ? [] : [{ ...listingOf(view(), Date.now()), id: home, title: view().title,
-				lastActiveAt: new Date().toISOString(), library: 'recursion' }] } });
+				lastActiveAt: new Date().toISOString() }] } });
 		}
 		if (url.pathname.startsWith(`${appConfig.mapsPath}/`)) {
 			const body = request.postDataJSON();
@@ -101,14 +99,12 @@ export async function placedRooms(t, rooms = ['base-case']) {
 	const app = new Hono();
 	const now = new Date();
 	let clock = now;
-	mountPlacementRoute(app, { store, now: () => clock, modelFor: async () => ({ model: 'test', complete: async () => '' }) });
+	mountOpeningRoute(app, { store, now: () => clock });
+	await store.saveMap(home, recursion.map);
 	for (const [index, roomId] of rooms.entries()) {
 		clock = new Date(now.getTime() - (48 + 24 * index) * 60 * 60 * 1000);
-		const placement = await app.request(`/${encodeURIComponent(home)}/placement`, {
-			method: 'POST', headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ roomId, dontKnow: true }),
-		});
-		assert.equal(placement.status, 200);
+		await store.recordCheck(home, await gradePlacement(async () => '', { map: recursion.map, checks: await store.checks(home, [userId]), roomId,
+			check: recursion.checks.get(roomId)[0], answer: '', at: clock.toISOString(), model: 'test' }));
 		// The learner then studied the room that day: a spaced check comes back to a room they studied, never one only placed in.
 		const earlier = `${userId}:earlier-${roomId}`;
 		await store.linkMap(earlier, home, roomId);

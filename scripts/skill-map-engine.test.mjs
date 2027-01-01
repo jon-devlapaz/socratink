@@ -11,6 +11,8 @@ import { drawMap } from '../src/learning/skill-map.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { createSqliteTraceStore, traceRow } from '../src/server/trace-store.ts';
 import { helpFor } from './saved-chats-fixture.mjs';
+import { gradePlacement } from '../src/learning/placement.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 
 const id = 'learner-engine:one';
 const owners = ['learner-engine'];
@@ -302,7 +304,7 @@ test('a failed or timed-out due lookup admits no request; a retry still starts f
 	async ({ options, requests, settle }) => {
 		const { Hono } = await import('hono');
 		const { mountBrowserBridge } = await import('../src/server/durable/browser-bridge.ts');
-		const { mountPlacementRoute } = await import('../src/server/placement-route.ts');
+		const { mountOpeningRoute } = await import('../src/server/opening-route.ts');
 		const { curatedHomeId } = await import('../src/learning/placement-view.ts');
 		const home = curatedHomeId(owners[0], 'recursion');
 		const store = createSqliteSkillMapStore(':memory:');
@@ -319,10 +321,12 @@ test('a failed or timed-out due lookup admits no request; a retry still starts f
 		} });
 		try {
 			let now = new Date(Date.now() - 48 * 3_600_000);
-			mountPlacementRoute(app, { store, snapshot: engine.snapshot, now: () => now, modelFor: async () => ({}) });
+			mountOpeningRoute(app, { store, snapshot: engine.snapshot, now: () => now });
 			mountBrowserBridge(app, engine, async () => undefined);
 			const post = (path, message) => app.request(`/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(message) });
-			await post(`${home}/placement`, { roomId: 'base-case', dontKnow: true });
+			const { map, checks: written } = curatedById('recursion');
+			await store.saveMap(home, map);
+			await store.recordCheck(home, await gradePlacement(async () => '', { map, checks: [], roomId: 'base-case', check: written.get('base-case')[0], answer: '', at: now.toISOString(), model: 'test' }));
 			// The learner studied the room that day: a spaced check comes back to a room they studied, never one only placed.
 			const earlier = `${owners[0]}:earlier`;
 			await store.linkMap(earlier, home, 'base-case');
@@ -398,7 +402,7 @@ async function dueRoom(judge, run, wrap = (store) => store, extra = {}) {
 	return fixture(judge, async ({ options, requests, settle }) => {
 		const { Hono } = await import('hono');
 		const { mountBrowserBridge } = await import('../src/server/durable/browser-bridge.ts');
-		const { mountPlacementRoute } = await import('../src/server/placement-route.ts');
+		const { mountOpeningRoute } = await import('../src/server/opening-route.ts');
 		const { curatedHomeId } = await import('../src/learning/placement-view.ts');
 		const home = curatedHomeId(owners[0], 'recursion');
 		const store = createSqliteSkillMapStore(':memory:');
@@ -406,10 +410,12 @@ async function dueRoom(judge, run, wrap = (store) => store, extra = {}) {
 		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: wrap(store), ...extra });
 		try {
 			let now = new Date(Date.now() - 48 * 3_600_000);
-			mountPlacementRoute(app, { store, snapshot: engine.snapshot, now: () => now, modelFor: async () => ({}) });
+			mountOpeningRoute(app, { store, snapshot: engine.snapshot, now: () => now });
 			mountBrowserBridge(app, engine, async () => undefined);
 			const post = (path, message) => app.request(`/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(message) });
-			await post(`${home}/placement`, { roomId: 'base-case', dontKnow: true });
+			const { map, checks: written } = curatedById('recursion');
+			await store.saveMap(home, map);
+			await store.recordCheck(home, await gradePlacement(async () => '', { map, checks: [], roomId: 'base-case', check: written.get('base-case')[0], answer: '', at: now.toISOString(), model: 'test' }));
 			const earlier = `${owners[0]}:earlier`;
 			await store.linkMap(earlier, home, 'base-case');
 			const [placement] = await store.checks(home, owners);
@@ -776,7 +782,7 @@ async function readingRoom(run) {
 	await fixture(() => partial, async ({ options, settle }) => {
 		const { Hono } = await import('hono');
 		const { mountBrowserBridge } = await import('../src/server/durable/browser-bridge.ts');
-		const { mountPlacementRoute } = await import('../src/server/placement-route.ts');
+		const { mountOpeningRoute } = await import('../src/server/opening-route.ts');
 		const { curatedHomeId } = await import('../src/learning/placement-view.ts');
 		const { curatedAtHome } = await import('../src/learning/curated-maps.ts');
 		const home = curatedHomeId(owners[0], 'utilitarianism');
@@ -784,7 +790,7 @@ async function readingRoom(run) {
 		const app = new Hono();
 		const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store });
 		try {
-			mountPlacementRoute(app, { store, snapshot: engine.snapshot, modelFor: async () => ({}) });
+			mountOpeningRoute(app, { store, snapshot: engine.snapshot });
 			mountBrowserBridge(app, engine, async () => undefined);
 			await store.saveMap(home, curatedAtHome(home).map);
 			const opened = new Date(Date.now() - 60_000);
@@ -852,7 +858,7 @@ test('the page sends the reading it showed with the first answer, and the server
 test('an answer after a stopped first hint in a study room answers the opening question: same question on the step, the check and the card', async () => {
 	const { Hono } = await import('hono');
 	const { mountBrowserBridge } = await import('../src/server/durable/browser-bridge.ts');
-	const { mountPlacementRoute } = await import('../src/server/placement-route.ts');
+	const { mountOpeningRoute } = await import('../src/server/opening-route.ts');
 	const { mountJournalRoute } = await import('../src/server/journal-route.ts');
 	const { curatedHomeId } = await import('../src/learning/placement-view.ts');
 	const { curatedAtHome } = await import('../src/learning/curated-maps.ts');
@@ -866,7 +872,7 @@ test('an answer after a stopped first hint in a study room answers the opening q
 			const app = new Hono();
 			const engine = await openEngine({ ...options, curatedMaps: true, skillMap: store });
 			try {
-				mountPlacementRoute(app, { store, snapshot: engine.snapshot, modelFor: async () => ({}) });
+				mountOpeningRoute(app, { store, snapshot: engine.snapshot });
 				mountBrowserBridge(app, engine, async () => undefined);
 				mountJournalRoute(app, store, engine);
 				const post = (path, message) => app.request(`/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(message) });

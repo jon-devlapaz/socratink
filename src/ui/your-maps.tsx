@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import type { LibraryEntry } from '../learning/curated-maps.ts';
 import { checkHint, mapProgress, myMapsParts, readyToCheck, type MapListing, type MapShape } from '../learning/skill-map-view.ts';
-import { conversationSwitchGuidance } from './client/conversation.ts';
-import { fetchMapList, readLibrary, updateMap } from './client/skill-map.ts';
-import { LibraryShelf } from './library-shelf.tsx';
+import { fetchMapList, updateMap } from './client/skill-map.ts';
 import { layoutMap } from './skill-map-layout.ts';
 
 type MapsState = { kind: 'loading' | 'error' } | { kind: 'loaded'; maps: MapListing[] };
@@ -13,28 +10,24 @@ type Heading = RefObject<HTMLHeadingElement | null>;
 
 type YourMapsProps = { open: boolean; onClose: () => void; onCloseFocus: () => void; onSelect: (id: string, offeredRoomId?: string) => void;
 	/** A map was brought back: Home reads its maps again. */
-	onChanged: () => Promise<void>;
-	/** Opens Home on a library map, the one way into the library. False when it could not. */
-	onLibrary: (topicId: string) => boolean };
+	onChanged: () => Promise<void> };
 
 /** "Your maps": the rooms ready to check across every map first, then a shelf of maps, each drawn as its
- * own constellation, and the library's maps to add. A cover opens the map page, where the map can be
+ * own constellation. A cover opens the map page, where the map can be
  * renamed or archived (archiving deletes nothing); there is no second, smaller map page in between
- * (map consolidation, 2026-12-11). A library map is a book on the shelf Home shows, and opens on Home, where the learner finds
- * where they stand and begins, which gives them their own copy: one way into the library (PR 6). */
-export function YourMapsDialog({ open, onClose, onCloseFocus, onSelect, onChanged, onLibrary }: YourMapsProps) {
+ * (map consolidation, 2026-12-11). */
+export function YourMapsDialog({ open, onClose, onCloseFocus, onSelect, onChanged }: YourMapsProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent id="maps-dialog" aria-describedby="maps-summary maps-empty maps-status" onCloseAutoFocus={(event) => { event.preventDefault(); onCloseFocus(); }}>
-				<MapsPage onClose={onClose} onSelect={onSelect} onChanged={onChanged} onLibrary={onLibrary} />
+				<MapsPage onClose={onClose} onSelect={onSelect} onChanged={onChanged} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function MapsPage({ onClose, onSelect, onChanged, onLibrary }: Pick<YourMapsProps, 'onClose' | 'onSelect' | 'onChanged' | 'onLibrary'>) {
+function MapsPage({ onClose, onSelect, onChanged }: Pick<YourMapsProps, 'onClose' | 'onSelect' | 'onChanged'>) {
 	const [state, setState] = useState<MapsState>({ kind: 'loading' });
-	const [library, setLibrary] = useState<LibraryEntry[]>([]);
 	const [attempt, setAttempt] = useState(0);
 	const [busy, setBusy] = useState(false);
 	const [news, setNews] = useState('');
@@ -48,11 +41,6 @@ function MapsPage({ onClose, onSelect, onChanged, onLibrary }: Pick<YourMapsProp
 		);
 		return () => { current = false; };
 	}, [attempt]);
-	useEffect(() => {
-		let current = true;
-		void readLibrary().then((found) => { if (current) setLibrary(found); });
-		return () => { current = false; };
-	}, []);
 	useEffect(() => {
 		if (state.kind === 'error') retry.current?.focus();
 	}, [state]);
@@ -74,7 +62,7 @@ function MapsPage({ onClose, onSelect, onChanged, onLibrary }: Pick<YourMapsProp
 	};
 
 	const maps = state.kind === 'loaded' ? state.maps : [];
-	const parts = myMapsParts(maps, library);
+	const parts = myMapsParts(maps);
 	return (
 		<div className="history-page">
 			<div className="sheet-head">
@@ -96,8 +84,7 @@ function MapsPage({ onClose, onSelect, onChanged, onLibrary }: Pick<YourMapsProp
 			)}
 			{state.kind === 'loaded' && (
 				<div id="maps-page">
-					<Shelf parts={parts} library={library} fields={new Map(library.map((entry) => [entry.id, entry.field]))} heading={heading} busy={busy} onOpen={onSelect}
-						onEntry={(id) => { if (!onLibrary(id)) setNews(conversationSwitchGuidance); }}
+					<Shelf parts={parts} heading={heading} busy={busy} onOpen={onSelect}
 						onRestore={(map) => void change(() => updateMap(map.id, { archived: false }), `${map.title} is back in Your maps.`)} />
 				</div>
 			)}
@@ -105,12 +92,10 @@ function MapsPage({ onClose, onSelect, onChanged, onLibrary }: Pick<YourMapsProp
 	);
 }
 
-type Parts = ReturnType<typeof myMapsParts<LibraryEntry>>;
+type Parts = ReturnType<typeof myMapsParts>;
 
-function Shelf({ parts, library, fields, heading, busy, onOpen, onEntry, onRestore }: { parts: Parts; library: LibraryEntry[];
-	/** Each library map's broad field, by library id, for the band of a card copied from it. */
-	fields: Map<string, string>; heading: Heading;
-	busy: boolean; onOpen: YourMapsProps['onSelect']; onEntry: (id: string) => void; onRestore: (map: MapListing) => void }) {
+function Shelf({ parts, heading, busy, onOpen, onRestore }: { parts: Parts; heading: Heading;
+	busy: boolean; onOpen: YourMapsProps['onSelect']; onRestore: (map: MapListing) => void }) {
 	const ready = readyToCheck(parts.active);
 	const first = ready[0];
 	const firstMap = first && parts.active.find((map) => map.id === first.mapId);
@@ -123,7 +108,7 @@ function Shelf({ parts, library, fields, heading, busy, onOpen, onEntry, onResto
 			<DialogDescription id={empty ? 'maps-empty' : 'maps-summary'} className="history-note">
 				{!empty ? 'Choose a map to open it.'
 					: parts.archived.length ? 'Every map is archived. Restore one below to use it again.'
-						: library.length ? 'No maps yet. Add one from the library, or ask Socratink about any topic.' : 'Your maps appear here after Socratink draws one.'}
+						: 'Your maps appear here after you keep a goal.'}
 			</DialogDescription>
 			{first && firstMap && (
 				<section className="maps-section" aria-labelledby="maps-ready-title">
@@ -148,13 +133,11 @@ function Shelf({ parts, library, fields, heading, busy, onOpen, onEntry, onResto
 					 * names the map first; it sits at the card's foot. */}
 					<ol id="maps-list" aria-label="Your maps">
 						{parts.active.map((map) => {
-							const field = map.library && fields.get(map.library);
 							return (
 								<li key={map.id} data-map={map.id}>
 									<button type="button" className="maps-book" onClick={() => onOpen(map.id)}>
 										<span className="maps-band">
 											<span className="maps-title">{map.title}</span>
-											{field && <span className="maps-field">{field}</span>}
 										</span>
 										<span className="maps-face">
 											<MapCover shape={map.shape} />
@@ -173,12 +156,6 @@ function Shelf({ parts, library, fields, heading, busy, onOpen, onEntry, onResto
 							);
 						})}
 					</ol>
-				</section>
-			)}
-			{parts.addable.length > 0 && (
-				<section className="maps-section" aria-labelledby="maps-library-title">
-					<h3 id="maps-library-title" className="maps-kicker">From the library</h3>
-					<LibraryShelf id="maps-library" library={library} owned={parts.copied} onOpen={(entry) => onEntry(entry.id)} />
 				</section>
 			)}
 			{parts.archived.length > 0 && (

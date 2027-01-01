@@ -5,7 +5,7 @@ import type { DatabaseTarget } from '../config/database.ts';
 import { userIdFromConversationId } from '../config/session.ts';
 import { pageRoomOf, unkept, type Check, type SkillMap } from '../learning/skill-map.ts';
 import { curatedAtHome, curatedForMap, laterQuestion, placementRooms, type Curated } from '../learning/curated-maps.ts';
-import { curatedHomeTopic, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
+import { suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { listingOf, mapTitle, mapView, startedRoom, type MapListing, type RoomStart } from '../learning/skill-map-view.ts';
 import type { AuthPgClient } from './auth-db.ts';
 import { sharedPostgresPool } from './postgres-pool.ts';
@@ -84,7 +84,7 @@ const mapListLimit = 50;
 const linkedTurnSpan = 1_000_000;
 /** A separate sitting starts beyond the three-turn chat reveal window (skill-map.ts).
  * Time and room still decide whether earlier help holds across sessions. */
-export const doorTurnGap = 4;
+const doorTurnGap = 4;
 
 const createSql = (sequence: string) => `CREATE TABLE IF NOT EXISTS socratink_maps (
 	conversation_id TEXT NOT NULL,
@@ -480,8 +480,7 @@ async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: 
 		const [checks, name, links] = await Promise.all([store.mapChecks(id, ownerIds), store.mapName(id, ownerIds), store.mapLinks(id, ownerIds)]);
 		const view = mapView(map, checks, wholeMapHere(id, checks, links));
 		const lastActiveAt = checks.reduce((latest, check) => check.at > latest ? check.at : latest, home.drawn_at);
-		const library = curatedHomeTopic(id);
-		// A library copy keeps the name the learner chose it by in the library.
+		// A library copy keeps the name it had in the library.
 		const listed = listingOf(view, now);
 		// Home asks the written question the room's check will open on (due-check.ts): the words only, never the key.
 		const source = curatedAtHome(id) ?? curatedForMap(map);
@@ -493,7 +492,7 @@ async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: 
 		const asked = listed.next && !listed.start && pageRoomOf(map, listed.next.id)?.question;
 		return { id, title: name?.title ?? curatedAtHome(id)?.topic ?? mapTitle(view), ...listed, due,
 			...(listed.next && asked && { next: { ...listed.next, question: asked } }),
-			lastActiveAt, ...(name?.archived && { archived: true as const }), ...(library && { library }) };
+			lastActiveAt, ...(name?.archived && { archived: true as const }) };
 	}));
 	return rows.filter((row) => row !== undefined)
 		.sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt) || a.id.localeCompare(b.id)).slice(0, mapListLimit);

@@ -41,8 +41,7 @@ library, but the first proof fits on one sheet. No home layout is approved yet.
 
 ## First proof: one real room on a phone
 
-Start with the countdown question in [Recursion](src/learning/curated-maps/recursion.json),
-in practice. Use the existing tutor, answer record and help rules. Trace what
+Start with a goal from a learner's own page. Use the existing tutor, answer record and help rules. Trace what
 already survives a reload before proposing any storage change. Ask before changing
 schemas. Do not build a second journal or use scripted feedback as a grade.
 

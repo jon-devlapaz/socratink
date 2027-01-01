@@ -112,18 +112,11 @@
 	--card: transparent;
 	--path-hover: color-mix(in srgb, var(--ui) 65%, var(--paper));
 
-	/* Cloth and paper of the library's bound volumes: the pins' cobalt, moss and oxblood, and two quieter bindings. */
-	--cloth-1: #2f4a7c;
-	--cloth-2: #3e5a40;
-	--cloth-3: #7a3540;
-	--cloth-4: #7c6234;
-	--cloth-5: #4a4f57;
 	--book-label: #efe6cf;
 	--book-page: #ede5ce;
 	--book-page-line: #d3c6aa;
 	--book-page-edge: #9b927d;
 	--book-crease: rgb(20 13 4 / 0.2);
-	--shadow-book: 0 1px 3px rgb(37 20 6 / 0.4), 0 8px 14px -6px rgb(37 20 6 / 0.24), 0 16px 22px -14px rgb(38 21 5 / 0.29);
 	--shadow-folder: 0 -1px 3px rgb(60 40 0 / 0.16), 0 14px 24px -18px rgb(60 40 0 / 0.4);
 	--grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
 }

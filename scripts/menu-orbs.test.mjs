@@ -96,14 +96,14 @@ function orbRows(page) {
 const gapsOf = (row) => row.slice(1).map((orb, index) => orb.left - row[index].right);
 const centreOf = (row) => (row[0].left + row.at(-1).right) / 2;
 
-test('five orbs share one evenly spaced row on a phone, and 320px sets them three over two', async (t) => {
+test('four orbs share one evenly spaced row on a phone, and 320px sets them two over two', async (t) => {
 	const page = await openApp(t);
 	for (const width of [360, 390, 430, 1440]) {
 		await page.setViewportSize({ width, height: 844 });
 		await openMenu(page);
 		const rows = await orbRows(page);
 		const names = rows.map((row) => row.map((orb) => orb.name));
-		assert.deepEqual(names, [['History', 'Map', 'Gauntlet', 'New topic', 'Your words']], `one row at ${width}px`);
+		assert.deepEqual(names, [['History', 'Map', 'New topic', 'Your words']], `one row at ${width}px`);
 		const gaps = gapsOf(rows[0]);
 		assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 1, `even gaps at ${width}px: ${gaps.map(Math.round)}`);
 		assert.ok(Math.min(...gaps) >= 8, `the faces keep apart at ${width}px: ${gaps.map(Math.round)}`);
@@ -116,28 +116,28 @@ test('five orbs share one evenly spaced row on a phone, and 320px sets them thre
 	await page.setViewportSize({ width: 320, height: 844 });
 	await openMenu(page);
 	const rows = await orbRows(page);
-	assert.deepEqual(rows.map((row) => row.length), [3, 2], 'three over two at 320px, never one alone');
-	assert.ok(Math.abs(centreOf(rows[0]) - centreOf(rows[1])) <= 1, 'the row of two sits centred under the three');
+	assert.deepEqual(rows.map((row) => row.length), [2, 2], 'two over two at 320px, never one alone');
+	assert.ok(Math.abs(centreOf(rows[0]) - centreOf(rows[1])) <= 1, 'the rows are centred');
 });
 
-test('four orbs, with no map here, keep one row too', async (t) => {
+test('three orbs, with no map here, keep one row too', async (t) => {
 	const page = await openApp(t, { map: false });
 	for (const width of [360, 1440]) {
 		await page.setViewportSize({ width, height: 844 });
 		await openMenu(page);
 		const rows = await orbRows(page);
-		assert.deepEqual(rows.map((row) => row.map((orb) => orb.name)), [['History', 'Map', 'Gauntlet', 'New topic']], `one row at ${width}px`);
+		assert.deepEqual(rows.map((row) => row.map((orb) => orb.name)), [['History', 'Map', 'New topic']], `one row at ${width}px`);
 		await closeMenu(page);
 	}
 });
 
-test('six orbs, with Feedback built in, sit three over three on a phone and in one row on a wide screen', async (t) => {
+test('five orbs, with Feedback built in, share one row, and 320px sets them three over two', async (t) => {
 	const page = await openApp(t, { feedback: true });
 	for (const width of [320, 390, 430, 1440]) {
 		await page.setViewportSize({ width, height: 844 });
 		await openMenu(page);
 		const rows = await orbRows(page);
-		assert.deepEqual(rows.map((row) => row.length), width === 1440 ? [6] : [3, 3], `rows at ${width}px: ${JSON.stringify(rows.map((row) => row.map((orb) => orb.name)))}`);
+		assert.deepEqual(rows.map((row) => row.length), width === 320 ? [3, 2] : [5], `rows at ${width}px: ${JSON.stringify(rows.map((row) => row.map((orb) => orb.name)))}`);
 		await closeMenu(page);
 	}
 });

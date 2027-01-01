@@ -25,7 +25,7 @@ function sitting({ judge = () => right, script = [] }, run) {
 		const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true });
 		const clock = { now: undefined };
 		const app = new Hono();
-		mountSkillMapRoute(app, store, undefined, undefined, { snapshot: engine.snapshot, now: () => clock.now ?? new Date() });
+		mountSkillMapRoute(app, store, undefined, { snapshot: engine.snapshot, now: () => clock.now ?? new Date() });
 		mountJournalRoute(app, store, engine);
 		const send = async (text, line) => { await engine.submit(id, text, undefined, undefined, undefined, undefined, undefined, line && page, line); await settle(); };
 		const asked = async () => { await send(pageGoal, pageLine); await send('The water goes in, I think.'); await send('Because the salt pulls it.'); };

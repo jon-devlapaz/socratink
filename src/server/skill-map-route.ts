@@ -1,10 +1,9 @@
 import { openVisit, visitModeNow } from './visit-mode.ts';
-import { curatedAtHome, curatedForMap } from '../learning/curated-maps.ts';
+import { curatedHomeTopic } from '../learning/placement-view.ts';
 import type { Context, Hono } from 'hono';
 import { appConfig } from '../config/app.config.ts';
 import { conversationBelongsToUser, userIdFromConversationId } from '../config/session.ts';
 import { cleanMapUse, mapUseLimit } from '../learning/map-use.ts';
-import { doorOpen, labRoom } from '../learning/room-lab.ts';
 import { lastAnswerOf, mapNameLimit, mapView, readyToCheck } from '../learning/skill-map-view.ts';
 import { pageRoomOf, unkept } from '../learning/skill-map.ts';
 import { openFixedQuestion } from '../learning/step.ts';
@@ -12,7 +11,6 @@ import type { AuthDb } from './auth-db.ts';
 import { admitSignedSession } from './chat-access.ts';
 import type { Engine } from './durable/contract.ts';
 import { openGoalSoon, type OpenGoalSource } from './open-goal.ts';
-import { roomDay } from './room-lab-route.ts';
 import type { RoomLabStore } from './room-lab-store.ts';
 import { roomHelpUntil, type HelpSources } from './room-help.ts';
 import { mountKeepRoute } from './keep-route.ts';
@@ -22,9 +20,9 @@ import { againId, type WaitingQuestion } from '../learning/ask-again.ts';
 import type { RateLimiter } from './rate-limit.ts';
 import { mapOwners, readableOwners, wholeMapHere, type SkillMapStore } from './skill-map-store.ts';
 
-/** A map left by the one-card trial (/card.html, 26 to 27 December 2026). Its cards stay stored as practice, but Your maps never
- * lists it and no ordinary visit starts on it, since that could earn a check. */
-const isCardHome = (mapConversationId: string): boolean => mapConversationId.endsWith(':one-card');
+/** A map the app no longer offers: a copy from the library (gone 2026-12-31) or one left by the one-card trial (26 to 27
+ * December 2026). Its answers stay stored, but no page shows it and no visit starts on it, since that could earn a check. */
+const isRetired = (mapConversationId: string): boolean => curatedHomeTopic(mapConversationId) !== undefined || mapConversationId.endsWith(':one-card');
 
 /** `GET /api/maps`: every map the signed-in learner and their guest aliases own (saved maps,
  * slice A). The owner comes from the session only, as in History. 404 while skill maps are off.
@@ -48,7 +46,7 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
 			// Home shows without them when they can't be read; the next load asks again.
 			options.waiting?.(owners).catch(() => { reportFailure('kept_questions_failed'); return []; }) ?? [],
 			options.goals && onScreen && conversationBelongsToUser(onScreen, session.userId, aliases) ? openGoalSoon(options.goals, store, owners, onScreen) : undefined]);
-		const listed = maps.filter((map) => !isCardHome(map.id));
+		const listed = maps.filter((map) => !isRetired(map.id));
 		// Home's line stands for the check that has waited longest: only that one says whether it will count.
 		const first = readyToCheck(listed)[0];
 		const helpedUntil = first && options.roomLab && await roomHelpUntil({ store, ...options.chats, roomLab: options.roomLab, learnerIds: owners, map: await store.latestMap(first.mapId, owners), home: first.mapId, roomId: first.id });
@@ -90,7 +88,6 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
  * `aliasesOf` gives a learner's guest ids from before sign-in, so a map drawn as a guest can be practiced. */
 export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 	aliasesOf: (userId: string) => Promise<string[]> = async () => [],
-	lab?: { store: Pick<RoomLabStore, 'list'>; learner: (c: Context) => Promise<string | undefined> },
 	/** Reads a conversation's turns, so Continue can go back to a room's open conversation (`resume` below). */
 	chat?: { snapshot: Engine['snapshot']; now?: () => Date },
 	/** The session's learner and the guest ids they took over at sign-in (journal-route.ts): a guest-drawn home and a
@@ -106,12 +103,11 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		// their guest ids from before sign-in, or the session's.
 		const owners = owner ? readableOwners(owner, home, [...await aliasesOf(owner), ...await sessionPeople(c)]) : undefined;
 		const map = owners && await store.latestMap(home, owners);
-		if (!owner || !owners || !map) return c.json({ map: null });
+		if (!owner || !owners || !map || isRetired(home)) return c.json({ map: null });
 		// The learner has not kept it: the chat's own page only learns that it can offer to (keep-route.ts).
 		if (unkept(map)) return c.json({ map: null, ...(home === id && { unkept: true }) });
-		// The page carries the name the shelf shows: the learner's own, else the library topic (My maps dogfood, 2026-12-08),
-		// and the map's own id, so the page can rename or archive it. A library map also carries its Home card's field and
-		// question, so the page is the card the learner picked (map cards build, 2026-12-14).
+		// The page carries the name the shelf shows: the learner's own (My maps dogfood, 2026-12-08), and the map's own
+		// id, so the page can rename or archive it.
 		const [checks, name] = await Promise.all([store.mapChecks(home, owners), store.mapName(home, owners)]);
 		// Opened as itself (`whole=1`: from Your maps, Home or the map switcher), the map puts the learner where its card on the
 		// shelf does (final dogfood of the map cards, 2026-12-15). A conversation started at a room of a map (discovery start,
@@ -120,28 +116,10 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		// on one marked the room of the map's latest answer (prod, 2026-12-14).
 		const here = c.req.query('whole') === '1' ? wholeMapHere(home, checks, await store.mapLinks(home, owners))
 			: home === id ? undefined : (await store.checks(id, [owner])).at(-1)?.roomId ?? await store.linkedRoom(id, [owner]);
-		const library = curatedAtHome(home);
-		const title = name?.title ?? library?.topic;
+		const title = name?.title;
 		const view = mapView(map, checks, here);
 		const lastAnswer = lastAnswerOf(checks, id, home);
-		// A chat stored before 2026-12-29 can hold a curated map that typed words opened. The signed-in learner owns the door tries,
-		// even when the map belongs to a guest alias. Only the state goes on the map.
-		const source = library ?? curatedForMap(map);
-		const learner = source && await lab?.learner(c);
-		if (source && learner && lab) {
-			const records = await lab.store.list(learner, source.id);
-			const today = roomDay(c);
-			view.library = source.id;
-			for (const room of view.rooms) {
-				if (!labRoom(source.id, room.id)) continue;
-				const record = records.get(room.id);
-				const last = record?.tries.at(-1);
-				room.door = last?.passed ? (record?.home && record.home !== home ? 'elsewhere' : 'through')
-					: record?.door ? 'trying' : !last ? 'untried'
-					: doorOpen([last], today) ? 'again' : 'missed';
-			}
-		}
-		return c.json({ map: { ...view, id: home, ...(title && { title }), ...(library && { course: library.course, field: library.field, hook: library.hook }) }, ...(lastAnswer && { lastAnswer }) });
+		return c.json({ map: { ...view, id: home, ...(title && { title }) }, ...(lastAnswer && { lastAnswer }) });
 	});
 	if (store && chat) mountKeepRoute(app, store, chat);
 	// Practice this room: start the new conversation `:id` on the map of conversation `from`, at a room.
@@ -168,7 +146,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		}
 		const home = await store.mapHome(from, mapOwners(owner, from));
 		// The map a link leads to must be this learner's too: a link to a map someone else owns now grants nothing (Astra, PR 630).
-		const map = !isCardHome(home) && conversationBelongsToUser(home, owner, await aliasesOf(owner)) ? await store.latestMap(home, mapOwners(owner, home)) : undefined;
+		const map = !isRetired(home) && conversationBelongsToUser(home, owner, await aliasesOf(owner)) ? await store.latestMap(home, mapOwners(owner, home)) : undefined;
 		if (!map?.rooms.some((room) => room.id === roomId) || unkept(map)) {
 			return c.json({ error: { type: 'invalid', message: 'Name a room on one of your maps.' } }, 400);
 		}
