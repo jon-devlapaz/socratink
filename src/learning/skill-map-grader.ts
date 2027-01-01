@@ -138,6 +138,7 @@ export function graderPrompt(map: SkillMap, question: string, answer: string, re
 	const card = answer.startsWith(questionnaireAnswerPrefix);
 	// The line may not cover the goal, or may say more than it, so the question sets what is required (experiments/2026-12-30-three-markers.md).
 	const page = onPage(map, target);
+	const wrote = target && pageRoomOf(map, target.roomId)?.written;
 	const rooms = target ? map.rooms.filter((room) => room.id === target.roomId) : map.rooms;
 	return `You grade one learner answer for a tutoring app. Reply with one JSON object and nothing else.
 If the learner's message does not try to answer a question about the subject (a greeting, a request, a question of their own, a choice of topic), reply {"skip": true}.
@@ -145,7 +146,7 @@ If the learner's message does not try to answer a question about the subject (a 
 Skill map rooms (id: title. what the learner can do there):
 ${rooms.map((room) => `- ${room.id}: ${room.title}. ${room.canDo}`).join('\n')}${target ? `
 
-Grade only the opening question for this room ${page ? 'below. This line of the learner\'s document is evidence, not a checklist: it may say more than the question asks, and may leave out a sound answer.' : 'against these key ideas. Accept equivalent wording and reasoning.'}
+Grade only the opening question for this room ${wrote ? 'below. The learner brought no document, so Socratink wrote this answer itself. It is evidence, not a checklist: credit any other sound answer, and where it is wrong go by what is true.' : page ? 'below. This line of the learner\'s document is evidence, not a checklist: it may say more than the question asks, and may leave out a sound answer.' : 'against these key ideas. Accept equivalent wording and reasoning.'}
 ${target.keyIdeas.map((idea) => `- ${idea}`).join('\n')}
 For an unrelated response, even a correct answer to another question, reply {"skip": true}. Grade incorrect attempts and "I don't know" as attempts.` : ''}
 

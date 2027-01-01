@@ -328,10 +328,13 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				// A goal in the learner's own words: its page line is looked for before the message is stored, and both are stored in one
 				// write. So a message never gains or changes its key later, and a send lost before that write leaves neither.
 				const typed = options.pageRooms === true && options.curatedMaps === true && !step && !line && !help && !answer && goalLine === undefined
-					? typedGoal(state, text, page && sentPage?.lead) : undefined;
+					? typedGoal(state, text, page && sentPage?.lead, options.writtenKeys === true && options.roomTutor === true) : undefined;
 				const found = typed && skillMap && await findGoalLine(typed, { id, store: skillMap, capMs: options.pickMs ?? pickMs, closing: closing.signal,
-					model: async (signal) => completeWith(await options.resolveModel(id, selection), options.trace && { store: options.trace, conversationId: id, operation: 'goal_pick' }, signal) });
+					// A written key rests on what the model knows, so it comes from the room tutor's model.
+					model: async (signal) => completeWith(await options.resolveModel(id, selection, ...typed.pageText === undefined ? ['room' as const] : []), options.trace && { store: options.trace, conversationId: id, operation: 'goal_pick' }, signal) });
 				const keyLine = line ?? found?.line;
+				// Words sent again after a stopped or failed reply carry their key on, and what kind it is.
+				const wrote = keyLine !== undefined && (line !== undefined ? last?.written === true && !page : typed?.pageText === undefined);
 				// Only the world the tutor draws examples from: a failed read leaves it out of this message.
 				const use = skillMap ? await bounded(mapUseFor(skillMap, id)) : undefined;
 				// A room of the learner's own map starts from what came before it. A stopped message leaves the tutor's context, so the next one
@@ -351,7 +354,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 										entry: { kind: inputKind, data: { requestId, ...(short ? { short: true as const } : {}), ...(consent ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use?.ok && use.value ? { use: use.value } : {}),
 						...(told?.ok && told.value ? { handover: true as const } : {}),
-						...(sentPage ? { page: { id: sentPage.id, name: sentPage.name, length: sentPage.lead.length } } : {}), ...(keyLine ? { goalLine: keyLine } : {}), ...(found ? { pick: true as const } : {}),
+						...(sentPage ? { page: { id: sentPage.id, name: sentPage.name, length: sentPage.lead.length } } : {}), ...(keyLine ? { goalLine: keyLine } : {}), ...(found ? { pick: true as const } : {}), ...(wrote ? { written: true as const } : {}),
 						...(tryOnceMore ? { tryOnceMore: true } : {}), ...(selection ? { selection } : {}) } } } as const;
 				const previous = state.submissions.at(-1);
 				const canceled = previous?.outcome === 'aborted';
@@ -482,7 +485,7 @@ function bestEffort(hook: () => void) {
 }
 
 const openingStepMs = 2_000;
-const pickMs = 5_000;
+export const pickMs = 5_000;
 /** The median mark took 0.8 s, and the slowest of 45 over 4 s (experiments/2026-12-16-grade-first.md). A miss costs the learner a second send, so it waits well past that. */
 export const markMs = 15_000;
 const catchUpMost = 5;

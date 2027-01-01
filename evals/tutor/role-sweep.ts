@@ -24,6 +24,7 @@ import { modelRouteProblem } from './credential.ts';
 import { checkPlacements, loadPlacementChats, placementChatsOf } from './draft-placements.ts';
 import { chanceFrom, counted, gradeByKey, helpCases, parseJev, rankingLines, repeats, type JevSetup, type Scores } from './jev.ts';
 import type { Ask } from './key-idea-jev.ts';
+import { keyGoals, runGoalKeys } from './goal-key.ts';
 import { goals as markedGoals, runPageMarker } from './page-marker.ts';
 import { againstLine, creditLine, drafterGroups, helpItems, losesRightGrade, pairItems, practised, score, type Groups, type HelpAnswers, type Items } from './role-score.ts';
 import type { ScenarioResult } from './run.ts';
@@ -59,6 +60,7 @@ const fixedTests: Record<string, { replies: string; run: FixedRun; runs?: number
 	'short-tutor': { replies: `${shortChats.length} chats x ${versions.length} versions`, run: (sides) => runShort({ chats: shortChats, ...sides }) },
 	'page-tutor': { replies: `${pageChats.length} chats x ${pageVersions.length} versions`, run: (sides) => runPages({ chats: pageChats, ...sides }) },
 	'opening-tutor': { replies: `${openingChats.length} chats x ${pageVersions.length} versions`, runs: 5, most: 8, run: (sides) => runOpening(sides) },
+	'goal-key': { replies: `${keyGoals.goals.length + keyGoals.none.length} goals with no page: their keys and the marks on them`, runs: 3, most: 8, run: (sides) => runGoalKeys(sides) },
 	'page-marker': { replies: `the marker on ${markedGoals.length} goals and their messages, the marks`, runs: 3, most: 12, run: (sides) => runPageMarker(sides) },
 };
 /** Refuses a fixed test whose plan sets its runs or its limit, when it is asked for with others. */

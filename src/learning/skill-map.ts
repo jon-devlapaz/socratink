@@ -35,7 +35,9 @@ type DrawMapInput = v.InferOutput<typeof DrawMapInputSchema>;
 type Room = DrawMapInput['rooms'][number];
 /** The written question of a room drawn from the learner's own page, and the page line it is graded against.
  * Set by code only (`drawPageRoom`); the line is the answer key, so it never goes to the browser. */
-type PageRoom = { roomId: string; question: string; line: string };
+type PageRoom = { roomId: string; question: string; line: string;
+	/** The learner brought no page: Socratink wrote the line (written-key.ts). */
+	written?: true };
 /** `kept`: when the learner pressed "Keep this on my map" under a goal from their page (keep-route.ts), and null until they do.
  * Until then the stored map only holds their answer's grade: it is on no list and has no check (Jon, 2026-12-29). Absent on every
  * other map, and on page rooms made before the press existed. */
@@ -50,6 +52,7 @@ const PageRoomInputSchema = v.strictObject({
 	goal: text(200),
 	question: text(300),
 	line: v.pipe(v.string(), v.transform(cleanPageLine), v.minLength(20), v.maxLength(maxGoalLineLength)),
+	written: v.optional(v.literal(true)),
 });
 
 /** Server-set fields (`turn`, `at`, `submissionId`, `callId`) are not part of the input, and the
@@ -161,10 +164,10 @@ export const pageRoomId = 'page-1';
 export function drawPageRoom(input: v.InferInput<typeof PageRoomInputSchema>): Result<SkillMap> {
 	const parsed = v.safeParse(PageRoomInputSchema, input);
 	if (!parsed.success) return { ok: false, problems: parsed.issues.map(issueText) };
-	const { goal, question, line } = parsed.output;
+	const { goal, question, line, written } = parsed.output;
 	const room = v.safeParse(RoomSchema, { id: pageRoomId, title: cut(goal, 60), canDo: cut(goal, 140) });
 	if (!room.success) return { ok: false, problems: room.issues.map(issueText) };
-	return { ok: true, value: { goal, rooms: [room.output], doors: [], version: 1, targetLevel: 4, pageRooms: [{ roomId: room.output.id, question, line }] } };
+	return { ok: true, value: { goal, rooms: [room.output], doors: [], version: 1, targetLevel: 4, pageRooms: [{ roomId: room.output.id, question, line, ...(written ? { written } : {}) }] } };
 }
 
 const cut = (words: string, limit: number) => words.length <= limit ? words : `${words.slice(0, limit - 1).trim()}…`;

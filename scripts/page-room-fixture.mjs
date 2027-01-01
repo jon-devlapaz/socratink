@@ -55,7 +55,7 @@ export function pageSnapshot(...turns) {
  * grade', so grade calls and tutor calls never take each other's reply. `judge(prompt)` answers it, at once or as a promise; undefined fails it.
  * The tutor takes its replies from `script` in order, then asks one plain question. A reply is its words, `{ fails: true }`,
  * `{ holds: words }` (it shows the words, or each of a list in turn, then waits to be stopped), `{ streams: list }` (each in turn, then it ends) or `{ calls: name, input }` (a tool call, after the words in `says` if any, after which the
- * tutor is asked again). A request for the page line of a typed goal is `pick(prompt)`'s to answer: the reply, undefined to fail
+ * tutor is asked again). A request for the page line of a typed goal, or for the key of one with no page, is `pick(prompt)`'s to answer: the reply, undefined to fail
  * it, or a promise of either. `picks` keeps those prompts. `requests` keeps each tutor request's body. `settle` waits for every reply and grade begun so far. */
 export async function engineFixture({ script = [], judge = () => undefined, pick = () => '{"none":true}' }, run) {
 	const directory = await mkdtemp(join(tmpdir(), 'socratink-page-room-engine-'));
@@ -69,7 +69,7 @@ export async function engineFixture({ script = [], judge = () => undefined, pick
 		const last = messages.at(-1);
 		const prompt = typeof last.content === 'string' ? last.content : (last.content ?? []).map((part) => part.text ?? '').join('');
 		const judging = messages.length === 1 && /^You (plan|grade)/.test(prompt);
-		const picking = messages.length === 1 && prompt.startsWith('<document>');
+		const picking = messages.length === 1 && /^<(?:document|goal)>/u.test(prompt);
 		if (picking) picks.push(prompt);
 		else if (judging) prompts.push(prompt);
 		else requests.push(body);

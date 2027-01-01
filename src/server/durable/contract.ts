@@ -30,10 +30,12 @@ export type InputData = { requestId: string; selection?: ModelSelection; revealC
 	handover?: true;
 	/** The short tutor answers this message (short-tutor.ts). Its visit to a library room opened on it. */
 	short?: true;
-	/** The line of that page the goal in this message rests on (page-goals.ts lineOnPage). It is the answer key, so it is never sent back to the browser. */
+	/** The line of that page the goal in this message rests on (page-goals.ts lineOnPage), or with no page the key written for it (written-key.ts). It is the answer key, so it is never sent back to the browser. */
 	goalLine?: string;
 	/** The engine looked for that line itself, for a goal the learner typed (goal-pick.ts), whether or not it found one. */
-	pick?: true };
+	pick?: true;
+	/** `goalLine` is a key the model wrote, for a goal typed with no page. */
+	written?: true };
 
 /** Older entries stored only the card to show again. That link cannot identify a button press. */
 export function hintCardSource(input: Pick<InputData, 'cardHelp' | 'hintCardFrom'>): string | undefined {
@@ -79,7 +81,9 @@ type Submission = { id: string; text: string; outcome?: Outcome; error?: string;
 	/** The page line this message's goal rests on (InputData). */
 	goalLine?: string;
 	/** The engine looked for that line on the page itself, whether or not it found one. Replies in the chat are then help for the goal's words. */
-	pick?: true };
+	pick?: true;
+	/** `goalLine` is a key the model wrote, for a goal typed with no page. */
+	written?: true };
 /** A question of the learner's own that comes back, and the message it was kept from (server/ask-again.ts). */
 export type AskedAgain = { question: string; from: { conversationId: string; submissionId: string } };
 export type Snapshot = { revision: number; messages: ProductMessage[]; submissions: Submission[] };
@@ -119,6 +123,8 @@ export type EngineOptions = {
 	roomTutor?: boolean;
 	/** With `roomTutor`, the short tutor also opens the chat of a goal from the learner's page, from its first message. See experiments/2026-12-30-one-tutor-opening.md. */
 	shortOpening?: boolean;
+	/** A goal typed with no page gets a key the model writes (written-key.ts), so its chat ends on a question and can be kept. Needs `roomTutor`. Off when absent. */
+	writtenKeys?: boolean;
 	/** The longest its reply waits for the answer's mark; then the turn fails. 15 seconds when absent. */
 	markMs?: number;
 	/** How each look for a typed goal's page line ended. */

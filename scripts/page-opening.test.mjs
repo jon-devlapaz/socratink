@@ -48,6 +48,7 @@ test('one tutor from the goal to the ending, told at each message what the app d
 	const goal = await send(pageGoal, true);
 	byShort(goal);
 	assert.match(goal.system, /first message/u);
+	assert.match(goal.system, /from a page they added/u, 'a goal with a page is not told that Socratink wrote its key');
 	assert.ok(goal.system.includes(pageGoal) && goal.system.includes(sentinel));
 	assert.ok(JSON.stringify(goal.asked[0].messages.at(-1)).includes('A cell sits in water.'), 'it has the page');
 	const guess = await send('The water goes in, I think.');

@@ -8,12 +8,12 @@ import { asksHelp, noAttempt, showsConsentCard, type GuessStep, type StepInput, 
 type Sent = StepState['submissions'][number];
 
 /** The goal a chat works toward, from the learner's own page: the first message whose reply completed, and the page line
- * stored with it. A goal message that failed or that Cancel stopped was taken back, so it never names the room.
+ * stored with it. With no page, the line is the key Socratink wrote (`written`). A goal message that failed or that Cancel stopped was taken back, so it never names the room.
  * Line breaks and control characters become a space: the room, its question, the tutor note and the grader prompt all take
  * the goal from here, so it cannot start a line of its own there and pass for the key. The message itself stays as sent. */
-export function goalMessage(state: { submissions: StepState['submissions'] }): { goal: string; line: string } | undefined {
+export function goalMessage(state: { submissions: StepState['submissions'] }): { goal: string; line: string; written?: true } | undefined {
 	const first = state.submissions.find(({ outcome }) => outcome === 'completed');
-	return first?.text !== undefined && first.goalLine ? { goal: goalWords(first.text), line: first.goalLine } : undefined;
+	return first?.text !== undefined && first.goalLine ? { goal: goalWords(first.text), line: first.goalLine, ...(first.written ? { written: true as const } : {}) } : undefined;
 }
 export const goalWords = (text: string) => text.replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ').trim();
 
