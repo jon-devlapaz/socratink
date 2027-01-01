@@ -7,7 +7,7 @@ import { markOf } from '../src/learning/skill-map-view.ts';
 import { stepNote } from '../src/learning/step.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
-import { mountPlacementRoute } from '../src/server/placement-route.ts';
+import { mountOpeningRoute } from '../src/server/opening-route.ts';
 import { roomNextStep, roomOpeningStep } from '../src/server/room-start.ts';
 import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
@@ -31,8 +31,8 @@ function stuck({ script = [], grades = [] }, run) {
 		await store.saveMap(home, pageMap());
 		const engine = await openEngine({ ...options, skillMap: store, curatedMaps: true, pageRooms: true });
 		const app = new Hono();
-		mountSkillMapRoute(app, store, undefined, undefined, { snapshot: engine.snapshot });
-		mountPlacementRoute(app, { store, modelFor: async () => { throw new Error('no model call'); }, snapshot: engine.snapshot });
+		mountSkillMapRoute(app, store, undefined, { snapshot: engine.snapshot });
+		mountOpeningRoute(app, { store, snapshot: engine.snapshot });
 		/** "Start the room" on Home: the chat it opens, and the question on its screen. */
 		const start = async (name) => {
 			const id = `${owner}:${name}`;

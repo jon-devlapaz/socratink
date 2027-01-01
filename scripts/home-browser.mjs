@@ -3,17 +3,17 @@ import { chromium } from 'playwright';
 import { expect as baseExpect } from 'playwright/test';
 import { appConfig } from '../src/config/app.config.ts';
 import { guestTurnLimit, guestTurnsHeader } from '../src/config/guest-turns.ts';
-import { curatedById, curatedLibrary } from '../src/learning/curated-maps.ts';
+import { curatedById } from '../src/learning/curated-maps.ts';
 import { startStaticServer } from './static-test-server.mjs';
 
-// Home in a real browser with the server's routes scripted, shared by discovery.test.mjs and begin.test.mjs.
+// Home in a real browser with the server's routes scripted, shared by many tests.
 export const expect = baseExpect.configure({ timeout: 15_000 });
 export const userId = 'discovery-test';
 export const home = `${userId}:curated-recursion`;
 export const recursion = curatedById('recursion');
 
-/** `library`: true, false (off) or 'hangs'. `session`: true or 'hangs'. `remembered`: the learner saw the library last time.
- * `late`: how long the page's script, the session, the library, the map list or a conversation takes to arrive, as on a slow phone.
+/** `library`: false when the server keeps no skill maps. `session`: true or 'hangs'.
+ * `late`: how long the page's script, the session, the map list or a conversation takes to arrive, as on a slow phone.
  * `fresh`: the browser holds no session yet, so the first read is refused and Home mints a guest.
  * `invite: 'hangs'`: the claim of a study invite never answers. `scriptFails`: the page's script cannot load.
  * `goals`: what the server answers when a page is added; those requests are in `asked`, not in `posts`.
@@ -21,8 +21,8 @@ export const recursion = curatedById('recursion');
  * `chats`: what the server holds for a conversation, by id: `{ history, opening, map, events }`, each a whole answer.
  * `guestTurns`: how many turns the guest has used, as the server tells it on each read of a conversation and each send; sign-in is then set up.
  * `asked` lists the requests in the order they left. */
-export async function openApp(t, { motion = false, library = true, remembered = false, session = true, open, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0, init,
-	late = {}, fresh = false, guest = fresh, guestTurns, mapsFail = false, maps, chats = {}, invite, path = '/', scriptFails = false, goals = () => ({ json: { goals: [] } }), grade = () => ({ json: { mark: 'solid' } }), shelf = curatedLibrary } = {}) {
+export async function openApp(t, { motion = false, library = true, session = true, open, linkAfterMs = 0, viewport = { width: 390, height: 844 }, openingFails = 0, init,
+	late = {}, fresh = false, guest = fresh, guestTurns, mapsFail = false, maps, chats = {}, invite, path = '/', scriptFails = false, goals = () => ({ json: { goals: [] } }) } = {}) {
 	const server = await startStaticServer();
 	let browser;
 	t.after(async () => {
@@ -36,7 +36,6 @@ export async function openApp(t, { motion = false, library = true, remembered = 
 	const settlements = [];
 	const linked = new Map();
 	if (init) await context.addInitScript(init);
-	if (remembered) await context.addInitScript((key) => localStorage.setItem(key, '1'), appConfig.libraryStorageKey);
 	const asked = [];
 	const turnsUsed = (more = 0) => guestTurns === undefined ? {} : { [guestTurnsHeader]: String(guestTurns += more) };
 	const wait = (ms = 0) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -57,9 +56,6 @@ export async function openApp(t, { motion = false, library = true, remembered = 
 		if (url.pathname === appConfig.mapsPath && mapsFail) return route.fulfill({ status: 500, json: {} });
 		if (url.pathname === appConfig.mapsPath && late.maps) return wait(late.maps).then(() => route.fulfill({ json: { maps: [] } }));
 		if (url.pathname === appConfig.mapsPath && (open || maps)) return route.fulfill({ json: { maps: maps ?? [], ...(open && url.searchParams.get('open') !== open.id && { open }) } });
-		if (url.pathname === appConfig.libraryPath && library === 'hangs') return;
-		if (url.pathname === appConfig.libraryPath) await wait(late.library);
-		if (url.pathname === appConfig.libraryPath) return library ? route.fulfill({ json: { library: shelf() } }) : route.fulfill({ status: 404, json: {} });
 		if (url.pathname === appConfig.authProvidersPath && guestTurns !== undefined) return route.fulfill({ json: { google: true, github: true } });
 		if (!url.pathname.startsWith(`${appConfig.chatAgentPath}/`)) return url.pathname.startsWith('/api/') ? route.abort() : route.continue();
 		const [id, ...rest] = url.pathname.slice(appConfig.chatAgentPath.length + 1).split('/').map(decodeURIComponent);
@@ -68,7 +64,6 @@ export async function openApp(t, { motion = false, library = true, remembered = 
 			const body = request.postDataJSON();
 			if (action === 'goals') return route.fulfill(await goals(body, id));
 			posts.push({ id, action, body });
-			if (action === 'placement') return body.roomId ? route.fulfill(await grade(body)) : route.fulfill({ json: { saved: true } });
 			if (action === 'map/link') {
 				linked.set(id, body.roomId);
 				await new Promise((resolve) => { setTimeout(resolve, linkAfterMs); });
@@ -108,8 +103,8 @@ export async function openApp(t, { motion = false, library = true, remembered = 
 	return { page, posts, context, origin, asked };
 }
 
-/** Pass as `init`: records whether the plain Home ever showed, and where the stage stood on each frame once the
- * library showed (offsetTop, so a card's own lift or fade does not count). */
+/** Pass as `init`: records whether the plain Home ever showed, and where the stage stood on each frame once
+ * Home showed (offsetTop, so a card's own lift or fade does not count). */
 export const watchHome = () => {
 	window.homeSeen = { plain: false, stageTops: [] };
 	const look = () => {
@@ -125,17 +120,6 @@ export const watchHome = () => {
 };
 /** Home's heading, the first thing on Home for every learner. */
 export const homeHeading = (page) => page.getByRole('heading', { name: 'What would you like to understand?' });
-
-/** The books on Home's shelf, by their titles. */
-export const shelfBooks = (page) => page.getByRole('region', { name: 'From the library' }).getByRole('button');
-
-/** Take the book whose map asks `hook` from Home's shelf. */
-export async function openTopic(page, hook) {
-	await page.locator('.begin-books > li', { hasText: hook }).getByRole('button').click();
-}
-
-/** The placement card's head: one mark per question, its grade once landed, else the question asked now or open. */
-export const cardMarks = (page) => page.locator('.discovery-sheet-marks .discovery-mark').evaluateAll((all) => all.map((mark) => mark.dataset.mark ?? (mark.dataset.here ? 'here' : 'open')));
 
 const edges = (field) => field.evaluate((element) => {
 	const { borderTopColor, outlineStyle, outlineWidth, outlineColor } = getComputedStyle(element);
@@ -153,4 +137,11 @@ export async function showsFocus(page, field, name) {
 		await expect(field).toBeFocused();
 		assert.deepEqual(await edges(field), { border: rest.border, outline: `2px solid ${ink}` }, `${name}, ${colorScheme}`);
 	}
+}
+
+/** Opens a room of the learner's own map from Home's next step. */
+export async function openRoom(t, options = {}) {
+	const app = await openApp(t, { ...options, maps: [{ id: `${userId}:recursion`, title: 'Recursion', cleared: 0, rooms: 1, lastActiveAt: '2026-12-13T09:00:00.000Z', due: [],
+		next: { id: 'base-case', title: 'Base case', canDo: 'Say when it stops', here: true }, shape: { rooms: [{ id: 'base-case', state: 'open', goal: true }], doors: [] } }] });
+	return { ...app, step: app.page.getByRole('region', { name: 'Your next step' }).getByRole('button', { name: 'Continue Base case' }) };
 }

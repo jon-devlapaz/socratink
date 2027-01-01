@@ -19,12 +19,10 @@ import { YourMapsDialog } from './your-maps.tsx';
 import { JournalDialog } from './journal.tsx';
 import { conversationBelongsToUser, namespacedConversationId } from '../config/session.ts';
 import { againChatName, returnsToday, type WaitingQuestion } from '../learning/ask-again.ts';
-import type { LibraryEntry } from '../learning/curated-maps.ts';
-import { curatedHomeId } from '../learning/placement-view.ts';
 import { dueRooms, endingCheck, loneRoom, mapKnown, railAfterRead, railAfterSend, readyToCheck, type MapListing, type MapView, type OpenGoal, type RailMap } from '../learning/skill-map-view.ts';
 import { keepHomeDraft, markRoomStart, seedDueCheck, seedNextRoom, seedRoomPractice, takeSignInSheet } from './client/chat-draft.ts';
 import { undoQuestion } from './client/ask-again.ts';
-import { askForLibrary, askForLibraryAgain, fetchLibrary, openHomeLibrary, saveCuratedMap, showHomeWithoutLibrary, showPlainHome } from './client/discovery.ts';
+import { showPlainHome } from './client/discovery.ts';
 import type { MapsAsked } from './client/home-first.ts';
 import { useBackSteps } from './client/back-steps.ts';
 import { useStillWanted } from './still-wanted.ts';
@@ -48,8 +46,6 @@ type ChatPageProps = {
 		onStartOverDisabledChange: (disabled: boolean) => void,
 		onTranscriptChange: (content: TranscriptContent) => void,
 	) => Promise<ChatSession | undefined>;
-	/** The library, asked for as the page's script started (askForLibrary); Home asks again without it. */
-	libraryAnswer?: Promise<LibraryEntry[] | undefined>;
 };
 
 /** Home waits this long for the learner's maps before it shows without their next step. */
@@ -62,7 +58,7 @@ const withinTime = (list: Promise<HomeMaps>) => Promise.race([list.catch(() => u
 /** A session that takes longer than this shows the plain Home while it waits. */
 const sessionWithinMs = 5_000;
 
-export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
+export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [content, setContent] = useState<TranscriptContent>({
 		history: null,
 		active: null,
@@ -91,17 +87,14 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	// A map the learner has not opened yet gets a quiet teal ring on the ink dot, until they open it.
 	const [mapSeen, setMapSeen] = useState(true);
 	const newMap = hasMap && !mapSeen;
-	// The curated maps Home lists; empty while the library is off.
-	const [library, setLibrary] = useState<LibraryEntry[]>([]);
+	/** Home shows once the learner's maps are in, so their next step never pushes it down. */
+	const [homeReady, setHomeReady] = useState(false);
 	// The learner's maps in use, for Home's next step; empty for a first visit.
 	const [myMaps, setMyMaps] = useState<MapListing[]>([]);
 	/** The page goal the learner left before its written question, so it has no map: Home's way back to its chat. */
 	const [openGoal, setOpenGoal] = useState<OpenGoal>();
 	/** The question the learner kept longest ago that is back today. */
 	const [waiting, setWaiting] = useState<WaitingQuestion | 'dropped'>();
-	// The shelf leaves out the library maps the learner already has, unless none would be left.
-	const owned = new Set(myMaps.flatMap((listing) => listing.library ?? []));
-	const ownsAll = library.every((entry) => owned.has(entry.id));
 	const brand = useRef<HTMLButtonElement>(null);
 	const menuTrigger = useRef<HTMLButtonElement>(null);
 	/** Which control asked to leave this conversation: the logo goes Home, the menu's New topic starts one. */
@@ -118,10 +111,10 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 	useEffect(() => {
 		let active = true;
 		let mounted: ChatSession | undefined;
-		// Home never stays hidden for the library (discovery.css) when the session fails or hangs.
+		// Home never stays hidden (discovery.css) when the session fails or hangs.
 		const waited = setTimeout(showPlainHome, sessionWithinMs);
 		if (startChat) void startChat(setStartOverDisabled, setContent).then((next) => {
-			// Once the session has answered, the library's own limit holds Home (fetchLibrary), not this one.
+			// Once the session has answered, the read of their maps holds Home, not this one.
 			clearTimeout(waited);
 			if (!next) showPlainHome();
 			if (!active) return next?.dispose();
@@ -161,26 +154,19 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 			const shown = setTimeout(showPlainHome, 2_000);
 			return () => clearTimeout(shown);
 		}
-		// With the library off there is nothing to ask for: Home shows as it is.
-		if (!session.user.library) { showHomeWithoutLibrary(); return; }
+		if (!session.user.library) { showPlainHome(); return; }
 		let active = true;
-		// The next step and the shelf land together, so the shelf never jumps down when the maps arrive. A slow or
-		// failed map list shows Home without the next step, never a longer wait. A guest minted just now has no maps.
+		// A slow or failed map list shows Home without the next step, never a longer wait. A guest minted just now has no maps.
 		const read = ++mapsRead.current;
 		const maps = session.user.fresh ? Promise.resolve<HomeMaps>({ maps: [] })
 			: withinTime(Promise.resolve(session.maps?.answer).then((known) => known ?? fetchHomeMaps(session.conversationId)));
-		const asked = libraryAnswer ?? askForLibrary();
-		void Promise.all([fetchLibrary(asked), maps]).then(([found, listed]) => {
+		void maps.then((listed) => {
 			if (!active) return;
 			if (read === mapsRead.current) takeHomeMaps(listed);
-			setLibrary(found);
-		});
-		// No answer in time: Home shows without its shelf, and it arrives when a second ask is answered.
-		void askForLibraryAgain(asked).then((late) => {
-			if (active && late?.length) setLibrary(late);
+			setHomeReady(true);
 		});
 		return () => { active = false; };
-	}, [session, libraryAnswer]);
+	}, [session]);
 	// The transcript repaints its settled turns when a turn starts, settles or is restored, not per streamed word.
 	// The map keeps changing after it is drawn (each answer is judged beside the tutor), so keep looking.
 	const takeMap = (id: string, found: Awaited<ReturnType<typeof fetchSkillMap>>) => {
@@ -331,33 +317,6 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		await undoQuestion(conversationId, submissionId);
 		setWaiting('dropped');
 	};
-	const openListedMap = (id: string) => {
-		setListedMap({ id });
-		openDialog('map');
-	};
-	/** "Start with" a room: the learner's copy of the curated map and a new conversation at that room,
-	 * which opens on the room's opening. Nothing is sent in the learner's name. */
-	const begin = async (entry: LibraryEntry, room: LibraryEntry['rooms'][number], said: string | undefined, use: string | undefined, wanted: () => boolean) => {
-		if (!session) return false;
-		const home = curatedHomeId(session.user.userId, entry.id);
-		const next = namespacedConversationId(session.user.userId, randomId());
-		try {
-			await saveCuratedMap(home);
-			if (!wanted()) return false;
-			await linkSkillMap(next, home, room.id, use, false);
-		} catch { return false; }
-		if (!wanted()) return false;
-		markRoomStart(next, { roomTitle: room.title, canDo: room.canDo, ...(said ? { said } : said === '' ? { skipped: true } : {}) });
-		return goTo(next);
-	};
-	/** The library has one way in, Home's shelf, so placement is always offered (map consolidation PR 6,
-	 * 2026-12-11). A new, empty conversation shows Home, on `topicId`'s map when given; the one the learner leaves
-	 * stays in History with its unsent words, as Practice leaves it. */
-	const toLibrary = (topicId?: string) => {
-		if (!session) return false;
-		openHomeLibrary(topicId);
-		return goTo(namespacedConversationId(session.user.userId, randomId()));
-	};
 	const restoreFocus = () => menuTrigger.current?.focus();
 	/** New topic and the logo both leave this conversation for a new, empty one: Home. The conversation stays in
 	 * History. New topic asks first whenever something would close; the logo asks only when unsent work would be
@@ -382,7 +341,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 		openDialog('start-over');
 	};
 	/** The logo goes Home (Jon 2026-12-13). While the tutor replies, as New topic does, it waits. On Home itself
-	 * (a library map or its placement included) it goes back to the first screen; a draft in the composer stays. */
+	 * it goes back to the first screen; a draft in the composer stays. */
 	const goHome = () => {
 		if (!session || startOverDisabled) return;
 		if (!session.hasConversation() && !session.showsRoom()) { setHomeVisit((visit) => visit + 1); return; }
@@ -467,8 +426,7 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					<Keep.Provider value={unkept ? pressKeep : undefined}>
 					<ConversationLayout {...content}
 						mapAnswer={content.mapAsks && session ? <MapAnswer key={content.mapAsks} conversationId={session.conversationId} hasMap={hasMap} onRead={(found) => takeMap(session.conversationId, found)} onOpen={openMap} /> : undefined}
-						discovery={session && library.length > 0 ? <Discovery key={homeVisit} library={library} owned={ownsAll ? undefined : owned} userId={session.user.userId} onBegin={begin} away={awayFromHome}
-							onOpenMap={session.user.kind === 'registered' ? openListedMap : undefined}
+						discovery={session && homeReady ? <Discovery key={homeVisit}
 							next={myMaps.length > 0 || openGoal || waiting ? <HomeNext away={awayFromHome} maps={myMaps} open={openGoal} waiting={waiting} onAgain={openAgain} onDrop={dropAgain} onOpenGoal={goTo} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} /> : undefined}
 							maps={myMaps.length > 0 ? { ready: readyToCheck(myMaps).length, onOpen: (link) => { shelfLink.current = link; openDialog('maps'); } } : undefined} /> : undefined} />
 					</Keep.Provider>
@@ -491,7 +449,6 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 				onMaps={mapsOn ? () => openDialog('maps') : undefined}
 				onJournal={hasMap ? () => { setJournalRoom(undefined); openDialog('journal'); } : undefined}
 				onFeedback={feedbackToken ? () => openDialog('feedback') : undefined}
-				gauntletHref={mapsOn ? '/gauntlet?topic=opportunity-cost' : undefined}
 			/>
 			<SettingsDialog
 				open={layer === 'settings'}
@@ -562,7 +519,6 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 				<YourMapsDialog
 					open={layer === 'maps'}
 					onChanged={rereadHomeMaps}
-					onLibrary={toLibrary}
 					onClose={closeDialog}
 					onCloseFocus={() => {
 						if (layer !== 'map') (shelfLink.current ?? menuTrigger.current)?.focus();
@@ -590,8 +546,6 @@ export function ChatPage({ startChat, libraryAnswer }: ChatPageProps = {}) {
 					}}
 					onMaps={mapsOn ? () => openDialog('maps') : undefined}
 					onSwitch={mapsOn ? (id) => setListedMap({ id }) : undefined}
-					// Home fetches the library itself, so the switcher needs only the flag: a room conversation never fetches it.
-					onLibrary={session.user.library ? () => toLibrary() : undefined}
 					onPractice={(view, room, wanted) => {
 						const here = stillWanted();
 						return practice(view, room, () => here() && wanted());

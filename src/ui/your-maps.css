@@ -1,5 +1,5 @@
 /* Your maps: rooms ready to check first, then a shelf of map cards, each map drawn as its own
- * constellation, then the library's books (begin.css). Paper and ink; teal only where a room is ready to check.
+ * constellation. Paper and ink; teal only where a room is ready to check.
  * Every map of the learner's is a card (map cards build, 2026-12-15): the map page's face and edge, a band with its name and
  * field at its foot, as on the map page. */
 
@@ -247,16 +247,6 @@
 	font-size: var(--text-reading);
 }
 
-.maps-field {
-	flex: none;
-	color: var(--muted);
-	font-size: var(--text-xs);
-	font-weight: 500;
-	line-height: var(--leading-normal);
-	letter-spacing: var(--tracking-label);
-	text-transform: uppercase;
-}
-
 /* A map in use: its cover and where the learner stands on it, the room in the here colour when they are in it. */
 .maps-face {
 	display: flex;
@@ -291,23 +281,6 @@
 
 .maps-where .maps-progress {
 	margin-top: 0.2rem;
-}
-
-/* Room for a shadow and a keyboard ring inside the row that scrolls. */
-#maps-page #maps-library {
-	padding: var(--space-2) var(--space-2) var(--space-6);
-}
-
-/* This page is narrower than Home, so past a phone the books stand closer and all five fit. */
-@media (min-width: 40rem) {
-	#maps-page #maps-library {
-		gap: var(--space-4);
-	}
-
-	#maps-page #maps-library > li {
-		width: calc((100% - 4 * var(--space-4)) / 5);
-		min-width: 0;
-	}
 }
 
 .maps-archived-row {

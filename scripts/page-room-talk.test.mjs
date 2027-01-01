@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { describe, it } from 'node:test';
-import { curatedAtHome } from '../src/learning/curated-maps.ts';
+import { curatedById, curatedAtHome } from '../src/learning/curated-maps.ts';
 import { roomDoneLine } from '../src/learning/learner-text.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { pickLine } from '../src/learning/page-goals.ts';
-import { labRoom } from '../src/learning/room-lab.ts';
 import { drawMap } from '../src/learning/skill-map.ts';
 import { markOf } from '../src/learning/skill-map-view.ts';
 import { dueCheckStep } from '../src/server/due-check.ts';
@@ -267,7 +266,7 @@ describe('a later check after practice, in a room from the learner\'s page', () 
 		await judge(kept, visit, chatted, '1', 20);
 		assert.equal(markOf(await laterCheck(kept, 33), false), 'own', 'a study visit');
 
-		const library = labRoom('utilitarianism', 'consequences');
+		const library = { mapId: 'utilitarianism', roomId: 'consequences', title: curatedById('utilitarianism').map.rooms.find(({ id }) => id === 'consequences').title, curated: curatedById('utilitarianism') };
 		const from = curatedHomeId(owner, library.mapId);
 		const copy = await stores({ day: false });
 		await copy.store.saveMap(from, library.curated.map, at(0));
@@ -617,7 +616,7 @@ describe('a visit to a library room', () => {
 });
 
 describe('a reply still running in one chat', () => {
-	const library = labRoom('utilitarianism', 'consequences');
+	const library = { mapId: 'utilitarianism', roomId: 'consequences', title: curatedById('utilitarianism').map.rooms.find(({ id }) => id === 'consequences').title, curated: curatedById('utilitarianism') };
 	const rooms = [
 		{ name: 'a room from the learner\'s page', from: home, map: pageMap(), roomId: 'page-1', mode: 'study' },
 		{ name: 'a library room', from: curatedHomeId(owner, library.mapId), map: library.curated.map, roomId: library.roomId, mode: 'practice' },

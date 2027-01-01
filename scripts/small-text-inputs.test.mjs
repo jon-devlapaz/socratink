@@ -90,23 +90,17 @@ test('at Small text, the answer box under a question stays 16px or more', { time
 	assertNoZoom(await typedFields(page), 'question');
 });
 
-test('at Small text, the Home composer and the topic field stay 16px or more', { timeout: 60_000 }, async (t) => {
+test('at Small text, the Home composer stays 16px or more', { timeout: 60_000 }, async (t) => {
 	const page = await openApp(t);
 	await page.locator('#message').waitFor({ state: 'attached' });
 	await page.locator('#message').waitFor();
 	assertNoZoom(await typedFields(page), 'Home');
-	await page.reload();
-	await page.locator('.begin-book').first().click();
-	await page.locator('#discovery-use').waitFor();
-	assertNoZoom(await typedFields(page), 'topic preview');
 });
 
-/** Every element on screen that holds words of its own and computes under 12px. A screen reader's words are not on screen,
- * and a book cover's series and subject are its printed art, hidden from a screen reader and said again on the map. */
+/** Every element on screen that holds words of its own and computes under 12px. A screen reader's words are not on screen. */
 function tinyText(page) {
 	return page.evaluate(() => [...document.querySelectorAll('body *')]
 		.filter((element) => [...element.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim()))
-		.filter((element) => !element.matches('.begin-series, .begin-subject'))
 		.filter((element) => element.checkVisibility({ visibilityProperty: true }) && element.getBoundingClientRect().width > 1)
 		.map((element) => ({ text: element.textContent.trim().slice(0, 30), px: Number.parseFloat(getComputedStyle(element).fontSize) }))
 		.filter(({ px }) => px < 11.99));
@@ -116,7 +110,7 @@ function tinyText(page) {
 // among them the one that says the tutor gave a hint or the answer.
 test('labels stay 12px or more at every text size, and Medium and Big keep theirs', { timeout: 60_000 }, async (t) => {
 	const page = await openApp(t);
-	await page.locator('.begin-book').first().waitFor();
+	await page.locator('.begin-title').waitFor();
 	for (const [size, px] of [['small', 12], ['medium', 12], ['big', 14.64]]) {
 		await page.evaluate((next) => { document.documentElement.dataset.typeSize = next; }, size);
 		// The help label (reveal-mark.css) in a reply's place, without a scripted conversation.
@@ -132,7 +126,7 @@ test('labels stay 12px or more at every text size, and Medium and Big keep their
 });
 
 test('every page lets the layout reach the phone edges, so the notch insets apply', async () => {
-	for (const name of ['index', 'login', '404', 'gauntlet']) {
+	for (const name of ['index', 'login', '404']) {
 		const html = await readFile(new URL(`../src/ui/${name}.html`, import.meta.url), 'utf8');
 		const viewport = html.match(/<meta name="viewport" content="([^"]*)"/)?.[1] ?? '';
 		assert.match(viewport, /viewport-fit=cover/, `${name}.html viewport: ${viewport}`);

@@ -145,7 +145,7 @@ export const partOf = (thing: TrayThing): PageText => thing.kind === 'file' ? th
 export const isPartial = (thing: TrayThing) => partOf(thing).cut || Boolean(partOf(thing).pages?.blank);
 
 /** Home, not a map's own screens (discovery.tsx sets these). Only there does the tray go with a message. */
-export const onHome = () => document.body.matches('.conversation-empty.discovery-on:not(.discovery-deep)');
+export const onHome = () => document.body.matches('.conversation-empty.discovery-on');
 
 /** "PDF, 2.4 MB": the name's ending in capitals, then the size. */
 export function describeFile({ name, size }: Pick<File, 'name' | 'size'>) {

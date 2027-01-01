@@ -16,12 +16,22 @@
     },
     {
       "source": "/gauntlet",
-      "destination": "/gauntlet.html",
+      "destination": "/",
       "permanent": false
     },
     {
       "source": "/room-lab",
-      "destination": "/room-lab.html",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/gauntlet.html",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/room-lab.html",
+      "destination": "/",
       "permanent": false
     }
   ],

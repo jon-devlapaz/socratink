@@ -211,7 +211,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 
 		record(size, { ringOnPractice, marks, readyLine, headerButtons, ringAfterOpen, ringAfterReload, emptyMaps, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
 			practiceId, opener, practiceRoom, practiceOnHome, practiceSummary });
-		assert.equal(emptyMaps, 'No maps yet. Add one from the library, or ask Socratink about any topic.');
+		assert.equal(emptyMaps, 'Your maps appear here after you keep a goal.');
 		assert.deepEqual(rows, [['Walk a tree recursively', '3 of 9 cleared'], ['Join two tables', '4 rooms']],
 			'one row per map, the practice conversation adds none, latest activity first');
 		assert.equal(listedTitle, 'Join two tables', 'a row opens its own map');

@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { expect, openApp, openTopic } from './home-browser.mjs';
+import { expect, openRoom } from './home-browser.mjs';
 
 // A simulated keyboard learner (prod, 2026-12-26) pressed Enter here: the room opened with focus nowhere, the next Tab
 // went to "Skip to main content", and nothing said the page had changed. A plain load or a reload moves no focus.
 test('a room opened from the keyboard puts focus on its heading, once, and never in the writing field', async (t) => {
-	const { page } = await openApp(t);
-	await openTopic(page, /How can a function solve a problem/);
-	await page.getByRole('button', { name: 'Start at the beginning' }).focus();
+	const { page, step } = await openRoom(t);
+	await step.focus();
 	await page.keyboard.press('Enter');
 	const heading = page.getByRole('heading', { level: 1, name: 'Room: Base case', exact: true });
 	await expect(heading).toBeFocused();

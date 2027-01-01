@@ -249,7 +249,7 @@ test('GET :id/map counts a signed-in visit from the guest-drawn home too, using 
 	const visit = `${user}:visit`;
 	const store = createSqliteSkillMapStore(':memory:');
 	const app = new Hono();
-	mountSkillMapRoute(app, store, async () => [], undefined, undefined, async () => [user, guest]);
+	mountSkillMapRoute(app, store, async () => [], undefined, async () => [user, guest]);
 	const get = async (id) => (await (await app.request(`/${encodeURIComponent(id)}/map?whole=1`)).json()).map;
 	try {
 		await store.saveMap(home, map);
@@ -305,15 +305,15 @@ test('POST :id/map/link starts a new conversation on a room of the learner\'s ma
 	assert.equal((await off.request(`/${encodeURIComponent(practice)}/map/link`, { method: 'POST', body: '{}' })).status, 404);
 });
 
-test('a conversation begun at a room of a curated map is in that room until it has its own answer', async () => {
+test('a conversation begun at a room of a map is in that room until it has its own answer', async () => {
 	const owner = 'guest_33333333-3333-4333-8333-333333333333';
-	const home = `${owner}:curated-recursion`;
+	const home = `${owner}:recursion`;
 	const begun = `${owner}:begun`;
 	const store = createSqliteSkillMapStore(':memory:');
 	const app = new Hono();
 	mountSkillMapRoute(app, store);
 	const get = async (id) => (await (await app.request(`/${encodeURIComponent(id)}/map`)).json()).map;
-	const curatedMap = curatedById('recursion').map;
+	const curatedMap = { ...curatedById('recursion').map, goal: 'My own recursion' };
 	try {
 		await store.saveMap(home, curatedMap);
 		// Placement answered base-case then call-stack; the learner chose recursive-step.
@@ -327,10 +327,6 @@ test('a conversation begun at a room of a curated map is in that room until it h
 		await store.linkMap(begun, home, 'recursive-step');
 		assert.deepEqual((await get(begun)).rooms.filter((entry) => entry.here).map((entry) => entry.id), ['recursive-step']);
 		assert.deepEqual((await get(home)).rooms.filter((entry) => entry.here).map((entry) => entry.id), ['call-stack'], 'the map\'s own conversation is unchanged');
-		// The map page carries the shelf's name: the library topic, then the learner's own (My maps dogfood, 2026-12-08).
-		assert.deepEqual([mapTitle(await get(begun)), (await get(begun)).course], ['Recursion', 'Harvard CS50x']);
-		// And the Home card's head and question, so the map page is the card the learner picked (map cards build, 2026-12-14).
-		assert.deepEqual([(await get(begun)).field, (await get(begun)).hook], ['Computer science', 'How can a function solve a problem by calling itself?']);
 		// Both conversations name the map's own id, so the map page can rename or archive the map from either.
 		assert.deepEqual([(await get(begun)).id, (await get(home)).id], [home, home]);
 		await store.saveMapName(home, { title: 'Recursion for my exam', archived: false });
@@ -344,14 +340,14 @@ test('the map opened as itself, from Your maps, Home or the switcher, puts the l
 	// Final dogfood of the map cards (2026-12-15): after placement ended on Call stack and the learner chose "Start with
 	// Recursive step", the card on Your maps and the map opened from it said Call stack, while the room's own map said Recursive step.
 	const owner = 'guest_55555555-5555-4555-8555-555555555555';
-	const home = `${owner}:curated-recursion`;
+	const home = `${owner}:recursion`;
 	const begun = `${owner}:begun`;
 	const store = createSqliteSkillMapStore(':memory:');
 	const app = new Hono();
 	mountSkillMapRoute(app, store);
 	const hereOf = async (id, query = '') => (await (await app.request(`/${encodeURIComponent(id)}/map${query}`)).json()).map.rooms
 		.filter((entry) => entry.here).map((entry) => entry.id);
-	const curatedMap = curatedById('recursion').map;
+	const curatedMap = { ...curatedById('recursion').map, goal: 'My own recursion' };
 	try {
 		await store.saveMap(home, curatedMap);
 		// As on the walk: Base case solid, Recursive step partly there, then "I don't know yet" on Call stack.
@@ -362,8 +358,6 @@ test('the map opened as itself, from Your maps, Home or the switcher, puts the l
 			assert.equal(check.ok, true, JSON.stringify(check.problems));
 			await store.recordCheck(home, check.value);
 		}
-		// Before a start it was the room of the latest answer, Call stack, while "Where to begin" said Recursive step (phone dogfood, 2026-12-17).
-		assert.deepEqual(await hereOf(home, '?whole=1'), ['recursive-step'], 'before a start: the room placement told them to start in');
 		await store.linkMap(begun, home, 'recursive-step');
 		assert.deepEqual(await hereOf(home, '?whole=1'), ['recursive-step'], 'the map itself: the room the learner started');
 		assert.deepEqual((await store.listMaps([owner]))[0].next, { id: 'recursive-step', title: 'Recursive step',
@@ -762,22 +756,21 @@ test('a check asks what its room checks, and the next one says when it opens', (
 	assert.equal(nextCheckWords(at(24), noon(13)), 'Your next check opens on Dec 24.', 'a week or more: the date');
 });
 
-test('My maps: the cover line leads with the size, ready rooms across maps come longest-waiting first, and the parts split by archive and library', () => {
+test('My maps: the cover line leads with the size, ready rooms across maps come longest-waiting first, and archived maps stand apart', () => {
 	assert.equal(mapProgress({ cleared: 0, rooms: 8 }), '8 rooms');
 	assert.equal(mapProgress({ cleared: 2, rooms: 8 }), '2 of 8 cleared');
 	assert.equal(roomCount(1), '1 room', 'never "1 rooms"');
 	const row = (id, fields = {}) => ({ id, title: id, cleared: 0, rooms: 4, due: [], lastActiveAt: '2026-12-01T00:00:00.000Z',
 		shape: { rooms: [], doors: [] }, ...fields });
 	const due = (id, at) => ({ id, title: id.toUpperCase(), at });
-	const maps = [row('a', { library: 'recursion', due: [due('a1', '2026-12-03T00:00:00.000Z')] }),
-		row('b', { archived: true, library: 'utilitarianism', due: [due('b1', '2026-12-01T00:00:00.000Z')] }),
+	const maps = [row('a', { due: [due('a1', '2026-12-03T00:00:00.000Z')] }),
+		row('b', { archived: true, due: [due('b1', '2026-12-01T00:00:00.000Z')] }),
 		row('c', { due: [due('c1', '2026-12-02T00:00:00.000Z')] })];
 	assert.deepEqual(readyToCheck(maps).map((room) => [room.mapId, room.title]), [['c', 'C1'], ['a', 'A1']],
 		'longest waiting first, and an archived map asks for nothing');
-	const parts = myMapsParts(maps, [{ id: 'recursion' }, { id: 'utilitarianism' }, { id: 'ai-agents' }]);
+	const parts = myMapsParts(maps);
 	assert.deepEqual(parts.active.map((map) => map.id), ['a', 'c']);
 	assert.deepEqual(parts.archived.map((map) => map.id), ['b']);
-	assert.deepEqual(parts.addable.map((entry) => entry.id), ['ai-agents'], 'a library map the learner has a copy of, even archived, is not offered again');
 });
 
 test('PATCH /api/maps/:id renames and archives only the learner\'s own maps', async () => {
@@ -967,15 +960,33 @@ test('a one-room map is titled by its room', () => {
 	assert.equal(mapTitle(mapView(map, [])), 'Write a recursion', 'a map of more rooms keeps its goal room\'s name');
 });
 
-test('a map says "through the door" only for a pass of its own: a pass on another saved copy says it was elsewhere', async (t) => {
-	const { map } = curatedById('utilitarianism');
-	const [store, lab] = [createSqliteSkillMapStore(':memory:'), createSqliteRoomLabStore(':memory:')];
-	t.after(async () => { await store.close(); await lab.close(); });
-	const [mine, other] = ['learner:curated-utilitarianism', 'learner:typed'];
-	for (const id of [mine, other]) await store.saveMap(id, map);
-	await lab.write('learner', 'utilitarianism', 'consequences', { tries: [{ day: '2026-12-16', passed: true, gaps: [] }], home: other }, 0);
+test('a library map from before is on no page and starts no visit, and its answers stay stored', async (t) => {
+	const secret = 'synthetic-map-name-secret-0123456789abcdef';
+	const [authDb, store] = [createSqliteAuthDb(':memory:'), createSqliteSkillMapStore(':memory:')];
+	t.after(async () => { await store.close(); await authDb.close(); });
 	const app = new Hono();
-	mountSkillMapRoute(app, store, undefined, { learner: async () => 'learner', store: lab });
-	const door = async (id) => (await (await app.request(`/${encodeURIComponent(id)}/map`)).json()).map.rooms.find((room) => room.id === 'consequences').door;
-	assert.deepEqual([await door(mine), await door(other)], ['elsewhere', 'through']);
+	app.post(appConfig.sessionPath, async (c) => c.json({ userId: await mintSessionUserId(c, secret, {}, authDb) }));
+	mountMapListRoute(app, { secret, rateLimiter: createRateLimiter({ windowMs: 1_000, max: 120 }), authDb, store });
+	mountSkillMapRoute(app, store);
+	const minted = await app.request(appConfig.sessionPath, { method: 'POST' });
+	const { userId } = await minted.json();
+	const cookie = minted.headers.get('set-cookie').split(';')[0];
+	const [library, typed, own, visit] = [`${userId}:curated-recursion`, `${userId}:typed`, `${userId}:own`, `${userId}:visit`];
+	const { map: recursion } = curatedById('recursion');
+	await store.saveMap(library, recursion);
+	// Until 2026-12-29 a topic typed in a chat opened the library's map under that chat's own id.
+	await store.saveMap(typed, recursion);
+	await store.saveMap(own, map);
+	const answer = recordCheck({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free' },
+		{ map: recursion, checks: [], reveals: [], submissionId: 'a', callId: 'a', turn: 0, at: '2026-12-05T09:00:00.000Z' });
+	await store.recordCheck(library, answer.value);
+	await store.linkMap(visit, library, 'base-case');
+	const { maps } = await (await app.request(appConfig.mapsPath, { headers: { cookie } })).json();
+	assert.deepEqual(maps.map((each) => each.id), [own], 'Your maps and Home');
+	for (const id of [library, typed, visit]) assert.equal((await (await app.request(`/${encodeURIComponent(id)}/map`)).json()).map, null, id);
+	for (const from of [library, typed]) {
+		const link = await app.request(`/${encodeURIComponent(`${userId}:new`)}/map/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from, roomId: 'base-case' }) });
+		assert.equal(link.status, 400, `no new visit starts on ${from}`);
+	}
+	assert.equal((await store.checks(library, [userId])).length, 1, 'the answer is kept');
 });

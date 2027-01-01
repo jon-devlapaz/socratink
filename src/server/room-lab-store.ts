@@ -2,7 +2,6 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { resolveDatabaseTarget, type DatabaseTarget } from '../config/database.ts';
-import type { LabRecord } from '../learning/room-lab.ts';
 import { sharedPostgresPool } from './postgres-pool.ts';
 import type { AuthPgClient } from './auth-db.ts';
 import { setupOnce } from './setup-once.ts';
@@ -10,6 +9,10 @@ import { setupOnce } from './setup-once.ts';
 /** One row per learner and room: the room lab's record of door tries, the answers of a try in progress and the
  * tutor session after a miss. The server owns it, so a pass, a miss and the day lock cannot be set from a page.
  * `version` counts writes: a write names the version it read, and loses when another tab wrote first. */
+/** What one row holds: a question of the learner's own, kept to come back (ask-again.ts). Rows left by the library's gate (gone
+ * 2026-12-31) hold its tries instead, which nothing reads. */
+export type LabRecord = { tries?: unknown[]; kept?: { id: string; conversationId: string; submissionId: string; question: string; at: string; back: string } };
+
 type Stored = { record: LabRecord; version: number };
 export interface RoomLabStore {
 	list(userId: string, mapId: string): Promise<Map<string, LabRecord>>;

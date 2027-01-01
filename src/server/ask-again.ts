@@ -2,9 +2,8 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { Hono } from 'hono';
 import { userIdFromConversationId } from '../config/session.ts';
 import { againChatName, againId, maxAgainLength, mayReturnOn, type WaitingQuestion } from '../learning/ask-again.ts';
-import type { LabRecord } from '../learning/room-lab.ts';
 import type { AskedAgain, Engine, Snapshot } from './durable/contract.ts';
-import type { RoomLabStore } from './room-lab-store.ts';
+import type { LabRecord, RoomLabStore } from './room-lab-store.ts';
 
 /** The rows of `socratink_room_lab` that hold kept questions, one for each message, instead of a library room. */
 const keptUnder = 'asked-again';

@@ -2,7 +2,7 @@ import { before, after, test } from 'node:test';
 import { expect } from 'playwright/test';
 import { menuHarness } from './menu-browser-harness.mjs';
 
-// Failure case: on a phone, the back swipe with the menu, a dialog or a discovery screen open left Socratink
+// Failure case: on a phone, the back swipe with the menu or a dialog open left Socratink
 // and showed the page before it (phone audit on prod, 2026-12-12, 5 of 5 states). Socratink never added a
 // history entry, so Back had nothing of its own to close. Back now closes the top step and stays in the app.
 let harness;
@@ -43,32 +43,3 @@ test('Back closes the menu and a dialog, and stays in Socratink', async t => {
 	expect(await page.evaluate(() => history.length)).toBe(entries + 1);
 });
 
-test('Back steps back through the discovery screens to Home', async t => {
-	const page = await harness.page(t, 390, { library: true });
-	const url = page.url();
-	const begin = page.getByRole('heading', { name: 'What would you like to understand?' });
-	const book = page.getByRole('button', { name: 'Recursion', exact: true });
-	const find = page.getByRole('button', { name: 'Find where I stand' });
-	await book.click();
-	await expect(find).toBeVisible();
-	await back(page);
-	await expect(begin).toBeVisible();
-
-	await book.click();
-	await find.click();
-	await expect(page.getByLabel('Your answer')).toBeVisible();
-	await back(page);
-	await expect(find).toBeVisible();
-	await back(page);
-	await expect(begin).toBeVisible();
-	expect(page.url()).toBe(url);
-
-	// The screen's own Back takes its entry away too.
-	await book.click();
-	await page.getByRole('button', { name: 'Back', exact: true }).click();
-	await expect(begin).toBeVisible();
-	await book.click();
-	await back(page);
-	await expect(begin).toBeVisible();
-	expect(page.url()).toBe(url);
-});

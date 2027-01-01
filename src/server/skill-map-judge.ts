@@ -443,7 +443,7 @@ export function completeWith(config: ModelConfig, trace?: CallScope, signal?: Ab
 	};
 }
 
-/** One model call that may carry a system prompt and tools, for the room lab's tutor (room-lab.ts). Traced as completeWith is. */
+/** One model call that may carry a system prompt and tools, for the tutor evals (evals/tutor). Traced as completeWith is. */
 export function converseWith(config: ModelConfig, trace?: CallScope): (context: Context) => Promise<AssistantMessage> {
 	return async (context) => {
 		const normal = normalizeContext(context);
@@ -451,7 +451,7 @@ export function converseWith(config: ModelConfig, trace?: CallScope): (context: 
 		const reply = await operatorComplete(config, normal, { signal: AbortSignal.timeout(60_000) });
 		await end?.(reply);
 		if (reply.stopReason === 'error' || reply.stopReason === 'aborted') {
-			throw new Error(`The room lab call did not complete (${reply.stopReason}: ${reply.errorMessage ?? 'no reason given'}).`);
+			throw new Error(`The tutor call did not complete (${reply.stopReason}: ${reply.errorMessage ?? 'no reason given'}).`);
 		}
 		return reply;
 	};

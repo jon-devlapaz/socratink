@@ -1,6 +1,5 @@
 import type { WaitingQuestion } from '../../learning/ask-again.ts';
 import { appConfig } from '../../config/app.config.ts';
-import type { LibraryEntry } from '../../learning/curated-maps.ts';
 import type { JournalView } from '../../learning/journal-view.ts';
 import type { MapListing, MapView, OpenGoal } from '../../learning/skill-map-view.ts';
 
@@ -89,11 +88,4 @@ export async function updateMap(id: string, change: { title?: string; archived?:
 		headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(change),
 	});
 	if (!response.ok) throw new Error(`The map could not change (${response.status}).`);
-}
-
-/** The library's maps for "Add from library", or none when the library is off or cannot be read. */
-export async function readLibrary(): Promise<LibraryEntry[]> {
-	const response = await fetch(appConfig.libraryPath, { credentials: 'same-origin' }).catch(() => undefined);
-	const body = response?.ok ? await response.json().catch(() => undefined) as { library?: unknown } | undefined : undefined;
-	return Array.isArray(body?.library) ? body.library as LibraryEntry[] : [];
 }

@@ -31,14 +31,11 @@
 			})();
 		</script>
 		<script>
-			// Home waits for the library unless this browser last heard it is off ('' stored), so neither a
-			// first visit nor a return shows the plain Home and then swaps the whole page.
-			try {
-				if (localStorage.getItem('%SOCRATINK_LIBRARY_STORAGE_KEY%') !== '') document.documentElement.dataset.library = 'on';
-			} catch {}
+			// Home waits for the learner's maps, so it never shows the plain Home and then swaps the whole page.
+			document.documentElement.dataset.homeWaits = 'on';
 			// A script that cannot load ends the wait at once; the wait's own end (discovery.css) is for one that hangs.
 			addEventListener('error', function (event) {
-				if (event.target && event.target.tagName === 'SCRIPT') delete document.documentElement.dataset.library;
+				if (event.target && event.target.tagName === 'SCRIPT') delete document.documentElement.dataset.homeWaits;
 			}, true);
 			// A conversation last seen with a map holds the map strip's room, so the strip never pushes it down.
 			try {

@@ -1,5 +1,4 @@
 import type { CuratedCheck } from './curated-maps.ts';
-import type { PlacementMark } from './placement-view.ts';
 import { cutNote, fenced, notJson, parseGrade, saysDontKnow, type Complete } from './skill-map-grader.ts';
 import { recordCheck, type Check, type SkillMap } from './skill-map.ts';
 
@@ -77,8 +76,4 @@ export async function gradePlacement(complete: Complete, context: PlacementAnswe
 		problems = stored.problems;
 	}
 	return undefined;
-}
-
-export function placementMark(check: Check | undefined): PlacementMark {
-	return !check ? 'unchecked' : check.result === 'correct' ? 'solid' : check.result === 'partial' ? 'partly' : 'new';
 }

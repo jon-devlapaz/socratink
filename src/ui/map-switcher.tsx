@@ -6,12 +6,10 @@ import { fetchMapList } from './client/skill-map.ts';
 type ListState = { kind: 'loading' | 'error' } | { kind: 'loaded'; maps: MapListing[] };
 
 /** The map page's title as a switcher (map consolidation PR 4, 2026-12-11): tap it to see your other maps and
- * open one in place, add one from the library on Home (PR 6), with Your maps (archived maps) one tap further.
+ * open one in place, with Your maps (archived maps) one tap further.
  * Escape closes the list and keeps the page open. */
-export function MapSwitcher({ title, openId, onSwitch, onMaps, onLibrary, children }: { title: string; openId?: string;
+export function MapSwitcher({ title, openId, onSwitch, onMaps, children }: { title: string; openId?: string;
 	onSwitch: (id: string) => void; onMaps: () => void;
-	/** Home's library maps; none while the library is off. */
-	onLibrary?: () => void;
 	/** The head's other controls, which sit beside the title and above the list. */
 	children: ReactNode }) {
 	const [open, setOpen] = useState(false);
@@ -62,7 +60,6 @@ export function MapSwitcher({ title, openId, onSwitch, onMaps, onLibrary, childr
 								))}
 							</ul>
 						))}
-					{onLibrary && <button type="button" className="skill-map-all" id="skill-map-library" onClick={onLibrary}>Add from the library</button>}
 					<button type="button" className="skill-map-all" id="skill-map-all" onClick={onMaps}>Your maps</button>
 				</nav>
 			)}

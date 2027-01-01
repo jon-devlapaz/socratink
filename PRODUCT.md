@@ -34,13 +34,13 @@ records work. Only the learner’s answers can demonstrate understanding.
 Use Socratink when you need to find out what you can still explain after the tutor is gone. The difference we aim for is a later independent attempt, not a better-sounding answer today.
 
 ## Operating Context
-- Start from a [curated map](src/learning/curated-maps/) or a topic. Diagnose before teaching. Placement identifies prior knowledge, not learning gains.
+- Start from a goal in the learner’s words, with a page of their own or without one. There is no library (Jon, 2026-12-31). Diagnose before teaching. A first guess shows prior knowledge, not learning gains.
 - A room names an ability. Its question, private grading key and recorded answer must test the same ability. The learner can inspect their own work and the help they received.
 - Make due practice easy to find. Let the learner choose review or resume. Do not show the old lesson before retrieval. Naming a room can still cue the method.
 - Preserve work through interruptions and the [guest limit](src/config/guest-turns.ts). A request to start a check is not an answer.
 
 ## Capabilities and Constraints
-Stage 1 is one learner and one conversation. Test explanation and defense here. Keep Gauntlet a prototype. Defer audience practice (Stage 2) and debate (Stage 3) until independent performance holds up with outside learners.
+Stage 1 is one learner and one conversation. Test explanation and defense here. Defer audience practice (Stage 2) and debate (Stage 3) until independent performance holds up with outside learners.
 
 ## Brand Commitments
 Think deeply. Speak clearly. Seek truth. Use calm, direct language. No model provider names in learner-facing copy. No streaks, badges or points. Send a reminder only when the learner asks for one, about an idea they kept. It never shows the idea or an answer.

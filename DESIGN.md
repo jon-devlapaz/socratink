@@ -53,7 +53,6 @@ gate hands back the same card, blank. The map shows how cards connect.
 | **Card** | Keeps the learner's words on one question, and the help they had | Grades |
 | **Desk** | Holds what is in front of the learner now | Lists work to clear |
 | **Tray** | Brings in the learner's own pages | Starts anything by itself |
-| **Shelf** | Holds the books we prepared | Mixes with the learner's own work |
 | **Tutor** | Helps | Decides what counts |
 | **Gate** | Tests from memory and gives credit | Teaches, hints or shows a result before the last answer |
 | **Map** | Shows how cards connect | Appears for a single card |
@@ -61,9 +60,10 @@ gate hands back the same card, blank. The map shows how cards connect.
 
 Say **gate** for the test. A **door** is only a link between two rooms on the map.
 
-This is where the design is going. Today a room's later check gives credit too, the
-gate opens only for library rooms and has a tutor of its own, one kept goal still
-makes a map, and there is no reminder yet.
+This is where the design is going. The gate is not
+built for a learner's own cards yet: today a kept goal comes back as a check in the
+chat. One kept goal still makes a map, and there is no reminder yet. There is no
+library (Jon, 2026-12-31): every card starts from the learner's own goal.
 
 ## How to use this north star
 
@@ -274,7 +274,6 @@ tablet layout.
 These follow Material 3's [canonical layouts](https://m3.material.io/foundations/layout/canonical-layouts/overview)
 and Apple's [layout guidance](https://developer.apple.com/design/human-interface-guidelines/layout):
 
-- **The library is a shelf.** Its books stand in one row that scrolls sideways, and all of them fit once the page is wide enough.
 - **A conversation has a supporting pane.** The map is a strip above it on phone and tablet, and a rail
   beside it on a desktop. The reading line never stretches to fill the screen.
 - **Your maps is a list and its detail.** The list opens a map over it, one pane at every width.

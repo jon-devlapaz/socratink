@@ -133,7 +133,7 @@
 }
 
 /* The + in the writing field, on every Home. Its mark starts on the words' own edge. */
-.conversation-empty.discovery-on:not(.discovery-deep) .tray-open {
+.conversation-empty.discovery-on .tray-open {
 	display: inline-grid;
 	flex: none;
 	place-items: center;
@@ -170,12 +170,12 @@
 	display: none;
 }
 
-.conversation-empty.discovery-on:not(.discovery-deep) .composer-shell {
+.conversation-empty.discovery-on .composer-shell {
 	position: relative;
 	isolation: isolate;
 }
 
-.conversation-empty.discovery-on:not(.discovery-deep) .tray-chip {
+.conversation-empty.discovery-on .tray-chip {
 	display: block;
 	position: relative;
 	z-index: -1;
@@ -286,13 +286,13 @@
 	outline-offset: -4px;
 }
 
-.conversation-empty.discovery-on:not(.discovery-deep) #chat {
+.conversation-empty.discovery-on #chat {
 	position: relative;
 	background-color: var(--paper);
 	transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), box-shadow 200ms var(--ease-out);
 }
 
-.conversation-empty.discovery-on:not(.discovery-deep) .tray-chip[data-up] + #chat {
+.conversation-empty.discovery-on .tray-chip[data-up] + #chat {
 	border-color: var(--folder-line);
 	background-color: var(--folder-front);
 	box-shadow: var(--shadow-folder);
@@ -312,7 +312,7 @@
 }
 
 /* The other goals are pages under the front one: two edges at most, and pressing them brings the next goal up. */
-.conversation-empty.discovery-on:not(.discovery-deep) .tray-more {
+.conversation-empty.discovery-on .tray-more {
 	position: relative;
 	z-index: -1;
 	display: block;
@@ -825,7 +825,7 @@
 		translate: 0 2px;
 	}
 
-	.conversation-empty.discovery-on:not(.discovery-deep) .tray-open:hover {
+	.conversation-empty.discovery-on .tray-open:hover {
 		color: var(--ink);
 	}
 }
@@ -870,7 +870,7 @@
 	.tray-lip button::after,
 	.tray-tab,
 	.tray-more span,
-	.conversation-empty.discovery-on:not(.discovery-deep) .tray-chip {
+	.conversation-empty.discovery-on .tray-chip {
 		transition: none;
 	}
 }

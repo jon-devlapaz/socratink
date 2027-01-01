@@ -15,8 +15,6 @@ export const placementMarks: ReadonlySet<Mark> = new Set(['placed', 'placedPartl
 export type Mark = 'own' | 'picked' | 'placed' | 'placedPartly' | 'placedNew' | 'partly' | 'partlyHelped' | 'helped' | 'notYet' | 'notYetHelped' | 'unknown' | 'first';
 
 type RoomView = {
-	/** The door verdict. Only individual answers can move the steps to clear. */
-	door?: 'untried' | 'trying' | 'missed' | 'again' | 'through' | 'elsewhere';
 	id: string;
 	goal: boolean;
 	/** `later`: its doors are not open yet and the learner has not answered in it. */
@@ -42,18 +40,11 @@ type RoomView = {
 };
 
 export type MapView = {
-	/** The library id for this map's room doors, not the conversation that owns the map. */
-	library?: string;
 	/** The map's own conversation, which "Your maps" lists and renames (set by the map route). */
 	id?: string;
 	goal: string;
-	/** The learner's own name for the map, or its library topic (set by the map route). */
+	/** The learner's own name for the map (set by the map route). */
 	title?: string;
-	/** The course a library map follows (set by the map route). */
-	course?: string;
-	/** A library map's broad field and question, as its Home card prints them (set by the map route). */
-	field?: string;
-	hook?: string;
 	targetLevel: 4 | 5;
 	clearedCount: number;
 	rooms: RoomView[];
@@ -93,7 +84,7 @@ export function lastAnswerOf(checks: readonly Check[], conversationId: string, h
  * `next` is the room to work in now on any map: the open room the learner is in, else the first open one. `nextCheckAt`
  * is the soonest check still to come, for a map with no room open. */
 export type MapListing = { id: string; title: string; cleared: number; rooms: number; due: DueRoom[]; lastActiveAt: string;
-	shape: MapShape; start?: StartRoom; next?: StartRoom; nextCheckAt?: string; archived?: true; library?: string };
+	shape: MapShape; start?: StartRoom; next?: StartRoom; nextCheckAt?: string; archived?: true };
 
 /** A chat on a goal from the learner's page whose written question has not come yet, so no map stands for it. `goal` is
  * the learner's own words and `at` when they last sent a message there. The page line, the grading key, is never here. */
@@ -515,13 +506,8 @@ export function otherMaps(maps: readonly MapListing[], openId: string | undefine
 	return maps.filter((map) => !map.archived && map.id !== openId);
 }
 
-/** "Your maps" in its three parts: maps in use, archived maps, and library maps the learner has no copy
- * of yet. An archived copy of a library map is not offered again: Restore brings it back with its answers. */
-export function myMapsParts<Entry extends { id: string }>(maps: readonly MapListing[], library: readonly Entry[]) {
-	const copied = new Set(maps.flatMap((map) => map.library ? [map.library] : []));
-	return { copied, active: maps.filter((map) => !map.archived), archived: maps.filter((map) => map.archived),
-		addable: library.filter((entry) => !copied.has(entry.id)) };
-}
+/** "Your maps" in its two parts: maps in use and archived maps. */
+export const myMapsParts = (maps: readonly MapListing[]) => ({ active: maps.filter((map) => !map.archived), archived: maps.filter((map) => map.archived) });
 
 /** What practice before a room's check does (PR 587): it stores no check, so the check and progress stay. The tutor's
  * help still makes a check within one sitting (`spacedClearMs`) count as with help, so a close check says so (practice rules, 2026-12-18). */

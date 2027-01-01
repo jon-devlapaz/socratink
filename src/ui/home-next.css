@@ -1,5 +1,5 @@
-/* The next step of a learner who has work (home-next.tsx): one centred line of words with an arrow, between the writing box
- * and the shelf. No card, no cover. Teal only for a room ready to check and for focus. It does not move: Home is opened often. */
+/* The next step of a learner who has work (home-next.tsx): one centred line of words with an arrow, under the writing
+ * box. No card, no cover. Teal only for a room ready to check and for focus. It does not move: Home is opened often. */
 
 .home-next {
 	display: flex;
@@ -7,13 +7,6 @@
 	align-items: center;
 	margin-bottom: var(--space-6);
 	text-align: center;
-}
-
-/* The shelf runs off a phone's right edge (begin.css); this line stays centred under the box. */
-@media (max-width: 39.99rem) {
-	.home-next {
-		margin-right: var(--space-4);
-	}
 }
 
 .home-next-line {

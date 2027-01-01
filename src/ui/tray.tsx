@@ -273,8 +273,7 @@ export function Tray() {
 					<p className="tray-error" role="alert">{error}</p>
 					<p className="tray-note" id="tray-note">
 						When you add a page, its words go to Socratink’s AI tutor to suggest goals. They join your chat only when you send.
-						{thing?.kind === 'file' && ' Opening a library topic takes the file out.'}
-						{unkept && ' This browser couldn’t keep these words. Opening a library topic takes them out.'}
+						{unkept && ' This browser couldn’t keep these words.'}
 					</p>
 				</div>
 				<input ref={picker} type="file" hidden accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" aria-label="A file you’re studying"

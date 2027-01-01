@@ -10,7 +10,6 @@ import { footLine, lastAnswerOf, mapView } from '../src/learning/skill-map-view.
 import { helpInForce } from '../src/learning/skill-map.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
-import { doorHelp, withDoorHelp } from '../src/server/door-checks.ts';
 import { roomHelp } from '../src/server/room-help.ts';
 import { judgeSubmission } from '../src/server/skill-map-judge.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
@@ -43,7 +42,7 @@ async function visits(play, { due = false, modes = {}, roomTutor = true } = {}) 
 	const lab = createSqliteRoomLabStore(join(directory, 'lab.sqlite'));
 	// What the engine reads and writes help through, so a test can hold or fail it.
 	const door = { read: (...at) => lab.read(...at) };
-	const engine = await openEngine({ target: { kind: 'sqlite', filename: join(directory, 'pi.sqlite') }, skillMap: store, roomLab: door, curatedMaps: true, roomTutor,
+	const engine = await openEngine({ target: { kind: 'sqlite', filename: join(directory, 'pi.sqlite') }, skillMap: store, roomLab: door, recentChats: async (...at) => door.recentChats?.(...at) ?? [], curatedMaps: true, roomTutor,
 		keepAlive: (promise) => { work.push(promise); },
 		resolveModel: async (_id, _selection, role) => ({ provider: 'jon-local', modelId: role ?? 'tutor', apiKey: 'none', contextWindow: 128_000, maxTokens: 4096,
 			baseUrl: `http://127.0.0.1:${server.address().port}/${role ?? 'tutor'}/v1` }) });
@@ -138,7 +137,7 @@ test('help shown while storage was down is found once it is back', () => visits(
 }));
 
 test('an answer whose help cannot be read is stored as helped', () => visits(async ({ say, checks, door }) => {
-	door.read = async () => { throw new Error('down'); };
+	door.recentChats = async () => { throw new Error('down'); };
 	await say('a', 'An answer of my own.');
 	assert.deepEqual((await checks('a')).map(words), [helped]);
 }));
@@ -149,17 +148,6 @@ test('help whose send time is lost still counts', () => visits(async ({ say, sto
 	const found = await roomHelp({ store, conversationId: chat('b'), roomLab: lab, readChat }, { map: curated.map, home, roomId }, new Date(), () => false);
 	assert.equal(found.length, 1);
 }));
-
-test('help from the door before its record kept a list still counts after more of it', () => {
-	const at = (minutes) => new Date(Date.UTC(2026, 11, 29, 9, minutes));
-	const old = { tries: [], taughtAt: at(0).toISOString() };
-	assert.deepEqual(doorHelp(withDoorHelp(old, at(10)), at(5)), [at(0)]);
-	// A full list that starts after the answer may have lost what came before it.
-	let full = old;
-	for (let minute = 1; minute <= 250; minute += 1) full = withDoorHelp(full, at(minute));
-	assert.equal(full.talk.length, 200);
-	assert.equal(doorHelp(full, at(5)).length, 1);
-});
 
 // The short tutor gives no reply to an answer it has no mark for, so only the other tutor leaves completed answers with no grade.
 test('an answer keeps the help it had when it was sent, however late its grade is stored', () => visits(async ({ says, say, checks, store, lab, engine, chat }) => {

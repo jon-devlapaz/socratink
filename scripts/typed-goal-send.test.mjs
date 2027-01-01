@@ -277,7 +277,7 @@ describe('no line is looked for', () => {
 describe('where the picked line goes', () => {
 	it('never to the browser: not the receipt, the chat, the map or Home', () => sitting({}, async ({ engine, settle, store, submissions }) => {
 		const app = new Hono();
-		mountSkillMapRoute(app, store, async () => [], undefined, engine());
+		mountSkillMapRoute(app, store, async () => [], engine());
 		mountBrowserBridge(app, engine(), async () => ({ provider: 'jon-local', modelId: 'fake' }));
 		const path = `/${encodeURIComponent(id)}`;
 		for (const body of [{ body: pageGoal, page }, { body: first }, { body: second }, { body: explained }]) {

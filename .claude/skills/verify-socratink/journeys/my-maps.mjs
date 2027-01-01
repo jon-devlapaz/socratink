@@ -1,13 +1,11 @@
 #!/usr/bin/env node
-// Feature: my-maps. Origin: Jon 2026-12-07, "a way to manage my maps" and a library to add them from;
+// Feature: my-maps. Origin: Jon 2026-12-07, "a way to manage my maps";
 // design picked on the canvas: rooms ready to check first, a shelf of constellation covers.
 // Your maps leads with the room that has waited longest for a check, shows each map as its own cover, and
 // restores an archived map. A cover opens the map page itself, where the learner renames or archives the map
 // (nothing is deleted); the close-up that did this before was a second map page (map consolidation, Jon
-// 2026-12-11: "The maps and the views of the maps need to be consolidated"). A library map on the shelf opens on
-// Home, the one way into the library, where Begin makes the learner's own copy (PR 6).
-// The first room opens on its assigned reading, and the map page carries the shelf's name.
-// Every control shows keyboard focus (dogfood 2026-12-08). Checked at 390, light and dark (phone only since 2026-12-17).
+// 2026-12-11: "The maps and the views of the maps need to be consolidated"). The library's
+// shelf went with the library (Jon, 2026-12-31). Every control shows keyboard focus (dogfood 2026-12-08). Checked at 390, light and dark (phone only since 2026-12-17).
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { drawMap, recordCheck } from '../../../../src/learning/skill-map.ts';
@@ -69,51 +67,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 			await maps.locator('#maps-page').waitFor();
 			await settle();
 		};
-		const library = await tab.evaluate(() => fetch('/api/library').then((response) => response.ok));
-		assert.equal(library, true, 'the library is always on');
-		const facts = { library, mapCuesMissing: [] };
-		if (library) {
-			await openYourMaps();
-			facts.empty = await maps.locator('#maps-empty').textContent();
-			facts.offered = await maps.locator('#maps-library > li').evaluateAll((items) => items.map((item) => item.dataset.library));
-			await shot(tab, `${size}-1-empty-with-library`);
-			facts.cuesMissing = await controlsWithoutFocusCue(tab, '#maps-dialog');
-			// A library map opens on Home, the one way into the library (map consolidation PR 6,
-			// 2026-12-11): the learner finds where they stand there, or starts at the beginning, and either makes their copy.
-			await Promise.all([tab.waitForNavigation(), maps.getByRole('button', { name: 'Engineering AI agents' }).click()]);
-			const homeMap = tab.locator('.discovery-preview');
-			await homeMap.waitFor();
-			await settle();
-			facts.homeMap = await homeMap.locator('h1').textContent();
-			facts.homeMapActions = await homeMap.locator('.discovery-actions button').allTextContents();
-			await shot(tab, `${size}-2-library-on-home`);
-			// Start at the beginning opens the first room at once: two presses from the card to its question.
-			await Promise.all([tab.waitForNavigation(), homeMap.getByRole('button', { name: 'Start at the beginning' }).click()]);
-			await tab.locator('.room-opening-question').waitFor();
-			facts.started = await tab.locator('.room-opening').textContent();
-			// The first visit to a room assigns its reading: a real text, opened in a new tab (Jon 2026-12-08).
-			const reading = tab.locator('.room-opening-reading a');
-			facts.reading = { text: await reading.textContent(), href: await reading.getAttribute('href'), target: await reading.getAttribute('target') };
-			await settle();
-			await shot(tab, `${size}-3b-started`);
-			// The learner's copy is on the map page under its library name, and the title's switcher leads back to the library.
-			await tab.locator('.map-rail, .map-strip').filter({ visible: true }).first().waitFor(); // the map is found, so Map opens it (rail on a desk, strip on a phone)
-			await tab.locator('#menu-trigger').click();
-			await tab.locator('#map-trigger').click();
-			await openMapPage();
-			facts.addedTitle = await mapTitle.textContent();
-			await dialog.locator('#skill-map-switch').click();
-			facts.switcherLibrary = await dialog.locator('#skill-map-library').textContent();
-			await shot(tab, `${size}-3-added-map`);
-			facts.mapCuesMissing.push(...await controlsWithoutFocusCue(tab, '#skill-map-dialog'));
-			await dialog.locator('#skill-map-all').click();
-			await maps.locator('#maps-list').waitFor();
-			facts.offeredAfter = await maps.locator('#maps-library > li').evaluateAll((items) => items.map((item) => item.dataset.library));
-			// Its cover opens the map page.
-			await maps.locator(`#maps-list li[data-map$=":curated-ai-agents"] .maps-book`).click();
-			await openMapPage();
-			facts.coverOpens = await mapTitle.textContent();
-		}
+		const facts = { mapCuesMissing: [] };
 
 		await seed(state, await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id')));
 		await tab.reload();
@@ -214,38 +168,7 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		}
 		await tab.keyboard.press('Escape');
 
-		// The gauntlet's way in (Jon 2026-12-11): an orb in the menu, the topic outside the dogfood maps.
-		await openYourMaps();
-		facts.gauntletOnShelf = await maps.locator('a[href^="/gauntlet"]').count();
-		await tab.reload();
-		await tab.locator('#message').waitFor();
-		await tab.locator('#menu-trigger').click();
-		const gauntlet = tab.locator('#gauntlet-trigger');
-		facts.gauntletLink = (await gauntlet.textContent())?.trim();
-		await shot(tab, `${size}-8-gauntlet-link`);
-		await gauntlet.click();
-		await tab.waitForURL(/\/gauntlet(\.html)?\?topic=opportunity-cost$/u);
-		await tab.locator('#topic', { hasText: 'Opportunity cost' }).waitFor();
-		await tab.locator('#begin:not([disabled])').waitFor();
-		facts.gauntletOpens = await tab.locator('#topic').textContent();
-		await shot(tab, `${size}-9-gauntlet-open`);
-
 		record(size, facts);
-		if (library) {
-			assert.equal(facts.empty, 'No maps yet. Add one from the library, or ask Socratink about any topic.');
-			assert.ok(facts.offered.includes('ai-agents'), facts.offered.join(' | '));
-			assert.equal(facts.homeMap, 'What turns a language model into an agent that can do real work?', 'a library book opens its map on Home');
-			assert.deepEqual(facts.homeMapActions, ['Find where I stand', 'Start at the beginning'], 'placement is the way in');
-			assert.equal(facts.addedTitle, 'Engineering AI agents', 'a library copy keeps its library name');
-			assert.equal(facts.switcherLibrary, 'Add from the library', 'the title switcher leads to the library');
-			assert.ok(!facts.offeredAfter.includes('ai-agents'), 'a begun map leaves the library shelf');
-			assert.equal(facts.coverOpens, 'Engineering AI agents', 'a cover opens its map page');
-			assert.match(facts.started, /^The agent loop/u, 'Begin opens the first room');
-			assert.deepEqual(facts.reading, { text: 'Building effective agents', href: 'https://www.anthropic.com/engineering/building-effective-agents', target: '_blank' },
-				'the first room opens on its assigned reading');
-			assert.match(facts.started, /Read it once, alone\. Then close it and answer from memory\./u);
-			assert.deepEqual(facts.cuesMissing, [], 'every Your maps control shows keyboard focus');
-		}
 		assert.match(facts.ready, /^Rows and columns.*· without help.*Check$/u, 'the room that waited longest leads');
 		assert.deepEqual(facts.shelf.find(([title]) => title === 'Join two tables'), ['Join two tables', '4 rooms']);
 		assert.equal(facts.dueRing, 1, 'the cover rings the room that is ready');
@@ -266,14 +189,10 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		assert.equal(facts.mapPageTitle, 'Joins, my way', 'the map page carries the shelf name');
 		assert.deepEqual(facts.mapCuesMissing, [], 'every map page control shows keyboard focus');
 		assert.ok(!facts.switcherOthers.includes('Joins, my way'), 'the switcher leaves out the map already open');
-		if (library) assert.ok(facts.switcherOthers.includes('Engineering AI agents'), facts.switcherOthers.join(' | '));
 		assert.deepEqual(facts.switcherEscape, { pageOpen: true, focus: 'skill-map-switch' }, 'Escape closes the switcher, not the map page');
 		if (facts.switcherOthers.length > 0) {
 			assert.equal(facts.switchedTitle, facts.switcherOthers[0], 'a map in the switcher opens in place');
 			assert.equal(facts.switchedFocus, 'skill-map-switch', 'focus lands on the new map\'s title');
 		}
-		assert.equal(facts.gauntletLink, 'Gauntlet', 'the menu has a Gauntlet orb');
-		assert.equal(facts.gauntletOnShelf, 0, 'Your maps no longer carries the gauntlet');
-		assert.equal(facts.gauntletOpens, 'Opportunity cost', 'the link opens the gauntlet on its topic');
 	}
 });

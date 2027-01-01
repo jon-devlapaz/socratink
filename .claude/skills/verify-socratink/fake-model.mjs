@@ -20,8 +20,6 @@
 // reworded target, as the live tutor did in the skill map dogfood.
 // A message containing SKILLTOOL first calls a tool named `skill` that the app
 // does not offer, then writes the usual reply after the harness error.
-// A tutor request whose system note says where the learner will use the map (map-use.ts) gets a reply that
-// names it, so a journey can see the note reached the model.
 // A placement grade prompt (src/learning/placement.ts) gets a JSON grade set by the answer's length:
 // under 30 characters wrong, under 80 partial, else correct. It proves the path, not the grading.
 // A room grade prompt (src/learning/skill-map-grader.ts) that names its one room gets a JSON grade for that room:
@@ -104,17 +102,12 @@ const server = createServer(async (request, response) => {
 	const marked = markCorrection && body.messages?.at(-1)?.role === 'tool';
 	const seeIt = /: See it$/.test(learner.trim());
 	const reveal = (/\bFULLANSWER\b/.test(learner) || seeIt) && body.messages?.at(-1)?.role !== 'tool';
-	// The gauntlet grader (gauntlet-content.ts): every key point is met unless the answer says MISS or MISCON.
-	const gauntlet = learner.startsWith('You check one answer against written key points') && (() => {
-		const points = JSON.parse(learner.match(/^Key points: (.*)$/m)?.[1] ?? '[]');
-		const answer = learner.match(/^Learner's answer: (.*)$/m)?.[1] ?? '';
-		const miss = /MISS|MISCON/.test(answer);
-		return JSON.stringify({ points: points.map(() => !miss), misconception: /MISCON/.test(answer) });
-	})();
+	// The goals a learner's page offers (page-goals.ts): one, resting on the page's first line of enough words.
+	const added = learner.includes('Write four goals this document can help them reach') && learner.match(/<document>\n([\s\S]*?)\n<\/document>/)?.[1];
+	const pageLine = added && (added.match(/[^.!?\n]+[.!?]/g) ?? []).map((line) => line.trim()).find((line) => line.split(' ').length >= 8);
+	const goals = pageLine && JSON.stringify({ goal: 'Explain why a helpful drug can look harmful', quote: pageLine });
 	const system = (body.messages ?? []).filter((message) => message.role === 'system' || message.role === 'developer')
 		.map((message) => typeof message.content === 'string' ? message.content : (message.content ?? []).map((part) => part.text ?? '').join(' ')).join('\n');
-	const use = system.match(/the learner said where they will use this: "([^"]*)"/)?.[1];
-	const placed = /placement question/.test(learner) && learner.match(/Learner's answer:\n"""\n([\s\S]*?)\n"""/)?.[1];
 	const gradedRoom = learner.startsWith('You grade one learner answer') && learner.match(/roomId: must be "([^"]+)"/)?.[1];
 	if (gradedRoom) grades += 1;
 	if (gradedRoom && failGrades > 0) {
@@ -131,9 +124,7 @@ const server = createServer(async (request, response) => {
 		: /\bMIDJSON\b/.test(learner) && !learner.startsWith('Your reply') ? `Close.\n\n${JSON.stringify(mark)} ${markHint}`
 		: /\bLONG\b/.test(learner) ? long : /\bCARDJSON\b/.test(learner) ? cardJson
 		: twice ? askTwice : /\bLISTTWICE\b/.test(learner) ? listTwice
-		: gauntlet ? gauntlet
-		: typeof placed === 'string' ? JSON.stringify({ result: placed.length < 30 ? 'wrong' : placed.length < 80 ? 'partial' : 'correct' })
-		: use ? `Take it to ${use}.\n\nWhere would this idea show up there first?`
+		: goals ? goals
 		: /Socratink shows it again under your reply/.test(system) ? 'Here is one thing to look at: what the question gives you to start from.'
 		: scriptedRoom ? 'That holds up. You put the main idea in your own words.'
 		: replies[(calls - 1) % replies.length];
