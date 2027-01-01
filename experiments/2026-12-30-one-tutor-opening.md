@@ -1,6 +1,6 @@
 # Should the short tutor open the chat of a goal from the learner's own page?
 
-Date: 2026-12-30 | Owner: an AI agent, for Jon | Status: passed, waiting for Jon's own try
+Date: 2026-12-30 | Owner: an AI agent, for Jon | Status: kept, live with its PR
 
 ## Question
 Today the older tutor writes the first replies to a page goal, and the short tutor takes over at the answer to the explain question. If the short tutor writes those first replies too, do they help the learner at least as well, and do they stop promising what the app does not do?
@@ -56,7 +56,7 @@ This is a screen, not proof. It says which replies read better, not that anyone 
 - Run: suite `role-sweep`, `roles` tutor, `only` opening-tutor, `setups` claude-sonnet-5-5@low,claude-opus-5-6@low, `runs` 5, `max_dollars` 8.
 
 ## Result
-PASSES the keep rule. Not live: Jon tries it on a preview with a page of his own first.
+PASSES the keep rule. KEPT: Jon tried it on a preview on 2027-01-01 ("yes it felt good").
 
 - Workflow run: 52906663392, on 750c8e4b. 200 replies, none missing, at most $0.95.
 - Readers: GPT-6.3 Astra (Codex) and Sonnet 5.6, each on the whole blind sheet. They split on 11 of 200 replies, under the 1 in 5 limit. A fresh Astra settled those.
