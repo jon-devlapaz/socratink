@@ -189,6 +189,7 @@
 
 /* Pencil: an underlined word. No box, no shadow. */
 .questionnaire .questionnaire-button-ghost,
+	.request-state.failed .request-action,
 	.maps-manage,
 	.turn-hint,
 	.discovery-quiet,
@@ -201,6 +202,11 @@
 	box-shadow: none;
 	text-decoration: underline 1px var(--pencil-line);
 	text-underline-offset: 6px;
+}
+
+/* Send again after a failed reply is the one way on from there, so its word is ink. */
+.request-state.failed .request-action {
+	color: var(--ink);
 }
 
 /* Pencil icons: no box and no line at rest. */
@@ -243,13 +249,14 @@
 		.jump-latest,
 		.turn-map-open,
 		.code-block-copy
-	):hover:not(:disabled, [aria-busy='true'], [aria-pressed='true']) {
+	):hover:not(:disabled, [aria-busy='true'], [aria-pressed='true'], .request-state.failed *) {
 		translate: 0 -1px;
 		box-shadow: var(--key-lift);
 	}
 
 	:is(
 		.questionnaire .questionnaire-button-ghost,
+		.request-state.failed .request-action,
 		.maps-manage,
 		.turn-hint,
 		.discovery-quiet,

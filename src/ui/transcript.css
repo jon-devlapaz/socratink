@@ -538,27 +538,24 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	color: var(--muted);
 }
 
-/* After the Notice on designs.here: a quiet paper well, ink words, and the
- * error red kept to one small dot. */
-.turn.request-state.failed p {
-	display: flex;
-	gap: 0.65em;
-	width: fit-content;
-	max-width: 100%;
-	padding: 0.55em 0.9em;
-	border-radius: var(--radius-card);
-	background: var(--paper-2);
-	color: var(--ink);
+/* A failed reply is one quiet line in the reply's place, with Send again beside it: the same size and tone as the
+ * thinking line it replaces, over a hairline. The words are saved, so nothing here is red. */
+.turn.request-state.failed {
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: baseline;
+	column-gap: var(--space-4);
+	padding-top: var(--space-3);
+	border-top: var(--line-hair) solid var(--rule);
 }
 
-.turn.request-state.failed p::before {
-	content: '';
-	flex: none;
-	width: 0.45em;
-	height: 0.45em;
-	margin-top: 0.6em;
-	border-radius: 50%;
-	background: var(--error);
+.turn.request-state.failed > p {
+	color: var(--muted);
+	font-size: calc(var(--text-sm) * var(--type-scale));
+	line-height: var(--leading-normal);
+}
+
+.turn.request-state.failed .request-action {
+	margin-top: 0;
 }
 
 .turn.error p {
