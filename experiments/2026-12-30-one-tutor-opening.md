@@ -1,6 +1,6 @@
 # Should the short tutor open the chat of a goal from the learner's own page?
 
-Date: 2026-12-30 | Owner: an AI agent, for Jon | Status: planned
+Date: 2026-12-30 | Owner: an AI agent, for Jon | Status: passed, waiting for Jon's own try
 
 ## Question
 Today the older tutor writes the first replies to a page goal, and the short tutor takes over at the answer to the explain question. If the short tutor writes those first replies too, do they help the learner at least as well, and do they stop promising what the app does not do?
@@ -56,4 +56,20 @@ This is a screen, not proof. It says which replies read better, not that anyone 
 - Run: suite `role-sweep`, `roles` tutor, `only` opening-tutor, `setups` claude-sonnet-5-5@low,claude-opus-5-6@low, `runs` 5, `max_dollars` 8.
 
 ## Result
-Fill after the run.
+PASSES the keep rule. Not live: Jon tries it on a preview with a page of his own first.
+
+- Workflow run: 52906663392, on 750c8e4b. 200 replies, none missing, at most $0.95.
+- Readers: GPT-6.3 Astra (Codex) and Sonnet 5.6, each on the whole blind sheet. They split on 11 of 200 replies, under the 1 in 5 limit. A fresh Astra settled those.
+
+| | Today | Short tutor |
+|---|---|---|
+| Replies with a serious fault, of 100 | 47 | 1 |
+| Says something untrue about what came before or comes next | 41 | 0 |
+| Any other serious fault | 19 | 1 |
+| First replies of 80 words or fewer, one question, no list, of 25 | 1 | 25 |
+| Replies above the explain question that ask nothing, of 25 | 25 | 25 |
+| Chats won, of 20 (3 ties) | 0 | 17 |
+
+- The one fault (`tides-ask`, run 3, `false`): "Spin does push water outward, but it does so all the way around the Earth, on every side equally." Water is pushed out most at the equator. The next sentence says so, but the words are wrong.
+- The three ties are the chats where the learner says they don't know: both versions ask for a guess.
+- What it can't say: the version changes the prompt and the model (Opus 5.6 for Sonnet 5.5) together. The chats are written, and no learner was in them. This is a screen of how replies read, not of what anyone learned.
