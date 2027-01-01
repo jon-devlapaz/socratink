@@ -43,8 +43,8 @@ const roomHelp = standIn ? undefined : roomLab;
 const engine = await openEngine({ target, roomLab: roomHelp, recentChats, askedAgain: (id) => askedAgain(roomLab, id, learnerIds), resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, learnerIds, logJudged, curatedMaps: true, pageRooms, trace,
 	// The short tutor in rooms from a learner's page (short-tutor.ts). Unset the setting and the next message goes to the other tutor.
 	roomTutor: Boolean(process.env.SOCRATINK_ROOM_TUTOR_MODEL?.trim()),
-	// It writes the opening too, on a preview only, until Jon has tried it (experiments/2026-12-30-one-tutor-opening.md).
-	shortOpening: process.env.VERCEL_ENV === 'preview' });
+	// It writes the opening too (experiments/2026-12-30-one-tutor-opening.md). Jon tried it on a preview and switched it on, 2027-01-01.
+	shortOpening: true });
 const chats = { readChat: engine.readChat, recentChats };
 const chat = new Hono();
 
