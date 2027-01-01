@@ -743,7 +743,6 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await send(page, 'I’m building a web app and want to understand how database indexes make queries faster'); const failed = page.locator('#active-turn .request-state.failed'), retry = failed.getByRole('button', { name: 'Send again', exact: true });
 		await expect(failed.locator('p')).toHaveText('Socratink didn’t answer. Your words are saved.'); await expect(failed.locator('.turn-label')).toHaveCount(0);
 		const [line, key] = await Promise.all([failed.locator('p').boundingBox(), retry.boundingBox()]); assert.ok(key.x >= line.x + line.width && key.height >= 36, 'A failed reply is one quiet line, with Send again as a full-height key beside it');
-		for (const big of [false, width === 390 && colorScheme === 'light']) if (big !== null) { await page.evaluate((on) => { if (on) document.documentElement.dataset.typeSize = 'big'; else delete document.documentElement.dataset.typeSize; }, big); console.log(`PRSHOT failed-reply-${big ? 'big-text' : colorScheme}-${width} ${(await page.screenshot()).toString('base64')}`); }
 		if (width === 390 && colorScheme === 'light') await page.evaluate(() => { document.documentElement.dataset.typeSize = 'big'; }).then(() => page.screenshot({ path: `${out}/failed-reply-big-text-390.png` })).then(() => page.evaluate(() => { delete document.documentElement.dataset.typeSize; }));
 	});
 	await check('retry-edited-oversized-message', async (page, fixture) => {
