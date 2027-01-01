@@ -10,7 +10,7 @@ import { opensOnEarlierWork, pageFirstChat, roomHandover } from '../room-handove
 import { feedbackExtension } from './feedback-extension.ts';
 import { hiddenQuestionRounds, readSnapshot, tutorNoteEdits } from './projection.ts';
 import { conversationModels, modelRef, providerErrorType, providerHttpStatus } from './provider.ts';
-import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
+import { consentChoice, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
 import { beforeExplain, keptGoalLine } from '../../learning/page-room.ts';
@@ -292,7 +292,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const sentPage = page ? pageLead(page) : last?.page && last.outcome === 'aborted' ? last.page
 					: last?.page && last.outcome === 'failed' ? { ...last.page, lead: '' } : undefined;
 				const requestId = randomUUID();
-				const tryOnceMore = choseTryOnceMore(state, text);
+				const choice = sentPage ? undefined : consentChoice(state, text);
+				const tryOnceMore = choice === 'try-once-more';
 				const cardHelp = help && resolveCardHelp(state, text, help);
 				const cardAnswer = answer && resolveCardAnswer(state, text, answer);
 				// The map as this conversation's learner has it now, resolved once for this send. Without it a first message
@@ -303,11 +304,12 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				// and the next one would be graded against it (#658). So a map that could not be read refuses the message.
 				const writtenOpen = options.curatedMaps === true && (openDueCheck(state) ?? openFixedQuestion(state)) !== undefined;
 				if (learnersMap && !learnersMap.ok && (state.submissions.length === 0 || writtenOpen)) throw new DueLookupError();
-				// One tutor for the whole visit: the one its first message had. In the chat of a page goal the short tutor takes over at the answer to the
-				// explain question. With the setting off, the next message goes to the other tutor.
-				const goesOnShort = options.roomTutor === true && (state.submissions[0]?.short === true || askedExplain(state));
+				// A visit starts on a written step even if its first reply failed. A page goal starts only when a reply completed.
+				const first = state.submissions[0];
+				const opener = first?.step ? first : state.submissions.find(({ outcome }) => outcome === 'completed');
+				const goesOnShort = options.roomTutor === true && (opener?.short === true || askedExplain(state));
 				const inRoom = state.submissions.length > 0 && skillMap && options.curatedMaps === true
-					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, short: goesOnShort, seeIt: choseSeeIt(state, text) })) : undefined;
+					? await bounded(roomNextStep(skillMap, id, state, { text, cardHelp, tryOnceMore, short: goesOnShort, seeIt: choice === 'see-it' })) : undefined;
 				if (inRoom && !inRoom.ok && writtenOpen) throw new DueLookupError();
 				// The answer to a question of the learner's own that came back. One that failed or was stopped leaves the question on their screen.
 				const again = options.askedAgain && againId(id) && state.submissions.every(({ outcome }) => outcome !== 'completed') ? await bounded(options.askedAgain(id)) : undefined;
@@ -319,7 +321,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading)
 					// No written question is open and the map could not be read. The chat goes on, and a room that ended is still ended:
 					// stored with no step, a message after it was graded, where the page had said that replies there are not.
-					: (inRoom?.ok ? inRoom.value : options.curatedMaps === true ? stepWithoutMap(state, { text, tryOnceMore, seeIt: choseSeeIt(state, text) }) : undefined)
+					: (inRoom?.ok ? inRoom.value : options.curatedMaps === true ? stepWithoutMap(state, { text, tryOnceMore, seeIt: choice === 'see-it' }) : undefined)
 						?? await recheckStep(options.pageRooms === true ? skillMap : undefined, id, state, { text, cardHelp, tryOnceMore });
 				const line = options.pageRooms === true && !step ? keptGoalLine({ pageText: page?.text, goalLine, text, last,
 					begun: state.submissions.some(({ outcome }) => outcome === 'completed') }) : undefined;
@@ -339,9 +341,14 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				if (told && !told.ok) report('room_handover_failed', { conversationId: id });
 				const opensRoom = state.submissions.length === 0 && options.roomTutor && skillMap ? await bounded(opensWrittenRoom(skillMap, id, step)) : undefined;
 				if (opensRoom && !opensRoom.ok) report('room_tutor_lookup_failed', { conversationId: id });
-				const short = step !== undefined && (goesOnShort || (opensRoom?.ok === true && opensRoom.value));
+				const opensShort = options.roomTutor === true && options.shortOpening === true && step === undefined && keyLine !== undefined;
+				// Before the explain question, protect full answers just as in ordinary chat. Try once more uses the guarded
+				// question request in extension.ts, which excludes the hidden answer and retries an invalid question.
+				const opening = goesOnShort && beforeExplain(state);
+				const short = opensShort || (opening ? !tryOnceMore : step !== undefined && (goesOnShort || (opensRoom?.ok === true && opensRoom.value)));
+				const consent = (!short || opening) && keepsRevealBack(step);
 				const input = { type: 'input', content: `${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
-										entry: { kind: inputKind, data: { requestId, ...(short ? { short: true as const } : keepsRevealBack(step) ? { revealConsent: true as const } : {}),
+										entry: { kind: inputKind, data: { requestId, ...(short ? { short: true as const } : {}), ...(consent ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use?.ok && use.value ? { use: use.value } : {}),
 						...(told?.ok && told.value ? { handover: true as const } : {}),
 						...(sentPage ? { page: { id: sentPage.id, name: sentPage.name, length: sentPage.lead.length } } : {}), ...(keyLine ? { goalLine: keyLine } : {}), ...(found ? { pick: true as const } : {}),

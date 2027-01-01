@@ -30,6 +30,7 @@ import type { ScenarioResult } from './run.ts';
 import { scenarios as allScenarios } from './scenarios.ts';
 import { gradeGold, loadGold, unseenDirectory, type GoldConversation } from './skill-map-gold.ts';
 import { pageChats } from './page-chats.ts';
+import { openingChats, runOpening } from './opening-tutor.ts';
 import { pageVersions, runPages } from './page-tutor.ts';
 import { shortChats } from './short-chats.ts';
 import { runShort, versions } from './short-tutor.ts';
@@ -57,6 +58,7 @@ type FixedRun = (sides: { runs: number; sonnet: ModelConfig; opus: ModelConfig; 
 const fixedTests: Record<string, { replies: string; run: FixedRun; runs?: number; most?: number }> = {
 	'short-tutor': { replies: `${shortChats.length} chats x ${versions.length} versions`, run: (sides) => runShort({ chats: shortChats, ...sides }) },
 	'page-tutor': { replies: `${pageChats.length} chats x ${pageVersions.length} versions`, run: (sides) => runPages({ chats: pageChats, ...sides }) },
+	'opening-tutor': { replies: `${openingChats.length} chats x ${pageVersions.length} versions`, runs: 5, most: 8, run: (sides) => runOpening(sides) },
 	'page-marker': { replies: `the marker on ${markedGoals.length} goals and their messages, the marks`, runs: 3, most: 12, run: (sides) => runPageMarker(sides) },
 };
 /** Refuses a fixed test whose plan sets its runs or its limit, when it is asked for with others. */
