@@ -49,7 +49,7 @@ const outcomeLabel = {
 
 /** The learner's words stay in the turn for Send again, so the line says so (DESIGN.md: be considerate). A detail that
  * tells the learner something to do, such as sending a shorter message, starts with Socratink and stands as written. */
-export function failedReplyLine(detail: string): string {
+function failedReplyLine(detail: string): string {
 	return detail.startsWith('Socratink') ? detail : 'Socratink didn’t answer. Your words are saved.';
 }
 

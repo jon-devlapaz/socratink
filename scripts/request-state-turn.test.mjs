@@ -16,3 +16,17 @@ describe('the request turn after a reload', () => {
 		assert.equal(label({ kind: 'recovery', text: 'Hello', detail: 'Your message may still be on its way. Reconnect before you send it again.' }), 'Connection lost');
 	});
 });
+
+// Visual review 2027-01-01: a failed reply said so three ways (label, grey well, key). It is one quiet line now.
+describe('a failed reply', () => {
+	const html = (detail) => renderToStaticMarkup(createElement(RequestStateTurn, { state: { kind: 'terminal', text: 'Hello', outcome: 'failed', detail }, onAction: () => {} }));
+	it('is one line that says the words are saved, with no label', () => {
+		const markup = html('Your message is saved. Try again.');
+		assert.doesNotMatch(markup, /turn-label/u);
+		assert.match(markup, /<p>Socratink didn’t answer\. Your words are saved\.<\/p>/u);
+		assert.match(markup, />Send again</u);
+	});
+	it('keeps a detail that tells the learner what to do', () => {
+		assert.match(html('Socratink finished without a reply. Send a shorter message or try again.'), /<p>Socratink finished without a reply\. Send a shorter message or try again\.<\/p>/u);
+	});
+});
