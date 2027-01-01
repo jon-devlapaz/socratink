@@ -15,7 +15,7 @@ test('/healthz fails while the operator model is unconfigured, so the monitor al
 
 test('the /login alias keeps the query, and the pages that went with the library lead Home', async () => {
 	const app = createApp(new Hono(), { operatorStatus: () => ({ state: 'ready', route: 'gateway' }) });
-	for (const [alias, page] of [['/gauntlet', '/'], ['/room-lab', '/'], ['/login', '/login.html']]) {
+	for (const [alias, page] of [['/gauntlet', '/'], ['/gauntlet.html', '/'], ['/room-lab', '/'], ['/room-lab.html', '/'], ['/login', '/login.html']]) {
 		const response = await app.request(`${alias}?topic=agent-loop`);
 		assert.equal(response.status, 302);
 		assert.equal(response.headers.get('location'), `${page}?topic=agent-loop`);

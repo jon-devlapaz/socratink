@@ -90,7 +90,7 @@ export function createApp(chatRouter: Hono, inference: Pick<Inference, 'operator
 		context.json({ error: { type: 'not_found', message: 'API route not found.' } }, 404),
 	);
 	// Page aliases keep the query, as Vercel's redirects do. The two pages that went with the library lead Home.
-	for (const [alias, page] of [['/login', '/login.html'], ['/gauntlet', '/'], ['/room-lab', '/']] as const) {
+	for (const [alias, page] of [['/login', '/login.html'], ['/gauntlet', '/'], ['/gauntlet.html', '/'], ['/room-lab', '/'], ['/room-lab.html', '/']] as const) {
 		app.get(alias, (context) => context.redirect(page + new URL(context.req.url).search));
 	}
 	// Vercel serves the built UI from its CDN, and its function bundle has no

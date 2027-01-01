@@ -218,35 +218,28 @@ test('Practice now never goes back into a visit whose answers count', async (t) 
 	t.mock.timers.enable({ apis: ['Date'], now: day(20) });
 	const store = createSqliteSkillMapStore(':memory:');
 	t.after(() => store.close());
-	const home = `${owner}:own`;
-	await store.saveMap(home, curated.map);
-	const histories = new Map();
-	const snapshot = async (id) => histories.get(id) ?? { revision: 0, messages: [], submissions: [] };
+	const own = `${owner}:own`;
+	await store.saveMap(own, pageMap());
 	const app = new Hono();
-	mountSkillMapRoute(app, store, undefined, { snapshot });
+	mountSkillMapRoute(app, store, undefined, { snapshot: async () => ({ revision: 0, messages: [], submissions: [] }) });
 	const link = async (id) => {
 		const response = await app.request(`/${encodeURIComponent(id)}/map/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ from: home, roomId, resume: true }) });
+			body: JSON.stringify({ from: own, roomId: 'page-1', resume: true }) });
 		assert.equal(response.status, 200);
 		return response.json();
 	};
-	const [q1, q2, q3] = curated.checks.get(roomId);
-	const asked = (question, next) => ({ kind: 'room-next', roomTitle: 'room', open: { question: question.prompt, keyIdeas: question.keyIdeas },
-		next: { question: next.prompt, keyIdeas: next.keyIdeas } });
 	const study = `${owner}:study`;
 	assert.deepEqual(await link(study), { linked: true, opening: true });
 	assert.equal(await store.linkMode(study, [owner]), 'study');
-	// The learner answered the first question an hour ago and left: the second waits, and the room has a check tomorrow.
-	const hourAgo = new Date(Date.now() - 3_600_000);
-	histories.set(study, { revision: 1, messages: [], submissions: [{ id: 'first', text: said, outcome: 'completed', step: asked(q1, q2) }] });
-	await store.recordCheck(study, { roomId, kind: 'recall', result: 'correct', unprompted: true, aided: false, response: 'free', submissionId: 'first', callId: 'grade-first', turn: 0, at: hourAgo.toISOString() });
+	// The learner left that visit's question waiting. An answer an hour ago gave the room a check tomorrow.
+	await store.recordCheck(own, { roomId: 'page-1', kind: 'explain', result: 'correct', unprompted: true, aided: false, response: 'free', submissionId: 'first', callId: 'grade-first', turn: 0,
+		at: new Date(Date.now() - 3_600_000).toISOString() });
 	const practice = `${owner}:practice`;
 	// Links are ordered by the millisecond they were made, then by id. Two made in one millisecond put the study visit
 	// last, so the learner's second press comes later on a clock this test moves: without it this fails every run, not one in six.
 	t.mock.timers.tick(1000);
 	assert.deepEqual(await link(practice), { linked: true, opening: true }, 'practice starts its own visit');
 	assert.equal(await store.linkMode(practice, [owner]), 'practice');
-	histories.set(practice, { revision: 1, messages: [], submissions: [{ id: 'p1', text: said, outcome: 'completed', step: asked(q2, q3) }] });
 	assert.deepEqual(await link(`${owner}:again`), { resume: practice, opening: true }, 'an open practice visit is the one to go back to');
 });
 

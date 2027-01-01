@@ -92,8 +92,6 @@ answer sheet: rows on the card's ruled lines, filled with ink when chosen. A
 press that counts as help (Hint, “See it”) is lettered in ochre. For the
 choice to reveal an answer, “Try once more” is ink and “See it” is a paper key.
 
-### Liquid ink
-
 ### Settings and navigation
 
 In Settings, the pick in a set of choices (appearance, text size) is an

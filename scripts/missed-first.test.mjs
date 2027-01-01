@@ -66,7 +66,7 @@ test('with nothing missed the order stays: the question never seen, then the fir
 	assert.equal(asks(...sitting, [3, 'correct', { on: 2, later: 0 }], [0, 'correct', { on: 9, later: 1 }]), 3);
 });
 
-test('Home, the screen and the tutor’s key all hold the missed question, and practice before it still opens on the miss', async () => {
+test('the screen and the tutor’s key both hold the missed question, and practice before it still opens on the miss', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
 	try {
 		await store.saveMap(home, curated.map, day(1, 8));
@@ -75,8 +75,6 @@ test('Home, the screen and the tutor’s key all hold the missed question, and p
 		assert.equal((await openVisit(store, practice, home, roomId, day(1, 15))).mode, 'practice');
 		assert.equal((await roomStartStep(store, practice)).question, written[2].prompt);
 
-		const listed = (await store.listMaps([owner], day(3).getTime()))[0].due.find((room) => room.id === roomId);
-		assert.equal(listed.question, written[2].prompt);
 		const due = `${owner}:due`;
 		assert.equal((await openVisit(store, due, home, roomId, day(3))).mode, 'due');
 		assert.equal((await conversationOpening(store, due, { now: () => day(3) })).question, written[2].prompt);

@@ -1,5 +1,4 @@
 import { openVisit, visitModeNow } from './visit-mode.ts';
-import { curatedHomeTopic } from '../learning/placement-view.ts';
 import type { Context, Hono } from 'hono';
 import { appConfig } from '../config/app.config.ts';
 import { conversationBelongsToUser, userIdFromConversationId } from '../config/session.ts';
@@ -18,11 +17,7 @@ import { openRoomConversation, roomOpening } from './room-start.ts';
 import { reportFailure } from './logging.ts';
 import { againId, type WaitingQuestion } from '../learning/ask-again.ts';
 import type { RateLimiter } from './rate-limit.ts';
-import { mapOwners, readableOwners, wholeMapHere, type SkillMapStore } from './skill-map-store.ts';
-
-/** A map the app no longer offers: a copy from the library (gone 2026-12-31) or one left by the one-card trial (26 to 27
- * December 2026). Its answers stay stored, but no page shows it and no visit starts on it, since that could earn a check. */
-const isRetired = (mapConversationId: string): boolean => curatedHomeTopic(mapConversationId) !== undefined || mapConversationId.endsWith(':one-card');
+import { mapOwners, readableOwners, retired, wholeMapHere, type SkillMapStore } from './skill-map-store.ts';
 
 /** `GET /api/maps`: every map the signed-in learner and their guest aliases own (saved maps,
  * slice A). The owner comes from the session only, as in History. 404 while skill maps are off.
@@ -46,13 +41,12 @@ export function mountMapListRoute(app: Hono, options: { secret: string; rateLimi
 			// Home shows without them when they can't be read; the next load asks again.
 			options.waiting?.(owners).catch(() => { reportFailure('kept_questions_failed'); return []; }) ?? [],
 			options.goals && onScreen && conversationBelongsToUser(onScreen, session.userId, aliases) ? openGoalSoon(options.goals, store, owners, onScreen) : undefined]);
-		const listed = maps.filter((map) => !isRetired(map.id));
 		// Home's line stands for the check that has waited longest: only that one says whether it will count.
-		const first = readyToCheck(listed)[0];
+		const first = readyToCheck(maps)[0];
 		const helpedUntil = first && options.roomLab && await roomHelpUntil({ store, ...options.chats, roomLab: options.roomLab, learnerIds: owners, map: await store.latestMap(first.mapId, owners), home: first.mapId, roomId: first.id });
-		const due = helpedUntil && listed.find((map) => map.id === first.mapId)?.due.find((room) => room.id === first.id);
+		const due = helpedUntil && maps.find((map) => map.id === first.mapId)?.due.find((room) => room.id === first.id);
 		if (due) due.helpedUntil = helpedUntil;
-		return c.json({ maps: listed, ...(open && { open }), ...(waiting.length && { waiting }) });
+		return c.json({ maps, ...(open && { open }), ...(waiting.length && { waiting }) });
 	});
 	/** `PATCH /api/maps/:id`: rename (`title`, '' for the map's own title) or archive (`archived`) one of the
 	 * learner's maps. Archiving hides a map from the main list and deletes nothing. */
@@ -103,7 +97,7 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		// their guest ids from before sign-in, or the session's.
 		const owners = owner ? readableOwners(owner, home, [...await aliasesOf(owner), ...await sessionPeople(c)]) : undefined;
 		const map = owners && await store.latestMap(home, owners);
-		if (!owner || !owners || !map || isRetired(home)) return c.json({ map: null });
+		if (!owner || !owners || !map || retired(home, map)) return c.json({ map: null });
 		// The learner has not kept it: the chat's own page only learns that it can offer to (keep-route.ts).
 		if (unkept(map)) return c.json({ map: null, ...(home === id && { unkept: true }) });
 		// The page carries the name the shelf shows: the learner's own (My maps dogfood, 2026-12-08), and the map's own
@@ -146,8 +140,8 @@ export function mountSkillMapRoute(app: Hono, store: SkillMapStore | undefined,
 		}
 		const home = await store.mapHome(from, mapOwners(owner, from));
 		// The map a link leads to must be this learner's too: a link to a map someone else owns now grants nothing (Astra, PR 630).
-		const map = !isRetired(home) && conversationBelongsToUser(home, owner, await aliasesOf(owner)) ? await store.latestMap(home, mapOwners(owner, home)) : undefined;
-		if (!map?.rooms.some((room) => room.id === roomId) || unkept(map)) {
+		const map = conversationBelongsToUser(home, owner, await aliasesOf(owner)) ? await store.latestMap(home, mapOwners(owner, home)) : undefined;
+		if (!map?.rooms.some((room) => room.id === roomId) || unkept(map) || retired(home, map)) {
 			return c.json({ error: { type: 'invalid', message: 'Name a room on one of your maps.' } }, 400);
 		}
 		// A page room's question is asked in the map's own chat, which has no link. While it still waits there, that chat is the

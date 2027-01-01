@@ -19,8 +19,7 @@ import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
 import { HomeNext } from '../src/ui/home-next.tsx';
 import { RoomOpening } from '../src/ui/room-opening.tsx';
-import { fakeModel, pageSnapshot } from './page-room-fixture.mjs';
-import { curatedById } from '../src/learning/curated-maps.ts';
+import { pageMap, fakeModel, pageSnapshot } from './page-room-fixture.mjs';
 
 // Browser walk, 2026-12-26: a learner asked about a room and then opened its check. Home and the check both said "without
 // help", and the answer was stored with help.
@@ -57,15 +56,15 @@ test('Home says it under the check that is ready, and the check says it in place
 const hour = 3_600_000;
 const start = Date.now() - 60 * hour;
 const at = (hours) => new Date(start + hours * hour);
-const room = { mapId: 'utilitarianism', roomId: 'consequences', title: curatedById('utilitarianism').map.rooms.find(({ id }) => id === 'consequences').title, curated: curatedById('utilitarianism') };
+const room = { mapId: 'own', roomId: 'page-1', map: pageMap() };
 const secretWords = 'A zyxwv answer that taught it.';
 
-/** A library room answered alone at hour 0, so its check is due from the next day. */
+/** A room from the learner's page, answered alone at hour 0, so its check is due from the next day. */
 async function answeredRoom(owner) {
 	const store = createSqliteSkillMapStore(':memory:');
 	const roomLab = createSqliteRoomLabStore(':memory:');
 	const home = `${owner}:${room.mapId}`;
-	await store.saveMap(home, room.curated.map, at(0));
+	await store.saveMap(home, room.map, at(0));
 	await store.recordCheck(home, { roomId: room.roomId, kind: 'explain', unprompted: true, aided: false, result: 'correct', response: 'free',
 		submissionId: 'd', callId: 'g', turn: 3, at: at(0).toISOString() });
 	/** A question in the finished room at hour 58, in another chat. */

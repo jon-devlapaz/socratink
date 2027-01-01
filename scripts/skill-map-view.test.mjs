@@ -305,7 +305,7 @@ test('POST :id/map/link starts a new conversation on a room of the learner\'s ma
 	assert.equal((await off.request(`/${encodeURIComponent(practice)}/map/link`, { method: 'POST', body: '{}' })).status, 404);
 });
 
-test('a conversation begun at a room of a curated map is in that room until it has its own answer', async () => {
+test('a conversation begun at a room of a map is in that room until it has its own answer', async () => {
 	const owner = 'guest_33333333-3333-4333-8333-333333333333';
 	const home = `${owner}:recursion`;
 	const begun = `${owner}:begun`;
@@ -313,7 +313,7 @@ test('a conversation begun at a room of a curated map is in that room until it h
 	const app = new Hono();
 	mountSkillMapRoute(app, store);
 	const get = async (id) => (await (await app.request(`/${encodeURIComponent(id)}/map`)).json()).map;
-	const curatedMap = curatedById('recursion').map;
+	const curatedMap = { ...curatedById('recursion').map, goal: 'My own recursion' };
 	try {
 		await store.saveMap(home, curatedMap);
 		// Placement answered base-case then call-stack; the learner chose recursive-step.
@@ -347,7 +347,7 @@ test('the map opened as itself, from Your maps, Home or the switcher, puts the l
 	mountSkillMapRoute(app, store);
 	const hereOf = async (id, query = '') => (await (await app.request(`/${encodeURIComponent(id)}/map${query}`)).json()).map.rooms
 		.filter((entry) => entry.here).map((entry) => entry.id);
-	const curatedMap = curatedById('recursion').map;
+	const curatedMap = { ...curatedById('recursion').map, goal: 'My own recursion' };
 	try {
 		await store.saveMap(home, curatedMap);
 		// As on the walk: Base case solid, Recursive step partly there, then "I don't know yet" on Call stack.
@@ -971,9 +971,11 @@ test('a library map from before is on no page and starts no visit, and its answe
 	const minted = await app.request(appConfig.sessionPath, { method: 'POST' });
 	const { userId } = await minted.json();
 	const cookie = minted.headers.get('set-cookie').split(';')[0];
-	const [library, own, visit] = [`${userId}:curated-recursion`, `${userId}:own`, `${userId}:visit`];
+	const [library, typed, own, visit] = [`${userId}:curated-recursion`, `${userId}:typed`, `${userId}:own`, `${userId}:visit`];
 	const { map: recursion } = curatedById('recursion');
 	await store.saveMap(library, recursion);
+	// Until 2026-12-29 a topic typed in a chat opened the library's map under that chat's own id.
+	await store.saveMap(typed, recursion);
 	await store.saveMap(own, map);
 	const answer = recordCheck({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct', response: 'free' },
 		{ map: recursion, checks: [], reveals: [], submissionId: 'a', callId: 'a', turn: 0, at: '2026-12-05T09:00:00.000Z' });
@@ -981,8 +983,10 @@ test('a library map from before is on no page and starts no visit, and its answe
 	await store.linkMap(visit, library, 'base-case');
 	const { maps } = await (await app.request(appConfig.mapsPath, { headers: { cookie } })).json();
 	assert.deepEqual(maps.map((each) => each.id), [own], 'Your maps and Home');
-	for (const id of [library, visit]) assert.equal((await (await app.request(`/${encodeURIComponent(id)}/map`)).json()).map, null, id);
-	const link = await app.request(`/${encodeURIComponent(`${userId}:new`)}/map/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from: library, roomId: 'base-case' }) });
-	assert.equal(link.status, 400, 'no new visit starts on it');
+	for (const id of [library, typed, visit]) assert.equal((await (await app.request(`/${encodeURIComponent(id)}/map`)).json()).map, null, id);
+	for (const from of [library, typed]) {
+		const link = await app.request(`/${encodeURIComponent(`${userId}:new`)}/map/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ from, roomId: 'base-case' }) });
+		assert.equal(link.status, 400, `no new visit starts on ${from}`);
+	}
 	assert.equal((await store.checks(library, [userId])).length, 1, 'the answer is kept');
 });

@@ -23,6 +23,16 @@
       "source": "/room-lab",
       "destination": "/",
       "permanent": false
+    },
+    {
+      "source": "/gauntlet.html",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/room-lab.html",
+      "destination": "/",
+      "permanent": false
     }
   ],
   "headers": [

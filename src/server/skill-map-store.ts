@@ -4,8 +4,8 @@ import { DatabaseSync } from 'node:sqlite';
 import type { DatabaseTarget } from '../config/database.ts';
 import { userIdFromConversationId } from '../config/session.ts';
 import { pageRoomOf, unkept, type Check, type SkillMap } from '../learning/skill-map.ts';
-import { curatedAtHome, curatedForMap, laterQuestion, placementRooms, type Curated } from '../learning/curated-maps.ts';
-import { suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
+import { curatedAtHome, curatedForMap, placementRooms, type Curated } from '../learning/curated-maps.ts';
+import { curatedHomeTopic, suggestedStart, type PlacementMark } from '../learning/placement-view.ts';
 import { listingOf, mapTitle, mapView, startedRoom, type MapListing, type RoomStart } from '../learning/skill-map-view.ts';
 import type { AuthPgClient } from './auth-db.ts';
 import { sharedPostgresPool } from './postgres-pool.ts';
@@ -472,25 +472,28 @@ function parseLink(row: LinkRow): MapLink {
 	return { conversationId: row.conversation_id, roomId: row.room_id, at: row.created_at, ...(mode ? { mode } : {}) };
 }
 
+/** A map the app no longer offers: one from the library (gone 2026-12-31), taken from the shelf or opened by typing its topic, or
+ * one left by the one-card trial (26 to 27 December 2026). Its answers stay stored, but no page shows it and no visit starts on it. */
+export const retired = (mapConversationId: string, map: SkillMap): boolean =>
+	curatedHomeTopic(mapConversationId) !== undefined || curatedForMap(map) !== undefined || mapConversationId.endsWith(':one-card');
+
 async function listings(store: SkillMapStore, homes: readonly Home[], ownerIds: readonly string[], now: number): Promise<MapListing[]> {
 	const rows = await Promise.all(homes.map(async (home): Promise<MapListing | undefined> => {
 		const id = home.conversation_id;
 		const map = await store.latestMap(id, ownerIds);
-		if (!map || unkept(map)) return undefined;
+		if (!map || unkept(map) || retired(id, map)) return undefined;
 		const [checks, name, links] = await Promise.all([store.mapChecks(id, ownerIds), store.mapName(id, ownerIds), store.mapLinks(id, ownerIds)]);
 		const view = mapView(map, checks, wholeMapHere(id, checks, links));
 		const lastActiveAt = checks.reduce((latest, check) => check.at > latest ? check.at : latest, home.drawn_at);
-		// A library copy keeps the name it had in the library.
 		const listed = listingOf(view, now);
 		// Home asks the written question the room's check will open on (due-check.ts): the words only, never the key.
-		const source = curatedAtHome(id) ?? curatedForMap(map);
 		const due = listed.due.map((room) => {
-			const question = laterQuestion(source, room.id, checks)?.prompt ?? pageRoomOf(map, room.id)?.question;
+			const question = pageRoomOf(map, room.id)?.question;
 			return question ? { ...room, question } : room;
 		});
 		// With no answer stored (`start`), the room may not take the question any more, so Home does not promise it.
 		const asked = listed.next && !listed.start && pageRoomOf(map, listed.next.id)?.question;
-		return { id, title: name?.title ?? curatedAtHome(id)?.topic ?? mapTitle(view), ...listed, due,
+		return { id, title: name?.title ?? mapTitle(view), ...listed, due,
 			...(listed.next && asked && { next: { ...listed.next, question: asked } }),
 			lastActiveAt, ...(name?.archived && { archived: true as const }) };
 	}));
