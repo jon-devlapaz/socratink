@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { formatQuestionnaireAnswers } from '../src/questionnaire.ts';
+import { consentChoice, withRevealConsent } from '../src/server/durable/reveal-consent.ts';
 import { project } from '../src/server/durable/browser-projection.ts';
 import { helpedFor } from '../src/learning/help.ts';
 import { explainQuestion } from '../src/learning/learner-text.ts';
 import { shortPrompt } from '../src/learning/short-tutor.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
-import { engineFixture, pageGoal, pageLine, pageText, sentinel } from './page-room-fixture.mjs';
+import { engineFixture, pageGoal, pageLine, pageSnapshot, pageText, sentinel } from './page-room-fixture.mjs';
 
 // First-encounter walk, 2026-12-30: the tutor of a page goal's first messages promised a course of five topics, then the app asked
 // one question and ended, in another tutor's voice. Failure case: with `shortOpening` on, one of those messages goes to the other
@@ -33,7 +34,7 @@ function sitting({ script, ...extra }, run) {
 			return { submission, asked, system: String(asked[0]?.messages[0].content), state, sent: state.submissions.at(-1),
 				reply: state.messages.findLast((message) => message.role === 'assistant')?.text };
 		};
-		try { await run({ send, store, engine, restart, settle }); } finally { await engine.close(); await store.close(); }
+		try { await run({ send, store, engine, restart, settle, requests }); } finally { await engine.close(); await store.close(); }
 	});
 }
 const byShort = ({ asked, system, sent }) => {
@@ -169,3 +170,65 @@ test('a request to be told after one try is not itself another try', () => sitti
 	assert.equal(help.sent.step, undefined);
 	press(help, 'see-it');
 }));
+
+// Send again must repeat the verified choice, not count its card text as a second try and open the written question.
+for (const button of ['see-it', 'try-once-more']) for (const outcome of ['failed', 'aborted']) {
+	test(`Send again preserves ${button} after ${outcome}, including across a restart`, () => sitting({
+		script: ['What happens?', 'Your guess?', 'Hidden words.', outcome === 'failed' ? { fails: true } : { holds: 'Starting' },
+			button === 'see-it' ? 'Water crosses the membrane.' : 'What would you expect?'],
+	}, async ({ engine, send, restart, settle, requests }) => {
+		await send(pageGoal, true);
+		await send('idk');
+		const held = await send('the salt draws it in');
+		const choice = press(held, button);
+		const before = requests.length;
+		const submission = await engine.submit(id, choice);
+		if (outcome === 'aborted') {
+			const until = Date.now() + 10000;
+			while (requests.length === before) {
+				assert.ok(Date.now() < until, 'the model received the choice');
+				await new Promise((resolve) => setTimeout(resolve, 10));
+			}
+			await engine.abort(id, submission);
+		}
+		await settle();
+		assert.equal((await engine.snapshot(id)).submissions.at(-1).outcome, outcome);
+		await restart(true);
+		const retry = await send(choice);
+		assert.equal(retry.sent.outcome, 'completed');
+		assert.equal(retry.sent.step?.kind === 'room-ask', false);
+		assert.ok(!JSON.stringify(retry.asked).includes('Hidden words.'));
+		if (button === 'see-it') {
+			assert.match(retry.system, /They pressed See it/u);
+			assert.equal(retry.reply, 'Water crosses the membrane.');
+			assert.deepEqual(retry.state.messages.at(-1).data.reveal, [{ kind: 'full_answer' }]);
+		} else {
+			assert.equal(retry.sent.tryOnceMore, true);
+			assert.equal(retry.reply, 'What would you expect?');
+		}
+	}));
+}
+
+test('only uninterrupted identical presses can use the original choice, never a changed or completed turn', () => {
+	const reveal = { reply: 'Hidden answer.', data: { reveal: [{ kind: 'full_answer' }] } };
+	const projectChoices = (...turns) => {
+		const state = pageSnapshot({ ...reveal, text: 'My guess' }, ...turns);
+		for (const [at, turn] of turns.entries()) if (turn.page) state.messages[2 * (at + 1)].metadata = { page: turn.page };
+		return withRevealConsent(state, new Set(state.submissions.map(({ id }) => id)));
+	};
+	const state = projectChoices();
+	const see = press({ state, reply: '' }, 'see-it');
+	const retry = press({ state, reply: '' }, 'try-once-more');
+	const failed = { text: see, outcome: 'failed' };
+	const stopped = { text: see, outcome: 'aborted' };
+	const shown = (...turns) => projectChoices(...turns, { ...reveal, text: see }).messages.at(-1).text;
+	assert.equal(consentChoice(projectChoices(failed, stopped), see), 'see-it');
+	assert.equal(shown(failed, stopped), reveal.reply);
+	assert.equal(consentChoice(projectChoices(failed), retry), undefined);
+	assert.equal(consentChoice(projectChoices(failed), `${see} `), undefined);
+	for (const changed of [{ ...failed, text: retry }, { ...failed, text: 'New idea' }, { ...failed, page: { id: 'new', name: 'New document' } }, { text: see, reply: 'Done' }]) {
+		const interrupted = projectChoices(failed, changed);
+		assert.equal(consentChoice(interrupted, see), undefined);
+		assert.equal(shown(failed, changed), '');
+	}
+});
