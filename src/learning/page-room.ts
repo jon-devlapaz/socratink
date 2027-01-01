@@ -1,5 +1,6 @@
 import { questionnaireAnswerPrefix } from '../questionnaire.ts';
 import { lineOnPage } from './page-goals.ts';
+import { onlyAsksToBeTold } from './give-up.ts';
 import { asksForAnswer } from './mark-reveal.ts';
 import { asksOwnQuestion, isNonAnswer, saysDontKnow } from './skill-map-grader.ts';
 import { asksHelp, noAttempt, showsConsentCard, type GuessStep, type StepInput, type StepState } from './step.ts';
@@ -43,15 +44,15 @@ function noFooting(text: string): boolean {
 }
 
 /** The message ends on a request to be told ("idk, what's the answer?"). */
-function asksToBeTold(text: string): boolean {
-	return asksForAnswer(text) || /\b(?:what is it|what(?:['’]?s| is) the answer|can you tell me)(?:[\s\p{P}]+(?:please|sorry|honestly|at all|tbh|anymore|this one|here|yet))*[\s\p{P}]*$/iu.test(text);
+export function asksToBeTold(text: string): boolean {
+	return asksForAnswer(text) || onlyAsksToBeTold(text) || /\b(?:what is it|what(?:['’]?s| is) the answer|can you tell me)(?:[\s\p{P}]+(?:please|sorry|honestly|at all|tbh|anymore|this one|here|yet))*[\s\p{P}]*$/iu.test(text);
 }
 
 const givesUp = /\b(?:i give up|i(?:['’]?m| am) stuck)\b/iu;
 
 /** The message brings no attempt, and code can tell: a hint request, a steering key, "I don't know", "just tell me", a bare "ok". */
 function emptyHanded(input: StepInput): boolean {
-	return asksHelp(input) || noAttempt(input) || noFooting(input.text) || isNonAnswer(input.text);
+	return asksHelp(input) || noAttempt(input) || (input.short && asksToBeTold(input.text)) || noFooting(input.text) || isNonAnswer(input.text);
 }
 
 /** A stored card press: Hint, I don't know, Try once more, or See it, which is known by the card on the reply before it. */
@@ -88,7 +89,8 @@ function teachesNow(state: StepState, input: StepInput): boolean {
 /** What a learner who does not know gets before the explain question: once in a chat they are asked for a one-line guess, then
  * taught. One who asks to be told, gives up or is stuck is taught at once by the tutor's standing rules. */
 export function guessStep(state: StepState, input: StepInput): GuessStep | undefined {
-	if (teachesNow(state, input)) return { kind: 'room-guess', move: 'teach' };
+	// The short tutor reads only what the learner saw, so on See it ask it to teach the withheld explanation now.
+	if ((input.short && input.seeIt && beforeExplain(state)) || teachesNow(state, input)) return { kind: 'room-guess', move: 'teach' };
 	const plain = !pressed(input) && noFooting(input.text) && !asksToBeTold(input.text) && !givesUp.test(input.text);
 	return plain && beforeExplain(state) && !asksExplain(state, input)
 		&& !state.submissions.some(({ step, outcome }) => step?.kind === 'room-guess' && outcome === 'completed') ? { kind: 'room-guess', move: 'ask' } : undefined;
@@ -106,7 +108,7 @@ export function asksExplain(state: StepState, input: StepInput): boolean {
 	for (const [at, sent] of completed.entries()) {
 		// The first is the goal.
 		if (at === 0 || cardPress(state, sent, completed[at - 1])) continue;
-		if (sent.text !== undefined && emptyHanded({ text: sent.text })) held += 1;
+		if (sent.text !== undefined && emptyHanded({ text: sent.text, short: input.short })) held += 1;
 		else { attempts += 1; held = 0; }
 	}
 	return held >= maxHeld || (attempts > 0 && !emptyHanded(input));

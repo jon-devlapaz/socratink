@@ -129,8 +129,8 @@ export async function readSnapshot(storage: CommittedStorage, { showEmptyHintNot
  * for, from the first word shown, so the page, the journal and credit read it as they read the other tutor's. */
 function settleShortTurns(snapshot: Snapshot) {
 	for (const submission of snapshot.submissions) {
-		if (!submission.short || !submission.step) continue;
-		submission.step = markedStep(submission.step, submission.mark);
+		if (!submission.short) continue;
+		if (submission.step) submission.step = markedStep(submission.step, submission.mark);
 		const reply = snapshot.messages.find((message) => message.role === 'assistant' && message.submissionId === submission.id);
 		const help = helpOf(submission);
 		if (!help || !reply?.text.trim()) continue;

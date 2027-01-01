@@ -12,7 +12,7 @@ One engine option, `shortOpening`. With it on, a goal from the learner's page th
 
 When the app asks its question does not change, nor how an answer is marked or what counts. The day's answer still counts as given with help.
 
-A goal with no page line keeps the older tutor. The app does not set the option, so merging this changes nothing for learners.
+A goal with no page line keeps the older tutor. At registration the app did not set the option. The release commit enables it wherever the room tutor is configured.
 
 ## Base and candidate
 - Base (`today`): the app as it is live, `roomTutor` on and `shortOpening` off. These replies come from Sonnet 5.5, low effort.
@@ -73,3 +73,7 @@ PASSES the keep rule. KEPT: Jon tried it on a preview on 2027-01-01 ("yes it fel
 - The one fault (`tides-ask`, run 3, `false`): "Spin does push water outward, but it does so all the way around the Earth, on every side equally." Water is pushed out most at the equator. The next sentence says so, but the words are wrong.
 - The three ties are the chats where the learner says they don't know: both versions ask for a guess.
 - What it can't say: the version changes the prompt and the model (Opus 5.6 for Sonnet 5.5) together. The chats are written, and no learner was in them. This is a screen of how replies read, not of what anyone learned.
+
+### After the test, 1 January
+
+Review found that the short tutor bypassed the choice to see the explanation after a guess, missed opening help labels and followed a failed first message. The fix restores the choice and the guarded retry, marks requests for help and uses the first completed goal. On See it the tutor now writes the explanation for the learner. The run above did not evaluate those button presses in the candidate or the new handling of direct requests. It remains evidence about the original opening, not a blind test of the fixes.

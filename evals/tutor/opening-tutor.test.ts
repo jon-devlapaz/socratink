@@ -30,7 +30,9 @@ test('every chat reaches its moment in both versions, and only the candidate ope
 		assert.equal(sets.length, openingChats.length, lines.join('\n'));
 		assert.ok(!lines.some((line) => line.startsWith('INCOMPLETE')), lines.join('\n'));
 		const opened = (model: string) => asked.filter((call) => call.model === model).map(({ messages }) => String(messages[0]!.content).startsWith(shortPrompt));
-		assert.deepEqual([opened('short').length, opened('short').every(Boolean), opened('today').some(Boolean)], [openingChats.length, true, false]);
+		const reveals = asked.filter((call) => call.model === 'short' && String(call.messages[0]!.content).includes('They pressed See it.'));
+		assert.equal(reveals.length, openingChats.filter(({ moment }) => moment === 'taught').length);
+		assert.deepEqual([opened('short').length - reveals.length, opened('short').every(Boolean), opened('today').some(Boolean)], [openingChats.length, true, false]);
 	} finally { server.closeAllConnections(); await new Promise<void>((done) => { server.close(() => done()); }); }
 });
 
