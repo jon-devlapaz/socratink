@@ -1,6 +1,6 @@
 # Can a goal typed with no page get the same loop?
 
-Date: 2027-01-01 | Owner: an AI agent, for Jon | Status: planned
+Date: 2027-01-01 | Owner: an AI agent, for Jon | Status: first run inconclusive, awaiting a working model route
 
 ## Question
 Jon's bet is that every learner brings a page or types a goal. A goal with no page has no line to mark an answer against, so its chat ends on no question, nothing can be kept and no check comes back. Can a short right answer, written by the model before the first reply, stand in for the page line?
@@ -49,4 +49,6 @@ The goals are common ones that the model knows well. It says little about rare o
 - Hard stop at: $8, held before each call.
 
 ## Result
-Fill after the run.
+Run [53193578232](https://github.com/jon-devlapaz/socratink/actions/runs/53193578232), commit `941b94c7`: **inconclusive**. The workflow reported $0.00 and succeeded, but all 144 attempts to write a key returned `threw` and all 36 marks against deliberately wrong keys returned `failed`. No keys to read, no learner answers marked. The log did not record the provider's reason. A separate Anthropic review reported a low balance, which is a possible cause, not proof.
+
+The runner now rejects the saved log and stops a new run from finishing green with no usable replies from either model. It reports a short error category, not the raw provider message. Repeat the same plan after the route is working. No prompts, cases or decision rules changed.

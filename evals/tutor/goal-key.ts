@@ -30,10 +30,18 @@ type Ledger = ReturnType<typeof callLedger>;
 /** One line an outcome to `print`, because the result file can't be downloaded from the cloud. */
 export async function runGoalKeys({ runs, sonnet, opus, ledger, print }: { runs: number; sonnet: ModelConfig; opus: ModelConfig; ledger?: Ledger; print: (line: string) => void }): Promise<Line[]> {
 	const lines: Line[] = [];
+	const reported = new Set<string>();
 	const say = (line: Line) => { lines.push(line); print(`GOALKEY ${JSON.stringify(line)}`); };
 	const calls = (config: ModelConfig, operation: 'goal_pick' | 'skill_map'): Complete => completeWith({ ...config, maxTokens: 8000 }, { conversationId: 'eval-goal-key', operation, store: { recordInvite: async () => {}, close: async () => {},
 		record: async ({ name, attributes }) => {
 			const count = (key: string) => Number(attributes[key] ?? 0);
+			if (name === 'gen_ai.end' && attributes['error.type'] !== undefined && !reported.has(operation)) {
+				reported.add(operation);
+				// The provider's message can hold private details. Print only a known category.
+				const reason = String(attributes['socratink.error']);
+				const category = /credit balance is too low/iu.test(reason) ? 'low credit balance' : turnedAway(reason) ? 'provider refused the request' : 'call failed';
+				print(`${operation}: ${category}.`);
+			}
 			if (name === 'gen_ai.end') ledger?.ended(config.modelId, { input: count('gen_ai.usage.input_tokens'), output: count('gen_ai.usage.output_tokens'), cacheRead: count('socratink.usage.cache_read_tokens'),
 				cacheWrite: count('socratink.usage.cache_write_tokens') }, attributes['error.type'] === undefined ? 'answered' : turnedAway(String(attributes['socratink.error'])) ? 'refused' : 'broken');
 		} } });
@@ -60,8 +68,8 @@ export async function runGoalKeys({ runs, sonnet, opus, ledger, print }: { runs:
 			say({ kind: 'trap', id, run, say: words, is, mark: await mark(goal, key, words, `trap-${id}-${run}`) }))),
 	]);
 	await Promise.all(Array.from({ length: 8 }, async () => { for (let job = jobs.shift(); job; job = jobs.shift()) await job(); }));
-	if (ledger?.refused()) print('INCOMPLETE: the limit stopped a call. Do not judge this run.');
-	return lines;
+	if (ledger?.refused()) throw new Error('INCOMPLETE: the limit stopped a call. Do not judge this run.');
+	return requireReplies(lines);
 }
 
 /** The outcomes in a run's log. Throws on a run that is not whole. */
@@ -72,6 +80,13 @@ export function goalKeysIn(log: string, runs = 3): Line[] {
 	const wanted = { key: (keyGoals.goals.length + keyGoals.none.length) * runs, trap: keyGoals.wrongKeys.length * 2 * runs,
 		mark: keyed.reduce((sum, { id }) => sum + (keyGoals.goals.find((goal) => goal.id === id)?.says?.length ?? 0), 0) };
 	if (log.includes('INCOMPLETE') || (Object.keys(wanted) as Line['kind'][]).some((kind) => count(kind) !== wanted[kind])) throw new Error('The run is incomplete, or a line is there twice, so it decides nothing.');
+	return requireReplies(lines);
+}
+
+/** Run 53193578232 had every expected row, but not a single reply from either model. Reject it both live and from a saved log. */
+function requireReplies(lines: Line[]): Line[] {
+	if (!lines.some((line) => line.kind === 'key' && line.dropped !== 'threw')) throw new Error('INCOMPLETE: no usable replies from the key writer.');
+	if (!lines.some((line) => line.kind !== 'key' && line.mark !== 'failed')) throw new Error('INCOMPLETE: no usable replies from the marker.');
 	return lines;
 }
 

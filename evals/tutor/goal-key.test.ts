@@ -61,3 +61,26 @@ test('the run goes through the app\'s own code: one key a goal, then the marks o
 	assert.deepEqual(lines.filter((line) => line.kind === 'key' && line.id === 'hi').map((line) => 'dropped' in line && line.dropped), ['none']);
 	assert.ok(lines.some((line) => line.kind === 'mark' && line.mark === 'correct'));
 });
+
+test('a complete-looking log with no model replies cannot be scored', () => {
+	const failed = run().filter((line) => line.kind !== 'mark').map((line) => line.kind === 'key'
+		? { kind: line.kind, id: line.id, run: line.run, ms: 4, dropped: 'threw' } : { ...line, mark: 'failed' });
+	const log = (lines: unknown[]) => lines.map((line) => `GOALKEY ${JSON.stringify(line)}`).join('\n');
+	assert.throws(() => goalKeysIn(log(failed)), /INCOMPLETE/u);
+	assert.throws(() => goalKeysIn(log(run((line) => line.kind === 'key' ? line : { ...line, mark: 'failed' }))), /INCOMPLETE/u);
+});
+
+test('a provider that refuses every call fails the job without logging its raw errors', async (t) => {
+	const server = createServer((_request, response) => {
+		response.writeHead(400, { 'content-type': 'application/json' });
+		response.end(JSON.stringify({ error: { message: 'Your credit balance is too low. Private detail.' } }));
+	});
+	await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+	t.after(() => { server.closeAllConnections(); server.close(); });
+	const { port } = server.address() as { port: number };
+	const config = { provider: 'jon-local', modelId: 'fake', apiKey: 'fake', baseUrl: `http://127.0.0.1:${port}/v1`, contextWindow: 128_000, maxTokens: 4096 } as unknown as Parameters<typeof runGoalKeys>[0]['opus'];
+	const printed: string[] = [];
+	await assert.rejects(runGoalKeys({ runs: 1, sonnet: config, opus: config, print: (line) => printed.push(line) }), /INCOMPLETE/u);
+	assert.match(printed.join('\n'), /credit balance/iu);
+	assert.doesNotMatch(printed.join('\n'), /Private detail/u);
+});
