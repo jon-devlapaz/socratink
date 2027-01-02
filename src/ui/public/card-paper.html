@@ -152,6 +152,11 @@ em path { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: r
 .line[data-picked] .thumb { opacity: 1; }
 .line[data-dragging] .thumb { transition: opacity 150ms var(--ease-out); }
 
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.front .foot { justify-content: space-between; }
+.front .foot .sure { margin: 0 0 0 -12px; }
+.front .foot .words label { font-size: 17px; }
+
 /* ---------- Picker (Emil's prototype skill, verbatim) ---------- */
 .proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
 .proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
@@ -170,9 +175,8 @@ em path { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: r
 <div id="stage"></div>
 <nav class="proto-picker" aria-label="Prototype variants">
 	<span class="proto-picker-highlight" aria-hidden="true"></span>
-	<button class="proto-picker-item" data-active aria-current="true">Circle it</button>
-	<button class="proto-picker-item">Underline it</button>
-	<button class="proto-picker-item">Mark the line</button>
+	<button class="proto-picker-item" data-active aria-current="true">On the card</button>
+	<button class="proto-picker-item">In your reply</button>
 	<span class="proto-picker-divider" aria-hidden="true"></span>
 	<button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
 </nav>
@@ -197,7 +201,7 @@ const marks = {
 	circle: '<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M10 24C6 10 38 3 62 5C86 7 98 15 95 25C91 36 56 39 32 36C12 33 3 25 16 12"/></svg>',
 	underline: '<svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M1 6Q35 1 99 4"/></svg>',
 };
-const sureHtml = (mark) => `<fieldset class="sure"><legend>How sure?</legend>
+const sureHtml = (mark, onCard) => `<fieldset class="sure"><legend${onCard ? ' class="sr-only"' : ''}>How sure?</legend>
 	<div class="words ${mark}" data-steps>${mark === 'line' ? '<svg class="rule" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true"><path d="M0 6Q25 5 50 6.6T100 5.6M0 2.5V9.5M50 2.5V9.5M100 2.5V9.5"/></svg><span class="thumb" aria-hidden="true"></span>' : ''}${['guess', 'think so', 'know it'].map((w, i) => `<label><input type="radio" name="sure" value="${i}">${w}${marks[mark] ?? ''}</label>`).join('')}</div>
 </fieldset>`;
 const cardHtml = (axis, drag, onCard, steps) => `<div class="card ${axis}" role="group" aria-label="Question card"${drag ? ' data-drag' : ''}>
@@ -205,7 +209,7 @@ const cardHtml = (axis, drag, onCard, steps) => `<div class="card ${axis}" role=
 	<div class="inner">
 		<section class="face front" aria-label="Question">
 			<div class="middle"><p class="q">Would that be enough to <em>trust${underline}</em> the requests?</p></div>
-			<div class="foot"><button class="k help" data-turn aria-label="Hint: turn the card over">Hint ${turn}</button></div>
+			<div class="foot">${onCard ? sureHtml('circle', true) : ''}<button class="k help" data-turn aria-label="Hint: turn the card over">Hint ${turn}</button></div>
 		</section>
 		<section class="face back" aria-label="Hint" tabindex="-1" inert>
 			<p class="eyebrow">Hint</p>
@@ -218,15 +222,14 @@ const cardHtml = (axis, drag, onCard, steps) => `<div class="card ${axis}" role=
 
 const screen = (name, note, place) => `<div>
 	<p class="title">${name}</p><p class="note">${note}</p>
-	${lead}${cardHtml('y', true, false, false)}<div class="composer">Your reply${sureHtml(place)}<div class="tools"><span class="send"></span></div></div>
+	${lead}${cardHtml('y', true, place === 'card', false)}<div class="composer">Your reply${place === 'card' ? '' : sureHtml(place)}<div class="tools"><span class="send"></span></div></div>
 	<div class="try" role="group" aria-label="Prototype only: pretend the tutor answered">Prototype only, after you send:
 		<button class="k" data-verdict="right">Tutor: got it</button><button class="k" data-verdict="wrong">Tutor: not yet</button></div>
 </div>`;
 
 const variants = [
-	() => screen('Circle <em>it</em>', 'How you’d mark it on paper: tap a word, or slide across them, and a pencil ring goes around yours. The card inks to match.', 'circle'),
-	() => screen('Underline <em>it</em>', 'The same, with the hand-drawn underline the question already uses.', 'underline'),
-	() => screen('Mark the <em>line</em>', 'A slider, on paper: a pencil line with three ticks. The ink dot follows your finger and settles on the nearest tick.', 'line'),
+	() => screen('Circle it, <em>on the card</em>', 'Your mark sits on the card, across from Hint, beside the ink it changes. On paper, you’d circle it next to the question.', 'card'),
+	() => screen('Circle it, <em>in your reply</em>', 'The same words in the reply box, next to the answer they rate.', 'circle'),
 ];
 
 // ---------- Motion: one angle drives the turn, the lift and the shadow, so they never drift apart (Emil: linked values). ----------
@@ -336,7 +339,7 @@ function setup(card) {
 	if (card.hasAttribute('data-drag')) {
 		let start = null, lastMove = { t: 0, v: 0, x: 0 };
 		card.addEventListener('pointerdown', (e) => {
-			if (e.button !== 0 || reduced.matches || e.target.closest('input, label')) return;
+			if (e.button !== 0 || reduced.matches || e.target.closest('input, label, .words')) return;
 			stop();
 			start = { x: e.clientX, angle: state.angle, moved: false, w: card.offsetWidth };
 			lastMove = { t: performance.now(), v: 0, x: e.clientX };
