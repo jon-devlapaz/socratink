@@ -61,6 +61,7 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--paper-2); font-si
 	backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 :root[data-dark] .face { box-shadow: none; }
 @media (prefers-color-scheme: dark) { :root:not([data-light]) .face { box-shadow: none; } }
+.face:focus { outline: none; }
 .y .back { transform: rotateY(180deg); }
 .x .back { transform: rotateX(180deg); }
 .eyebrow { margin: 0; color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0.01em; }
