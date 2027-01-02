@@ -13,6 +13,7 @@ import { offerTutorPick, unlockTutorPickFromUrl } from './tutor-pick.ts';
 import { requireElement } from './dom.ts';
 import './styles.css';
 import './menu.css';
+import './drawer.css';
 import './settings.css';
 import './history.css';
 import './your-maps.css';

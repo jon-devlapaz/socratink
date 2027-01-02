@@ -637,8 +637,8 @@ test('every sheet wears one header: a long map name wraps beside Done, and Done 
 		assert.ok(head.title.right <= head.done.left, `${name}: the title wraps in its own column, clear of Done`);
 		const middle = head.done.top + head.done.height / 2;
 		assert.ok(middle >= head.first.top && middle <= head.first.bottom, `${name}: Done sits beside the title's first line`);
-		// Settings is a drawer with a grab bar, not a page: it keeps its frame and has no rule under its head.
-		assert.equal(head.rule, name === 'settings' ? '0px' : '1px', `${name}: the head rule`);
+		// Settings and History are drawers with a grab bar, not pages: they keep their frame and have no rule under the head.
+		assert.equal(head.rule, ['settings', 'history'].includes(name) ? '0px' : '1px', `${name}: the head rule`);
 		// Map cards build, 2026-12-15: a description with its own id left the sheet's aria-describedby on Radix's id,
 		// which named nothing, so a screen reader heard no status line on four sheets.
 		assert.ok(head.described, `${name}: its status line describes the sheet to a screen reader`);
@@ -647,9 +647,6 @@ test('every sheet wears one header: a long map name wraps beside Done, and Done 
 	// From 48rem every full-page sheet starts the same distance down the page.
 	await page.setViewportSize({ width: 1440, height: 1080 });
 	const tops = {};
-	await page.locator('#history-trigger').click();
-	tops.history = (await sheetHead(page, '#history-dialog')).top;
-	await closeSheet(page, '#history-dialog');
 	await openWords(page);
 	tops.words = (await sheetHead(page, '#journal-dialog')).top;
 	await closeSheet(page, '#journal-dialog');
@@ -658,7 +655,7 @@ test('every sheet wears one header: a long map name wraps beside Done, and Done 
 	await page.locator('#skill-map-switch').click();
 	await page.locator('#skill-map-all').click();
 	tops.maps = (await sheetHead(page, '#maps-dialog')).top;
-	assert.deepEqual(tops, { history: '64.8px', words: '64.8px', map: '64.8px', maps: '64.8px' }, 'max(1.25rem, 6vh) on every full-page sheet');
+	assert.deepEqual(tops, { words: '64.8px', map: '64.8px', maps: '64.8px' }, 'max(1.25rem, 6vh) on every full-page sheet');
 });
 
 // Map cards build, step 6 (2026-12-15): a sheet's focus trap loops Tab from its last control to its first, and Shift+Tab

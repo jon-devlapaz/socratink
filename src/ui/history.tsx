@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import type { ConversationSummary } from '../config/conversations.ts';
 import { keepDraftsForSignIn } from './client/chat-draft.ts';
 import { fetchConversations } from './client/conversation-list.ts';
+import { DrawerGrab } from './drawer.tsx';
 
 const legacyHistoryKeyPrefix = 'socratink-chat-history';
 type HistoryState = { kind: 'loading' | 'error' } | { kind: 'loaded'; entries: ConversationSummary[] };
@@ -19,6 +20,8 @@ type HistoryProps = {
 	onSelect: (id: string) => void;
 };
 
+/** History is a drawer over the conversation, like Settings (Jon, 2027-01-01: he picked "Sheet" from three prototypes of
+ * Emil Kowalski's prototype skill): the learner stays where they were, and its rows are grouped by day. */
 export function HistoryDialog({
 	open, currentId, registered, onStart, onClose, onCloseFocus, onSelect, navigationError,
 }: HistoryProps) {
@@ -31,12 +34,19 @@ export function HistoryDialog({
 		>
 			<DialogContent
 				id="history-dialog"
+				className="drawer-dialog"
 				aria-describedby="history-summary history-empty"
+				onOpenAutoFocus={(event) => {
+					// Start on Done, not the grab bar, as Settings does.
+					event.preventDefault();
+					document.querySelector<HTMLElement>('#history-close')?.focus();
+				}}
 				onCloseAutoFocus={(event) => {
 					event.preventDefault();
 					onCloseFocus();
 				}}
 			>
+				<DrawerGrab label="Close History" onClose={onClose} />
 				{navigationError && <p role="alert">{navigationError}</p>}
 				<HistoryList
 					currentId={currentId}
@@ -117,26 +127,33 @@ function HistoryList({
 			)}
 			{state.kind === 'loaded' &&
 				(state.entries.length > 0 ? (
-					<ol id="history-list" aria-label="History">
-						{state.entries.map((entry) => (
-							<li key={entry.id}>
-								<Button
-									variant="ghost"
-									aria-current={entry.id === currentId || undefined}
-									onClick={() => onSelect(entry.id)}
-								>
-									<span className="history-title">{entry.title}</span>
-									{entry.id === currentId ? (
-										<span className="history-when">Open now</span>
-									) : (
-										<time className="history-when" dateTime={entry.updatedAt}>
-											{usedLabel(entry.updatedAt)}
-										</time>
-									)}
-								</Button>
-							</li>
+					<div id="history-list">
+						{historyGroups(state.entries).map((group) => (
+							<section key={group.label} aria-labelledby={`history-${group.label.toLowerCase()}`}>
+								<h3 id={`history-${group.label.toLowerCase()}`}>{group.label}</h3>
+								<ol>
+									{group.entries.map((entry) => (
+										<li key={entry.id}>
+											<Button
+												variant="ghost"
+												aria-current={entry.id === currentId || undefined}
+												onClick={() => onSelect(entry.id)}
+											>
+												<span className="history-title">{entry.title}</span>
+												{entry.id === currentId ? (
+													<span className="history-when">Open now</span>
+												) : (
+													<time className="history-when" dateTime={entry.updatedAt}>
+														{usedLabel(entry.updatedAt)}
+													</time>
+												)}
+											</Button>
+										</li>
+									))}
+								</ol>
+							</section>
 						))}
-					</ol>
+					</div>
 				) : (
 					<>
 						<Button id="history-start" type="button" onClick={onStart}>
@@ -158,6 +175,23 @@ export function forgetLegacyHistory() {
 		for (const key of Object.keys(localStorage))
 			if (key.startsWith(legacyHistoryKeyPrefix)) localStorage.removeItem(key);
 	} catch {}
+}
+
+type HistoryGroup = { label: 'Today' | 'Yesterday' | 'Earlier'; entries: ConversationSummary[] };
+
+/** The rows under Today, Yesterday and Earlier by the learner's own calendar day, in the server's order (newest first).
+ * A group with no rows is left out. */
+export function historyGroups(entries: readonly ConversationSummary[], now = new Date()): HistoryGroup[] {
+	const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1).toDateString();
+	const today: ConversationSummary[] = [];
+	const before: ConversationSummary[] = [];
+	const earlier: ConversationSummary[] = [];
+	for (const entry of entries) {
+		const day = new Date(entry.updatedAt).toDateString();
+		(day === now.toDateString() ? today : day === yesterday ? before : earlier).push(entry);
+	}
+	const groups: HistoryGroup[] = [{ label: 'Today', entries: today }, { label: 'Yesterday', entries: before }, { label: 'Earlier', entries: earlier }];
+	return groups.filter((group) => group.entries.length > 0);
 }
 
 export function usedLabel(usedAt: string, now = new Date()): string {

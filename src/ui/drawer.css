@@ -1,0 +1,148 @@
+/* A drawer dialog (Settings, History): shadcn's responsive dialog, drawn in paper and ink.
+ * On a phone it is a drawer from the bottom in Emil Kowalski's Vaul manner: a grab bar (drawer.tsx), a drag down to
+ * dismiss, and the page behind it settles back. On a wide screen it is a card that scales in from 96%.
+ * History became one (Jon, 2027-01-01: "Sheet"), so the two open the same way. */
+
+.drawer-dialog {
+	display: flex;
+	flex-direction: column;
+	gap: 0;
+	width: min(26rem, calc(100% - 2rem));
+	max-width: none;
+	padding: var(--space-5) var(--space-5) max(var(--space-2), env(safe-area-inset-bottom));
+	border: var(--line-hair) solid var(--rule);
+	border-radius: var(--radius-card);
+	background: var(--sheet-face);
+	color: var(--ink);
+	box-shadow: var(--shadow-float);
+	transform-origin: 50% 50%;
+}
+
+.drawer-dialog[data-state='open'] {
+	animation: drawer-card-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.drawer-dialog[data-state='closed'] {
+	animation: drawer-card-out 150ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+
+@keyframes drawer-card-in {
+	from { opacity: 0; scale: 0.96; }
+}
+
+@keyframes drawer-card-out {
+	to { opacity: 0; scale: 0.96; }
+}
+
+.drawer-grab {
+	display: none;
+}
+
+/* The page dims further behind a drawer at night, so the drawer reads as its own surface. */
+[data-slot='dialog-overlay']:has(+ .drawer-dialog) {
+	background: var(--scrim-deep);
+}
+
+@media (max-width: 39.99rem) {
+	.drawer-dialog {
+		inset: auto 0 0 0;
+		width: 100%;
+		max-height: calc(100dvh - 2rem);
+		overflow-y: auto;
+		padding: 0 var(--space-5) max(var(--space-6), calc(env(safe-area-inset-bottom) + var(--space-3)));
+		border-width: 1px 0 0;
+		border-radius: var(--radius-card) var(--radius-card) 0 0;
+		--tw-translate-x: 0;
+		--tw-translate-y: 0;
+		translate: 0 0;
+		touch-action: pan-y;
+	}
+
+	.drawer-dialog[data-state='open'] {
+		animation: drawer-in 300ms var(--drawer);
+	}
+
+	.drawer-dialog[data-state='closed'] {
+		animation: drawer-out 260ms var(--drawer) forwards;
+	}
+
+	.drawer-dialog[data-dragging] {
+		transition: none;
+	}
+
+	.drawer-dialog[data-settling] {
+		transition: transform 300ms var(--drawer);
+	}
+
+	.drawer-grab {
+		display: block;
+		position: relative;
+		flex: none;
+		width: 100%;
+		height: 28px;
+		margin-bottom: var(--space-1);
+		padding: 0;
+		border: 0;
+		background: transparent;
+		touch-action: none;
+		cursor: grab;
+	}
+
+	.drawer-grab::after {
+		content: '';
+		position: absolute;
+		top: 12px;
+		left: calc(50% - var(--grab-bar-width) / 2);
+		width: var(--grab-bar-width);
+		height: 4px;
+		border-radius: var(--radius-pill);
+		background: var(--edge);
+	}
+
+	.drawer-grab:focus-visible::after {
+		background: var(--ink);
+	}
+
+	html:has(.drawer-dialog[data-state='open']) .app-canvas {
+		overflow: hidden;
+		border-radius: var(--radius-card);
+		transform: scale(calc((100vw - 26px) / 100vw));
+		transition: transform 300ms var(--drawer), border-radius 300ms var(--drawer);
+	}
+}
+
+@keyframes drawer-in {
+	from { transform: translateY(100%); }
+}
+
+@keyframes drawer-out {
+	to { transform: translateY(100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.drawer-dialog[data-state='open'] {
+		animation: drawer-fade-in 150ms ease-out;
+	}
+
+	.drawer-dialog[data-state='closed'] {
+		animation: drawer-fade-out 150ms ease-out forwards;
+	}
+
+	.drawer-dialog[data-settling] {
+		transition: none;
+	}
+
+	html:has(.drawer-dialog[data-state='open']) .app-canvas {
+		transition: none;
+		transform: none;
+		border-radius: 0;
+	}
+}
+
+@keyframes drawer-fade-in {
+	from { opacity: 0; }
+}
+
+@keyframes drawer-fade-out {
+	to { opacity: 0; }
+}
