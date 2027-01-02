@@ -383,7 +383,6 @@ function setupSure(root) {
 		words.forEach((w, i) => w.toggleAttribute('data-on', i === Math.round(v / 50)));
 	};
 	input.addEventListener('input', update);
-	if (steps) update();
 	root.querySelectorAll('[data-verdict]').forEach((key) => key.addEventListener('click', () => {
 		if (card.hasAttribute('data-settled')) return;
 		const right = key.dataset.verdict === 'right';
@@ -398,7 +397,7 @@ function setupSure(root) {
 			: sure ? `You said ${said.toLowerCase()}, but it’s <b>not yet</b>. Worth a second look.` : `You said ${said.toLowerCase()}, and it’s <b>not yet</b>. Good read on yourself.`;
 		const slot = input.closest('.sure');
 		const verdict = document.createElement('p');
-		verdict.className = 'verdict'; verdict.setAttribute('role', 'status'); verdict.innerHTML = note;
+		verdict.className = 'verdict'; verdict.setAttribute('role', 'status'); verdict.innerHTML = `<span>${note}</span>`;
 		if (slot.closest('.card')) slot.replaceWith(verdict);
 		else { slot.remove(); card.querySelector('.front .foot').before(verdict); }
 	}));
