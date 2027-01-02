@@ -3,7 +3,6 @@
 }
 
 .intro,
-.intro-starters,
 .conversation-empty .active-node {
 	display: none;
 }
@@ -17,7 +16,7 @@
 }
 
 /* Home sits in the upper part of a tall screen, not on its floor (#240):
- * one share of the free space above the heading, two below the starters. */
+ * one share of the free space above the heading, two below the writing field. */
 .conversation-empty .conversation-layout::before,
 .conversation-empty .conversation-layout::after {
 	content: '';
@@ -28,8 +27,7 @@
 	flex-grow: 2;
 }
 
-/* Two groups, the words and the writing field with its starters: 0.75rem
- * inside a group, 1.75rem between them. */
+/* The words, then the writing field: 0.75rem between heading and line, 1.75rem before the field. */
 .conversation-empty .stage {
 	flex: none;
 	height: auto;
@@ -79,33 +77,3 @@
 	line-height: var(--leading-reading);
 }
 
-/* The starters stay on Home until a lesson starts, whatever the draft holds (#248). */
-.conversation-empty .intro-starters {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--space-2);
-	margin: var(--space-3) 0 0;
-	padding: 0;
-	list-style: none;
-}
-
-.composer-shell:has(#message:disabled) .intro-starters {
-	visibility: hidden;
-}
-
-.intro-starters li {
-	max-width: 100%;
-}
-
-.intro-starters .intro-starter {
-	max-width: 100%;
-	height: auto;
-	min-height: max(var(--tap), var(--key-h));
-	padding-block: 0.55em;
-	padding-inline: var(--space-3);
-	font-size: calc(var(--key-font) * var(--type-scale));
-	line-height: var(--leading-snug);
-	white-space: normal;
-	overflow-wrap: anywhere;
-	text-align: start;
-}

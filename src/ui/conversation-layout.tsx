@@ -7,21 +7,12 @@ import { Textarea } from '@/components/ui/textarea';
 import { Bookmark } from 'lucide-react';
 
 import type { TranscriptContent } from './chat-surface.tsx';
-import { HandGoal } from './hand-goal.tsx';
 import { GoalNext, Tray, TrayChip, TrayMore, TrayKey } from './tray.tsx';
-import { Intro, IntroStarters, withStarter } from './intro.tsx';
+import { Intro } from './intro.tsx';
 
 /** `discovery` is Home's library (discovery.tsx), present only when curated maps are on. */
 export function ConversationLayout({ history, active, questionActive, room, dontKnow, discovery, mapAnswer }: TranscriptContent & { discovery?: ReactNode; mapAnswer?: ReactNode }) {
 	const message = useRef<HTMLTextAreaElement>(null);
-
-	function startDraft(starter: string) {
-		const input = message.current;
-		if (!input || input.disabled) return;
-		input.setRangeText(withStarter(input.value, starter), 0, input.value.length, 'end');
-		input.dispatchEvent(new Event('input', { bubbles: true }));
-		input.focus();
-	}
 
 	return (
 		<div className="conversation-layout">
@@ -111,7 +102,6 @@ export function ConversationLayout({ history, active, questionActive, room, dont
 							disabled
 							rows={2}
 						/>
-						{discovery && <HandGoal />}
 						<div className="composer-footer">
 							{dontKnow && <Button variant="ghost" type="button" className="discovery-quiet again-dont-know" onClick={dontKnow}>I don’t know yet</Button>}
 							{discovery && <TrayKey />}
@@ -187,7 +177,6 @@ export function ConversationLayout({ history, active, questionActive, room, dont
 						</p>
 					</form>
 					{discovery && <TrayMore />}
-					<IntroStarters onSelect={startDraft} />
 					{/* Begin's library shelf stands under the composer (discovery.tsx draws it here). */}
 					{discovery && <div id="home-shelf" />}
 				</div>

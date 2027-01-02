@@ -36,7 +36,6 @@ import { asksForMap } from './map-ask.tsx';
 import { RoomOpening } from './room-opening.tsx';
 import type { ConversationOpening as Opening } from '../server/room-start.ts';
 import { mountUnsentWork } from './client/unsent-work.ts';
-import { mountSoundCues } from './sound-cues.ts';
 import { attachTranscriptScroll } from './transcript-scroll.ts';
 import {
 	keepsQuestionDraft,
@@ -460,7 +459,6 @@ export function mountChatSurface(options: Readonly<{
 		dictation.setEnabled(!chatRequestControls(state).composerLocked && !spent);
 	}
 
-	const sound = mountSoundCues();
 	watchForgottenGuest(options.userId);
 	watchChatConversationReset(() => {
 		cardDraft.clear();
@@ -591,7 +589,6 @@ export function mountChatSurface(options: Readonly<{
 		liveTools.length = 0;
 		quietToolIds.clear();
 		liveTextShown = false;
-		sound.beginReply();
 		const submittedDraft = typed && input.value.trim() === text
 			? input.value : undefined;
 		const previous = turns.at(-1);
@@ -697,7 +694,6 @@ export function mountChatSurface(options: Readonly<{
 			requests.acknowledgeCompleted();
 			requestState = requests.state;
 			applyRequestControls(requestState);
-			sound.complete(state.reply);
 			await appendAssistantReply(state.reply);
 			if (moveFocus) focusAfterRequestStatePaint(requestState, elements);
 			return;
@@ -853,7 +849,6 @@ export function mountChatSurface(options: Readonly<{
 				draft.clear();
 			});
 		},
-		sound,
 	};
 }
 

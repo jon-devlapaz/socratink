@@ -11,7 +11,7 @@ import { tray } from './tray.ts';
 const forgottenKey = 'socratink-forgotten-guest';
 
 /** Takes away what this browser and this tab keep under the guest's id: the open conversation, room marks and drafts all
- * name it, in their key or their value. Appearance, text size, sound and another learner's drafts do not, so they stay. */
+ * name it, in their key or their value. Appearance, text size and another learner's drafts do not, so they stay. */
 function forgetHere(userId: string) {
 	tray.leave();
 	for (const storage of ['localStorage', 'sessionStorage'] as const) {

@@ -62,10 +62,8 @@ a divider between them. Mark help with an ochre label in Inter, such as “Hint 
 no rule in the margin. Set the explanation in ordinary text ink and align it
 with the label and the question below. Name who speaks for screen readers
 only: the question's type and the learner's right-hand column show it.
-In the journal, the tutor's short mark beside an answer (“On your own.”, “With help.”) is written
-once by hand in Caveat strokes, in the mark's own colour. The goals a page offers on Home are written by the same hand
-("The tray"), and so are the words typed into Home's writing field ([hand](src/ui/hand.css)). Everything else, the chat's field
-included, stays in Newsreader and Inter.
+In the journal, the tutor's short mark beside an answer (“On your own.”, “With help.”) is set in the mark's own colour.
+Nothing is written by hand (Jon, 2027-01-02: strip Socratink to its core): every field and note is in Newsreader or Inter.
 When a reply quotes the learner's own words, draw a pencil line in plain ink under
 those words in their answer, once, as the reply lands. It shows what the tutor read,
 not a grade, so it takes no pin or help colour.
@@ -139,10 +137,7 @@ questions, because the page asks what they would like to understand. The page is
 pressing them brings up the next goal; Tab or a swipe does the same. "2 of 4" with an arrow stands where the + did and
 leads to the next one, because the edges alone told nobody (Jon, 2026-12-22); it names Tab while Tab would turn the goal.
 They go round, so none is lost. No page curls
-(Jon's paper guide, 2026-12-17). Each goal is written by hand as it comes up
-([hand goal](src/ui/hand-goal.tsx)): two seconds for the first, one for the rest, and turning on never waits for the pen.
-Reduce Motion shows it written. A goal with letters the pen doesn't have, or one that is ready before the pen is, soaks in as faded
-type. The learner's own words on Home are in the same letters (Jon, 2026-12-22). A goal is in pencil, and turns to ink when
+(Jon's paper guide, 2026-12-17). Each goal shows in the field as faded type. A goal is in pencil, and turns to ink when
 it is taken up, so an offer never reads as something the learner wrote. The right arrow writes it in as the
 learner's words, to change before sending. Tab leaves the field after the last one, so nobody is caught in it. Send takes the goal
 showing. Typing clears it, because the learner's own words always come first; Return or a space alone leaves it standing.

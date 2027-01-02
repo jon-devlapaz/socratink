@@ -105,7 +105,6 @@ a:not(.turn-markdown a) {
  * A control shown only as an icon or the wordmark gets the same mark: a 2px rule under it.
  * Fill, border and shadow stay as they are, and pointer focus shows nothing. */
 :is(
-	.intro-starter,
 	.discovery-primary,
 	.discovery-quiet,
 	.jump-latest,

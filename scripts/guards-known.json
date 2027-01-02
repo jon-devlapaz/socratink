@@ -50,11 +50,9 @@
 		"src/ui/client/home-first.ts": 2,
 		"src/ui/client/page-goals.ts": 2,
 		"src/ui/client/skill-map.ts": 4,
-		"src/ui/hand-note.tsx": 1,
 		"src/ui/home-next.tsx": 1,
 		"src/ui/session.ts": 4,
-		"src/ui/skill-map.tsx": 1,
-		"src/ui/sound-cues.ts": 1
+		"src/ui/skill-map.tsx": 1
 	},
 	"home-bar-lost": {
 		"src/ui/begin.css": 1,
@@ -136,8 +134,7 @@
 		"src/ui/buttons.css": 1,
 		"src/ui/chat-gate.css": 1,
 		"src/ui/discovery.css": 1,
-		"src/ui/menu.css": 1,
-		"src/ui/skill-graph.css": 1
+		"src/ui/menu.css": 1
 	},
 	"press-with-no-answer": {
 		"src/ui/chat-surface.tsx": 1
@@ -164,15 +161,9 @@
 	"storage-can-throw": {
 		"src/ui/client/unsent-work.ts": 2
 	},
-	"test-reads-source": {
-		"scripts/sound-cues.test.mjs": 1
-	},
 	"time-in-own-words": {},
 	"track-too-wide": {
 		"src/ui/transcript.css": 1
-	},
-	"typed-or-not": {
-		"src/ui/sound-cues.ts": 1
 	},
 	"unseen-but-focusable": {
 		"src/ui/tray.css": 1
