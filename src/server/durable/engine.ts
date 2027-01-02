@@ -13,13 +13,13 @@ import { conversationModels, modelRef, providerErrorType, providerHttpStatus } f
 import { choseSeeIt, choseTryOnceMore, rejectedTryOnceMoreEdits } from './reveal-consent.ts';
 import { steeringMessages } from '../../config/chat-message.ts';
 import { assistantTurnHasVisibleContent } from '../../ui/assistant-text.ts';
-import { beforeExplain, keptGoalLine } from '../../learning/page-room.ts';
+import { beforeExplain, goalWords, keptGoalLine } from '../../learning/page-room.ts';
 import { keepsRevealBack, nextStep, openDueCheck, openFixedQuestion, writtenDue, type Step, type StepInput } from '../../learning/step.ts';
 import { hidesToolCallJson } from '../../learning/learner-text.ts';
 import { onlyAsksToBeTold } from '../../learning/give-up.ts';
 import { saysDontKnow } from '../../learning/skill-map-grader.ts';
 import { askedExplain, closesQuestion, isAnswer, type RoomMark } from '../../learning/short-tutor.ts';
-import { dueAnswerOrHelp, opensWrittenRoom, roomNextStep, roomOpeningStep, shownQuestion, stepWithoutMap } from '../room-start.ts';
+import { dueAnswerOrHelp, opensWrittenRoom, pageAsk, roomNextStep, roomOpeningStep, shownQuestion, stepWithoutMap } from '../room-start.ts';
 import { againId } from '../../learning/ask-again.ts';
 import { dueCheckStep } from '../due-check.ts';
 import { userIdFromConversationId } from '../../config/session.ts';
@@ -315,7 +315,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				// Taken back in another tab, so nothing asks it now.
 				if (again && !again.value) throw new OpeningChangedError('You took this question back in another tab, so it is not asked here. Nothing was sent.');
 				if (again?.value && shown !== undefined && sameWords(shown) !== sameWords(again.value.question)) throw new OpeningChangedError();
-				const step: Step | undefined = again?.value ? { kind: 'asked-again', ...again.value } : state.submissions.length === 0 && skillMap
+				let step: Step | undefined = again?.value ? { kind: 'asked-again', ...again.value } : state.submissions.length === 0 && skillMap
 					? await openingStep(skillMap, id, text, options.curatedMaps === true, shown, shownReading)
 					// No written question is open and the map could not be read. The chat goes on, and a room that ended is still ended:
 					// stored with no step, a message after it was graded, where the page had said that replies there are not.
@@ -330,6 +330,11 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				const found = typed && skillMap && await findGoalLine(typed, { id, store: skillMap, capMs: options.pickMs ?? pickMs, closing: closing.signal,
 					model: async (signal) => completeWith(await options.resolveModel(id, selection), options.trace && { store: options.trace, conversationId: id, operation: 'goal_pick' }, signal) });
 				const keyLine = line ?? found?.line;
+				// A page goal is asked at once: the reply to the goal itself ends on its explain question (Jon, 2027-01-01).
+				if (!step && keyLine && skillMap && state.submissions.every(({ outcome }) => outcome !== 'completed')) {
+					const asked = await bounded(pageAsk(skillMap, id, { goal: goalWords(text), line: keyLine }));
+					if (asked.ok) step = asked.value;
+				}
 				// Only the world the tutor draws examples from: a failed read leaves it out of this message.
 				const use = skillMap ? await bounded(mapUseFor(skillMap, id)) : undefined;
 				// A room of the learner's own map starts from what came before it. A stopped message leaves the tutor's context, so the next one
@@ -339,7 +344,7 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 				if (told && !told.ok) report('room_handover_failed', { conversationId: id });
 				const opensRoom = state.submissions.length === 0 && options.roomTutor && skillMap ? await bounded(opensWrittenRoom(skillMap, id, step)) : undefined;
 				if (opensRoom && !opensRoom.ok) report('room_tutor_lookup_failed', { conversationId: id });
-				const short = step !== undefined && (goesOnShort || (opensRoom?.ok === true && opensRoom.value));
+				const short = step !== undefined && (goesOnShort || (opensRoom?.ok === true && opensRoom.value) || (options.roomTutor === true && step.kind === 'room-ask'));
 				const input = { type: 'input', content: `${sentPage?.lead ?? ''}${text}`, whenBusy: 'reject', requestId,
 										entry: { kind: inputKind, data: { requestId, ...(short ? { short: true as const } : keepsRevealBack(step) ? { revealConsent: true as const } : {}),
 						...(cardHelp ? { cardHelp } : {}), ...(cardAnswer ? { cardAnswer } : {}), ...(step ? { step } : {}), ...(use?.ok && use.value ? { use: use.value } : {}),

@@ -62,16 +62,12 @@ const goalChat = (goal = pageGoal, ...turns) => pageSnapshot({ text: goal, goalL
 const plain = () => pageSnapshot({ text: 'Why do tides happen?', reply: 'What do you think?' });
 
 describe('a goal from the learner\'s page whose question has not come yet', () => {
-	it('is found by its full words, with no map made and no key sent, until its question is answered', () => sitting({}, async ({ send, look, store }) => {
+	it('is found by its full words, with no map on Home and no key sent, until its question is answered', () => sitting({}, async ({ send, look, store }) => {
 		await send(pageGoal, { page, line: pageLine });
-		assert.deepEqual(await look(), { id, goal: pageGoal, at: at(1).toISOString() });
-		await send(first);
 		const found = await look();
-		assert.deepEqual(found, { id, goal: pageGoal, at: at(2).toISOString() });
+		assert.deepEqual(found, { id, goal: pageGoal, at: at(1).toISOString() }, 'its question waits for the answer');
 		assert.equal(JSON.stringify(found).includes(sentinel), false);
 		assert.deepEqual(await store.listMaps([owner]), []);
-		await send(second);
-		assert.deepEqual(await look(), { id, goal: pageGoal, at: at(3).toISOString() }, 'its question waits for the answer');
 		await send('Water crosses toward the saltier side, which is inside the cell, so it swells.');
 		assert.equal(await look(), undefined, 'answered, and not kept');
 		assert.deepEqual(await store.listMaps([owner]), []);

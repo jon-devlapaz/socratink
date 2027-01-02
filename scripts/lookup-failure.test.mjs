@@ -97,7 +97,6 @@ describe('a map read that fails while a written question is open', () => {
 	}
 
 	it('the same on the explain question of the learner\'s own page goal', () => goalChat(async ({ send, refused, submissions }) => {
-		await send('Because the salt pulls it.');
 		assert.equal((await submissions()).at(-1).step?.kind, 'room-ask');
 		const explained = 'Water crosses toward the saltier side, which is inside the cell, so it swells.';
 		await refused('learner', failures.rejects, explained);
@@ -106,10 +105,10 @@ describe('a map read that fails while a written question is open', () => {
 	}));
 });
 
-/** A chat on a goal from the learner's page, one answer before Socratink asks its written question. */
-const goalChat = (run) => chat(async (rest) => {
+/** A chat on a goal from the learner's page, whose reply asked its written question. `answered`: and its one answer, so no question is open. */
+const goalChat = (run, { answered = false } = {}) => chat(async (rest) => {
 	await rest.send(pageGoal, { page: { id: '0b8f4f6e-6f0e-4b7e-9a55-1d6a3f0c2b11', name: 'Osmosis.txt', text: pageText }, goalLine: pageLine });
-	await rest.send('The water goes in, I think.');
+	if (answered) await rest.send('The water goes in, I think.');
 	await run(rest);
 });
 
@@ -119,7 +118,7 @@ describe('a map read that fails while no written question is open', () => {
 			assert.equal(await sendWhile(at, how, 'Because the salt pulls it.'), 202);
 			assert.equal((await submissions()).at(-1).outcome, 'completed');
 			assert.equal((await send('It pushes back later.')).status, 202);
-		}));
+		}, { answered: true }));
 	}
 
 	// Failure case: the room's written questions ran out, and the page says that replies here are not graded. The chat alone

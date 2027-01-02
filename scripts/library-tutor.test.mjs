@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { mock } from 'node:test';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
-import { roomDoneLine } from '../src/learning/learner-text.ts';
+import { explainQuestion, roomDoneLine } from '../src/learning/learner-text.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';
 import { shortPrompt } from '../src/learning/short-tutor.ts';
 import { openEngine } from '../src/server/durable/engine.ts';
@@ -378,7 +378,7 @@ const pageChat = `${owner}:page`;
 const pageGrade = (result) => JSON.stringify({ roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, result });
 const answer = 'Water goes to the saltier side, and that is inside the cell.';
 
-/** The chat of a page goal, up to its explain question, asked by the other tutor. `say` goes on in it; `open` starts a visit to its room from Home. */
+/** The chat of a page goal, whose reply asked its explain question. `say` goes on in it; `open` starts a visit to its room from Home. */
 function ownPage(play, options) {
 	return visit(async (room) => {
 		const { store, asked, says, settle } = room;
@@ -391,11 +391,19 @@ function ownPage(play, options) {
 		const say = (text) => sayIn(pageChat, text);
 		says.grader = pageGrade('partial');
 		says.tutor = 'What do you think happens?';
-		await sayIn(pageChat, pageGoal, { id: 'p', name: 'Osmosis.txt', text: pageText }, pageLine);
-		await say('The water goes in, I think.');
-		await say('Because the salt pulls it.');
-		assert.equal(asked.room.length, 0, 'the other tutor teaches up to the question');
+		const tutorBefore = asked.tutor.length;
+		const goal = await sayIn(pageChat, pageGoal, { id: 'p', name: 'Osmosis.txt', text: pageText }, pageLine);
 		const sentTo = () => ({ facts: asked.room.at(-1).messages[0].content, message: asked.room.at(-1).messages[1].content });
+		// Jon, 2027-01-01, "Ask at once": the reply to the goal itself ends on the explain question, and this tutor writes it.
+		assert.equal(asked.grader.length, 0, 'the goal is no answer');
+		assert.ok(goal.text.endsWith(`\n\n${explainQuestion(pageGoal)}`), goal.text);
+		if (options?.roomTutor !== false) {
+			assert.equal(asked.tutor.length, tutorBefore, 'the other tutor is not asked');
+			assert.equal(asked.room.length, 1);
+			assert.match(sentTo().facts, /Under your reply the app asks them to explain their goal[^]*do not answer it, teach it or hint at it/);
+			assert.equal(sentTo().facts.includes(pageLine), false, 'the key waits for the answer');
+			assert.ok(sentTo().message.includes(pageText), 'it has the page');
+		}
 		const open = async (name, mode, at = new Date()) => {
 			const map = await store.latestMap(pageChat, [owner]);
 			await store.saveMap(pageChat, { ...map, version: map.version + 1, kept: new Date().toISOString() });
@@ -413,7 +421,7 @@ test('the answer to a page goal\'s question is marked first, and the tutor and t
 	assert.match(sentTo().facts, /marked: half right\.$/m);
 	assert.doesNotMatch(sentTo().facts, /A full answer/, 'one line of a page is not a full answer');
 	assert.ok(sentTo().facts.includes(pageGoal) && sentTo().facts.includes(pageLine), 'it has the goal and the page line');
-	assert.ok(sentTo().message.includes(pageText) && sentTo().message.includes('The water goes in, I think.'), 'it has the page and the chat so far');
+	assert.ok(sentTo().message.includes(pageText) && sentTo().message.includes(pageGoal), 'it has the page and the chat so far');
 	assert.ok(reply.text.endsWith(roomDoneLine));
 	assert.deepEqual(await results(), [['partial', true]]);
 	assert.equal(asked.grader.length, 1);
@@ -426,7 +434,7 @@ test('help on a page goal\'s question leaves it open, and talk after it goes on 
 	await say(answer);
 	await say('So why does a pickle shrink?');
 	assert.match(sentTo().facts, /done for today[^]*only if they pressed “Keep this on my map”/);
-	assert.equal(asked.room.length, 3);
+	assert.equal(asked.room.length, 4);
 	assert.equal((await results()).length, 1);
 }));
 
@@ -441,7 +449,7 @@ test('a guess beside "I don\'t know" on a page goal is a try, and a plain "I don
 		await say('I don\'t know');
 		assert.match(sentTo().facts, /did not try it/);
 		assert.deepEqual((await results()).map(([result]) => result), ['wrong']);
-		assert.ok(asked.room.length === 1);
+		assert.equal(asked.room.length, 2);
 	});
 });
 

@@ -18,7 +18,7 @@ const answer = 'Water crosses toward the saltier side, which is inside the cell,
 const right = JSON.stringify({ roomId: 'page-1', kind: 'explain', unprompted: true, aided: false, result: 'correct' });
 const hour = 3_600_000;
 
-/** A whole engine and its map routes. `answered` sends the goal, two tries and the answer. `clock.now` is the server's time for a press. */
+/** A whole engine and its map routes. `asked` sends the goal, whose reply asks its question, and `answered` the answer too. `clock.now` is the server's time for a press. */
 function sitting({ judge = () => right, script = [] }, run) {
 	return engineFixture({ script, judge }, async ({ options, settle }) => {
 		const store = createSqliteSkillMapStore(':memory:');
@@ -28,7 +28,7 @@ function sitting({ judge = () => right, script = [] }, run) {
 		mountSkillMapRoute(app, store, undefined, { snapshot: engine.snapshot, now: () => clock.now ?? new Date() });
 		mountJournalRoute(app, store, engine);
 		const send = async (text, line) => { await engine.submit(id, text, undefined, undefined, undefined, undefined, undefined, line && page, line); await settle(); };
-		const asked = async () => { await send(pageGoal, pageLine); await send('The water goes in, I think.'); await send('Because the salt pulls it.'); };
+		const asked = () => send(pageGoal, pageLine);
 		const call = async (method, path, body) => {
 			const response = await app.request(`/${encodeURIComponent(id)}/${path}`, { method, ...(body && { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }) });
 			const text = await response.text();

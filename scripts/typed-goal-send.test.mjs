@@ -12,6 +12,7 @@ import { createSqliteRoomLabStore } from '../src/server/room-lab-store.ts';
 import { mountSkillMapRoute } from '../src/server/skill-map-route.ts';
 import { createSqliteSkillMapStore } from '../src/server/skill-map-store.ts';
 import { openVisit } from '../src/server/visit-mode.ts';
+import { stepNote } from '../src/learning/step.ts';
 import { askedMap, engineFixture, explainStep, pageGoal, pageLine, pageMap, pageText, roomAsk, sentinel } from './page-room-fixture.mjs';
 import { helpFor } from './saved-chats-fixture.mjs';
 
@@ -78,24 +79,24 @@ describe('a goal the learner typed, sent with a page', () => {
 	}));
 
 	it('goes through the whole sitting as a suggested goal does, stored with help', () => sitting({}, async ({ send, submissions, reply, store, picks }) => {
-		await send(pageGoal, { page });
-		await send(first);
-		const ask = await send(second);
+		const ask = await send(pageGoal, { page });
 		assert.ok((await reply(ask)).text.endsWith(question));
 		assert.deepEqual(await store.latestMap(id, [owner]), askedMap());
 		const answer = await send(explained);
-		assert.deepEqual((await submissions()).map(({ step }) => step), [undefined, undefined, roomAsk, explainStep]);
+		assert.deepEqual((await submissions()).map(({ step }) => step), [roomAsk, explainStep]);
 		assert.deepEqual((await store.mapChecks(id, [owner])).map((check) => [check.submissionId, check.result, helpedFor('mark', check)]), [[answer, 'correct', true]]);
 		assert.equal(picks.length, 1, 'later messages ask for none');
 	}));
 
-	it('sends the tutor the same first request as with the option off', async () => {
+	it('sends the tutor the same first request as with the option off, but for the note that the question comes under its reply', async () => {
 		const bodies = [];
 		for (const pageRooms of [true, undefined]) await sitting({ pageRooms }, async ({ send, requests }) => {
 			await send(pageGoal, { page });
 			bodies.push(JSON.parse(requests[0]).messages);
 		});
-		assert.deepEqual(bodies[0], bodies[1]);
+		const [[system, ...rest], [plainSystem, ...plainRest]] = bodies;
+		assert.equal(system.content, `${stepNote(roomAsk)}\n\n${plainSystem.content}`);
+		assert.deepEqual(rest, plainRest);
 	});
 });
 
@@ -290,7 +291,7 @@ describe('where the picked line goes', () => {
 				assert.equal(shown.includes(sentinel), false, body.body);
 			}
 		}
-		assert.deepEqual(kinds(await submissions()), [undefined, undefined, 'room-ask', 'room-next'], 'the room was there to show it');
+		assert.deepEqual(kinds(await submissions()), ['room-ask', 'room-next', 'room-over', 'room-over'], 'the room was there to show it');
 	}));
 
 	it('to the tutor only once the question was asked, as for a suggested goal', async () => {
@@ -304,7 +305,7 @@ describe('where the picked line goes', () => {
 			}
 			notes.push(held);
 		});
-		assert.equal(notes[0].slice(0, 4).includes(true), false, 'no note holds the key up to the reply that asks');
+		assert.equal(notes[0][0], false, 'no note holds the key in the reply that asks');
 		assert.deepEqual(notes[0], notes[1]);
 	});
 

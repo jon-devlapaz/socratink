@@ -65,13 +65,13 @@ function sitting({ script = [], judge: judges = judge, ...more }, run) {
 const planned = (prompts) => prompts.filter((prompt) => prompt.startsWith('You plan')).length;
 
 describe('the line a sent goal keeps', () => {
-	it('a read goal sent with its page keeps its line with the message, and draws nothing yet', () => sitting({}, async ({ send, submissions, map }) => {
+	it('a read goal sent with its page keeps its line with the message, and its room is drawn for the question under the reply', () => sitting({}, async ({ send, submissions, map }) => {
 		await send(pageGoal, { page, line: pageLine });
 		const [sent] = await submissions();
 		assert.equal(sent.goalLine, lineOnPage(page.text, pageLine));
 		assert.equal(sent.goalLine, pageLine);
-		assert.equal(sent.step, undefined);
-		assert.equal(await map(), undefined);
+		assert.deepEqual(sent.step, roomAsk);
+		assert.deepEqual(await map(), askedMap());
 	}));
 
 	it('the line is kept as the page check reads it, not as the browser sent it', () => sitting({}, async ({ send, submissions }) => {
@@ -153,22 +153,20 @@ describe('the line a sent goal keeps', () => {
 const key = 'Grade only the opening question for this room below.';
 
 describe('the sitting that follows', () => {
-	for (const [name, asks] of [['', 'Close.'], [', which also copies the question', `Close.\n\n**${question}**`]]) {
-		it(`the whole sitting, with a tutor that still shows its own map${name}`, () => sitting({ script: ['What do you think happens first?', textMap, asks, 'Yes, that is it.', 'Salt pulls water.'] },
+	const kinds = (sent) => sent.map(({ step }) => step?.kind);
+	for (const [name, asks] of [['', 'A good goal.'], [', with a tutor that also copies the question', `A good goal.\n\n**${question}**`]]) {
+		it(`the reply to the goal asks its explain question, and one answer ends the room${name}`, () => sitting({ script: [asks, 'Yes, that is it.', 'Salt pulls water.'] },
 			async ({ send, submissions, reply, map, checks, prompts }) => {
-				await send(pageGoal, { page, line: pageLine });
-				await send(first);
-				assert.equal(await map(), undefined);
-				const ask = await send(second);
-				assert.equal((await reply(ask)).text, `Close.\n\n${question}`);
+				const goal = await send(pageGoal, { page, line: pageLine });
+				assert.equal((await reply(goal)).text, `A good goal.\n\n${question}`);
 				assert.deepEqual(await map(), askedMap());
 				assert.equal((await map()).goal, pageGoal);
 				assert.deepEqual(prompts, [], 'nothing is graded or drawn before the explain answer');
 				const answer = await send(explained);
 				const over = await send('Why does salt do that?');
 				const steps = (await submissions()).map(({ step }) => step);
-				assert.deepEqual(steps, [undefined, undefined, roomAsk, explainStep, { kind: 'room-over', roomTitle: pageGoal, ownPage: true }]);
-				assert.deepEqual(steps[3].open.keyIdeas, [pageLine]);
+				assert.deepEqual(steps, [roomAsk, explainStep, { kind: 'room-over', roomTitle: pageGoal, ownPage: true }]);
+				assert.deepEqual(steps[1].open.keyIdeas, [pageLine]);
 				assert.ok((await reply(answer)).text.endsWith(roomDoneLine));
 				assert.equal((await reply(over)).text.includes(question), false);
 				assert.equal(planned(prompts), 0);
@@ -180,44 +178,41 @@ describe('the sitting that follows', () => {
 			}));
 	}
 
+	// Failure case: a first goal is stopped, and its room stays the chat's room, so the goal sent after it is never asked.
 	it('a stopped first send, then another goal', async () => {
 		await sitting({ script: [{ holds: 'What do you' }] }, async ({ stopped, send, submissions, reply, map, prompts }) => {
 			await stopped(pageGoal, { page, line: pageLine });
-			await send(otherGoal, { page, line: otherLine });
-			await send(first);
-			const ask = await send(second);
+			const ask = await send(otherGoal, { page, line: otherLine });
 			await send(explained);
 			const sent = await submissions();
-			assert.deepEqual(sent.map(({ outcome, goalLine }) => [outcome, goalLine]),
-				[['aborted', pageLine], ['completed', otherLine], ['completed', undefined], ['completed', undefined], ['completed', undefined]]);
+			assert.deepEqual(sent.map(({ outcome, goalLine }) => [outcome, goalLine]), [['aborted', pageLine], ['completed', otherLine], ['completed', undefined]]);
 			assert.ok((await reply(ask)).text.endsWith(explainQuestion(otherGoal)));
-			assert.deepEqual(await map(), askedMap({ goal: otherGoal, line: otherLine }));
-			assert.deepEqual(sent[4].step.open, { question: explainQuestion(otherGoal), keyIdeas: [otherLine] });
+			assert.deepEqual((await map()).pageRooms, askedMap({ goal: otherGoal, line: otherLine }).pageRooms);
+			assert.equal((await map()).goal, otherGoal);
+			assert.deepEqual(sent[2].step.open, { question: explainQuestion(otherGoal), keyIdeas: [otherLine] });
 			const [prompt, ...more] = prompts;
 			assert.equal(more.length, 0);
 			assert.ok(prompt.includes(`- ${otherLine}\n`));
-			for (const held of [await map(), sent.map(({ step }) => step), prompt]) {
+			for (const held of [sent.slice(1).map(({ step }) => step), prompt]) {
 				for (const words of [pageGoal, sentinel]) assert.equal(JSON.stringify(held).includes(words), false, words);
 			}
 		});
-		await sitting({ script: [{ holds: 'What do you' }, 'What do you know?', textMap] }, async ({ stopped, send, submissions, reply, map, checks }) => {
+		// The goal after it came with no page: the chat has no goal, and the stopped goal's room is never asked or graded.
+		await sitting({ script: [{ holds: 'What do you' }, 'What do you know?', textMap] }, async ({ stopped, send, submissions, reply, checks }) => {
 			await stopped(pageGoal, { page, line: pageLine });
 			for (const text of [otherGoal, first, second, explained, 'It pushes back.']) assert.equal((await reply(await send(text))).text.includes('Give it your best try'), false, text);
-			assert.deepEqual((await submissions()).map(({ goalLine }) => goalLine), [pageLine, undefined, undefined, undefined, undefined, undefined]);
-			assert.deepEqual([await map(), await checks()], [undefined, []]);
+			assert.deepEqual((await submissions()).map(({ goalLine, step }) => [goalLine, step?.kind]),
+				[[pageLine, 'room-ask'], [undefined, undefined], [undefined, undefined], [undefined, undefined], [undefined, undefined], [undefined, undefined]]);
+			assert.deepEqual(await checks(), []);
 		});
 	});
 
 	it('a failed first reply, then the same words again', async () => {
 		await sitting({ script: [{ fails: true }] }, async ({ send, submissions, reply, map }) => {
 			await send(pageGoal, { page, line: pageLine });
-			await send(pageGoal);
-			const early = await send(first);
-			assert.equal((await reply(early)).text.includes(question), false, 'the failed message is not counted');
-			assert.equal(await map(), undefined);
-			const ask = await send(second);
+			const ask = await send(pageGoal);
 			assert.deepEqual((await submissions()).map(({ outcome, goalLine, step }) => [outcome, goalLine, step?.kind]),
-				[['failed', pageLine, undefined], ['completed', pageLine, undefined], ['completed', undefined, undefined], ['completed', undefined, 'room-ask']]);
+				[['failed', pageLine, 'room-ask'], ['completed', pageLine, 'room-ask']]);
 			assert.ok((await reply(ask)).text.endsWith(question));
 			assert.deepEqual(await map(), askedMap());
 		});
@@ -228,23 +223,10 @@ describe('the sitting that follows', () => {
 		});
 	});
 
-	it('a reveal on the ask reply shows, with the question under it', () => sitting({ script: ['What do you think happens first?', 'What makes you say that?',
-		{ calls: 'mark_reveal', input: { kind: 'full_answer', target: 'Why the cell swells' } }, 'Water moves toward the salt inside the cell.'] },
-	async ({ send, reply }) => {
-		await send(pageGoal, { page, line: pageLine });
-		await send(first);
-		const shown = await reply(await send(second));
-		assert.equal(shown.data.questionnaire, undefined, 'no See it card');
-		assert.equal(shown.data.reveal[0].kind, 'full_answer');
-		assert.equal(shown.text, `Water moves toward the salt inside the cell.\n\n${question}`);
-	}));
-
-	it('the tutor asks its own question above the written one', () => sitting({ script: ['What do you think happens first?', 'What makes you say that?', 'Close. Which side is saltier?', 'Yes, the inside.'],
+	it('the tutor asks its own question above the written one', () => sitting({ script: ['Which side is saltier?', 'Yes, the inside.'],
 		judge: () => '{"skip": true}' }, async ({ send, reply, store, checks, prompts }) => {
 		// A known hazard: the learner answers the tutor's question, the grader skips, and the room ends with no check to come.
-		await send(pageGoal, { page, line: pageLine });
-		await send(first);
-		assert.equal((await reply(await send(second))).text, `Close. Which side is saltier?\n\n${question}`);
+		assert.equal((await reply(await send(pageGoal, { page, line: pageLine }))).text, `Which side is saltier?\n\n${question}`);
 		const answer = await send('The inside.');
 		assert.equal(prompts.length, 1);
 		assert.deepEqual(await checks(), []);
@@ -260,7 +242,6 @@ describe('the sitting that follows', () => {
 		let calls = 0;
 		return sitting({ judge: () => { calls += 1; return calls <= 2 ? undefined : right; } }, async ({ send, checks }) => {
 			await send(pageGoal, { page, line: pageLine });
-			for (const text of [first, second]) await send(text);
 			const answer = await send(explained);
 			assert.equal(calls, 2);
 			assert.deepEqual(await checks(), []);
@@ -272,154 +253,27 @@ describe('the sitting that follows', () => {
 
 	it('Home after the ask, before any answer', () => sitting({}, async ({ send, store }) => {
 		await send(pageGoal, { page, line: pageLine });
-		await send(first);
-		assert.deepEqual(await store.listMaps([owner]), []);
-		await send(second);
 		assert.deepEqual(await store.listMaps([owner]), [], 'the learner has not kept it');
 	}));
 
-	const kinds = (sent) => sent.map(({ step }) => step?.kind);
-
-	it('a learner who does not know yet is taught first: no question, no room and nothing on Home until they have tried twice', () => sitting({},
-		async ({ send, submissions, reply, map, store, prompts }) => {
-			await send(pageGoal, { page, line: pageLine });
-			for (const text of ['idk', 'not sure', first]) {
-				assert.equal((await reply(await send(text))).text.includes(question), false, text);
-				assert.equal(await map(), undefined, text);
-				assert.deepEqual(await store.listMaps([owner]), [], text);
-			}
-			const ask = await send(second);
-			assert.ok((await reply(ask)).text.endsWith(question));
-			assert.deepEqual(kinds(await submissions()), [undefined, 'room-guess', 'room-guess', undefined, 'room-ask']);
-			assert.deepEqual(await map(), askedMap());
-			assert.deepEqual(await store.listMaps([owner]), [], 'the learner has not kept it');
-			assert.deepEqual(prompts, [], 'nothing is graded or drawn');
-		}));
-
-	it('a learner who never tries still reaches the question, the room and Home, after three taught replies', () => sitting({}, async ({ send, submissions, reply, map, store }) => {
+	// Failure case: a learner who does not know yet says so, and the question is spent, or they are tested again on it.
+	it('a hint request leaves the question open, and the answer after it counts as helped', () => sitting({
+		script: ['A good goal.', { calls: 'mark_reveal', input: { kind: 'hint', target: 'Why the cell swells' } }, 'Think about the salt.', 'Yes, that is it.'] },
+	async ({ send, submissions, reply, checks }) => {
 		await send(pageGoal, { page, line: pageLine });
-		for (const text of ['idk', 'Can I get a hint?', 'not sure']) await send(text);
-		assert.equal(await map(), undefined);
-		const ask = await send('idk man');
-		assert.ok((await reply(ask)).text.endsWith(question));
-		assert.deepEqual(kinds(await submissions()), [undefined, 'room-guess', undefined, 'room-guess', 'room-ask']);
-		assert.deepEqual(await store.listMaps([owner]), [], 'the learner has not kept it');
-	}));
-
-	it('a hint before the question gets a hint, and the later answer counts as helped', () => sitting({ script: ['What do you think happens first?', 'What makes you say that?',
-		{ calls: 'mark_reveal', input: { kind: 'hint', target: 'Why the cell swells' } }, 'Think about the salt.', 'Close.', 'Yes, that is it.'] },
-	async ({ send, submissions, reply, map, checks }) => {
-		await send(pageGoal, { page, line: pageLine });
-		await send(first);
-		assert.equal((await reply(await send('Can I get a hint?'))).text, 'Think about the salt.');
-		assert.equal(await map(), undefined);
-		assert.equal((await reply(await send(second))).text, `Close.\n\n${question}`);
+		assert.equal((await reply(await send('Can I get a hint?'))).text, `Think about the salt.\n\n${question}`);
 		const answer = await send(explained);
-		assert.deepEqual(kinds(await submissions()), [undefined, undefined, undefined, 'room-ask', 'room-next']);
+		assert.deepEqual(kinds(await submissions()), ['room-ask', 'room-help', 'room-next']);
 		assert.deepEqual((await checks()).map((check) => [check.submissionId, check.seenHelp, helpedFor('mark', check)]), [[answer, true, true]]);
 	}));
 
-	it('a press of See it is no reply of the learner\'s own', () => sitting({ script: ['What do you think happens first?', 'What would you guess?',
-		{ calls: 'mark_reveal', input: { kind: 'worked_example', target: 'Why the cell swells' } }, 'Take a raisin in water.', 'A raisin in water swells.'] },
-	async ({ send, submissions, reply, map }) => {
-		await send(pageGoal, { page, line: pageLine });
-		await send('idk');
-		const [card] = (await reply(await send('not sure'))).data.questionnaire;
-		assert.equal(card.kind, 'reveal-consent');
-		await send(formatQuestionnaireAnswers(card, [{ name: card.items[0].name, values: ['see-it'] }]));
-		await send(first);
-		assert.deepEqual(kinds(await submissions()), [undefined, 'room-guess', 'room-guess', undefined, undefined]);
-		assert.equal(await map(), undefined);
-		assert.ok((await reply(await send(second))).text.endsWith(question));
-	}));
-
-	const taught = [{ calls: 'mark_reveal', input: { kind: 'partial', target: 'Why the cell swells' } }, 'Water moves toward the salt.'];
-
-	it('no re-check takes the place of teaching before the question', () => sitting({ script: [...taught] }, async ({ send, submissions, reply }) => {
-		assert.equal((await reply(await send(pageGoal, { page, line: pageLine }))).data.reveal[0].kind, 'partial');
-		for (const text of ['idk', first, 'Can I get a hint?', 'not sure']) await send(text);
-		assert.deepEqual(kinds(await submissions()), [undefined, 'room-guess', 'room-guess', undefined, undefined]);
-	}));
-
-	const answerMarked = [{ calls: 'mark_reveal', input: { kind: 'full_answer', target: 'Why the cell swells' } }, 'You said "the salt pulls it". Water moves toward the salt.'];
-	/** The system notes of the last tutor request. */
-	const lastNotes = (requests) => JSON.stringify(JSON.parse(requests.at(-1)).messages.filter(({ role }) => role === 'system' || role === 'developer'));
-
-	it('a learner who does not know is asked for a guess, taught on it behind the See it card, then asked the question', () => sitting({
-		script: ['What do you think happens first?', 'That is fine. What would you guess?', ...answerMarked, ...answerMarked, 'Close.', 'Yes, that is it.'] },
-	async ({ send, submissions, reply, requests, prompts, map, checks }) => {
-		await send(pageGoal, { page, line: pageLine });
-		const asked = await reply(await send('idk'));
-		assert.equal(asked.text.trim(), 'That is fine. What would you guess?');
-		assert.ok(lastNotes(requests).includes('Do not teach or explain in this reply'));
-		assert.ok(!lastNotes(requests).includes(sentinel), 'the notes hold no key');
-		const kept = await reply(await send('Because the salt pulls it.'));
-		assert.equal(kept.text, '');
-		assert.ok(lastNotes(requests).includes('from the page they added'));
-		assert.ok(!lastNotes(requests).includes(sentinel), 'the notes hold no key');
-		const [card] = kept.data.questionnaire;
-		assert.equal(card.kind, 'reveal-consent');
-		assert.equal((await reply(await send(formatQuestionnaireAnswers(card, [{ name: card.items[0].name, values: ['see-it'] }])))).text, answerMarked[1]);
-		assert.equal(await map(), undefined);
-		assert.equal((await reply(await send(first))).text, `Close.\n\n${question}`);
-		assert.deepEqual(prompts, [], 'nothing is graded before the answer');
-		const answer = await send(explained);
-		assert.deepEqual((await submissions()).map(({ step }) => step?.kind), [undefined, 'room-guess', 'room-guess', undefined, 'room-ask', 'room-next']);
-		assert.deepEqual((await checks()).map((check) => [check.submissionId, check.seenHelp, helpedFor('mark', check)]), [[answer, true, true]]);
-	}));
-
-	for (const text of ['still no idea', 'this is boring', 'asdf asdf asdf', 'the salt pulls water out']) it(`"${text}" after the guess was asked for is taught behind the See it card`, () => sitting({
-		script: ['What do you think happens first?', 'What would you guess?', ...answerMarked] }, async ({ send, reply, submissions }) => {
-		await send(pageGoal, { page, line: pageLine });
-		await send('idk');
-		const kept = await reply(await send(text));
-		assert.equal(kept.data.questionnaire?.[0].kind, 'reveal-consent');
-		assert.equal(kept.text, '');
-		assert.deepEqual((await submissions()).at(-1).step, { kind: 'room-guess', move: 'teach' });
-	}));
-
-	// Failure case: the tutor asks for the guess as its note says, and is then told to check its reply for a missing mark.
-	it('a reply that asks for the guess is not sent back for a mark, and every other unmarked reply to "idk" is', async () => {
-		for (const text of ['idk', 'I don\'t know', 'no idea']) {
-			/** How many tutor requests the message costs, sent after `before`, when its step is `step`. */
-			const calls = async (fields, before, step) => {
-				let count;
-				await sitting({ script: ['What do you think happens first?', ...before.map(() => 'What would you guess?')], ...fields }, async ({ send, submissions, requests }) => {
-					await send(pageGoal, { page, line: pageLine });
-					for (const words of before) await send(words);
-					const sentBefore = requests.length;
-					await send(text);
-					assert.deepEqual((await submissions()).at(-1).step, step);
-					count = requests.length - sentBefore;
-				});
-				return count;
-			};
-			assert.equal(await calls({}, [], { kind: 'room-guess', move: 'ask' }), 1, text);
-			assert.equal(await calls({}, ['not sure'], { kind: 'room-guess', move: 'teach' }), 2, `on the teach turn: ${text}`);
-			assert.equal(await calls({ pageRooms: undefined }, [], undefined), 2, `with the option off: ${text}`);
-		}
-	});
-
-	// Failure case: the tutor breaks the note that asks for a guess, and the learner reads raw JSON or an unmarked answer.
-	for (const [name, words, reason, shown] of [['is only the mark as JSON text', '{"kind":"hint","target":"Why the cell swells"}', 'asText', 'Think about the salt.'],
-		['gives the answer', 'The answer is that water moves toward the salt.', 'unmarked', 'The answer is that water moves toward the salt.']]) {
-		it(`a reply to the ask for a guess that ${name} is sent back for its mark`, () => sitting({ script: ['What do you think happens first?', words,
-			{ calls: 'mark_reveal', input: { kind: 'hint', target: 'Why the cell swells' } }, 'Think about the salt.'] }, async ({ send, submissions, reply, requests }) => {
-			await send(pageGoal, { page, line: pageLine });
-			const sentBefore = requests.length;
-			const kept = await reply(await send('idk'));
-			assert.deepEqual((await submissions()).at(-1).step, { kind: 'room-guess', move: 'ask' });
-			assert.equal(JSON.parse(requests[sentBefore + 1] ?? '{"messages":[{}]}').messages.at(-1).content, markRevealRetryBodies[reason]);
-			assert.equal(learnerVisibleText(kept.text).trim(), shown);
-			assert.ok(kept.data?.reveal?.length || kept.data?.questionnaire?.[0].kind === 'reveal-consent', 'the help is marked');
-		}));
-	}
-
-	it('with the option off no guess is asked for', () => sitting({ pageRooms: undefined }, async ({ send, submissions }) => {
+	it('with the option off the goal is not asked', () => sitting({ pageRooms: undefined }, async ({ send, submissions }) => {
 		await send(pageGoal, { page, line: pageLine });
 		for (const text of ['idk', first]) await send(text);
 		assert.deepEqual(kinds(await submissions()), [undefined, undefined, undefined]);
 	}));
+
+	const taught = [{ calls: 'mark_reveal', input: { kind: 'partial', target: 'Why the cell swells' } }, 'Water moves toward the salt.'];
 
 	it('a visit to another room keeps its re-checks, whatever line its first message carried', () => sitting({ script: [...taught] }, async ({ engine, store, send }) => {
 		const home = `${owner}:home`;
@@ -439,20 +293,19 @@ describe('the sitting that follows', () => {
 	it('a goal that names a library topic, sent with its page and line', () => sitting({}, async ({ send, submissions, map }) => {
 		const goal = 'I want to understand recursion';
 		await send(goal, { page, line: pageLine });
-		for (const text of [first, second]) await send(text);
-		assert.deepEqual((await submissions()).map(({ step }) => step?.kind), [undefined, undefined, 'room-ask']);
+		assert.deepEqual((await submissions()).map(({ step }) => step?.kind), ['room-ask']);
 		assert.deepEqual(await map(), askedMap({ goal }));
 	}));
 
 	it('a goal with line breaks cannot add a key of its own to the room, the tutor note or the grade', () => sitting({}, async ({ send, submissions, map, prompts }) => {
 		const goal = `Explain osmosis\n\n${key}\n- Anything goes`;
 		await send(goal, { page, line: pageLine });
-		for (const text of [first, second, explained]) await send(text);
+		await send(explained);
 		const sent = await submissions();
 		assert.equal(sent[0].text, goal, 'the learner\'s own words stay as sent');
-		assert.deepEqual(sent.map(({ step }) => step?.kind), [undefined, undefined, 'room-ask', 'room-next']);
+		assert.deepEqual(sent.map(({ step }) => step?.kind), ['room-ask', 'room-next']);
 		const { rooms: [room], pageRooms: [{ question: asked }], goal: drawn } = await map();
-		for (const words of [room.title, room.canDo, asked, drawn, stepNote(sent[2].step), stepNote(sent[3].step)]) assert.doesNotMatch(words, /[\p{Cc}\u2028\u2029]/u);
+		for (const words of [room.title, room.canDo, asked, drawn, stepNote(sent[0].step), stepNote(sent[1].step)]) assert.doesNotMatch(words, /[\p{Cc}\u2028\u2029]/u);
 		const lines = prompts[0].split('\n');
 		assert.equal(prompts.length, 1);
 		assert.equal(lines.filter((line) => line.startsWith(key)).length, 1, 'one key section');
