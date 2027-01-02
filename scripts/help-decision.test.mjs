@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { auditRows } from '../experiments/2026-12-12-help-marking.mjs';
+import { auditRows } from './help-marking-cases.mjs';
 import { helpOf, helpedFor, unsureCounts } from '../src/learning/help.ts';
 
 test('the stored grade takes precedence, including on legacy checks without seenHelp', () => {

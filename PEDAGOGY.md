@@ -15,8 +15,8 @@ Diagnose before teaching. **Teach** states the idea or shows a worked example. *
 
 ## Changing teaching
 
-These are requirements on the model, not guarantees. Change a settled rule only with Jon's agreement and evidence. Test one teaching change against main in a paired run with guards, by the [experiment template](experiments/TEMPLATE.md) and [run instructions](README.md#tutor-behaviour-eval).
+These are requirements on the model, not guarantees. Change a settled rule only with Jon's agreement and evidence. Test one teaching change at a time against main.
 
 **The ruler never tunes the tutor.** A measure that becomes a target stops measuring (Goodhart). Keep the unaided check that measures learners, such as the pilot's next-day check, held out; a room's own next-day check is not it. Never use either's questions or answers to tune the tutor prompt, step notes, grader or gold sets. Write fresh cases each round, one from a setting the map or page never mentions.
 
-**Not rules:** “Study the miss” and mixing later checks are candidates. See [research](research/teaching.md) or the [experiment decisions](experiments/LOG.md) only for the question at hand.
+**Not rules:** “Study the miss” and mixing later checks are candidates. See [research](research/teaching.md) only for the question at hand.

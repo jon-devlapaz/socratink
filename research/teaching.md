@@ -14,7 +14,7 @@
 
 **Mixed on sequence.** [Prompting can work](https://doi.org/10.1207/S15516709COG2504_1). [Problem solving first](https://doi.org/10.3102/00346543211019105) can help, but [complex tasks](https://doi.org/10.1007/s10648-019-09500-5) may favor instruction first. [Expertise changes the benefit of examples](https://doi.org/10.1207/S15326985EP3801_4). Diagnose first; vary the next move, not the requirement to diagnose.
 
-**Product choices:** one question per turn, requested hints, direct teaching without footing. [Learners can underuse help](https://doi.org/10.3102/00346543073003277). In our tutor eval, [broad wording taught some knowers too early](../experiments/2026-12-10-teach-after-first-miss-2.md); [narrower wording helped the novice scenario](../experiments/2026-12-10-teach-new-learner-after-wrong-answer-3.md). This measures tutor behavior, not novice learning.
+**Product choices:** one question per turn, requested hints, direct teaching without footing. [Learners can underuse help](https://doi.org/10.3102/00346543073003277).
 
 ## 7–8 · Representation and feedback
 
@@ -29,4 +29,4 @@
 
 ## Limits of our evidence
 
-A [benchmark analysis](https://arxiv.org/abs/2606.16206v2) distinguishes solving from tutoring, not tutoring from human learning. Our [simulated learner comparison](../experiments/2026-12-07-learner-ruler.md) missed its keep rule. Do not adopt a teaching change from simulated gains. Test unfamiliar application, explanation and defense with people. The right difficulty, session ending and value of confidence prompts remain open.
+A [benchmark analysis](https://arxiv.org/abs/2606.16206v2) distinguishes solving from tutoring, not tutoring from human learning. Do not adopt a teaching change from simulated gains. Test unfamiliar application, explanation and defense with people. The right difficulty, session ending and value of confidence prompts remain open.

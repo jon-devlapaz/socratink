@@ -102,7 +102,7 @@ both false credit and lost legitimate credit. Do not spend a turn or invent a
 grade when a prerequisite fails before admission.
 
 Use deterministic tests for records and browser replays for journeys. Simulated students generate hypotheses. Only independent
-human assessments can show what people retained. See [experiment history](experiments/LOG.md).
+human assessments can show what people retained.
 
 ```sh
 pnpm check
