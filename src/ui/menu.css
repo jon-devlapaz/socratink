@@ -4,8 +4,15 @@
 	inset: 0 0 auto;
 	z-index: 4;
 	padding-top: env(safe-area-inset-top, 0px);
-	border-bottom: var(--line-hair) solid var(--rule);
+	/* The header's edge shows only once the conversation scrolls under it (Jon, 2027-01-01; Emil's apple-design: scroll
+	 * edges, not hard dividers). The line keeps its width, so nothing moves when it shows (UI UX Pro Max: stable states). */
+	border-bottom: var(--line-hair) solid transparent;
 	background: var(--paper);
+	transition: border-color 150ms var(--ease-out);
+}
+
+html:has(.active-scroll.is-fading-top) .app-header {
+	border-bottom-color: var(--rule);
 }
 
 .app-header-row {
