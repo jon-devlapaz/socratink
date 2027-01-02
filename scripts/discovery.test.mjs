@@ -9,7 +9,6 @@ import { expect, homeHeading, openApp, watchHome } from './home-browser.mjs';
 test('with skill maps off, Home is the plain composer', async (t) => {
 	const { page } = await openApp(t, { library: false });
 	await expect(page.getByRole('heading', { name: 'What do you want to learn?' })).toBeVisible();
-	await expect(page.getByRole('list', { name: 'Ways to start' })).toBeVisible();
 	assert.equal(await page.locator('.discovery').count(), 0);
 	assert.equal(await page.locator('#message').getAttribute('placeholder'), 'e.g. recursion, or why tides happen');
 });

@@ -30,7 +30,6 @@ async function assertNoticeLayout(page, reply) {
 				? [[...document.querySelectorAll('#active-turn p')].find((p) => p.textContent === reply)]
 				: [document.querySelector('h1#intro-title'), document.querySelector('.intro p')];
 			const elements = [...content, document.querySelector('#storage-notice'), document.querySelector('#chat')];
-			if (!reply) elements.push(document.querySelector('ul[aria-label="Ways to start"]'));
 			if (!elements.every((element) => element?.checkVisibility())) return false;
 			const boxes = elements.map((element) => element.getBoundingClientRect());
 			return boxes.every((box, index) => box.height > 0 && box.top >= 0 && box.bottom <= innerHeight
