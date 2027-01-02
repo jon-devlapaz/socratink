@@ -377,8 +377,8 @@ body.questionnaire-active .stage {
  * know the new design system": a capsule near an edge keeps an even margin). */
 .composer-footer {
 	position: absolute;
-	right: var(--space-3);
-	bottom: var(--space-3);
+	right: var(--space-2);
+	bottom: var(--space-2);
 	left: var(--composer-text-inset);
 	display: flex;
 	align-items: center;
