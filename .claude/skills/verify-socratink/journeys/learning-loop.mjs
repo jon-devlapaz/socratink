@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Feature: learning-loop. The whole loop on a learner's own page, start to finish, acting only through the page
 // (Jon, 2026-12-31: every learner brings a page or a goal; the library this journey used to start from is gone).
-//   day 1: words of their own go in the tray and offer a goal; the goal goes with the page; two tries, then the written
+//   day 1: words of their own go in the tray and offer a goal; the goal goes with the page, and its reply ends on the written
 //   question on that goal; its answer ends the sitting; Keep puts it on their map.
 //   Failure paths on the way: a send lost to a dropped network and recovered with Reconnect, a grade call that fails once
 //   and is made again, and a reload while a reply streams.
@@ -17,7 +17,6 @@ import { holdStream, journey, waitForReply } from '../learner.mjs';
 const line = 'Patients who are already at high risk are more likely to be given the drug.';
 const words = `Causal modelling\n\n${line} They were also more likely to die, so the group that got it shows more deaths.`;
 const goal = 'Explain why a helpful drug can look harmful';
-const tries = ['I think some people just react badly to the drug.', 'So the sick ones were always going to do worse, drug or not.'];
 const explained = 'Doctors give the drug mostly to the sickest patients, who were more likely to die anyway, so the treated group shows more deaths.';
 const recalled = 'The drug goes to people at higher risk. Their deaths come from that risk, so comparing the groups makes the drug look bad.';
 const squash = (text) => (text ?? '').replace(/\s+/g, ' ').trim();
@@ -67,40 +66,36 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	await tab.getByRole('button', { name: 'Add text' }).click();
 	await tab.waitForFunction((offered) => document.querySelector('#message')?.placeholder === offered, goal);
 	await shot(tab, `r${round}-1-goal-offered`);
-	await tab.getByRole('button', { name: 'Send message', exact: true }).click();
-	await waitForReply(tab, { after: goal });
 
-	// The first try is lost to the network, and Reconnect gets it there once.
+	// The reply to the goal ends on the written question on their goal (Jon, 2027-01-01), and it survives a reload while it streams.
+	await holdStream(tab, model, () => tab.getByRole('button', { name: 'Send message', exact: true }).click());
+	await tab.reload();
+	await tab.locator('#message').waitFor();
+	await model.release();
+	const asked = squash(await waitForReply(tab, { after: goal }));
+	assert.ok(asked.toLowerCase().includes(goal.toLowerCase()), `the written question is their own goal: ${asked}`);
+	await shot(tab, `r${round}-2-written-question`);
+
+	// The answer is lost to the network, and Reconnect gets it there once. Its grade fails once and is made again. The answer
+	// ends the sitting, and nothing is on the map until they keep it.
+	const before = await model.calls();
+	await model.failGrades(1);
 	network.drop();
-	await send(tries[0]);
+	await send(explained);
 	const reconnect = tab.getByRole('button', { name: 'Reconnect' });
 	await reconnect.waitFor({ timeout: 30_000 });
 	network.restore();
 	await reconnect.click();
 	await tab.waitForFunction(() => document.querySelector('#message')?.value || document.querySelector('#active-turn .turn.assistant:last-child'));
-	const resent = await tab.locator('#message').inputValue() === tries[0];
+	const resent = await tab.locator('#message').inputValue() === explained;
 	if (resent) await tab.getByRole('button', { name: 'Send message', exact: true }).click();
-	await waitForReply(tab, { after: tries[0] });
+	await waitForReply(tab, { after: explained });
 	record('lostSend', { resent });
-
-	// The second try leads to the written question on their goal, and its reply survives a reload while it streams.
-	await holdStream(tab, model, () => send(tries[1]));
-	await tab.reload();
-	await tab.locator('#message').waitFor();
-	await model.release();
-	const asked = squash(await waitForReply(tab, { after: tries[1] }));
-	assert.ok(asked.toLowerCase().includes(goal.toLowerCase()), `the written question is their own goal: ${asked}`);
-	await shot(tab, `r${round}-2-written-question`);
-
-	// Its grade fails once and is made again. The answer ends the sitting, and nothing is on the map until they keep it.
-	const before = await model.calls();
-	await model.failGrades(1);
-	await answer(explained);
 	const keep = tab.getByRole('button', { name: 'Keep this on my map' });
 	await keep.waitFor({ timeout: 30_000 });
 	assert.equal((await model.calls()).failedGrades - before.failedGrades, 1, 'one grade call failed as scripted');
 	const transcript = squash(await tab.locator('.active-scroll').textContent());
-	for (const said of [...tries, explained]) assert.equal(transcript.split(said).length - 1, 1, `each answer shows once: ${said.slice(0, 30)}`);
+	for (const said of [explained]) assert.equal(transcript.split(said).length - 1, 1, `each answer shows once: ${said.slice(0, 30)}`);
 	await shot(tab, `r${round}-3-keep`);
 	await keep.click();
 	await tab.getByText('On your map.', { exact: true }).waitFor();
