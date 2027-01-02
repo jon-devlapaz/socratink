@@ -127,22 +127,22 @@ test('the conversation does not rise into place when the page loads', async (t) 
 	assert.ok(Math.max(...tops) - Math.min(...tops) < 2, `the step moved: ${tops.map(Math.round).join(' ')}`);
 });
 
-// The map's news is on its strip, where the map opens; the menu holds no Map since 2027-01-02, so it says nothing of
-// the map. One room from the learner's own page is named beside the conversation, not announced.
-test('the menu says nothing of a new map, and a one-room map is named on its strip, not announced', async (t) => {
+// The map's news is on its strip, where the map opens; the header's History key says nothing of the map. One room
+// from the learner's own page is named beside the conversation, not announced.
+test('the History key says nothing of a new map, and a one-room map is named on its strip, not announced', async (t) => {
 	const { page, origin, map } = await openApp(t);
-	const menu = page.locator('#menu-trigger');
+	const history = page.locator('#history-trigger');
 	map.answer = mapView(curatedById('recursion').map, []);
 	await page.goto(origin);
 	await page.locator('.map-strip').waitFor();
 	assert.equal(await page.locator('.map-strip-ready').innerText(), 'Your map is ready', 'a map of more rooms is announced on its strip');
-	assert.equal(await menu.getAttribute('aria-label'), 'Open menu');
-	assert.equal(await menu.getAttribute('data-new-map'), null);
+	assert.equal(await history.getAttribute('aria-label'), 'History');
+	assert.equal(await history.getAttribute('data-new-map'), null);
 
 	map.answer = mapView(pageMap(), [], 'page-1');
 	await page.reload();
 	await page.locator('.map-strip').waitFor();
-	assert.equal(await menu.getAttribute('aria-label'), 'Open menu');
+	assert.equal(await history.getAttribute('aria-label'), 'History');
 	assert.equal(await page.locator('.map-strip-text').innerText(), pageGoal);
 });
 
@@ -188,7 +188,7 @@ test('a one-room rail shows its keyboard focus and its whole check line without 
 	assert.equal(await rail.locator('.map-rail-title').count(), 0);
 	const [top, line] = await rail.evaluate((node) => [node, node.querySelector('.map-rail-ready')].map((each) => each.getBoundingClientRect().top));
 	assert.ok(line >= top, `the check line starts at ${line}, inside the rail at ${top}`);
-	await page.locator('#menu-trigger').focus();
+	await page.locator('#settings-trigger').focus();
 	for (let i = 0; i < 6 && !await rail.evaluate((node) => node === document.activeElement); i++) await page.keyboard.press('Tab');
 	assert.equal(await rail.evaluate((node) => node.matches(':focus-visible')), true);
 	assert.equal(await rail.locator('.map-rail-name').evaluate((node) => getComputedStyle(node).textDecorationLine), 'underline');

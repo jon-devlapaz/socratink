@@ -1,24 +1,23 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { expect, openApp, openRoom } from './home-browser.mjs';
-import { menuHarness } from './menu-browser-harness.mjs';
 import { startOverBrowser } from './start-over-browser.mjs';
 
-// Jon 2026-12-13: the logo goes Home, and the menu has its own button beside Settings.
+// Jon 2026-12-13: the logo goes Home. History has its own key beside Settings (2027-01-02: the drawer is gone).
 // The logo asks first only when unsent work would be lost: the conversation stays in History.
 
 const id = (page) => page.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
 
-test('the logo is Home and the menu keeps its own opener', async (t) => {
+test('the logo is Home and History keeps its own key', async (t) => {
 	const ui = await startOverBrowser(t);
 	const page = await ui.open();
 	const home = page.getByRole('button', { name: 'Home', exact: true });
 	assert.equal(await home.getAttribute('id'), 'home-trigger');
-	assert.equal(await home.getAttribute('aria-haspopup'), null, 'the logo opens no menu');
-	const menu = page.getByRole('button', { name: 'Open menu', exact: true });
-	assert.equal(await menu.getAttribute('id'), 'menu-trigger');
-	await menu.click();
-	await page.getByRole('dialog', { name: 'Menu', exact: true }).waitFor();
+	assert.equal(await home.getAttribute('aria-haspopup'), null, 'the logo opens no dialog');
+	const history = page.getByRole('button', { name: 'History', exact: true });
+	assert.equal(await history.getAttribute('id'), 'history-trigger');
+	await history.click();
+	await page.getByRole('dialog', { name: 'History', exact: true }).waitFor();
 });
 
 test('on a blank Home the logo leaves nothing and opens nothing', async (t) => {

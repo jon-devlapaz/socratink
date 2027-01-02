@@ -55,10 +55,10 @@ export async function verifyRevealBrowser({ origin, session, sessionSecret, save
 				await input.fill('Check input');
 				await expect(input).toHaveValue('Check input');
 				await input.fill('');
-				const trigger = page.locator('#menu-trigger');
+				const trigger = page.locator('#settings-trigger');
 				await trigger.click();
 				await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-				assert.equal(await page.locator('#menu-dialog').evaluate((node) =>
+				assert.equal(await page.locator('#settings-dialog').evaluate((node) =>
 					!node.inert && node.contains(document.activeElement)), true);
 				await page.keyboard.press('Escape');
 				await expect(trigger).toHaveAttribute('aria-expanded', 'false');

@@ -616,7 +616,6 @@ test('every sheet wears one header: a long map name wraps beside Done, and Done 
 	await expect(page.locator('#maps-dialog')).toBeVisible();
 	heads.maps = await sheetHead(page, '#maps-dialog');
 	await closeSheet(page, '#maps-dialog');
-	await page.locator('#menu-trigger').click();
 	await page.locator('#history-trigger').click();
 	await expect(page.locator('#history-dialog')).toBeVisible();
 	heads.history = await sheetHead(page, '#history-dialog');
@@ -648,7 +647,6 @@ test('every sheet wears one header: a long map name wraps beside Done, and Done 
 	// From 48rem every full-page sheet starts the same distance down the page.
 	await page.setViewportSize({ width: 1440, height: 1080 });
 	const tops = {};
-	await page.locator('#menu-trigger').click();
 	await page.locator('#history-trigger').click();
 	tops.history = (await sheetHead(page, '#history-dialog')).top;
 	await closeSheet(page, '#history-dialog');

@@ -11,9 +11,8 @@ import { pdfOf } from './pdf-fixture.mjs';
 // left standing over a conversation; a page that scrolls sideways.
 
 const begin = (page) => page.getByRole('heading', { name: 'What would you like to understand?' });
-/** The lip at the foot of Begin; the + in the writing field has the same name and opens the same tray. */
-const lip = (page) => page.locator('.tray-lip').getByRole('button');
-const add = (page) => page.locator('.tray-lip').getByRole('button', { name: 'Add pages' });
+/** The + in the writing field: the one way into the tray since the lip at the foot of Begin went (2027-01-02). */
+const add = (page) => page.locator('.tray-open');
 /** The tab of the folder that a page in the tray makes of the writing field. */
 const folder = (page) => page.locator('.tray-tab');
 /** Takes the page out through its folder, and shuts the tray. */
@@ -61,9 +60,8 @@ test('a file goes in the tray, shows in the writing field, and comes out, and no
 	await expect(page.locator('#message')).toBeFocused();
 	await expect(page.locator('#message')).toHaveAttribute('placeholder', 'What doesn’t make sense yet?');
 	await expect(folder(page)).toHaveText('Chapter 5');
-	// The lip stays, without its words: the folder has the name.
-	await expect(lip(page)).toHaveAccessibleName('Your pages');
-	await expect(lip(page).locator('span')).toHaveCSS('opacity', '0');
+	// The + steps away: the folder has the name, and its tab opens the tray.
+	await expect(add(page)).toHaveCount(0);
 	await page.getByRole('button', { name: 'Open Chapter 5.pdf' }).click();
 	await expect(tray.getByText('PDF, 1 KB')).toBeVisible();
 	await expect(tray.locator('.tray-sheet')).toContainText('Osmosis moves water.');
@@ -593,11 +591,11 @@ test('a dropped file lands in the tray instead of opening over the page, and a s
 	await expect(tray.getByRole('alert')).toHaveText(/empty/);
 });
 
-test('a file dropped while the menu is open leaves the tray shut and does not open over the page', async (t) => {
+test('a file dropped while Settings is open leaves the tray shut and does not open over the page', async (t) => {
 	const { page } = await openApp(t, { fresh: true });
 	await begin(page).waitFor();
-	await page.getByRole('button', { name: 'Menu' }).first().click();
-	await page.getByRole('dialog', { name: 'Menu' }).waitFor();
+	await page.locator('#settings-trigger').click();
+	await page.getByRole('dialog', { name: 'Settings' }).waitFor();
 	assert.equal(await drag(page, 'dragover'), true);
 	assert.equal(await drag(page, 'drop'), true);
 	await expect(page.getByRole('dialog', { name: 'Your pages' })).toBeHidden();
@@ -609,7 +607,7 @@ test('the tray leaves with Home when a conversation begins', async (t) => {
 	await page.locator('#message').fill('Why do tides happen?');
 	await page.getByRole('button', { name: 'Send message', exact: true }).click();
 	await expect(begin(page)).toBeHidden();
-	await expect(add(page)).toHaveCount(0);
+	await expect(add(page)).toBeHidden();
 	assert.equal(await drag(page, 'dragover'), false);
 	await expect(page.getByRole('dialog', { name: 'Your pages' })).toBeHidden();
 });

@@ -1,7 +1,3 @@
-#feedback-trigger[hidden] {
-	display: none;
-}
-
 #feedback-dialog {
 	width: min(30rem, calc(100% - 2rem));
 	max-height: calc(100dvh - 2rem);

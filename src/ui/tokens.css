@@ -101,7 +101,6 @@
 	--stage-top: calc(env(safe-area-inset-top, 0px) + var(--header-row-height) + var(--space-2));
 	--grab-bar-width: 36px;
 	--grab-bar-height: 3px;
-	--peek-bar-top: var(--space-2);
 
 	/* Aliases the shadcn parts read (components.css). */
 	--wash: transparent;

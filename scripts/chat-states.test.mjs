@@ -15,7 +15,7 @@ for (const key of Object.getOwnPropertyNames(window)) {
 for (const key of ['getComputedStyle', 'requestAnimationFrame', 'cancelAnimationFrame']) globalThis[key] = window[key].bind(window);
 // Every load here is this tab coming back, which is when unsent words come back too (chat-draft.ts).
 window.sessionStorage.setItem('socratink-tab-left', '1');
-let reduceMotion = true;
+const reduceMotion = true;
 window.matchMedia = () => ({ matches: reduceMotion, addEventListener() {}, removeEventListener() {} });
 globalThis.matchMedia = window.matchMedia;
 window.HTMLElement.prototype.setPointerCapture = () => {};
@@ -92,7 +92,7 @@ async function open(t, kind = 'guest') {
 	const startChat = async (onStartOverDisabledChange, onTranscriptChange) =>
 		({ ...mountChatSurface({ userId: 'learner', aliases: [], onStartOverDisabledChange, onTranscriptChange }), user: { userId: 'learner', aliases: [], kind } });
 	await act(async () => root.render(createElement(ChatPage, { startChat })));
-	await until(() => !$('#menu-trigger').disabled, 'the page starts');
+	await until(() => !$('#settings-trigger').disabled, 'the page starts');
 	return leave;
 }
 
@@ -203,22 +203,6 @@ test('Earlier steps opens at its first line, even from the end of a long chat', 
 	await press('#trail-toggle');
 	assert.equal($('#messages').hidden, false);
 	assert.equal($('.active-scroll').scrollTop, 0);
-});
-
-test('a short pull on the top edge leaves the menu shut, a tap opens it, and a tap on its handle shuts it with Reduce Motion on', async (t) => {
-	conversationServer();
-	await open(t);
-	const finger = (type, clientY) => act(async () => { $('#peek-handle').dispatchEvent(new window.MouseEvent(type, { bubbles: true, clientY, button: 0, detail: 1 })); });
-	reduceMotion = false;
-	t.after(() => { reduceMotion = true; });
-	// Held still before it lifts, so the pull is short and not a flick. The browser sends the click after the lift.
-	for (const [type, y] of [['pointerdown', 10], ['pointermove', 30], ['pointermove', 30], ['pointerup', 30], ['click', 30]]) await finger(type, y);
-	assert.equal($('#menu-trigger').getAttribute('aria-expanded'), 'false');
-	reduceMotion = true;
-	for (const type of ['pointerdown', 'pointerup', 'click']) await finger(type, 10);
-	assert.equal($('#menu-trigger').getAttribute('aria-expanded'), 'true');
-	await press('#menu-handle');
-	assert.equal($('#menu-trigger').getAttribute('aria-expanded'), 'false');
 });
 
 for (const [kind, words, href] of [['guest', 'Sign in', '/login.html'], ['registered', 'Sign out', '/api/session/logout']]) {

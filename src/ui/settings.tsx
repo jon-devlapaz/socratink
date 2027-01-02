@@ -15,12 +15,14 @@ type SettingsProps = {
 	tutorModels?: readonly [string, string];
 	/** Clears a guest's work from this browser. Only a guest has it. */
 	onForget?: () => Promise<void>;
+	/** Opens Feedback in Settings' place. Only when the server takes feedback. */
+	onFeedback?: () => void;
 	onClose: () => void;
 	onCloseFocus: () => void;
 };
 
 /** Every setting in one place: a sheet from the bottom on a phone, a card in the middle on a wide screen. */
-export function SettingsDialog({ open, registered, tutorModels, onForget, onClose, onCloseFocus }: SettingsProps) {
+export function SettingsDialog({ open, registered, tutorModels, onForget, onFeedback, onClose, onCloseFocus }: SettingsProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent
@@ -42,8 +44,8 @@ export function SettingsDialog({ open, registered, tutorModels, onForget, onClos
 						Done
 					</Button>
 				</div>
-				<DialogDescription className="sr-only">Appearance, text size and your account.</DialogDescription>
-				<SettingsRows registered={registered} tutorModels={tutorModels} onForget={onForget} />
+				<DialogDescription className="sr-only">Appearance, text size, feedback and your account.</DialogDescription>
+				<SettingsRows registered={registered} tutorModels={tutorModels} onForget={onForget} onFeedback={onFeedback} />
 			</DialogContent>
 		</Dialog>
 	);
@@ -106,7 +108,7 @@ function DrawerGrab({ onClose }: { onClose: () => void }) {
 	);
 }
 
-function SettingsRows({ registered, tutorModels, onForget }: Pick<SettingsProps, 'registered' | 'tutorModels' | 'onForget'>) {
+function SettingsRows({ registered, tutorModels, onForget, onFeedback }: Pick<SettingsProps, 'registered' | 'tutorModels' | 'onForget' | 'onFeedback'>) {
 	return (
 		<div className="settings-groups">
 		<ul className="settings-rows" aria-label="Display">
@@ -124,6 +126,16 @@ function SettingsRows({ registered, tutorModels, onForget }: Pick<SettingsProps,
 				<li>
 					<span className="settings-label" id="tutor-choice-heading">Tutor</span>
 					<TutorControl models={tutorModels} />
+				</li>
+			</ul>
+		)}
+		{onFeedback && (
+			<ul className="settings-rows" aria-label="Feedback">
+				<li>
+					<span className="settings-label">Feedback</span>
+					<Button id="feedback-trigger" type="button" variant="secondary" className="settings-account" aria-label="Send feedback" aria-haspopup="dialog" onClick={onFeedback}>
+						Send
+					</Button>
 				</li>
 			</ul>
 		)}

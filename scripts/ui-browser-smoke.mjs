@@ -140,7 +140,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			const composerBefore = await readFocusPaint(composer);
 			await page.keyboard.press('Tab');
 			await assertFocusCue(input, composer, composerBefore, 'caret');
-			await page.locator('#menu-trigger').focus();
+			await page.locator('#history-trigger').focus();
 			await input.click({ position: { x: 24, y: 20 } });
 			assert.equal(await input.evaluate((node) => node === document.activeElement), true);
 			assert.deepEqual(await readFocusPaint(composer), composerBefore, 'clicking keeps the composer fill and border');
@@ -151,7 +151,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await page.keyboard.press('Tab');
 			if (await page.locator('#dictation-toggle:focus').count()) await page.keyboard.press('Tab');
 			await assertFocusCue(send, send, sendBefore, 'outline');
-			const trigger = page.locator('#menu-trigger');
+			const trigger = page.locator('#history-trigger');
 			const triggerBefore = await readFocusPaint(trigger);
 			const settings = page.locator('#settings-trigger');
 			const settingsBefore = await readFocusPaint(settings);
@@ -160,18 +160,6 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await assertFocusCue(settings, settings, settingsBefore, 'rule');
 			await page.keyboard.press('Shift+Tab');
 			await assertFocusCue(trigger, trigger, triggerBefore, 'rule');
-
-			await page.locator('#menu-trigger').press('Enter');
-			const history = page.locator('#history-trigger');
-			const icon = history.locator(':scope > svg');
-			// History is the first orb and takes focus as the menu opens; read its rest paint from the drawer's close
-			// handle, then come back to History with the keyboard.
-			await page.locator('#menu-handle').focus();
-			const iconBefore = await readFocusPaint(icon);
-			for (let step = 0; step < 6 && !(await history.evaluate((node) => node === document.activeElement)); step += 1) {
-				await page.keyboard.press('Shift+Tab');
-			}
-			await assertFocusCue(history, icon, iconBefore, 'ring');
 
 			fixture.mode = 'guest-limit';
 			await page.goto(origin);
@@ -305,58 +293,25 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		assert.deepEqual({
 			composerDisabled: await page.locator('#message').isDisabled(),
 			sendDisabled: await page.getByRole('button', { name: 'Send message', exact: true }).isDisabled(),
-			menuClosed: await page.getByRole('dialog').count() === 0 && await page.locator('#menu-trigger').isDisabled(),
-		}, { composerDisabled: true, sendDisabled: true, menuClosed: true });
-	});
-
-	await check('menu-pull-preview-375', async (page) => {
-		await page.setViewportSize({ width: 375, height: 667 });
-		await page.emulateMedia({ reducedMotion: 'no-preference' });
-		await page.goto(origin);
-		// Home hides its layout while it waits for the library (discovery.css), and focus() on a hidden
-		// composer does nothing, so focusing before the wait ends lost focus in CI (3 runs, 2026-12-09).
-		const composer = page.locator('#message:enabled');
-		await composer.waitFor({ state: 'visible' });
-		await composer.focus();
-		const shown = await page.evaluate(() => `${document.activeElement.id}, layout ${getComputedStyle(document.querySelector('.conversation-layout')).visibility}, library ${document.documentElement.dataset.library}`);
-		assert.match(shown, /^message,/, `the composer takes focus on load (${shown})`);
-		const touch = await page.context().newCDPSession(page);
-		const drag = (type, y) => touch.send('Input.dispatchTouchEvent', {
-			type, touchPoints: y === undefined ? [] : [{ x: 187, y }],
-		});
-		await drag('touchStart', 10);
-		await drag('touchMove', 39);
-		const panel = page.locator('#menu-dialog');
-		await panel.waitFor({ state: 'attached' });
-		const box = await panel.boundingBox();
-		assert.ok(box.y < 0 && box.y + box.height > 0, 'a partial pull shows part of the actual menu');
-		assert.equal(await panel.evaluate(node => node.inert), true);
-		assert.equal(await page.evaluate(() => document.activeElement.id), 'message', 'a partial pull leaves focus in the composer');
-		await drag('touchCancel');
-		await panel.waitFor({ state: 'detached' });
-		assert.equal(await page.evaluate(() => document.activeElement.id), 'message', 'a cancelled pull leaves focus in the composer');
-		await drag('touchStart', 10);
-		await drag('touchMove', 90);
-		await drag('touchEnd');
-		await page.waitForFunction(() => document.activeElement === document.querySelector('#menu-dialog :is(button, a):not(:disabled)'));
-		assert.equal(await page.locator('#menu-trigger').getAttribute('aria-expanded'), 'true');
+			historyClosed: await page.getByRole('dialog').count() === 0 && await page.locator('#history-trigger').isDisabled(),
+		}, { composerDisabled: true, sendDisabled: true, historyClosed: true });
 	});
 
 	for (const width of [390, 1280]) {
-		await check(`single-menu-opener-${width}`, async (page) => {
+		await check(`single-history-key-${width}`, async (page) => {
 			await page.setViewportSize({ width, height: 900 });
 			await page.goto(origin);
 			await page.locator('#message:enabled').waitFor();
-			const trigger = page.getByRole('button', { name: 'Open menu', exact: true });
+			const trigger = page.getByRole('button', { name: 'History', exact: true });
 			await expect(trigger).toHaveCount(1);
 			for (const activation of ['pointer', 'Enter', 'Space']) {
 				if (activation === 'pointer') await trigger.click();
 				else await trigger.press(activation);
-				const menu = page.getByRole('dialog', { name: 'Menu', exact: true });
-				await expect(menu).toBeVisible();
-				await expect(menu.locator(':focus')).toHaveCount(1);
+				const history = page.getByRole('dialog', { name: 'History', exact: true });
+				await expect(history).toBeVisible();
+				await expect(history.locator(':focus')).toHaveCount(1);
 				await page.keyboard.press('Escape');
-				await expect(menu).toBeHidden();
+				await expect(history).toBeHidden();
 				await expect(trigger).toBeFocused();
 			}
 		});
@@ -458,17 +413,12 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			const ready = () => page.locator('#message[placeholder]:enabled').waitFor();
 			const storedId = () => page.evaluate((key) => localStorage.getItem(key), appConfig.chatConversationStorageKey);
 			const openHistory = async () => {
-				await page.locator('#menu-trigger').click();
-				await page.getByRole('button', { name: 'History' }).click();
+				await page.locator('#history-trigger').click();
 				await page.locator('#history-dialog[data-state=open]').waitFor();
 				// History loads from the server each time it opens.
 				await page.getByText('Loading your conversations…', { exact: true }).waitFor({ state: 'hidden' });
 			};
 			await ready();
-			await page.locator('#menu-trigger').click();
-			await page.getByRole('button', { name: 'History' }).waitFor();
-			await page.screenshot({ path: `${out}/history-menu-${colorScheme}-${width}.png` });
-			await page.keyboard.press('Escape');
 			await openHistory();
 			await page.getByText('Your conversations appear here after you send a message.').waitFor();
 			await page.getByRole('heading', { name: 'No conversations yet', exact: true }).waitFor();
@@ -480,7 +430,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			assert.equal(await page.locator('#history-guest').count(), 0);
 			await page.screenshot({ path: `${out}/history-empty-${colorScheme}-${width}.png` });
 			await page.getByRole('button', { name: 'Done', exact: true }).click();
-			await page.waitForFunction(() => document.activeElement.id === 'menu-trigger');
+			await page.waitForFunction(() => document.activeElement.id === 'history-trigger');
 
 			const emptyId = await storedId();
 			await page.locator('#message').fill('What is 2 + 2?');
@@ -541,8 +491,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 
 	const historyRows = (page) => page.locator('#history-list button');
 	async function openHistory(page) {
-		await page.locator('#menu-trigger').click();
-		await page.getByRole('button', { name: 'History' }).click();
+		await page.locator('#history-trigger').click();
 		await page.locator('#history-dialog[data-state=open]').waitFor();
 	}
 
@@ -578,12 +527,9 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await page.goto(origin);
 		await send(page, 'Hold this reply');
 		await page.locator('.turn.pending').waitFor();
-		await page.locator('#menu-trigger').click();
 		assert.equal(await page.locator('#history-trigger').isDisabled(), true);
-		await page.keyboard.press('Escape');
 		await page.getByRole('button', { name: 'Stop reply', exact: true }).click();
 		await page.getByText('You stopped this reply.', { exact: true }).waitFor();
-		await page.locator('#menu-trigger').click();
 		assert.equal(await page.locator('#history-trigger').isEnabled(), true);
 	});
 
@@ -662,9 +608,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await recheck.waitFor();
 		await expect(recheck).toBeFocused();
 		await expect(page.locator('#message')).toBeDisabled();
-		await page.locator('#menu-trigger').click();
 		await expect(page.locator('#history-trigger')).toBeEnabled();
-		await page.keyboard.press('Escape');
 		await recheck.click();
 		await page.getByRole('button', { name: 'Send again', exact: true }).waitFor();
 		await expect(page.locator('#message')).toBeEnabled();

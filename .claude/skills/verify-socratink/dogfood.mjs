@@ -8,7 +8,7 @@
 // Each page gets: axe (WCAG 2.2 AA + best practice), tap targets under 44px, controls with no keyboard focus cue,
 // content wider than the screen at 320px with 200% text (reflow, for a page a feature adds), console errors and failed
 // requests. The cold phone load also records layout shift and time until the composer can be used.
-// Pages: cold Home on a throttled phone, then Home, menu, Settings and History at 390 and 1440, light and dark. For a feature's own path, import the probes and add steps.
+// Pages: cold Home on a throttled phone, then Home, Settings and History at 390 and 1440, light and dark. For a feature's own path, import the probes and add steps.
 import AxeBuilder from '@axe-core/playwright';
 import { writeFileSync } from 'node:fs';
 import { connect, controlsWithoutFocusCue } from './learner.mjs';
@@ -85,8 +85,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 		await page.locator('#settings-trigger').click();
 		await look(page, `${size}-settings`, '#settings-dialog');
 		await page.keyboard.press('Escape');
-		await page.locator('#menu-trigger').click();
-		await look(page, `${size}-menu`, '#menu-dialog');
 		await page.locator('#history-trigger').click();
 		await look(page, `${size}-history`, '#history-dialog');
 		await page.keyboard.press('Escape');
