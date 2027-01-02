@@ -22,6 +22,7 @@
 	--serif: "Newsreader", ui-serif, Georgia, serif;
 	color-scheme: light;
 }
+:root[data-dark] { --paper: #100f0f; --paper-2: #1c1b1a; --deck: #292825; --ink: #cecdc3; --muted: #aaa69e; --ochre: #dfb477; --ochre-wash: color-mix(in srgb, #dfb477 10%, #292825); --accent: #3aa99f; color-scheme: dark; }
 @media (prefers-color-scheme: dark) {
 	:root { --paper: #100f0f; --paper-2: #1c1b1a; --deck: #292825; --ink: #cecdc3; --muted: #aaa69e; --ochre: #dfb477; --ochre-wash: color-mix(in srgb, #dfb477 10%, #292825); --accent: #3aa99f; color-scheme: dark; }
 }
@@ -144,6 +145,11 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--paper-2); font-si
 .proto-picker-divider { width: 1px; height: 16px; margin: 0 4px; background: rgba(255, 255, 255, 0.12); }
 .proto-picker-replay { padding: 0 10px; font-size: 14px; }
 </style>
+<script>
+const qs = new URLSearchParams(location.search);
+if (qs.has('dark')) document.documentElement.setAttribute('data-dark', '');
+if (qs.has('slow')) document.head.insertAdjacentHTML('beforeend', '<style>.flip-inner{transition-duration:8s!important}.flip .face{transition-delay:4s!important}</style>');
+</script>
 </head>
 <body>
 <div id="stage"></div>
