@@ -12,7 +12,7 @@ import { appConfig } from '../../config/app.config.ts';
 import { unwindBackSteps } from './back-steps.ts';
 import { guestCardGrace, guestTurnLimit } from '../../config/guest-turns.ts';
 import { learnerMessageLengthError } from '../../config/chat-message.ts';
-import { questionnaireAnswerPrefix, type CardAnswer, type CardHelpAction } from '../../questionnaire.ts';
+import { questionnaireAnswerPrefix, type CardAnswer, type CardHelpAction, type Confidence } from '../../questionnaire.ts';
 import { assistantTurnHasVisibleContent } from '../assistant-text.ts';
 import { applyToolStreamEvent, failedQuestionText, questionFailed, type DisplayedToolCall } from '../tool-state.ts';
 import {
@@ -116,6 +116,7 @@ type PendingRequest = {
 	text: string;
 	cardHelp?: CardHelpAction;
 	cardAnswer?: CardAnswer;
+	confidence?: Confidence;
 	shown?: string;
 	shownReading?: string;
 	page?: LearnerPage;
@@ -279,7 +280,7 @@ export class ChatRequestCoordinator {
 		this.onEvent?.(event);
 	}
 
-	start(text: string, { cardHelp, cardAnswer, shown, shownReading, page, goalLine, onAdmitted }: { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; shown?: string; shownReading?: string; page?: LearnerPage; goalLine?: string; onAdmitted?: () => void } = {}): Promise<ChatRequestState> {
+	start(text: string, { cardHelp, cardAnswer, confidence, shown, shownReading, page, goalLine, onAdmitted }: { cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; confidence?: Confidence; shown?: string; shownReading?: string; page?: LearnerPage; goalLine?: string; onAdmitted?: () => void } = {}): Promise<ChatRequestState> {
 		if (this.state.kind === 'terminal') {
 			this.pending = undefined;
 			this.state = { kind: 'idle' };
@@ -294,6 +295,7 @@ export class ChatRequestCoordinator {
 			text,
 			cardHelp,
 			cardAnswer,
+			confidence,
 			shown,
 			shownReading,
 			page,
@@ -414,7 +416,7 @@ export class ChatRequestCoordinator {
 		try {
 			const admission = await this.conversation.send({
 				message: { kind: 'user', body: pending.text, ...(pending.cardHelp && { cardHelp: pending.cardHelp }),
-					...(pending.cardAnswer && { cardAnswer: pending.cardAnswer }), ...(pending.shown && { shown: pending.shown }), ...(pending.shownReading && { shownReading: pending.shownReading }), ...(pending.page && { page: pending.page }), ...(pending.goalLine && { goalLine: pending.goalLine }), ...tutorField() },
+					...(pending.cardAnswer && { cardAnswer: pending.cardAnswer }), ...(pending.confidence && { confidence: pending.confidence }), ...(pending.shown && { shown: pending.shown }), ...(pending.shownReading && { shownReading: pending.shownReading }), ...(pending.page && { page: pending.page }), ...(pending.goalLine && { goalLine: pending.goalLine }), ...tutorField() },
 			});
 			if (admission.guestTurns !== undefined) this.guestTurnsUsed = admission.guestTurns;
 			pending.admission = admission;

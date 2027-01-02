@@ -6,7 +6,8 @@ import { createPortal } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import type { QuestionnaireAnswer } from '../questionnaire.ts';
 import { compactMarkdownText } from './chat-markdown-parse.ts';
-import { Markdown, OpenSkillMap } from './chat-markdown.tsx';
+import { endsOnQuestion, Markdown, OpenSkillMap } from './chat-markdown.tsx';
+import { QuestionCardSlot, type SureLevel } from './question-card.tsx';
 import { displayLabel, isHelpAction, type DisplayedTurn } from './chat-turns.ts';
 import { inkMarks, inkSegments } from './ink-marks.ts';
 import type { LiveReplyView } from './live-reply.ts';
@@ -95,6 +96,11 @@ type ActiveTurnProps = {
 	onQuestionnaireSubmit: (answers: QuestionnaireAnswer[]) => void;
 	/** Set once the learner has tried this question. */
 	onHint?: () => void;
+	/** The hint the tutor gave for this reply's question, written on the back of its card; 'waiting' while it is written. */
+	hint?: { text: string } | 'waiting';
+	/** How sure the learner said they are of their answer to this reply's question (question-card.tsx). */
+	sure?: SureLevel;
+	onSure?: (level: SureLevel) => void;
 	/** This reply ended a room (roomEnding): it offers the map, where the learner picks what comes next. `earlier`: an
 	 * earlier reply did, and this one is the latest. It says none of that again (Jon, 2026-12-30: "it keeps popping up");
 	 * a goal not on the map yet can still be kept from here, as nothing else keeps it. */
@@ -114,7 +120,7 @@ type ActiveTurnProps = {
 	latest?: boolean;
 };
 
-export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, roomDone, room, practice, inkFrom, inkDrawn, latest, conversationId, answeredBy }: ActiveTurnProps) {
+export function ActiveTurn({ item, announce, stagger, dealt, interactive, questionDraft, onQuestionnaireSubmit, onHint, hint, sure, onSure, roomDone, room, practice, inkFrom, inkDrawn, latest, conversationId, answeredBy }: ActiveTurnProps) {
 	const pageRoom = useContext(PageRoom);
 	const { role, text, questionnaire, modelRoute } = item;
 	const reveal = role === 'Assistant' && text.trim() ? item.reveal : undefined;
@@ -124,18 +130,23 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 	// The speaker is plain from the layout: the question has its own type and rules, and the learner's words sit
 	// on the right. The name stays for screen readers, as in Earlier steps. "You asked for a hint" names who acted.
 	const action = isHelpAction(item);
+	const replyText = text.trim() || !asked ? text : asked;
+	// A reply that ends on its question shows it as a card, and the card carries Hint; any other reply keeps Hint below it.
+	const carded = role === 'Assistant' && (onHint !== undefined || hint !== undefined || onSure !== undefined) && endsOnQuestion(replyText, reveal, !questionnaire);
+	const reply = <Markdown text={replyText} reveal={reveal} asks={!questionnaire} />;
 	return <><div className={`turn ${role.toLowerCase()}${stagger ? ' stagger-item' : ''}${dealt ? ' dealt' : ''}`}
 		aria-live={announce ? 'polite' : undefined}
 		data-model-route={role === 'Assistant' ? modelRoute : undefined}
 		data-ending={roomDone === true && pageRoom ? true : undefined}>
 		{!reveal && !action && <span className="sr-only">{displayLabel(role)}</span>}
 		{role === 'Assistant'
-			? <Markdown text={text.trim() || !asked ? text : asked} reveal={reveal} asks={!questionnaire} />
+			? carded ? <QuestionCardSlot.Provider value={{ onHint, sure, onSure,
+				hint: hint === 'waiting' ? hint : hint && { text: <Markdown text={hint.text} /> } }}>{reply}</QuestionCardSlot.Provider> : reply
 			: <>{item.page && <PageName name={item.page} />}<p hidden={!shown} className={action ? 'turn-action' : undefined}>
 				{action || !inkFrom ? shown : <InkedWords text={shown} reply={inkFrom} drawn={inkDrawn} />}</p></>}
 		{askAgainUnder(item, conversationId, answeredBy, !item.stopped)}
 		{item.tools && <ToolList calls={item.tools} />}
-		{onHint && <Button variant="text" type="button" className="turn-hint" data-tone="help" onClick={onHint}>Hint</Button>}
+		{onHint && !carded && <Button variant="text" type="button" className="turn-hint" data-tone="help" onClick={onHint}>Hint</Button>}
 		{/* Practice said so only in its opening, which folds away after the first answer (Fable audit, 2026-12-19). */}
 		{practice && role === 'Assistant' && text.trim() && <p className="turn-practice">Practice. Answers here don’t count.</p>}
 		{item.noLine && <p className="turn-practice">I don’t have one passage from your page to check an answer against, so this chat won’t end with a question to keep. We can still work on it here, or you can start again and say your goal another way.</p>}

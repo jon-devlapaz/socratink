@@ -435,6 +435,21 @@ export function splitCurrentTurns(items: readonly DisplayedTurn[]): {
 	return { earlier: items.slice(0, start), current: items.slice(start) };
 }
 
+/** A hint answers the open question, so it is written on the back of that question's card (Jon, 2027-01-02) instead of
+ * standing as turns of its own. This finds the latest hint that folds so: the question it is for, the hint itself
+ * ('waiting' while the tutor writes it) and the turns it replaces. A hint whose question ends on no card, or whose request
+ * failed, stays as turns. */
+export function foldedHint(current: readonly DisplayedTurn[], writing: boolean, carded: (turn: DisplayedTurn) => boolean):
+	{ question: number; hint: { text: string } | 'waiting'; hidden: ReadonlySet<number> } | undefined {
+	const asked = current.findLastIndex((turn) => turn.role === 'You' && turn.learnerKind === 'hint-request');
+	const question = current[asked - 1];
+	if (asked < 1 || question?.role !== 'Assistant' || !carded(question)) return undefined;
+	if (asked === current.length - 1) return writing ? { question: asked - 1, hint: 'waiting', hidden: new Set([asked]) } : undefined;
+	const hint = current[asked + 1];
+	if (asked !== current.length - 2 || hint?.role !== 'Assistant' || !hint.text.trim() || hint.questionnaire) return undefined;
+	return { question: asked - 1, hint: { text: hint.text }, hidden: new Set([asked, asked + 1]) };
+}
+
 export function groupEarlierSteps(items: readonly DisplayedTurn[]): DisplayedTurn[][] {
 	const steps: DisplayedTurn[][] = [];
 	for (const item of items) {

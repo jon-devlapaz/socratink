@@ -1,4 +1,4 @@
-import type { CardAnswer, CardHelpAction } from '../questionnaire.ts';
+import type { CardAnswer, CardHelpAction, Confidence } from '../questionnaire.ts';
 import type { Tutor } from './chat-model.ts';
 import { maxPageLength, maxPageNameLength } from './chat-message.ts';
 
@@ -22,6 +22,8 @@ export const maxGoals = 4;
 export const maxGoalLength = 80;
 
 export type WireUserInput = { kind: 'user'; body: string; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; tutor?: Tutor; page?: LearnerPage;
+	/** How sure the learner said they were, on the question card this answers. */
+	confidence?: Confidence;
 	/** The page line this goal rests on, as it came with the goal (`PageGoals`). The server checks it against `page` again. */
 	goalLine?: string;
 	/** The opening question on the screen when a conversation's first message was sent, so the server can refuse an answer to a question that has changed. */
@@ -43,7 +45,7 @@ export type WireMessage = {
 	submissionId?: string;
 	parts: WirePart[];
 	/** `noLine`, on the first finished reply to a message sent with a page: no line of the page was kept to check an answer against, so this chat has no written question. */
-	metadata?: Record<string, unknown> & { noLine?: true; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { id: string; name: string } };
+	metadata?: Record<string, unknown> & { noLine?: true; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; confidence?: Confidence; page?: { id: string; name: string } };
 };
 
 type WireSettlement = {

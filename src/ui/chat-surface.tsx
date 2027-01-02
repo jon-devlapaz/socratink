@@ -37,11 +37,14 @@ import { RoomOpening } from './room-opening.tsx';
 import type { ConversationOpening as Opening } from '../server/room-start.ts';
 import { mountUnsentWork } from './client/unsent-work.ts';
 import { attachTranscriptScroll } from './transcript-scroll.ts';
+import { endsOnQuestion } from './chat-markdown.tsx';
+import type { SureLevel } from './question-card.tsx';
 import {
 	keepsQuestionDraft,
 	questionsWithDrafts,
 	displayedAssistantTurn,
 	displayedLearnerTurn,
+	foldedHint,
 	groupEarlierSteps,
 	hintRequestText,
 	offersHint,
@@ -196,6 +199,11 @@ export function mountChatSurface(options: Readonly<{
 	const transcript = attachTranscriptScroll(card);
 	let history: ReactNode = null;
 	let visibleTurns: ReactNode = null;
+	/** How sure the learner said they are, per question card, keyed by the reply that asked it; sent with the answer. */
+	const sureFor = new Map<string, SureLevel>();
+	/** The reply whose question the next typed message answers, and whether its hint is being written on its card. */
+	let answering: string | undefined;
+	let hintOnCard = false;
 	let status: ReactNode = null;
 	/** How often the learner asked for the map since their last message: the app answers over the writing box, until they write on. */
 	let mapAsks = 0;
@@ -227,12 +235,12 @@ export function mountChatSurface(options: Readonly<{
 		if (view.markdown) liveTextShown = true;
 		const active = <>
 			{visibleTurns}
-			{pending ? <PendingTurn
+			{pending && !hintOnCard ? <PendingTurn
 				view={view}
 				tools={liveTools}
 				cancelDisabled={requestState.kind === 'canceling'}
 				onCancel={() => void runRequestCommand(requests.cancel())}
-			/> : status}
+			/> : pending ? null : status}
 			{turns.at(-1)?.role === 'You' && roomEnded(turns) && <div className="turn"><KeepOnMap /></div>}
 		</>;
 		flushSync(() => options.onTranscriptChange({ history, active, questionActive, endedBy: roomEnding(turns)?.submissionId, room: roomShown()?.roomTitle, mapAsks, dontKnow: onCard() ? () => void sendMessage('I don’t know yet', { kind: 'card' }) : undefined }));
@@ -372,7 +380,14 @@ export function mountChatSurface(options: Readonly<{
 			dealReply = false;
 			const hint = offersHint(turns) && !composerClosed();
 			const ending = roomEnding(turns);
+			const carded = (turn: DisplayedTurn) => endsOnQuestion(turn.text, turn.text.trim() ? turn.reveal : undefined, !turn.questionnaire);
+			const folded = foldedHint(current, requestState.kind === 'waiting', carded);
+			hintOnCard = folded?.hint === 'waiting';
+			const askedAt = folded ? folded.question : current.at(-1)?.role === 'Assistant' ? current.length - 1 : -1;
+			const asking = current[askedAt];
+			answering = asking && carded(asking) && !composerClosed() ? asking.submissionId : undefined;
 			visibleTurns = current.map((item, index) => {
+				if (folded?.hidden.has(index)) return null;
 				const last = index === current.length - 1;
 				const reply = item.role === 'You' && current[index + 1]?.role === 'Assistant' ? current[index + 1] : undefined;
 				return <ActiveTurn key={`${earlier.length + index}-${item.role}`}
@@ -386,6 +401,9 @@ export function mountChatSurface(options: Readonly<{
 					dealt={deal && last && item.role === 'Assistant'}
 					interactive={last && Boolean(item.questionnaire) && !cardLocked(requestState)}
 					onHint={last && hint ? () => void sendMessage(hintRequestText, { kind: 'hint' }) : undefined}
+					hint={folded?.question === index ? folded.hint : undefined}
+					sure={item.submissionId ? sureFor.get(item.submissionId) : undefined}
+					onSure={index === askedAt && answering ? (level) => { sureFor.set(answering!, level); } : undefined}
 					roomDone={last && item.role !== 'You' && ending && (item === ending || 'earlier')}
 					room={room?.roomTitle}
 					practice={loaded?.mode === 'practice'}
@@ -604,11 +622,14 @@ export function mountChatSurface(options: Readonly<{
 		if (page) tray.sending(conversation.id);
 		liveReply = createLiveReply(text, cardHelp?.kind);
 		if (submittedDraft !== undefined) draft.sending(submittedDraft, before.filter((turn) => turn.role === 'You').length);
+		// How sure the learner said they were goes with a typed answer to the card they marked, never with a help press.
+		const level = source.kind === 'composer' && answering ? sureFor.get(answering) : undefined;
 		const result = requests.start(text, {
 			page,
 			goalLine,
 			cardHelp,
 			cardAnswer,
+			...(level === undefined ? {} : { confidence: level === 2 ? 'sure' as const : 'unsure' as const }),
 			// The first message answers the question this screen shows: the server refuses it if that question has changed.
 			...(!before.some((turn) => turn.role !== 'You') && typeof opening === 'object' && opening.question ? { shown: opening.question,
 				// The reading above it, if any: the server keeps it on the answer even when it would no longer open on it.

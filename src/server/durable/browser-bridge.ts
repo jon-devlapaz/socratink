@@ -1,6 +1,6 @@
 import type { Hono } from 'hono';
 import { learnerMessageLengthError } from '../../config/chat-message.ts';
-import { isCardAnswer, isCardHelpAction } from '../../questionnaire.ts';
+import { isCardAnswer, isCardHelpAction, isConfidence, type Confidence } from '../../questionnaire.ts';
 import { InvalidCardActionError } from './card-hint.ts';
 import type { Engine, ModelSelection } from './contract.ts';
 import { DurableBusyError, DueLookupError, OpeningChangedError } from './engine.ts';
@@ -24,6 +24,10 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: T
 		if (message.cardAnswer !== undefined && (!isCardAnswer(message.cardAnswer) || message.cardHelp !== undefined)) {
 			return c.json({ error: { type: 'invalid_message', message: 'Unknown question card answer.' } }, 400);
 		}
+		// Said on a question card, so it goes with an answer, never with a help press.
+		if (message.confidence !== undefined && (!isConfidence(message.confidence) || message.cardHelp !== undefined)) {
+			return c.json({ error: { type: 'invalid_message', message: 'Unknown answer confidence.' } }, 400);
+		}
 		if (message.tutor !== undefined && !isTutor(message.tutor)) {
 			return c.json({ error: { type: 'invalid_message', message: 'Unknown tutor.' } }, 400);
 		}
@@ -39,7 +43,8 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: T
 		if (message.goalLine !== undefined && (typeof message.goalLine !== 'string' || !message.goalLine || message.goalLine.length > maxGoalLineLength)) {
 			return c.json({ error: { type: 'invalid_message', message: 'Unknown goal line.' } }, 400);
 		}
-		const goalLine: [] | [string] = message.goalLine === undefined ? [] : [message.goalLine];
+		const goalLine: [] | [string] | [string | undefined, Confidence] = message.confidence !== undefined ? [message.goalLine, message.confidence]
+			: message.goalLine === undefined ? [] : [message.goalLine];
 		const lengthError = learnerMessageLengthError(message.body);
 		if (lengthError) return c.json({ error: { type: 'invalid_message', message: lengthError } }, 400);
 		const id = c.req.param('id');

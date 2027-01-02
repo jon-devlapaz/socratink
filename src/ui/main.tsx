@@ -34,6 +34,7 @@ import './transcript.css';
 import './reveal-mark.css';
 import './ink-marks.css';
 import './chat-markdown.css';
+import './question-card.css';
 import './questionnaire.css';
 import './tool-card.css';
 import './dictation.css';

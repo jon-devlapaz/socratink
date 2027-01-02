@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { endsOnExplain } from '../learning/learner-text.ts';
 import type { RevealDefinition } from '../reveal.ts';
+import { QuestionCard, QuestionCardSlot } from './question-card.tsx';
 import { RevealMark } from './reveal-mark.tsx';
 import { isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref, splitQuestion, tutorMapIdeas, type InlineNode, type MarkdownBlock } from './chat-markdown-parse.ts';
 
@@ -18,18 +19,31 @@ export const OpenSkillMap = createContext<((event?: { currentTarget: EventTarget
  * Any other reveal keeps its own marking, and a reply that ends on a list, code or a table stays as written. */
 export function Markdown({ text, reveal, streaming, asks }: { text: string; reveal?: RevealDefinition; streaming?: boolean; asks?: boolean }) {
 	const blocks = parseMarkdownBlocks(text);
-	const last = blocks.at(-1);
-	const split = !asks || last?.type !== 'paragraph' ? undefined
-		: endsOnExplain(last.text) ? { lead: '', question: last.text } : reveal ? undefined : splitQuestion(last.text);
+	const split = closingQuestion(blocks, reveal, asks);
 	const body: MarkdownBlock[] = split
 		? [...blocks.slice(0, -1), ...(split.lead ? [{ type: 'paragraph' as const, text: split.lead }] : [])]
 		: blocks;
+	// The question the learner answers now is a card they can turn over; any other stays a ruled line.
+	const card = useContext(QuestionCardSlot);
 	return <div className={text && reveal ? 'turn-markdown reveal-copy' : 'turn-markdown'}
 		hidden={!text} aria-hidden={streaming || undefined}>
 		{text && reveal && <RevealMark reveal={reveal} />}
 		{body.map((block, index) => <Block key={index} block={block} />)}
-		{split && <p className="turn-question">{inline(split.question)}</p>}
+		{split && (card ? <QuestionCard question={inline(split.question)} slot={card} />
+			: <p className="turn-question">{inline(split.question)}</p>)}
 	</div>;
+}
+
+/** The question a reply ends on, set apart as its card, if it ends on one. */
+function closingQuestion(blocks: MarkdownBlock[], reveal?: RevealDefinition, asks?: boolean) {
+	const last = blocks.at(-1);
+	return !asks || last?.type !== 'paragraph' ? undefined
+		: endsOnExplain(last.text) ? { lead: '', question: last.text } : reveal ? undefined : splitQuestion(last.text);
+}
+
+/** Whether `Markdown` shows this reply's question as a card, so the card, not the turn, carries the reply's Hint. */
+export function endsOnQuestion(text: string, reveal?: RevealDefinition, asks?: boolean): boolean {
+	return closingQuestion(parseMarkdownBlocks(text), reveal, asks) !== undefined;
 }
 
 function Block({ block }: { block: MarkdownBlock }) {

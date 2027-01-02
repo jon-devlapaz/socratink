@@ -199,7 +199,7 @@ test('393x659: a sent answer and Thinking rest on the writing field, in view', a
 	let release;
 	const hold = new Promise((done) => { release = done; });
 	const page = await openApp(t, { width: 393, height: 659 }, [...earlierSteps, ...askedStep], hold);
-	await expect(page.locator('#active-turn .turn-question')).toHaveText('Which assumption is it?');
+	await expect(page.locator('#active-turn .turn-question .question-card-text')).toHaveText('Which assumption is it?');
 	await page.locator('#message').fill(learnerText);
 	await page.getByRole('button', { name: 'Send message', exact: true }).click();
 	await expect(page.locator('#active-turn .turn.pending')).toBeVisible();
@@ -246,7 +246,7 @@ test('390x844: the reply\'s first words take Thinking\'s place, and Thinking lea
 	let release;
 	const hold = new Promise((done) => { release = done; });
 	const page = await openApp(t, { width: 390, height: 844 }, [...earlierSteps, ...askedStep], hold, 'Take it to Coding');
-	await expect(page.locator('#active-turn .turn-question')).toHaveText('Which assumption is it?');
+	await expect(page.locator('#active-turn .turn-question .question-card-text')).toHaveText('Which assumption is it?');
 	await page.locator('#message').fill(learnerText);
 	await page.getByRole('button', { name: 'Send message', exact: true }).click();
 	const pending = page.locator('#active-turn > .turn.pending');

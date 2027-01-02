@@ -211,6 +211,7 @@ async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, en
 	snapshot.submissions.push({ id: submissionId, text, ...settlement(record), ...(at === undefined ? {} : { at }),
 		...(data.cardHelp ? { cardHelp: data.cardHelp } : {}),
 		...(data.cardAnswer ? { cardAnswer: data.cardAnswer } : {}),
+		...(data.confidence ? { confidence: data.confidence } : {}),
 		...(data.hintCardFrom ? { hintCardFrom: data.hintCardFrom } : {}),
 		...(data.step ? { step: data.step } : {}),
 		...(data.short ? { short: true } : {}),
@@ -219,9 +220,10 @@ async function beginSubmission(snapshot: Snapshot, storage: CommittedStorage, en
 		...(data.pick ? { pick: true } : {}),
 		...(data.tryOnceMore ? { tryOnceMore: true } : {}) });
 	snapshot.messages.push({ role: 'user', submissionId, text,
-		...((data.cardHelp || data.cardAnswer || data.page) && { metadata: {
+		...((data.cardHelp || data.cardAnswer || data.confidence || data.page) && { metadata: {
 			...(data.cardHelp && { cardHelp: { kind: data.cardHelp.kind, sourceId: data.cardHelp.sourceId } }),
 			...(data.cardAnswer && { cardAnswer: data.cardAnswer }),
+			...(data.confidence && { confidence: data.confidence }),
 			...(data.page && { page: { id: data.page.id, name: data.page.name } }) } }) });
 	const assistant: ProductMessage = { role: 'assistant', submissionId, text: '' };
 	snapshot.messages.push(assistant);

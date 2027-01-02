@@ -140,6 +140,8 @@
 	/* Meaning colours. Help is ochre. The three map pins each name a place, never a grade: cobalt the room the learner
 	 * is in, moss a room they cleared, oxblood the goal. Gold is a Gauntlet room beaten by all five listeners. */
 	--tutor-help: #82571f;
+	/* Pencil: a question not yet inked, grey and soft, still AA on the card's face (question-card.css). */
+	--pencil: #6f6b63;
 	--here: #395895;
 	--cleared: #385b3d;
 	--goal: #853c46;
@@ -197,6 +199,7 @@
 	--quiet: #939088;
 	--accent: #3aa99f;
 	--tutor-help: #dfb477;
+	--pencil: #8f8b82;
 	--here: #afc4f1;
 	--cleared: #afcba2;
 	--goal: #e4a5a8;
@@ -241,6 +244,7 @@
 		--quiet: #939088;
 		--accent: #3aa99f;
 		--tutor-help: #dfb477;
+		--pencil: #8f8b82;
 		--here: #afc4f1;
 		--cleared: #afcba2;
 		--goal: #e4a5a8;

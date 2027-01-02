@@ -157,6 +157,15 @@ export function isCardHelpAction(value: unknown): value is CardHelpAction {
 	return v.is(CardHelpActionSchema, value);
 }
 
+/** How sure the learner said they were of an answer, picked on its question card: "know it" is sure, "guess" and "think so"
+ * are unsure. It never stands in for the answer (PEDAGOGY.md rule 1): it rides with the words the tutor reads. */
+export const ConfidenceSchema = v.picklist(['sure', 'unsure']);
+export type Confidence = v.InferOutput<typeof ConfidenceSchema>;
+
+export function isConfidence(value: unknown): value is Confidence {
+	return v.is(ConfidenceSchema, value);
+}
+
 const CardAnswerSchema = v.strictObject({
 	sourceId: v.pipe(v.string(), v.regex(/\S/)),
 	values: v.pipe(v.array(v.pipe(v.string(), v.maxLength(120))), v.maxLength(8)),
