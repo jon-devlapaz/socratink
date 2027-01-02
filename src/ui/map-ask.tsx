@@ -23,5 +23,5 @@ export function MapAnswer({ conversationId, hasMap, onRead, onOpen }: { conversa
 		}, () => { if (active) setWords('Your map could not load. Check your connection and ask again.'); });
 		return () => { active = false; };
 	}, [conversationId, hasMap]);
-	return hasMap ? <Button type="button" variant="link" className="turn-map-open" onClick={onOpen}>Open your map</Button> : words;
+	return hasMap ? <Button type="button" variant="tint" onClick={onOpen}>Open your map</Button> : words;
 }

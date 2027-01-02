@@ -466,10 +466,10 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 						</DialogDescription>
 						{navigationError && <p role="alert">{conversationSwitchGuidance}</p>}
 						<div className="start-over-actions">
-							<Button variant="secondary" onClick={closeDialog}>
+							<Button variant="tint" onClick={closeDialog}>
 								Keep this conversation
 							</Button>
-							<Button variant="secondary" id="start-over-confirm" data-plain={leavePlain || undefined} onClick={() => {
+							<Button variant="tint" id="start-over-confirm" data-tone={leavePlain ? undefined : 'danger'} onClick={() => {
 								if (!session?.startOver()) setNavigationError(true);
 							}}>
 								Go to Home

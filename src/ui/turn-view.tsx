@@ -135,7 +135,7 @@ export function ActiveTurn({ item, announce, stagger, dealt, interactive, questi
 				{action || !inkFrom ? shown : <InkedWords text={shown} reply={inkFrom} drawn={inkDrawn} />}</p></>}
 		{askAgainUnder(item, conversationId, answeredBy, !item.stopped)}
 		{item.tools && <ToolList calls={item.tools} />}
-		{onHint && <Button variant="ghost" type="button" className="turn-hint" onClick={onHint}>Hint</Button>}
+		{onHint && <Button variant="text" type="button" className="turn-hint" data-tone="help" onClick={onHint}>Hint</Button>}
 		{/* Practice said so only in its opening, which folds away after the first answer (Fable audit, 2026-12-19). */}
 		{practice && role === 'Assistant' && text.trim() && <p className="turn-practice">Practice. Answers here don’t count.</p>}
 		{item.noLine && <p className="turn-practice">I don’t have one passage from your page to check an answer against, so this chat won’t end with a question to keep. We can still work on it here, or you can start again and say your goal another way.</p>}
@@ -172,7 +172,7 @@ function RoomFoot({ dealt, room, practice }: RoomFootProps) {
 		{checkAt && <p className="turn-room-check"><span className="turn-room-check-room">{checkAt.title}</span> · {checkAt.uncleared && (practice || !checkAt.earned) && 'Not cleared yet. '}Check from memory {checkTimeWords(checkAt.at, Date.now())}, on Home.</p>}
 		{!pageRoom && guestLine}
 		{typeof openMap === 'function' && <p className="turn-map-link">
-			<Button type="button" variant="link" className="turn-map-open" id="room-done-map" onClick={openMap}>Open your map</Button></p>}
+			<Button type="button" variant="tint" id="room-done-map" onClick={openMap}>Open your map</Button></p>}
 		{pageRoom && guestLine}
 	</>;
 }

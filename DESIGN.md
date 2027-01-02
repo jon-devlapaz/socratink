@@ -251,7 +251,7 @@ and chips, `--deck-face` for a card and `--sheet-face` for a sheet over the page
 sheets, `--radius-pill` for keys and chips.
 
 Lines are ink at four strengths: `--rule` (10%) divides, `--edge` (20%) edges a
-card, `--edge-firm` (35%) edges a key, and `--edge-strong` (55%, at least 3:1)
+card, `--edge-firm` (35%) draws a firm line, and `--edge-strong` (55%, at least 3:1)
 edges a form field, a radio or a tick. The writing sheet keeps a hairline: it is
 paper with words asking for an answer, so its edge is not its only cue.
 

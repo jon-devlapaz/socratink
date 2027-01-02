@@ -85,7 +85,8 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: Qu
 	const choices = item.choices.map((choice, index) => {
 		if (consent) return (
 			<Button key={choice.value} type="button" className="questionnaire-button" data-choice-value={choice.value}
-				variant={index === item.choices.length - 1 ? 'default' : 'secondary'}
+				data-tone={choice.value === 'see-it' ? 'help' : undefined}
+				variant={index === item.choices.length - 1 ? 'ink' : 'tint'}
 				onClick={() => onSubmit([{ name: item.name, values: [choice.value] }])}>
 				{choice.label}
 			</Button>
@@ -135,12 +136,12 @@ export function Questionnaire({ definition, canAskForHelp, draft, onSubmit }: Qu
 				)}
 			</fieldset>
 			{!consent && <div className="questionnaire-actions">
-				{!item.required && <Button className="questionnaire-button questionnaire-button-ghost" variant="ghost" type="button" onClick={() => {
+				{!item.required && <Button className="questionnaire-button questionnaire-button-ghost" variant="text" type="button" onClick={() => {
 					setSkipped(true);
 					section.current?.focus({ preventScroll: true });
 				}}>Skip</Button>}
-				<Button className="questionnaire-button questionnaire-button-ghost" variant="ghost" type="button" data-help="" disabled={!canAskForHelp} onClick={() => onSubmit([{ name: item.name, values: [], help: 'hint' }])}>Hint</Button>
-				<Button className="questionnaire-button questionnaire-button-ghost" variant="ghost" type="button" disabled={!canAskForHelp} onClick={() => onSubmit([{ name: item.name, values: [], help: 'unknown' }])}>I don't know</Button>
+				<Button className="questionnaire-button questionnaire-button-ghost" variant="text" type="button" data-tone="help" disabled={!canAskForHelp} onClick={() => onSubmit([{ name: item.name, values: [], help: 'hint' }])}>Hint</Button>
+				<Button className="questionnaire-button questionnaire-button-ghost" variant="text" type="button" disabled={!canAskForHelp} onClick={() => onSubmit([{ name: item.name, values: [], help: 'unknown' }])}>I don't know</Button>
 				<Button className="questionnaire-button questionnaire-button-primary" type="submit">{definition.submitLabel}</Button>
 			</div>}
 		</form>

@@ -64,7 +64,6 @@
 
 	/* Shadows: paper lying on paper. A key, a sheet at rest, a sheet picked up, a sheet over the page, a sheet at the foot. */
 	--shadow-key: 0 1px 2px rgb(0 0 0 / 0.14);
-	--shadow-key-lift: 0 2px 5px rgb(0 0 0 / 0.14);
 	--shadow-sheet: 0 1px 1px rgb(0 0 0 / 0.05), 0 14px 28px -14px rgb(0 0 0 / 0.22);
 	--shadow-lift: 0 1px 1px rgb(0 0 0 / 0.05), 0 20px 32px -16px rgb(0 0 0 / 0.26);
 	--shadow-float: 0 2px 3px rgb(0 0 0 / 0.06), 0 26px 60px -14px rgb(0 0 0 / 0.32);
@@ -88,11 +87,12 @@
 	--key-h: 2.5rem;
 	--key-h-sm: 2.25rem;
 	--key-radius: var(--radius-pill);
-	--key-travel: 1px;
 	--key-font: var(--text-control);
 	--card-line: var(--edge);
-	--card-under-line: var(--edge);
-	--key-cut: var(--edge-firm);
+	/* A tint key is paper with a little ink in it, a little more under a pointer, in both themes. */
+	--key-tint: color-mix(in srgb, var(--ink) 7%, var(--paper));
+	--key-tint-hover: color-mix(in srgb, var(--ink) 12%, var(--paper));
+	--key-ink-hover: color-mix(in srgb, var(--ink-face) 86%, var(--paper));
 	--pencil-line: var(--edge-firm);
 
 	/* The app's frame. */
@@ -148,12 +148,9 @@
 
 	/* Keys (buttons.css). */
 	--card-face: var(--paper);
-	--card-under: var(--paper-2);
 	--ink-face: #100f0f;
 	--ink-label: #fffcf0;
-	--key-down-face: var(--paper-2);
 	--key-red: var(--error);
-	--key-deboss: rgb(0 0 0 / 0.2);
 	--seg-thumb: var(--paper);
 
 	/* What lies behind an open sheet: ink, thin enough that the cream stays warm. */
@@ -206,11 +203,8 @@
 	--gold: #d0a215;
 	--error: #e2736a;
 	--card-face: #1c1b1a;
-	--card-under: #2c2b29;
 	--ink-face: #fffcf0;
 	--ink-label: #100f0f;
-	--key-down-face: #070707;
-	--key-deboss: rgb(0 0 0 / 0.7);
 	--seg-thumb: color-mix(in srgb, var(--ink) 20%, var(--sheet-face));
 	--scrim: rgb(0 0 0 / 0.5);
 	--scrim-deep: rgb(0 0 0 / 0.72);
@@ -253,11 +247,8 @@
 		--gold: #d0a215;
 		--error: #e2736a;
 		--card-face: #1c1b1a;
-		--card-under: #2c2b29;
 		--ink-face: #fffcf0;
 		--ink-label: #100f0f;
-		--key-down-face: #070707;
-		--key-deboss: rgb(0 0 0 / 0.7);
 		--seg-thumb: color-mix(in srgb, var(--ink) 20%, var(--sheet-face));
 		--scrim: rgb(0 0 0 / 0.5);
 		--scrim-deep: rgb(0 0 0 / 0.72);

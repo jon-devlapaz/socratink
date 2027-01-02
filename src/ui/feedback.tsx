@@ -158,7 +158,7 @@ export function FeedbackDialog({
 						{statusCopy[status]}
 					</p>
 					<div className="feedback-actions">
-						<Button id="feedback-close" type="button" variant="outline" onClick={onClose}>
+						<Button id="feedback-close" type="button" variant="tint" onClick={onClose}>
 							Close
 						</Button>
 						<Button

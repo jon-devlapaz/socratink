@@ -9,8 +9,9 @@ const px = (value, unit) => Number(value) * (unit === 'rem' ? 16 : 1);
 
 /** The element a selector styles: its last part. */
 const last = (selector) => selector.split(/\s*[\s>+~]\s*(?![^(]*\))/).at(-1);
-const names = (selector) => selector.match(/[.#][\w-]+/g) ?? [];
-const hits = (selector, name) => new RegExp(`${name.replace(/[.#]/, '\\$&')}(?![\\w-])`).test(selector);
+/** A class, an id, or a key's kind: buttons.css draws every key from its Button variant, `[data-variant='ink']`. */
+const names = (selector) => selector.match(/[.#][\w-]+|\[data-variant=['"]?[\w-]+['"]?\]/g) ?? [];
+const hits = (selector, name) => new RegExp(`${name.replace(/[.#[\]'"]/g, '\\$&')}(?![\\w-])`).test(selector);
 /** A control and the plainer class it is a kind of: `.paper-key-primary` gives itself and `.paper-key`. */
 const kinds = (name) => name.split('-').map((_, index, words) => words.slice(0, index + 1).join('-')).filter((each) => each === name || each.includes('-'));
 const calm = ({ around }) => /prefers-reduced-motion/.test(around);
@@ -174,7 +175,9 @@ export const treeRules = {
 				const walk = (node, around) => {
 					if (!node || typeof node !== 'object') return;
 					const inside = node.type === 'JSXElement' ? [...around, ...names(node.openingElement)] : around;
-					if (node.type === 'JSXElement' && node.openingElement.name.name === 'Button' && !/variant="link"/.test(text.slice(node.openingElement.start, node.openingElement.end))
+					// A key names its kind in its variant (ink, the default, tint or text), which buttons.css draws; a link is a word.
+					const open = node.type === 'JSXElement' ? text.slice(node.openingElement.start, node.openingElement.end) : '';
+					if (node.type === 'JSXElement' && node.openingElement.name.name === 'Button' && /\bvariant=(?:"ghost"|\{)/.test(open) && !/\bvariant=\{[^}]*'(?:ink|tint|text)'/.test(open)
 						&& !names(node.openingElement).some((name) => shaped.has(name)) && !around.some((name) => holders.has(name))) found.push({ file, what: text.slice(node.openingElement.start, node.openingElement.end) });
 					for (const key in node) if (typeof node[key] === 'object') walk(node[key], inside);
 				};
@@ -183,7 +186,7 @@ export const treeRules = {
 			});
 		},
 		stops: 'the map\'s Back and Try again show as stock buttons, square and 36px high (#335)',
-		fix: 'Give it a class that src/ui/buttons.css lists.',
+		fix: 'Give it a key variant (ink, tint or text), or, for a bare control, a class whose own rules give it a shape.',
 	},
 	'press-shows-nothing': {
 		find: (files) => {
@@ -277,8 +280,8 @@ export const pastTrees = {
 		{ [C]: 'body.conversation-empty .composer-shell { opacity: 1; }', 'src/ui/index.html': '<body class="conversation-empty"><div class="composer-shell"></div></body>' },
 	],
 	'stock-button': [
-		{ [C]: '#history-close { height: var(--key-h); }', [U]: 'const close = <Button id="skill-map-close">Back to conversation</Button>;' },
-		{ [C]: '#history-close, #skill-map-close { height: var(--key-h); }', [U]: 'const close = <Button id="skill-map-close">Back to conversation</Button>;' },
+		{ [C]: '#history-close { height: var(--key-h); }', [U]: 'const close = <Button id="skill-map-close" variant="ghost">Back to conversation</Button>;' },
+		{ [C]: '#history-close { height: var(--key-h); }', [U]: 'const close = <Button id="skill-map-close" variant="tint">Back to conversation</Button>;' },
 	],
 	'press-shows-nothing': [{ [C]: '.row { cursor: pointer; }' }, { [C]: '.row { cursor: pointer; } .row:active:enabled { background: var(--wash); }' }],
 	'moves-when-calm': [

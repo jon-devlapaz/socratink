@@ -1,83 +1,14 @@
-/* Paper buttons: ink, card, pencil (2026-12-10, replaces the Kinetik pill).
- * A key is a pill of paper or ink lying on the page. A press puts it down 1px onto the paper (100ms down, 180ms
- * up, no spring). Three kinds, three things a learner holds at a desk: ink commits (the one forward action), card
- * is blank stock (a second way on), pencil is an underlined word that is easy to pass (skip, back, cancel). Off is
- * a cut line; selected stays pressed down.
- * Spec: /mnt/project-files/home-redesign-2026-12-09/buttons-paper/fable/SPEC.md. Component files keep layout only. */
+/* Keys: ink, tint, text (Jon, 2027-01-01, from a review with UI UX Pro Max and Emil Kowalski's skills; it replaces the
+ * 2026-12-10 paper keys of ink, card and pencil).
+ * A key's kind is its Button variant, set where it is rendered, so this file names no one key:
+ *   ink   the one way forward in a place, a flat face of ink on one soft shadow;
+ *   tint  a second way on, a soft paper tint with no border;
+ *   text  a word that is easy to pass (skip, back, undo), with no box until a pointer rests on it.
+ * Off is the same key, faded. A press squeezes the key to 97%, as a finger would (Emil: 160ms, ease-out).
+ * Sizes are Button sizes: default, sm for a tool inside other content, icon for a round key. Tones: help (ochre)
+ * and danger (red). Component files keep layout only. */
 
-/* Every key's shadows. A card key and the menu orbs set none (one stamp per screen). */
-:where(
-	.turn-hint,
-	.discovery-primary,
-	.discovery-quiet,
-	.gauntlet-voice,
-	#history-start,
-	.journal-try,
-	.questionnaire-button,
-	.questionnaire-choices > button,
-	.request-action,
-	#history-close,
-	#skill-map-close,
-	#journal-close,
-	.skill-map-retry,
-	#history-retry,
-	#maps-close,
-	.tray-key,
-	#maps-retry,
-	.maps-action,
-	.journal-share-actions a,
-	.maps-manage,
-	.maps-primary,
-	#settings-close,
-	.settings-account,
-	.feedback-actions button,
-	.start-over-actions button,
-	.login-oauth-btn,
-	.jump-latest,
-	.turn-map-open,
-	.code-block-copy,
-	.dictation-toggle:not([hidden]),
-	.composer-send .composer-stop,
-	.composer-send button[type='submit']
-) {
-	--key-rest: var(--shadow-key);
-	--key-lift: var(--shadow-key-lift);
-	--key-down: 0 0 0 transparent;
-}
-
-/* Shape shared by every kind: a card key. */
-.turn-hint,
-	.discovery-primary,
-	.discovery-quiet,
-	.gauntlet-voice,
-	#history-start,
-	.journal-try,
-	.questionnaire-button,
-	.questionnaire-choices > button,
-	.request-action,
-	#history-close,
-	#skill-map-close,
-	#journal-close,
-	.skill-map-retry,
-	#history-retry,
-	#maps-close,
-	.tray-key,
-	#maps-retry,
-	.maps-action,
-	.journal-share-actions a,
-	.maps-manage,
-	.maps-primary,
-	#settings-close,
-	.settings-account,
-	.feedback-actions button,
-	.start-over-actions button,
-	.login-oauth-btn,
-	.jump-latest,
-	.turn-map-open,
-	.code-block-copy,
-	.dictation-toggle:not([hidden]),
-	.composer-send .composer-stop,
-	.composer-send button[type='submit'] {
+:where([data-slot='button']):is([data-variant='ink'], [data-variant='tint'], [data-variant='text']) {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -86,11 +17,11 @@
 	height: var(--key-h);
 	min-height: 0;
 	padding: 0 var(--space-4);
-	border: var(--line-hair) solid var(--card-line);
+	border: 0;
 	border-radius: var(--key-radius);
 	color: var(--ink);
-	background: var(--card-face);
-	box-shadow: var(--key-rest);
+	background: var(--key-tint);
+	box-shadow: none;
 	font: inherit;
 	font-size: var(--key-font);
 	font-weight: 500;
@@ -102,428 +33,86 @@
 	-webkit-user-select: none;
 	touch-action: manipulation;
 	transition:
-		translate 180ms var(--ease-out),
-		box-shadow 180ms var(--ease-out),
+		transform 160ms var(--ease-out),
+		opacity 150ms var(--ease-out),
 		background-color 150ms var(--ease-out),
-		color 150ms var(--ease-out),
-		border-color 150ms var(--ease-out);
+		color 150ms var(--ease-out);
 }
 
-/* Small card: tools that sit inside other content (36px, 44px on touch). */
-.code-block-copy,
-	.request-action,
-	.maps-action,
-	.journal-share-actions a,
-	.maps-manage {
+:where([data-slot='button'])[data-variant='ink'] {
+	color: var(--ink-label);
+	background: var(--ink-face);
+	box-shadow: var(--shadow-key);
+}
+
+:where([data-slot='button'])[data-variant='text'] {
+	padding-inline: var(--space-3);
+	color: var(--muted);
+	background: transparent;
+}
+
+:where([data-slot='button'])[data-size='sm']:is([data-variant='ink'], [data-variant='tint'], [data-variant='text']) {
 	height: var(--key-h-sm);
 	min-width: var(--key-h-sm);
 	padding-inline: var(--space-3);
 	font-size: var(--text-sm);
 }
 
-/* Icon only: a square key. Send and a listening mic are ink; cancel and the idle mic are pencil icons. */
-	.dictation-toggle:not([hidden]),
-	.composer-send .composer-stop,
-	.composer-send button[type='submit'] {
+:where([data-slot='button'])[data-size='icon']:is([data-variant='ink'], [data-variant='tint'], [data-variant='text']) {
 	width: var(--tap);
 	height: var(--tap);
 	padding: 0;
 }
 
-/* Ink: the forward action, one per place. */
-.questionnaire-actions .questionnaire-button-primary,
-	.questionnaire-choices > button:last-child,
-	#history-start,
-	.discovery-primary,
-	.journal-try,
-	.maps-primary,
-	#feedback-send,
-	.composer-send .composer-stop,
-	.composer-send button[type='submit'],
-	.dictation-toggle[data-state='listening'],
-	.dictation-toggle[data-state='stopping'] {
-	border-color: var(--ink-face);
+/* A round key that listens takes ink while it does (dictation.css draws its marks). */
+.dictation-toggle:is([data-state='listening'], [data-state='stopping']) {
 	color: var(--ink-label);
 	background: var(--ink-face);
 }
 
-/* Card: a second way on. */
-.questionnaire-choices > button:not(:last-child),
-	.request-action,
-	#history-close,
-	#skill-map-close,
-	#journal-close,
-	.skill-map-retry,
-	#history-retry,
-	#maps-close,
-	.tray-key,
-	#maps-retry,
-	.maps-action,
-	.journal-share-actions a,
-	#settings-close,
-	.settings-account,
-	.feedback-actions button:not(#feedback-send),
-	.start-over-actions button,
-	.login-oauth-btn,
-	.jump-latest,
-	.turn-map-open,
-	.code-block-copy {
-	/* One stamp per screen (Jon 2026-12-14): only the ink key is filled and lies on a soft shadow. A card key is
-	 * plain outlined paper, and a press moves it 1px. */
-	--key-rest: none;
-	--key-lift: none;
-	--key-down: none;
-	--key-travel: 1px;
-	padding-inline: var(--space-4);
-	border-color: var(--edge-firm);
-	color: var(--ink);
-	background: var(--card-face);
-	box-shadow: var(--key-rest);
-	text-decoration: none;
-}
-
-/* Pencil: an underlined word. No box, no shadow. */
-.questionnaire .questionnaire-button-ghost,
-	.request-state.failed .request-action,
-	.maps-manage,
-	.turn-hint,
-	.discovery-quiet,
-	.gauntlet-voice,
-	.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping']) {
-	padding-inline: 2px;
-	border-color: transparent;
-	color: var(--muted);
-	background: none;
-	box-shadow: none;
-	text-decoration: underline 1px var(--pencil-line);
-	text-underline-offset: 6px;
-}
-
-/* Send again after a failed reply is the one way on from there, so its word is ink. */
-.request-state.failed .request-action {
-	color: var(--ink);
-}
-
-/* Pencil icons: no box and no line at rest. */
-.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping']) {
-	padding: 0;
-	text-decoration: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-	:is(
-		.questionnaire-actions .questionnaire-button-primary,
-		.questionnaire-choices > button:last-child,
-		#history-start,
-		.discovery-primary,
-		.journal-try,
-		.maps-primary,
-		#feedback-send,
-		.composer-send .composer-stop,
-		.composer-send button[type='submit'],
-		.dictation-toggle[data-state='listening'],
-		.dictation-toggle[data-state='stopping'],
-		.questionnaire-choices > button:not(:last-child),
-		.request-action,
-		#history-close,
-		#skill-map-close,
-		#journal-close,
-		.skill-map-retry,
-		#history-retry,
-		#maps-close,
-		.tray-key,
-		#maps-retry,
-		.maps-action,
-		.journal-share-actions a,
-		#settings-close,
-		.settings-account,
-		.feedback-actions button:not(#feedback-send),
-		.start-over-actions button,
-		.login-oauth-btn,
-		.jump-latest,
-		.turn-map-open,
-		.code-block-copy
-	):hover:not(:disabled, [aria-busy='true'], [aria-pressed='true'], .request-state.failed *) {
-		translate: 0 -1px;
-		box-shadow: var(--key-lift);
-	}
-
-	:is(
-		.questionnaire .questionnaire-button-ghost,
-		.request-state.failed .request-action,
-		.maps-manage,
-		.turn-hint,
-		.discovery-quiet,
-		.gauntlet-voice,
-		.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping'])
-	):hover:not(:disabled) {
-		color: var(--ink);
-		text-decoration-color: currentColor;
-	}
-
-	.dictation-toggle:not([data-state='listening']):not([data-state='stopping']):hover:not(:disabled) {
-		background: var(--paper-2);
-	}
-}
-
-/* Press: the key goes down onto the paper. Fast down, the 180ms release comes from the base transition. */
-:is(
-	.questionnaire-actions .questionnaire-button-primary,
-	.questionnaire-choices > button:last-child,
-	#history-start,
-	.discovery-primary,
-	.journal-try,
-	.maps-primary,
-	#feedback-send,
-	.composer-send .composer-stop,
-	.composer-send button[type='submit'],
-	.dictation-toggle[data-state='listening'],
-	.dictation-toggle[data-state='stopping'],
-	.questionnaire-choices > button:not(:last-child),
-	.request-action,
-	#history-close,
-	#skill-map-close,
-	#journal-close,
-	.skill-map-retry,
-	#history-retry,
-	#maps-close,
-	.tray-key,
-	#maps-retry,
-	.maps-action,
-	.journal-share-actions a,
-	#settings-close,
-	.settings-account,
-	.feedback-actions button:not(#feedback-send),
-	.start-over-actions button,
-	.login-oauth-btn,
-	.jump-latest,
-	.turn-map-open,
-	.code-block-copy
-):active:not(:disabled),
-:is(
-	.questionnaire-actions .questionnaire-button-primary,
-	.questionnaire-choices > button:last-child,
-	#history-start,
-	.discovery-primary,
-	.journal-try,
-	.maps-primary,
-	#feedback-send,
-	.composer-send .composer-stop,
-	.composer-send button[type='submit'],
-	.dictation-toggle[data-state='listening'],
-	.dictation-toggle[data-state='stopping'],
-	.questionnaire-choices > button:not(:last-child),
-	.request-action,
-	#history-close,
-	#skill-map-close,
-	#journal-close,
-	.skill-map-retry,
-	#history-retry,
-	#maps-close,
-	.tray-key,
-	#maps-retry,
-	.maps-action,
-	.journal-share-actions a,
-	#settings-close,
-	.settings-account,
-	.feedback-actions button:not(#feedback-send),
-	.start-over-actions button,
-	.login-oauth-btn,
-	.jump-latest,
-	.turn-map-open,
-	.code-block-copy
-)[aria-busy='true'] {
-	translate: 0 var(--key-travel);
-	box-shadow: var(--key-down);
-	transition-duration: 100ms;
-}
-
-:is(
-	.questionnaire .questionnaire-button-ghost,
-	.maps-manage,
-	.turn-hint,
-	.discovery-quiet,
-	.gauntlet-voice,
-	.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping']),
-	.skill-map-all
-):active:not(:disabled) {
-	translate: 0 1px;
-	color: var(--ink);
-	text-decoration-color: currentColor;
-	text-decoration-thickness: 2px;
-	transition-duration: 100ms;
-}
-
-/* Selected: the card stays down, pressed into the sheet. */
-:is(
-	.questionnaire-choices > button:not(:last-child),
-	.request-action,
-	#history-close,
-	#skill-map-close,
-	#journal-close,
-	.skill-map-retry,
-	#history-retry,
-	#maps-close,
-	.tray-key,
-	#maps-retry,
-	.maps-action,
-	.journal-share-actions a,
-	#settings-close,
-	.settings-account,
-	.feedback-actions button:not(#feedback-send),
-	.start-over-actions button,
-	.login-oauth-btn,
-	.jump-latest,
-	.turn-map-open,
-	.code-block-copy
-)[aria-pressed='true'] {
-	translate: 0 var(--key-travel);
-	background: var(--key-down-face);
-	box-shadow: inset 0 1px 2px var(--key-deboss), 0 1px 0 var(--card-under-line); /* off-scale: a pressed key's dent. */
-}
-
-/* Off: a cut line, the card not cut out yet. */
-:is(
-	.questionnaire-actions .questionnaire-button-primary,
-	.questionnaire-choices > button:last-child,
-	#history-start,
-	.discovery-primary,
-	.journal-try,
-	.maps-primary,
-	#feedback-send,
-	.composer-send .composer-stop,
-	.composer-send button[type='submit'],
-	.dictation-toggle[data-state='listening'],
-	.dictation-toggle[data-state='stopping'],
-	.questionnaire-choices > button:not(:last-child),
-	.request-action,
-	#history-close,
-	#skill-map-close,
-	#journal-close,
-	.skill-map-retry,
-	#history-retry,
-	#maps-close,
-	.tray-key,
-	#maps-retry,
-	.maps-action,
-	.journal-share-actions a,
-	#settings-close,
-	.settings-account,
-	.feedback-actions button:not(#feedback-send),
-	.start-over-actions button,
-	.login-oauth-btn,
-	.jump-latest,
-	.turn-map-open,
-	.code-block-copy
-):disabled {
-	border: var(--line-hair) dashed var(--key-cut);
-	color: var(--quiet);
-	background: transparent;
-	box-shadow: none;
-	translate: none;
-	cursor: default;
-}
-
-:is(
-	.questionnaire .questionnaire-button-ghost,
-	.maps-manage,
-	.turn-hint,
-	.discovery-quiet,
-	.gauntlet-voice,
-	.dictation-toggle:not([hidden]):not([data-state='listening']):not([data-state='stopping'])
-):disabled {
-	opacity: 0.6;
-	text-decoration-style: dashed;
-	cursor: default;
-}
-
-/* Marks. A press recorded as help is lettered in ochre before it is pressed. */
-.turn-hint,
-.questionnaire .questionnaire-button-ghost[data-help],
-.questionnaire-choices > button[data-choice-value='see-it'] {
+[data-tone='help'] {
 	color: var(--tutor-help);
 }
 
-/* Red pencil: the card that ends the conversation, or clears a guest's work. Going Home with nothing here to delete is a
- * plain key. */
-#start-over-confirm:not([data-plain]),
-#forget-guest-confirm {
+[data-tone='danger'] {
 	color: var(--key-red);
 }
 
-/* Keyboard focus: a 2px teal line around the key. Ink and card keys drop the focus underline styles.css gives words.
- * Sign-in keeps its own label underline (login.css), which pointer use clears. */
-:is(
-	.turn-hint,
-	.discovery-primary,
-	.discovery-quiet,
-	.gauntlet-voice,
-	#history-start,
-	.journal-try,
-	.questionnaire-button,
-	.questionnaire-choices > button,
-	.request-action,
-	#history-close,
-	#skill-map-close,
-	#journal-close,
-	.skill-map-retry,
-	#history-retry,
-	#maps-close,
-	.tray-key,
-	#maps-retry,
-	.maps-action,
-	.journal-share-actions a,
-	.maps-manage,
-	.maps-primary,
-	#settings-close,
-	.settings-account,
-	.feedback-actions button,
-	.start-over-actions button,
-	.jump-latest,
-	.turn-map-open,
-	.code-block-copy,
-	.dictation-toggle:not([hidden]),
-	.composer-send .composer-stop,
-	.composer-send button[type='submit'],
-	.chat-gate-btn
-):focus-visible {
-	outline: var(--line-focus) solid var(--accent);
-	outline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+	:where([data-slot='button'])[data-variant='ink']:hover:not(:disabled) {
+		background: var(--key-ink-hover);
+	}
+
+	:where([data-slot='button']):is([data-variant='tint'], [data-variant='text']):hover:not(:disabled) {
+		background: var(--key-tint-hover);
+	}
+
+	:where([data-slot='button'])[data-variant='text']:not([data-tone]):hover:not(:disabled) {
+		color: var(--ink);
+	}
 }
 
-:is(
-	.questionnaire-actions .questionnaire-button-primary,
-	.questionnaire-choices > button:last-child,
-	#history-start,
-	.discovery-primary,
-	.journal-try,
-	.maps-primary,
-	#feedback-send,
-	.composer-send .composer-stop,
-	.composer-send button[type='submit'],
-	.dictation-toggle[data-state='listening'],
-	.dictation-toggle[data-state='stopping'],
-	.questionnaire-choices > button:not(:last-child),
-	.request-action,
-	#history-close,
-	#skill-map-close,
-	#journal-close,
-	.skill-map-retry,
-	#history-retry,
-	#maps-close,
-	.tray-key,
-	#maps-retry,
-	.maps-action,
-	.journal-share-actions a,
-	#settings-close,
-	.settings-account,
-	.feedback-actions button:not(#feedback-send),
-	.start-over-actions button,
-	.login-oauth-btn,
-	.jump-latest,
-	.turn-map-open,
-	.code-block-copy
-):focus-visible {
+/* Press: the key squeezes to 97%, and a key still working (aria-busy) stays squeezed. */
+:where([data-slot='button']):is([data-variant='ink'], [data-variant='tint'], [data-variant='text']):is(:active:not(:disabled), [aria-busy='true']) {
+	transform: scale(0.97);
+}
+
+/* Selected: a tint key that stays chosen holds the deeper tint. */
+:where([data-slot='button'])[data-variant='tint'][aria-pressed='true'] {
+	background: var(--key-tint-hover);
+}
+
+/* Off: the same key, faded, so it reads as not yet rather than broken (UI UX Pro Max: disabled-states). */
+:where([data-slot='button']):is([data-variant='ink'], [data-variant='tint'], [data-variant='text']):is(:disabled, [aria-disabled='true']) {
+	opacity: 0.35;
+	box-shadow: none;
+	cursor: default;
+}
+
+/* Keyboard focus: a 2px teal line around the key. */
+:where([data-slot='button']):is([data-variant='ink'], [data-variant='tint'], [data-variant='text']):focus-visible {
+	outline: var(--line-focus) solid var(--accent);
+	outline-offset: 3px;
 	text-decoration: none;
 }
 
@@ -531,44 +120,13 @@
 	content: none;
 }
 
-/* Reduced motion: the key changes colour and shadow but does not travel. */
+/* Reduced motion: the key changes colour but does not squeeze. */
 @media (prefers-reduced-motion: reduce) {
-	:is(
-		.turn-hint,
-	.discovery-primary,
-	.discovery-quiet,
-	.gauntlet-voice,
-	#history-start,
-	.journal-try,
-	.questionnaire-button,
-	.questionnaire-choices > button,
-	.request-action,
-	#history-close,
-	#skill-map-close,
-	#journal-close,
-	.skill-map-retry,
-	#history-retry,
-	#maps-close,
-	.tray-key,
-	#maps-retry,
-	.maps-action,
-	.journal-share-actions a,
-	.maps-manage,
-	.maps-primary,
-	#settings-close,
-	.settings-account,
-	.feedback-actions button,
-	.start-over-actions button,
-	.login-oauth-btn,
-	.jump-latest,
-	.turn-map-open,
-	.code-block-copy,
-	.dictation-toggle:not([hidden]),
-	.composer-send .composer-stop,
-	.composer-send button[type='submit']
-	),
-	.skill-map-all {
-		transition-property: background-color, color, border-color, box-shadow;
-		translate: none !important;
+	:where([data-slot='button']):is([data-variant='ink'], [data-variant='tint'], [data-variant='text']) {
+		transition-property: opacity, background-color, color;
+	}
+
+	:where([data-slot='button']):is([data-variant='ink'], [data-variant='tint'], [data-variant='text']):is(:active, [aria-busy='true']) {
+		transform: none;
 	}
 }

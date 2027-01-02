@@ -61,7 +61,7 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
 		<div className="journal-page">
 			<div className="sheet-head">
 				<DialogTitle>{one ? one.title : 'Your words'}</DialogTitle>
-				<Button id="journal-close" type="button" variant="secondary" onClick={onClose}>Done</Button>
+				<Button id="journal-close" type="button" variant="tint" onClick={onClose}>Done</Button>
 			</div>
 			<DialogDescription className="skill-map-note" id="journal-summary">
 				{state.kind === 'loading' ? 'Loading your words…'
@@ -75,7 +75,7 @@ function JournalPage({ conversationId, roomId, onClose, onAllRooms, onPractice }
 			</DialogDescription>
 			{roomId && <button type="button" className="skill-map-all" id="journal-all" onClick={onAllRooms}>All rooms</button>}
 			{state.kind === 'error' && (
-				<Button ref={retry} type="button" variant="secondary" className="skill-map-retry" id="journal-retry"
+				<Button ref={retry} type="button" variant="tint" className="skill-map-retry" id="journal-retry"
 					onClick={() => { setState({ kind: 'loading' }); setAttempt((value) => value + 1); }}>
 					Try again
 				</Button>
@@ -155,9 +155,9 @@ function ShareRoom({ title, words }: { title: string; words: string }) {
 				onChange={(event) => setText(event.target.value)} />
 			{text.trim().length > xLimit && <p className="skill-map-quiet" id="journal-share-long">Longer than X allows ({text.trim().length} of {xLimit}). Shorten it for X, or post it on LinkedIn.</p>}
 			<div className="journal-share-actions">
-				<Button asChild variant="secondary"><a id="journal-share-x" href={links.x} target="_blank" rel="noopener noreferrer"
+				<Button asChild variant="tint" size="sm"><a id="journal-share-x" href={links.x} target="_blank" rel="noopener noreferrer"
 					aria-disabled={blank || undefined} onClick={(event) => { if (blank) event.preventDefault(); }}>Post on X</a></Button>
-				<Button asChild variant="secondary"><a id="journal-share-linkedin" href={links.linkedIn} target="_blank" rel="noopener noreferrer"
+				<Button asChild variant="tint" size="sm"><a id="journal-share-linkedin" href={links.linkedIn} target="_blank" rel="noopener noreferrer"
 					aria-disabled={blank || undefined} onClick={(event) => { if (blank) event.preventDefault(); }}>Post on LinkedIn</a></Button>
 			</div>
 		</section>

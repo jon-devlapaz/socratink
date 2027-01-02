@@ -116,7 +116,7 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 		if (put && !document.querySelector('.skill-map-sheet[data-leaving]')) put();
 		else onClose();
 	};
-	const close = <Button id="skill-map-close" type="button" variant="secondary" onClick={done}>Done</Button>;
+	const close = <Button id="skill-map-close" type="button" variant="tint" onClick={done}>Done</Button>;
 	/** The map's own tools (Your words, Rename, Archive) behind one quiet key in the head, so the page below holds the
 	 * map and one room alone (map page redesign, Jon 2026-12-17: "so much chrome and noise"). */
 	const [tools, setTools] = useState(false);
@@ -224,7 +224,7 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 			<div className="maps-news-row">
 				<p id="skill-map-news" className="maps-news" role="status">{news}</p>
 				{undo && map?.id && (
-					<Button id="skill-map-undo" type="button" variant="ghost" className="maps-manage" disabled={busy}
+					<Button id="skill-map-undo" type="button" variant="text" size="sm" className="maps-manage" disabled={busy}
 						onClick={() => void change(() => updateMap(map.id!, { archived: false }), `${title} is back in Your maps.`, false, 'skill-map-tools')}>
 						Undo
 					</Button>
@@ -237,7 +237,7 @@ function SkillMapPage({ conversationId, offeredRoomId, returnRoomId, known, whol
 				</DialogDescription>
 			)}
 			{state.kind === 'error' && (
-				<Button type="button" variant="secondary" className="skill-map-retry"
+				<Button type="button" variant="tint" className="skill-map-retry"
 					onClick={() => { setState({ kind: 'loading' }); setAttempt((value) => value + 1); }}>
 					Try again
 				</Button>
@@ -337,14 +337,14 @@ function MapTools({ title, busy, canEdit, onRename, onArchive, children }: { tit
 					<label htmlFor="skill-map-name" className="sr-only">Name</label>
 					<div className="maps-edit-row">
 						<input id="skill-map-name" name="title" className="maps-name" defaultValue={title} maxLength={mapNameLimit} autoComplete="off" autoFocus />
-						<Button type="submit" variant="secondary" className="maps-action" disabled={busy}>Save</Button>
+						<Button type="submit" variant="tint" size="sm" className="maps-action" disabled={busy}>Save</Button>
 					</div>
 				</form>
 			) : (
 				<>
 					{children}
-					{canEdit && <Button ref={renameButton} type="button" variant="ghost" className="maps-manage" onClick={() => setRenaming(true)}>Rename</Button>}
-					{canEdit && <Button type="button" variant="ghost" className="maps-manage" disabled={busy} onClick={onArchive}>Archive</Button>}
+					{canEdit && <Button ref={renameButton} type="button" variant="text" size="sm" className="maps-manage" onClick={() => setRenaming(true)}>Rename</Button>}
+					{canEdit && <Button type="button" variant="text" size="sm" className="maps-manage" disabled={busy} onClick={onArchive}>Archive</Button>}
 				</>
 			)}
 		</div>
@@ -592,7 +592,7 @@ export function RoomKey({ map, room, named, onPractice }: { map: MapView; room: 
 				</p>
 			)}
 			<div className="skill-map-actions">
-				<Button id="skill-map-practice" variant={chatFilled ? 'default' : 'ghost'} className={chatFilled ? 'maps-primary' : 'maps-manage'} type="button" disabled={practice === 'opening'} onClick={() => {
+				<Button id="skill-map-practice" variant={chatFilled ? 'ink' : 'text'} className={chatFilled ? 'maps-primary' : 'maps-manage'} type="button" disabled={practice === 'opening'} onClick={() => {
 					setPractice('opening');
 					void onPractice?.(map, room, stillWanted()).then((started) => { if (!started) setPractice('failed'); });
 				}}>

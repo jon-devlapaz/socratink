@@ -47,8 +47,7 @@ export function ConversationLayout({ history, active, questionActive, room, dont
 					</div>
 					{questionActive && <div className="question-overflow-cue" aria-hidden="true" />}
 					<Button
-						size="sm"
-						variant="outline"
+						variant="tint"
 						className="jump-latest"
 						id="jump-latest"
 						type="button"
@@ -103,7 +102,7 @@ export function ConversationLayout({ history, active, questionActive, room, dont
 							rows={2}
 						/>
 						<div className="composer-footer">
-							{dontKnow && <Button variant="ghost" type="button" className="discovery-quiet again-dont-know" onClick={dontKnow}>I don’t know yet</Button>}
+							{dontKnow && <Button variant="text" type="button" className="discovery-quiet again-dont-know" onClick={dontKnow}>I don’t know yet</Button>}
 							{discovery && <TrayKey />}
 							{discovery && <GoalNext />}
 							<div
@@ -132,7 +131,7 @@ export function ConversationLayout({ history, active, questionActive, room, dont
 								<Button
 									id="dictation-toggle"
 									size="icon"
-									variant="ghost"
+									variant="text"
 									className="dictation-toggle"
 									type="button"
 									hidden

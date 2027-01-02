@@ -39,7 +39,7 @@ function Block({ block }: { block: MarkdownBlock }) {
 		case 'heading': return createElement(`h${block.level}`, null, inline(block.text));
 		case 'code': return openMap && openMap !== 'off' && isTutorSkillMap(block.text)
 			? openMap === 'none' ? <ul>{tutorMapIdeas(block.text).filter(Boolean).map((idea) => <li key={idea}>{idea}</li>)}</ul>
-				: <p className="turn-map-link"><Button type="button" variant="link" className="turn-map-open" onClick={openMap}>Open your map</Button></p>
+				: <p className="turn-map-link"><Button type="button" variant="tint" onClick={openMap}>Open your map</Button></p>
 			: <CodeBlock key={block.text} text={block.text} language={block.language} />;
 		case 'blockquote': return <blockquote><p>{inline(block.text)}</p></blockquote>;
 		case 'list': {
@@ -109,7 +109,7 @@ function CodeBlock({ text, language }: { text: string; language: string }) {
 	return <div className="code-block">
 		<div className="code-block-head">
 			<span className="code-block-lang">{language || 'text'}</span>
-			<Button variant="ghost" size="sm" className="code-block-copy" type="button"
+			<Button variant="tint" size="sm" className="code-block-copy" type="button"
 				aria-label={copied === 'copied' ? 'Copied code' : copied === 'failed' ? 'Copy failed. Select the code to copy it by hand.' : 'Copy code'} onClick={copy}>
 				{copied === 'copied' ? 'Copied' : copied === 'failed' ? 'Copy failed' : 'Copy'}
 			</Button>

@@ -471,21 +471,30 @@ function shadowLayers(value) {
 // gap around it, and a solid sheet under it that a press went 4px down onto. It is one flat face of ink now, lying on
 // one soft shadow, and a press moves it 1px. Failure cases: the ring (an inset shadow) or the paper gap (a spread
 // shadow) comes back; a hard sheet (a shadow with no blur) sits under the key; a press travels more than 1px.
-test('the forward key is one flat face of ink: one soft shadow, no ring or sheet, and a press moves it 1px', async (t) => {
+// Ink, tint, text (Jon, 2027-01-01): the press squeezes the key to 97% (Emil Kowalski's button press) in place of the 1px
+// travel. Failure case added: a press leaves the key its full size.
+test('the forward key is one flat face of ink: one soft shadow, no ring or sheet, and a press squeezes it', async (t) => {
 	const { page } = await openApp(t);
 	const flat = async (key, name) => {
-		const { shadow, travel } = await key.evaluate(async (element) => {
+		const shadow = await key.evaluate(async (element) => {
 			// A key that has just turned on is still easing into its shadow.
 			await Promise.all(element.getAnimations().map((animation) => animation.finished.catch(() => {})));
-			const style = getComputedStyle(element);
-			return { shadow: style.boxShadow, travel: style.getPropertyValue('--key-travel').trim() };
+			return getComputedStyle(element).boxShadow;
 		});
+		// Hold the press, read the key, then let go off it, so the press never counts as a click.
+		const box = await key.boundingBox();
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await page.mouse.down();
+		await page.waitForTimeout(250);
+		const pressed = await key.evaluate((element) => getComputedStyle(element).transform);
+		await page.mouse.move(0, 0);
+		await page.mouse.up();
 		const layers = shadowLayers(shadow);
 		assert.equal(layers.length, 1, `${name} lies on one shadow, not a ring, a gap and a sheet: ${shadow}`);
 		const [{ inset, y, blur, spread }] = layers;
 		assert.deepEqual({ inset, spread }, { inset: false, spread: 0 }, `${name} has no ring inside it and no gap around it: ${shadow}`);
 		assert.ok(blur > 0 && y > 0 && y <= 2, `${name}'s shadow is soft and close, not a sheet under it: ${shadow}`);
-		assert.equal(travel, '1px', `a press moves ${name} 1px`);
+		assert.match(pressed, /^matrix\(0\.97, 0, 0, 0\.97,/, `a press squeezes ${name} to 97%: ${pressed}`);
 	};
 	await page.locator('#message').fill('It stops at the base case.');
 	const send = page.getByRole('button', { name: 'Send message', exact: true });

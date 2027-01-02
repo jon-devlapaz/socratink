@@ -79,16 +79,17 @@ provider buttons side by side at equal widths when space allows.
 
 ## Controls
 
-Give the writing field a paper fill and a hairline edge. A form field with a label takes `--edge-strong`. One stamp per screen:
-only the ink key, the one forward action, is filled: one flat face of solid ink
-on a soft shadow, with no ring, gap or sheet, and a press puts it 1px down onto
-the paper (Jon, 2026-12-15). A second way on is a plain outlined paper pill with
-no shadow, and the same plain key made round for icons (close, the mic). Pencil (an underlined word, no box) is for skip, back and tools. Send is an ink key; empty, it is a dashed cut line. While a reply runs, an ink
-Stop key takes Send's place. A disabled key is
-a cut line, and a selected one stays pressed. An answer is a bubble on an
+Give the writing field a paper fill and a hairline edge. A form field with a label takes `--edge-strong`.
+[Keys](src/ui/buttons.css) come in three kinds, and a key's kind is its Button variant (Jon, 2027-01-01: "Ink, tint,
+text", from a review with UI UX Pro Max and Emil Kowalski's skills). Ink is the one way forward in a place: one flat
+face of solid ink on a soft shadow (Jon, 2026-12-15). Tint is a second way on: a soft paper tint with no border, the
+same well as the Settings switches. Text is a word that is easy to pass (skip, back, undo), with no box until a pointer
+rests on it. Icons use the same keys made round (the mic, Send). A press squeezes a key to 97%. Send is an ink key;
+empty, it is the same key faded. While a reply runs, an ink Stop key takes Send's place. A disabled key is faded, and
+a selected tint key holds the deeper tint. No key has a border or an underline. An answer is a bubble on an
 answer sheet: rows on the card's ruled lines, filled with ink when chosen. A
 press that counts as help (Hint, “See it”) is lettered in ochre. For the
-choice to reveal an answer, “Try once more” is ink and “See it” is a paper key.
+choice to reveal an answer, “Try once more” is ink and “See it” is a tint key.
 
 ### Settings and navigation
 
