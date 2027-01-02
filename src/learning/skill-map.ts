@@ -1,6 +1,7 @@
 import { helpedFor } from './help.ts';
 import * as v from 'valibot';
 import { maxGoalLineLength } from '../config/chat-wire.ts';
+import { ConfidenceSchema } from '../questionnaire.ts';
 
 /** The typed skill map (#290 stage 1, slice 1). The tutor proposes a map and judges
  * answers; code here validates both and derives every level and room state from the
@@ -64,7 +65,8 @@ const RecordCheckInputSchema = v.strictObject({
 	result: v.picklist(['correct', 'partial', 'wrong']),
 	response: v.picklist(['free', 'card']),
 	reasoned: v.optional(v.boolean()),
-	confidence: v.optional(v.picklist(['sure', 'unsure'])),
+	/** What the learner said on the question card, never what the grader reads in their wording. */
+	confidence: v.optional(ConfidenceSchema),
 	/** The idea to clear, in the tutor's words, never a quote of the learner. */
 	misconception: v.optional(text(misconceptionLimit)),
 	/** The learner said they don't know or gave up. Recorded as wrong, and it never lowers a level (#290 decision 3). */

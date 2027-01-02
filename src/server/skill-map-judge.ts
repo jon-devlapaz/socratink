@@ -287,6 +287,8 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 		const { misconception: _misconception, ...check } = graded.check;
 		graded.check = { ...check, dontKnow: true };
 	}
+	// How sure the learner said they were rides on the check as their own word. "I don't know" claims nothing, so it keeps none.
+	if (submission.confidence && graded.ok && !('skipped' in graded) && !graded.check.dontKnow) graded.check = { ...graded.check, confidence: submission.confidence };
 	if (options.onMark) {
 		if (graded.ok) options.onMark('skipped' in graded ? gave ? { dontKnow: true } : { skipped: true }
 			: { result: graded.check.result, ...(graded.check.dontKnow ? { dontKnow: true } : {}) });

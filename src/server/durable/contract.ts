@@ -4,7 +4,7 @@ import type { ModelRouteRecord } from '../../config/model-route.ts';
 import type { LearnerPage } from '../../config/chat-wire.ts';
 import type { PickDrop } from '../../learning/page-goals.ts';
 import type { SentPage } from './learner-page.ts';
-import type { CardAnswer, CardHelpAction } from '../../questionnaire.ts';
+import type { CardAnswer, CardHelpAction, Confidence } from '../../questionnaire.ts';
 import type { Judged } from '../skill-map-judge.ts';
 import type { HelpSources } from '../room-help.ts';
 import type { RoomLabStore } from '../room-lab-store.ts';
@@ -22,6 +22,8 @@ export const markKind = 'socratink.mark';
 export type ModelSelection = { provider: string; modelId: string };
 export type CardHelp = CardHelpAction & { target: string };
 export type InputData = { requestId: string; selection?: ModelSelection; revealConsent?: true; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string; step?: Step;
+	/** How sure the learner said they were, on the card this answers. Stored on its check (skill-map.ts). */
+	confidence?: Confidence;
 	/** Where the learner said they will use this map (map-use.ts), read for each turn. */
 	use?: string;
 	/** A page from Home's tray leads this message (learner-page.ts). */
@@ -58,9 +60,10 @@ export type ProductTool = {
 };
 export type ProductMessage = {
 	role: 'user' | 'assistant'; submissionId: string; text: string; reasoning?: string;
-	data?: Record<string, unknown[]>; tools?: ProductTool[]; metadata?: { socratink?: ModelRouteRecord; noLine?: true; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { id: string; name: string } };
+	data?: Record<string, unknown[]>; tools?: ProductTool[]; metadata?: { socratink?: ModelRouteRecord; noLine?: true; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; confidence?: Confidence; page?: { id: string; name: string } };
 };
 type Submission = { id: string; text: string; outcome?: Outcome; error?: string; tryOnceMore?: true; cardHelp?: CardHelp; cardAnswer?: CardAnswer; hintCardFrom?: string; step?: Step;
+	confidence?: Confidence;
 	short?: true;
 	/** What the grader made of it before the short tutor replied (short-tutor.ts). Never sent to a browser. */
 	mark?: RoomMark;
@@ -132,8 +135,9 @@ export type PickRecord = { conversationId: string; submissionId: string; outcome
 export type JudgeRecord = { conversationId: string; submissionId: string; turn: number; judged: Judged | { error: true } };
 export type Engine = {
 	/** `shown`: the opening question on the learner's screen when they sent a conversation's first message. `shownReading`: the
-	 * title of the assigned reading above it, if the screen showed one. `goalLine`: the line of `page` the goal in `text` rests on, as the browser gave it. */
-	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction, cardAnswer?: CardAnswer, shown?: string, shownReading?: string, page?: LearnerPage, goalLine?: string) => Promise<string>;
+	 * title of the assigned reading above it, if the screen showed one. `goalLine`: the line of `page` the goal in `text` rests on, as the browser gave it.
+	 * `confidence`: how sure the learner said they were, on the question card this answers. */
+	submit: (conversationId: string, text: string, selection?: ModelSelection, cardHelp?: CardHelpAction, cardAnswer?: CardAnswer, shown?: string, shownReading?: string, page?: LearnerPage, goalLine?: string, confidence?: Confidence) => Promise<string>;
 	snapshot: (conversationId: string) => Promise<Snapshot>;
 	/** Repeated snapshots of one conversation that read only new commits. Call
 	 * snapshot() one at a time, and close() when done. */
