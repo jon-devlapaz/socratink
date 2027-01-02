@@ -524,20 +524,20 @@ body.questionnaire-active .stage {
 	}
 }
 
-/* Full-page views (History, Your maps, the map, the journal) are pages, not modals: they fade on
+/* Full-page views (Your maps, the map, the journal) are pages, not modals: they fade on
    paper, with no zoom and no dark overlay, so the cream never turns grey on the way in or out. */
-:is(#history-dialog, #maps-dialog, #skill-map-dialog, #journal-dialog) {
+:is(#maps-dialog, #skill-map-dialog, #journal-dialog) {
 	--tw-enter-scale: 1;
 	--tw-exit-scale: 1;
 	--tw-duration: 150ms;
 	--tw-ease: var(--ease-out);
 }
 
-:is(#history-dialog, #maps-dialog, #skill-map-dialog, #journal-dialog)[data-state='closed'] {
+:is(#maps-dialog, #skill-map-dialog, #journal-dialog)[data-state='closed'] {
 	--tw-duration: 120ms;
 }
 
-[data-slot='dialog-overlay']:has(+ :is(#history-dialog, #maps-dialog, #skill-map-dialog, #journal-dialog)) {
+[data-slot='dialog-overlay']:has(+ :is(#maps-dialog, #skill-map-dialog, #journal-dialog)) {
 	background: transparent;
 }
 
@@ -545,7 +545,7 @@ body.questionnaire-active .stage {
    in its own column, so a long map name never pushes Done down; Done keeps the trailing slot at 44px, level with
    the title's first line. Words stay whole: only a word too wide to sit beside Done (a very large browser font)
    sends Done to a row of its own, still trailing. Full-page sheets rule the head off and start 6vh down from 48rem;
-   Settings, a drawer, keeps its own frame. */
+   the drawers, Settings and History, keep their own frame (drawer.css). */
 .sheet-head {
 	/* Above and below a title line, so its first line sits on Done's middle however many lines follow. */
 	--sheet-title-pad: max(0px, (44px - 1lh) / 2);
@@ -581,14 +581,14 @@ body.questionnaire-active .stage {
 	white-space: normal;
 }
 
-:is(#history-dialog, #maps-dialog, #skill-map-dialog, #journal-dialog) .sheet-head {
+:is(#maps-dialog, #skill-map-dialog, #journal-dialog) .sheet-head {
 	padding-bottom: var(--space-3);
 	border-bottom: var(--line-hair) solid var(--rule);
 }
 
 @media (min-width: 40rem) {
 	/* [role] outranks each sheet's own padding, which loads after this file. */
-	[role='dialog']:is(#history-dialog, #maps-dialog, #skill-map-dialog, #journal-dialog) {
+	[role='dialog']:is(#maps-dialog, #skill-map-dialog, #journal-dialog) {
 		padding-top: max(var(--space-5), env(safe-area-inset-top), 6vh);
 	}
 }

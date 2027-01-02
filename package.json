@@ -43,7 +43,7 @@
 		"test:questionnaire": "node --test scripts/questionnaire-ui.test.mjs",
 		"test:present-question": "node --test scripts/present-question.test.mjs scripts/question-choice-shuffle.test.mjs",
 		"test:reveal": "node --test scripts/reveal.test.mjs",
-		"test:history": "node --import tsx --test scripts/history-empty.test.mjs",
+		"test:history": "node --import tsx --test scripts/history-empty.test.mjs scripts/history-groups.test.mjs",
 		"test:reveal-ui": "node --import tsx --test scripts/reveal-ui.test.mjs",
 		"test:ask-before-reveal": "node --test scripts/ask-before-reveal.test.mjs",
 		"test:steering": "node --test scripts/steering.test.mjs",

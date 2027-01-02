@@ -89,11 +89,25 @@ test('with skill maps off, Home shows before the composer mounts, so it never tu
 	const load = (await page.evaluate(() => window.fetchLog)).find((line) => line.startsWith(`${appConfig.chatAgentPath}/`));
 	assert.match(load, / undefined$/);
 });
-test('History opens as a page on paper: a fade with no zoom and no dark overlay', async (t) => {
+// History became a drawer like Settings (Jon, 2027-01-01: "Sheet"). Failure cases: it still opens as a full page with no
+// zoom; the page behind it is not washed; it is wider than the screen on a phone.
+test('History opens like Settings: a card that scales in over the washed page, a drawer from the bottom on a phone', async (t) => {
 	const { page } = await openApp(t, { library: false, motion: true, viewport: { width: 1440, height: 900 } });
 	await page.locator('#history-trigger').click();
 	const dialog = page.locator('#history-dialog');
 	await expect(dialog).toBeVisible();
-	assert.equal(await dialog.evaluate((node) => getComputedStyle(node).getPropertyValue('--tw-enter-scale').trim()), '1');
-	assert.equal(await page.locator('[data-slot="dialog-overlay"]').evaluate((node) => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
+	assert.equal(await dialog.evaluate((node) => getComputedStyle(node).animationName), 'drawer-card-in');
+	assert.match(await page.locator('[data-slot="dialog-overlay"]').evaluate((node) => getComputedStyle(node).backgroundColor), /\/ 0\.2\)$/);
+	const card = await dialog.boundingBox();
+	assert.ok(card && card.width <= 512 && card.height < 900, `a card, not the page (${card?.width}x${card?.height})`);
+	await page.keyboard.press('Escape');
+	await expect(dialog).toHaveCount(0);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.locator('#history-trigger').click();
+	await expect(dialog).toBeVisible();
+	assert.equal(await dialog.evaluate((node) => getComputedStyle(node).animationName), 'drawer-in');
+	await expect(dialog.getByRole('button', { name: 'Close History' })).toBeVisible();
+	await dialog.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)));
+	const drawer = await dialog.boundingBox();
+	assert.ok(drawer && drawer.width === 390 && Math.abs(drawer.y + drawer.height - 844) < 1, 'a drawer on the foot of the screen, edge to edge');
 });
