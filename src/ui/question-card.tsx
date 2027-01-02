@@ -43,7 +43,7 @@ export function QuestionCard({ question, asked, slot }: { question: ReactNode; a
 				<div className="question-card-foot">
 					{onSure && <SurePicker sure={sure} onSure={onSure} />}
 					{canTurn && <Button variant="text" type="button" className="question-card-key" data-tone="help"
-						aria-label="Hint: turn the card over" onClick={() => turn.toBack()}>Hint {turnIcon}</Button>}
+						onClick={() => turn.toBack()}>Hint {turnIcon}</Button>}
 				</div>
 			</section>
 			{slot.hint !== undefined && <section className="question-card-face question-card-back" aria-label="Hint" tabIndex={-1}>
