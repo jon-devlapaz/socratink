@@ -11,7 +11,7 @@ import { isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref, splitQuest
  * 'none' while skill maps are on and this conversation has no map: the text map becomes a list of the ideas it names. Its
  * "3/5" levels are the tutor's own and the app shows no level (mastery scope, 2026-12-11, founder: "Hide it in the app"). 'off' while skill
  * maps are off: the text map is then the only map, and stays. */
-export const OpenSkillMap = createContext<(() => void) | 'none' | 'off'>('off');
+export const OpenSkillMap = createContext<((event?: { currentTarget: EventTarget | null }) => void) | 'none' | 'off'>('off');
 
 /** `asks` sets the closing question apart, ruled above and below (DESIGN.md), so the learner sees what to
  * answer. A page room's written question is set apart whole, under a hint too: code wrote it (withWrittenEnding).

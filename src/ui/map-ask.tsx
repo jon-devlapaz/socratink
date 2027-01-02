@@ -9,7 +9,7 @@ export const asksForMap = (text: string) => /^(?:please\s+)?(?:(?:can|could|may)
  * is not asked: nothing is sent, the question that is open stays open, and it is no help (Jon, 2026-12-29). With no map read yet it looks
  * for one, so "no map" is only said of a chat that has none. What it reads goes to the page (`onRead`), which alone says whether there is a map:
  * the button shows only when the map can open. */
-export function MapAnswer({ conversationId, hasMap, onRead, onOpen }: { conversationId: string; hasMap: boolean; onRead: (found: Awaited<ReturnType<typeof fetchSkillMap>>) => void; onOpen: () => void }) {
+export function MapAnswer({ conversationId, hasMap, onRead, onOpen }: { conversationId: string; hasMap: boolean; onRead: (found: Awaited<ReturnType<typeof fetchSkillMap>>) => void; onOpen: (event: { currentTarget: EventTarget | null }) => void }) {
 	const [words, setWords] = useState('Looking for your map…');
 	const read = useRef(onRead);
 	read.current = onRead;

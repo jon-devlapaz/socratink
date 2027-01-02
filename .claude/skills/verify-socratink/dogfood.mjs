@@ -6,10 +6,9 @@
 //   node .claude/skills/verify-socratink/dogfood.mjs [--run id]
 //
 // Each page gets: axe (WCAG 2.2 AA + best practice), tap targets under 44px, controls with no keyboard focus cue,
-// content wider than the screen at 320px with 200% text (Your maps), console errors and failed requests. The cold
-// phone load also records layout shift and time until the composer can be used.
-// Pages: cold Home on a throttled phone, then Home, menu, Settings, History, Your maps and the first library
-// preview at 390 and 1440, light and dark. For a feature's own path, import the probes and add steps.
+// content wider than the screen at 320px with 200% text (reflow, for a page a feature adds), console errors and failed
+// requests. The cold phone load also records layout shift and time until the composer can be used.
+// Pages: cold Home on a throttled phone, then Home, menu, Settings and History at 390 and 1440, light and dark. For a feature's own path, import the probes and add steps.
 import AxeBuilder from '@axe-core/playwright';
 import { writeFileSync } from 'node:fs';
 import { connect, controlsWithoutFocusCue } from './learner.mjs';
@@ -92,16 +91,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 		await look(page, `${size}-history`, '#history-dialog');
 		await page.keyboard.press('Escape');
 		await page.locator('#history-dialog').waitFor({ state: 'detached' });
-		await page.locator('#menu-trigger').click();
-		await page.locator('#map-trigger').click();
-		await look(page, `${size}-your-maps`, '#maps-dialog');
-		if (size === '390-light') report.pages[`${size}-your-maps`].reflow320 = await reflow(page, '#maps-dialog');
-		// A library book opens its map on Home, the one way into the library (map consolidation PR 6).
-		const book = page.locator('#maps-library .begin-book').first();
-		if (await book.count()) {
-			await Promise.all([page.waitForNavigation(), book.click()]);
-			await look(page, `${size}-library-preview`, '.discovery-preview');
-		}
+		// A first visit keeps no map, so Home offers no Your maps (the drawer holds no Map since 2027-01-02), and there is no
+		// library since 2026-12-31: the my-maps journey covers Your maps. reflow() stays for a feature's own path.
 	}
 	await session.close();
 	writeFileSync(session.evidence('dogfood', 'report.json'), JSON.stringify(report, null, '\t'));

@@ -51,8 +51,7 @@ await journey('learning-loop', async ({ state, learner, model, network, record, 
 	const answer = async (text) => { await send(text); return squash(await waitForReply(tab, { after: text })); };
 	const dialog = tab.locator('#skill-map-dialog');
 	const openMap = async () => {
-		await tab.locator('#menu-trigger').click();
-		await tab.locator('#map-trigger').click();
+		await tab.locator('.map-rail:visible, .map-strip:visible').first().click(); // the drawer holds no Map since 2027-01-02
 		await dialog.locator('#skill-map-practice').waitFor();
 	};
 	const closeMap = async () => {

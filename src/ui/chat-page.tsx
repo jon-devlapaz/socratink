@@ -221,7 +221,10 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	// The room the learner is in and when its own check opens, for the line under a room's ending (onboarding, 2026-12-18).
 	const ending = session && endingCheck(railMap?.view, session.conversationId, railMap?.graded !== undefined && railMap.graded === content.endedBy);
 	const roomCheck = ending && { ...ending, guest: session.user.kind !== 'registered' };
-	const openMap = () => {
+	/** The key that opened this conversation's map: its rail, its strip or an "Open your map" link. Focus goes back to it. */
+	const mapOpener = useRef<HTMLElement | null>(null);
+	const openMap = (event?: { currentTarget: EventTarget | null }) => {
+		mapOpener.current = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
 		setListedMap(undefined);
 		setMapSeen(true);
 		markMapSeen(railMap?.view.id ?? session?.conversationId);
@@ -320,6 +323,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		setWaiting('dropped');
 	};
 	const restoreFocus = () => menuTrigger.current?.focus();
+	/** Back to the key that opened the map, or the menu's when that key is gone. */
+	const focusMapOpener = () => (mapOpener.current?.isConnected ? mapOpener.current : menuTrigger.current)?.focus();
 	/** The logo leaves this conversation for a new, empty one: Home. The conversation stays in History. It asks only
 	 * when unsent work would be lost (Jon 2026-12-13). On a blank Home there is nothing to leave. */
 	const leaveConversation = () => {
@@ -533,7 +538,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					onClose={closeDialog}
 					onCloseFocus={() => {
 						if (layer !== 'journal') setListedMap(undefined);
-						if (layer !== 'maps' && layer !== 'journal') restoreFocus();
+						if (layer !== 'maps' && layer !== 'journal') focusMapOpener();
 					}}
 					onMaps={mapsOn ? () => openDialog('maps') : undefined}
 					onSwitch={mapsOn ? (id) => setListedMap({ id }) : undefined}
@@ -557,7 +562,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					onCloseFocus={() => {
 						setListedMap(undefined);
 						setJournalRoom(undefined);
-						restoreFocus();
+						focusMapOpener();
 					}}
 					onPractice={async (roomId, latest) => {
 						const here = stillWanted();
