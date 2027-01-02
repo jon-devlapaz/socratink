@@ -40,7 +40,7 @@ const standIn = process.env.VERCEL_ENV !== 'production';
 const pageRooms: boolean = true;
 // The room help the grades read. The map list and a check's opening read the same, so they never say what a grade will not do.
 const roomHelp = standIn ? undefined : roomLab;
-const engine = await openEngine({ target, roomLab: roomHelp, recentChats, askedAgain: (id) => askedAgain(roomLab, id, learnerIds), resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, learnerIds, logJudged, curatedMaps: true, pageRooms, trace,
+const engine = await openEngine({ target, roomLab: roomHelp, recentChats, askedAgain: (id) => askedAgain(roomLab, id, learnerIds), resolveModel: inference.resolveModel, keepAlive: waitUntil, report: reportFailure, logTurn, skillMap, learnerIds, logJudged, curatedMaps: true, pageRooms, pageRequired: true, trace,
 	// The short tutor in library rooms (short-tutor.ts). Unset the setting and the next message goes to the other tutor.
 	roomTutor: Boolean(process.env.SOCRATINK_ROOM_TUTOR_MODEL?.trim()) });
 const chats = { readChat: engine.readChat, recentChats };

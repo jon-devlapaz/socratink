@@ -115,6 +115,8 @@ export type EngineOptions = {
 	pageRooms?: boolean;
 	/** The learner's own question a chat brings back, when it is such a chat (server/ask-again.ts). None come back when absent. */
 	askedAgain?: (conversationId: string) => Promise<AskedAgain | undefined>;
+	/** A chat that nothing opened from the map starts only with a page of the learner's own (engine.ts PageRequiredError). Off when absent. */
+	pageRequired?: boolean;
 	/** The short tutor takes library rooms and rooms from the learner's page, on the `room` model. Off when absent. */
 	roomTutor?: boolean;
 	/** The longest its reply waits for the answer's mark; then the turn fails. 15 seconds when absent. */

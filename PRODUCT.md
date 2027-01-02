@@ -34,7 +34,7 @@ records work. Only the learner’s answers can demonstrate understanding.
 Use Socratink when you need to find out what you can still explain after the tutor is gone. The difference we aim for is a later independent attempt, not a better-sounding answer today.
 
 ## Operating Context
-- Start from a goal in the learner’s words, with a page of their own or without one. There is no library (Jon, 2026-12-31). Diagnose before teaching. A first guess shows prior knowledge, not learning gains.
+- Start from a goal in the learner’s words and a page of their own: notes, a doc or their project (Jon, 2027-01-01). There is no library (Jon, 2026-12-31). Diagnose before teaching. A first guess shows prior knowledge, not learning gains.
 - A room names an ability. Its question, private grading key and recorded answer must test the same ability. The learner can inspect their own work and the help they received.
 - Make due practice easy to find. Let the learner choose review or resume. Do not show the old lesson before retrieval. Naming a room can still cue the method.
 - Preserve work through interruptions and the [guest limit](src/config/guest-turns.ts). A request to start a check is not an answer.

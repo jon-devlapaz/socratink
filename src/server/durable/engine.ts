@@ -40,6 +40,11 @@ export class OpeningChangedError extends Error {
 	constructor(message = 'This room\'s question changed while this page was open. Read the question now on your screen, then send your answer again.') { super(message); }
 }
 
+/** A new chat needs a page of the learner's own: its goal's question and key come from a line of that page (Jon, 2027-01-01). */
+export class PageRequiredError extends Error {
+	constructor() { super('Add a page to start: your notes, a doc or your project, with the + in the writing field. Nothing was sent.'); }
+}
+
 export class DurableBusyError extends Error {
 	constructor() { super('This conversation is busy.'); this.name = 'DurableBusyError'; }
 }
@@ -321,6 +326,8 @@ export async function openEngine(options: EngineOptions): Promise<OpenedEngine> 
 					// stored with no step, a message after it was graded, where the page had said that replies there are not.
 					: (inRoom?.ok ? inRoom.value : options.curatedMaps === true ? stepWithoutMap(state, { text, tryOnceMore, seeIt: choseSeeIt(state, text) }) : undefined)
 						?? await recheckStep(options.pageRooms === true ? skillMap : undefined, id, state, { text, cardHelp, tryOnceMore });
+				// Nothing opened this chat from the map, and it has not begun, so it starts from the page it carries or not at all.
+				if (options.pageRequired === true && !step && !sentPage && !state.submissions.some(({ outcome }) => outcome === 'completed')) throw new PageRequiredError();
 				const line = options.pageRooms === true && !step ? keptGoalLine({ pageText: page?.text, goalLine, text, last,
 					begun: state.submissions.some(({ outcome }) => outcome === 'completed') }) : undefined;
 				// A goal in the learner's own words: its page line is looked for before the message is stored, and both are stored in one

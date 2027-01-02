@@ -3,7 +3,7 @@ import { learnerMessageLengthError } from '../../config/chat-message.ts';
 import { isCardAnswer, isCardHelpAction } from '../../questionnaire.ts';
 import { InvalidCardActionError } from './card-hint.ts';
 import type { Engine, ModelSelection } from './contract.ts';
-import { DurableBusyError, DueLookupError, OpeningChangedError } from './engine.ts';
+import { DurableBusyError, DueLookupError, OpeningChangedError, PageRequiredError } from './engine.ts';
 import { conversationEvents } from './browser-sse.ts';
 import { project } from './browser-projection.ts';
 import { isLearnerPage, maxGoalLineLength } from '../../config/chat-wire.ts';
@@ -64,6 +64,9 @@ export function mountBrowserBridge(app: Hono, engine: Engine, select: (tutor?: T
 			}
 			if (error instanceof OpeningChangedError) {
 				return c.json({ error: { type: 'opening_changed', message: error.message } }, 409);
+			}
+			if (error instanceof PageRequiredError) {
+				return c.json({ error: { type: 'page_required', message: error.message } }, 409);
 			}
 			if (error instanceof DurableBusyError) {
 				return c.json({ error: { type: 'busy', message: 'This conversation has pending work.' } }, 409);
