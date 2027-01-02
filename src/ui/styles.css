@@ -373,10 +373,12 @@ body.questionnaire-active .stage {
 	color: var(--muted);
 }
 
+/* Send is a capsule in the card's corner, so it sits the same distance from the right and the foot (Apple, WWDC25 "Get to
+ * know the new design system": a capsule near an edge keeps an even margin). */
 .composer-footer {
 	position: absolute;
-	right: 0.9rem;
-	bottom: 0.55rem;
+	right: var(--space-3);
+	bottom: var(--space-3);
 	left: var(--composer-text-inset);
 	display: flex;
 	align-items: center;
