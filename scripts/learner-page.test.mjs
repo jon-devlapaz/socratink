@@ -119,3 +119,30 @@ test('the server takes a page within the limit and refuses one that is not a pag
 	const late = await send(page);
 	assert.deepEqual([late.status, (await late.json()).error.type], [400, 'page_too_late'], 'a page comes in with a conversation’s first message only');
 });
+
+// Jon, 2027-01-01: a chat starts from a page of the learner's own, since its goal's question and key come from a line of it.
+// Failure case: a first message with no page starts a chat that no code-picked question can serve.
+test('with a page required, a first message with no page is refused with its words kept, and one with a page goes', async () => fixture(async ({ responses, options }) => {
+	const engine = await openEngine({ ...options, pageRequired: true });
+	try {
+		await assert.rejects(engine.submit(id, words), { message: /Add a page to start/ });
+		assert.deepEqual((await engine.snapshot(id)).submissions, [], 'nothing was stored');
+		await engine.submit(id, words, undefined, undefined, undefined, undefined, undefined, page);
+		await until(() => responses.length, (count) => count === 1);
+		finish(responses[0], 'What do you think is dissolved in it?');
+		await settled(engine, 1);
+		await engine.submit(id, 'Salt, I think');
+		await until(() => responses.length, (count) => count === 2);
+		finish(responses[1], 'Why salt?');
+		assert.equal((await settled(engine, 2)).submissions.length, 2, 'a chat that has begun goes on without its page');
+	} finally { await engine.close(); }
+}));
+
+test('the server answers a refused page-less start with page_required', async () => {
+	const { PageRequiredError } = await import('../src/server/durable/engine.ts');
+	const engine = { snapshot: async () => ({ revision: 0, messages: [], submissions: [] }), submit: async () => { throw new PageRequiredError(); } };
+	const app = new Hono();
+	mountBrowserBridge(app, engine, async () => ({ provider: 'synthetic', modelId: 'synthetic' }));
+	const sent = await app.request(`/${id}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'user', body: words }) });
+	assert.deepEqual([sent.status, (await sent.json()).error.type], [409, 'page_required']);
+});

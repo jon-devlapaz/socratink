@@ -19,8 +19,8 @@ const pagePlaceholder = 'What doesn’t make sense yet?';
 /** Told when Home shows. */
 export const homeScreenEvent = 'socratink:home-screen';
 
-/** Home: a learner says what they would like to understand, with a page of their own or without one (Jon, 2026-12-31: no
- * library). The heading stands over the composer, which is the real one in the dock (begin.css brings it up under them).
+/** Home: a learner adds a page of their own and says what they would like to understand (Jon, 2026-12-31: no library;
+ * 2027-01-01: a page is required). The heading stands over the composer, which is the real one in the dock (begin.css brings it up under them).
  * A learner who has work gets the same page: their next step is one line under the box, in place of the line that says
  * what Socratink does. The underline draws itself once on a device, and just stands there after: it is marked when it has
  * drawn, since Home can load hidden under a chat. Shown only while the conversation is empty (discovery.css). */
@@ -96,7 +96,7 @@ export function Discovery({ next, maps }: DiscoveryProps) {
 			<h1 id="discovery-title" className="begin-title">
 				What would you like to <span className="begin-ink" data-draws={draws || undefined}>understand?<svg viewBox="0 0 145 10" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M2 7Q51 1 143 5" onAnimationEnd={() => writeBrowserStorage(appConfig.beginDrawnStorageKey, '1')} /></svg></span>
 			</h1>
-			{!next && <p className="begin-line">Say it however it comes out. Socratink asks, you answer, and it teaches what you miss.</p>}
+			{!next && <p className="begin-line">Add a page with the +: your notes, a doc or your project. Then say what you want to understand.</p>}
 			{slot && createPortal(
 				<>
 					{next}
