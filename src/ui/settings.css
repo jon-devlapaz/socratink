@@ -160,7 +160,7 @@
 .segmented::before,
 .segmented:not([data-ready]) button[aria-checked='true'] {
 	background: var(--seg-thumb);
-	box-shadow: 0 0 0 1px var(--edge), var(--shadow-key);
+	box-shadow: var(--shadow-key);
 }
 
 .segmented[data-ready]::before {
