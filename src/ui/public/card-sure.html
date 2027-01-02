@@ -151,7 +151,6 @@ em path { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: r
 	<span class="proto-picker-highlight" aria-hidden="true"></span>
 	<button class="proto-picker-item" data-active aria-current="true">On the card</button>
 	<button class="proto-picker-item">With your answer</button>
-	<button class="proto-picker-item">Three steps</button>
 	<span class="proto-picker-divider" aria-hidden="true"></span>
 	<button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
 </nav>
@@ -205,7 +204,6 @@ const screen = (name, note, place) => `<div>
 const variants = [
 	() => screen('How sure, <em>on the card</em>', 'Slide to say how sure you are. The card inks in as you go: pencil for a guess, full ink and a warm face when you’re sure.', 'card'),
 	() => screen('How sure, <em>with your answer</em>', 'The slider sits with your reply, since it’s about your answer. The card above inks in as you slide.', 'composer'),
-	() => screen('How sure, <em>in three steps</em>', 'The same slider, but it settles on Guess, Think so or Sure, so each answer says one clear thing.', 'steps'),
 ];
 
 // ---------- Motion: one angle drives the turn, the lift and the shadow, so they never drift apart (Emil: linked values). ----------
