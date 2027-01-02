@@ -1,5 +1,5 @@
 import { test } from 'node:test';
-import { expect, home, openApp, placedRooms } from './map-browser.mjs';
+import { expect, home, openApp, openMap, openWords, placedRooms } from './map-browser.mjs';
 
 const roomShown = (page) => page.getByRole('region', { name: /^Room: / });
 /** Holds each room link until the test lets it go, and says when its answer has reached the page. */
@@ -64,16 +64,15 @@ test('Home: a second tap on a line still opening asks once, and the line keeps i
 });
 
 for (const [name, trigger, key, leave] of [
-	['closing the map page', '#map-trigger', '#skill-map-practice', (page) => page.keyboard.press('Escape')],
-	['picking another room', '#map-trigger', '#skill-map-practice', (page) => page.locator('.skill-map-room[data-id="recursive-step"] button').click()],
-	['closing Your words', '#journal-trigger', '.journal-try', (page) => page.locator('#journal-close').click()],
+	['closing the map page', openMap, '#skill-map-practice', (page) => page.keyboard.press('Escape')],
+	['picking another room', openMap, '#skill-map-practice', (page) => page.locator('.skill-map-room[data-id="recursive-step"] button').click()],
+	['closing Your words', openWords, '.journal-try', (page) => page.locator('#journal-close').click()],
 ]) {
 	test(`${name} calls off a room still opening`, async (t) => {
 		const { page } = await openApp(t, { due: await placedRooms(t) });
 		await page.route('**/journal', (route) => route.fulfill({ json: { journal: { title: 'Recursion', other: [],
 			rooms: [{ id: 'base-case', title: 'Base case', entries: [], due: true }] } } }));
-		await page.locator('#menu-trigger').click();
-		await page.locator(trigger).click();
+		await trigger(page);
 		await (await holdLinks(page))(() => page.locator(key).click(), () => leave(page));
 	});
 }
@@ -82,16 +81,13 @@ for (const [name, trigger, key, leave] of [
 const due = (id, title) => ({ id, title, entries: [], due: true });
 const again = (index) => (page) => page.locator('.journal-try').nth(index);
 for (const [name, first, second, trigger] of [
-	['two rooms in Your words', { key: again(0), room: 'base-case' }, { key: again(1), room: 'recursive-step', title: 'Recursive step' }, '#journal-trigger'],
+	['two rooms in Your words', { key: again(0), room: 'base-case' }, { key: again(1), room: 'recursive-step', title: 'Recursive step' }, openWords],
 ]) for (const fails of [false, true]) {
 	test(`${name}: the later press opens, and the earlier one ${fails ? 'failing' : 'answering'} late says nothing`, async (t) => {
 		const { page } = await openApp(t, { library: true, due: await placedRooms(t, ['base-case', 'recursive-step']) });
 		await page.route('**/journal', (route) => route.fulfill({ json: { journal: { title: 'Recursion', other: [],
 			rooms: [due('base-case', 'Base case'), due('recursive-step', 'Recursive step')] } } }));
-		if (trigger) {
-			await page.locator('#menu-trigger').click();
-			await page.locator(trigger).click();
-		}
+		if (trigger) await trigger(page);
 		const held = new Map();
 		await page.route('**/map/link', async (route, request) => {
 			const fail = await new Promise((resolve) => { held.set(request.postDataJSON().roomId, resolve); });

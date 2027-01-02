@@ -55,13 +55,13 @@ await journey('my-maps', async ({ state, newLearner, record, shot }) => {
 		};
 		const settle = () => tab.waitForTimeout(400); // pages fade in
 		const openYourMaps = async () => {
-			await tab.locator('#menu-trigger').click();
-			await tab.locator('#map-trigger').click();
-			// In a conversation on a map, Map opens that map; its title's switcher links to all of them.
-			const switcher = tab.locator('#skill-map-dialog #skill-map-switch');
-			await Promise.race([maps.locator('#maps-page').waitFor(), switcher.waitFor()]);
-			if (await switcher.isVisible()) {
-				await switcher.click();
+			// Home's Your maps, or, in a chat on a map, its strip and the map page's switcher: the drawer holds no Map since 2027-01-02.
+			const shelf = tab.locator('.begin-maps');
+			await tab.locator('.begin-maps, .map-rail:visible, .map-strip:visible').first().waitFor();
+			if (await shelf.isVisible()) await shelf.click();
+			else {
+				await tab.locator('.map-rail:visible, .map-strip:visible').first().click();
+				await tab.locator('#skill-map-dialog #skill-map-switch').click();
 				await tab.locator('#skill-map-dialog #skill-map-all').click();
 			}
 			await maps.locator('#maps-page').waitFor();

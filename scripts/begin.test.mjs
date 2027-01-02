@@ -56,7 +56,7 @@ for (const [who, options] of [
 	});
 }
 
-// New topic with no turns left opened Home with a live composer, and the first message was refused (#393).
+// Going Home with no turns left opened Home with a live composer, and the first message was refused (#393).
 for (const [name, options, heading] of [
 	['Begin', { late: { maps: 1 } }, (page) => page.getByRole('heading', { name: 'What would you like to understand?' })],
 	['Begin after a failed map list', { mapsFail: true }, homeHeading],

@@ -91,14 +91,14 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [homeReady, setHomeReady] = useState(false);
 	// The learner's maps in use, for Home's next step; empty for a first visit.
 	const [myMaps, setMyMaps] = useState<MapListing[]>([]);
+	/** The learner keeps a map, in use or archived: Home's Your maps is the way to every map, Restore included, now the drawer has no Map. */
+	const [keepsMaps, setKeepsMaps] = useState(false);
 	/** The page goal the learner left before its written question, so it has no map: Home's way back to its chat. */
 	const [openGoal, setOpenGoal] = useState<OpenGoal>();
 	/** The question the learner kept longest ago that is back today. */
 	const [waiting, setWaiting] = useState<WaitingQuestion | 'dropped'>();
 	const brand = useRef<HTMLButtonElement>(null);
 	const menuTrigger = useRef<HTMLButtonElement>(null);
-	/** Which control asked to leave this conversation: the logo goes Home, the menu's New topic starts one. */
-	const [leaveFrom, setLeaveFrom] = useState<'home' | 'new-topic'>('new-topic');
 	/** Going Home deletes nothing that is known to be there, so its key is not red. */
 	const [leavePlain, setLeavePlain] = useState(false);
 	/** Counts the logo's taps on a blank Home: each one brings Home back to its first screen. */
@@ -134,8 +134,10 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const mapsRead = useRef(0);
 	/** Puts the learner's maps in use, and what else waits for them, on Home. No answer shows Home without them. */
 	const takeHomeMaps = (listed: HomeMaps | undefined) => {
-		const inUse = (listed?.maps ?? []).filter((each) => !each.archived);
-		if (inUse.length) setMapsOn(true);
+		const kept = listed?.maps ?? [];
+		const inUse = kept.filter((each) => !each.archived);
+		if (kept.length) setMapsOn(true);
+		setKeepsMaps(kept.length > 0);
 		setMyMaps(inUse);
 		setOpenGoal(listed?.open);
 		setWaiting(listed?.waiting?.find(({ back }) => returnsToday(back, Date.now())));
@@ -219,7 +221,10 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	// The room the learner is in and when its own check opens, for the line under a room's ending (onboarding, 2026-12-18).
 	const ending = session && endingCheck(railMap?.view, session.conversationId, railMap?.graded !== undefined && railMap.graded === content.endedBy);
 	const roomCheck = ending && { ...ending, guest: session.user.kind !== 'registered' };
-	const openMap = () => {
+	/** The key that opened this conversation's map: its rail, its strip or an "Open your map" link. Focus goes back to it. */
+	const mapOpener = useRef<HTMLElement | null>(null);
+	const openMap = (event?: { currentTarget: EventTarget | null }) => {
+		mapOpener.current = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
 		setListedMap(undefined);
 		setMapSeen(true);
 		markMapSeen(railMap?.view.id ?? session?.conversationId);
@@ -318,18 +323,17 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		setWaiting('dropped');
 	};
 	const restoreFocus = () => menuTrigger.current?.focus();
-	/** New topic and the logo both leave this conversation for a new, empty one: Home. The conversation stays in
-	 * History. New topic asks first whenever something would close; the logo asks only when unsent work would be
-	 * lost (Jon 2026-12-13). On a blank Home there is nothing to leave. */
-	const leaveConversation = (from: 'home' | 'new-topic') => {
+	/** Back to the key that opened the map, or the menu's when that key is gone. */
+	const focusMapOpener = () => (mapOpener.current?.isConnected ? mapOpener.current : menuTrigger.current)?.focus();
+	/** The logo leaves this conversation for a new, empty one: Home. The conversation stays in History. It asks only
+	 * when unsent work would be lost (Jon 2026-12-13). On a blank Home there is nothing to leave. */
+	const leaveConversation = () => {
 		if (!session) return;
-		setLeaveFrom(from);
-		const description = session.startOverDescription(from === 'home');
-		setLeavePlain(from === 'home' && !session.leaveDeletesWork());
-		// Nothing would be lost. On a room, or after past turns when the logo goes Home, it goes at once;
-		// on a blank Home there is nothing to start over.
+		const description = session.startOverDescription();
+		setLeavePlain(!session.leaveDeletesWork());
+		// Nothing would be lost. On a room, or after past turns, it goes at once; on a blank Home there is nothing to start over.
 		if (!description) {
-			const leaves = session.showsRoom() || (from === 'home' && session.hasConversation());
+			const leaves = session.showsRoom() || session.hasConversation();
 			if (leaves && !session.startOver()) {
 				setStartOverDescription('');
 				setNavigationError(true);
@@ -340,12 +344,12 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		setStartOverDescription(description);
 		openDialog('start-over');
 	};
-	/** The logo goes Home (Jon 2026-12-13). While the tutor replies, as New topic does, it waits. On Home itself
+	/** The logo goes Home (Jon 2026-12-13). While the tutor replies, it waits. On Home itself
 	 * it goes back to the first screen; a draft in the composer stays. */
 	const goHome = () => {
 		if (!session || startOverDisabled) return;
 		if (!session.hasConversation() && !session.showsRoom()) { setHomeVisit((visit) => visit + 1); return; }
-		leaveConversation('home');
+		leaveConversation();
 	};
 	const peekGesture = useSheetGesture('open', openMenu, setPullDistance);
 	const menuButton = {
@@ -391,8 +395,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 							variant="ghost"
 							className="menu-trigger"
 							id="menu-trigger"
-							aria-label={newMap && !(railMap && loneRoom(railMap.view)) ? 'Open menu. Your map is ready.' : 'Open menu'}
-							data-new-map={newMap || undefined}
+							aria-label="Open menu"
 							onClick={openMenu}
 						>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -428,7 +431,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 						mapAnswer={content.mapAsks && session ? <MapAnswer key={content.mapAsks} conversationId={session.conversationId} hasMap={hasMap} onRead={(found) => takeMap(session.conversationId, found)} onOpen={openMap} /> : undefined}
 						discovery={session && homeReady ? <Discovery key={homeVisit}
 							next={myMaps.length > 0 || openGoal || waiting ? <HomeNext away={awayFromHome} maps={myMaps} open={openGoal} waiting={waiting} onAgain={openAgain} onDrop={dropAgain} onOpenGoal={goTo} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} /> : undefined}
-							maps={myMaps.length > 0 ? { ready: readyToCheck(myMaps).length, onOpen: (link) => { shelfLink.current = link; openDialog('maps'); } } : undefined} /> : undefined} />
+							maps={keepsMaps ? { ready: readyToCheck(myMaps).length, onOpen: (link) => { shelfLink.current = link; openDialog('maps'); } } : undefined} /> : undefined} />
 					</Keep.Provider>
 					</PageRoom.Provider>
 					</RoomCheck.Provider>
@@ -442,12 +445,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					if (!skipMenuFocus.current) restoreFocus();
 				}}
 				startOverDisabled={startOverDisabled}
-				onStartOver={() => leaveConversation('new-topic')}
 				onHistory={() => openDialog('history')}
-				onMap={hasMap ? openMap : undefined}
-				newMap={newMap}
-				onMaps={mapsOn ? () => openDialog('maps') : undefined}
-				onJournal={hasMap ? () => { setJournalRoom(undefined); openDialog('journal'); } : undefined}
 				onFeedback={feedbackToken ? () => openDialog('feedback') : undefined}
 			/>
 			<SettingsDialog
@@ -490,16 +488,14 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					id="start-over-dialog"
 					onCloseAutoFocus={(event) => {
 						event.preventDefault();
-						if (leaveFrom === 'home') brand.current?.focus();
-						else restoreFocus();
+						brand.current?.focus();
 					}}
 				>
 					<div className="start-over-content">
-						<DialogTitle>{leaveFrom === 'home' ? 'Go to Home?' : 'Start a new topic?'}</DialogTitle>
+						<DialogTitle>Go to Home?</DialogTitle>
 						<DialogDescription>
 							{startOverDescription}{' '}
-							{leaveFrom === 'new-topic' ? 'Saved conversations are in History.'
-								: session?.hasReply() && 'Everything you sent is saved. You can open it again from History.'}
+							{session?.hasReply() && 'Everything you sent is saved. You can open it again from History.'}
 						</DialogDescription>
 						{navigationError && <p role="alert">{conversationSwitchGuidance}</p>}
 						<div className="start-over-actions">
@@ -509,7 +505,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 							<Button variant="secondary" id="start-over-confirm" data-plain={leavePlain || undefined} onClick={() => {
 								if (!session?.startOver()) setNavigationError(true);
 							}}>
-								{leaveFrom === 'home' ? 'Go to Home' : 'Start new topic'}
+								Go to Home
 							</Button>
 						</div>
 					</div>
@@ -542,7 +538,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					onClose={closeDialog}
 					onCloseFocus={() => {
 						if (layer !== 'journal') setListedMap(undefined);
-						if (layer !== 'maps' && layer !== 'journal') restoreFocus();
+						if (layer !== 'maps' && layer !== 'journal') focusMapOpener();
 					}}
 					onMaps={mapsOn ? () => openDialog('maps') : undefined}
 					onSwitch={mapsOn ? (id) => setListedMap({ id }) : undefined}
@@ -566,7 +562,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					onCloseFocus={() => {
 						setListedMap(undefined);
 						setJournalRoom(undefined);
-						restoreFocus();
+						focusMapOpener();
 					}}
 					onPractice={async (roomId, latest) => {
 						const here = stillWanted();

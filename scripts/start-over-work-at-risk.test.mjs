@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { startOverBrowser, requestStartOver } from './start-over-browser.mjs';
+import { goesHomeAtOnce, startOverBrowser, requestStartOver } from './start-over-browser.mjs';
+
+// The logo is the one way to start over (2027-01-02), and it leaves only a conversation with past turns, so each
+// tab here holds one. Past turns alone go Home at once (home-logo.test.mjs).
 
 for (const category of ['other-tab', 'card']) {
 	test(`${category} protection uses all work, not just the composer`, async (t) => {
-		const ui = await startOverBrowser(t, { history: category === 'card' ? 'card' : 'empty' });
+		const ui = await startOverBrowser(t, { history: category === 'card' ? 'card' : 'past' });
 		const page = await ui.open();
 		let other;
 		if (category === 'other-tab') {
@@ -17,7 +20,7 @@ for (const category of ['other-tab', 'card']) {
 		assert.equal(await page.locator('#message').inputValue(), '');
 		const description = await ui.protect(page);
 		if (other) {
-			assert.match(description, /[Uu]nsent work in your other open tabs will be deleted/);
+			assert.match(description, /Text you did not send in your other Socratink tabs will be deleted/);
 			assert.equal(await other.locator('#message').inputValue(), 'Other tab, unfinished.');
 		} else {
 			assert.match(description, /question-card work/);
@@ -27,46 +30,34 @@ for (const category of ['other-tab', 'card']) {
 	});
 }
 
-test('past turns with no unsent work still need confirmation and cancel retains them', async (t) => {
-	const ui = await startOverBrowser(t, { history: 'past' });
-	const page = await ui.open();
-	const before = await page.locator('#active-turn').innerText();
-	assert.ok(before.includes('Why do tides happen?'));
-	assert.equal(await page.locator('#message').inputValue(), '');
-	assert.match(await ui.protect(page), /This conversation will close/);
-	assert.equal(await page.locator('#active-turn').innerText(), before);
-});
-
 test('another tab clearing its draft makes the session empty again', async (t) => {
-	const ui = await startOverBrowser(t);
+	const ui = await startOverBrowser(t, { history: 'past' });
 	const page = await ui.open();
 	const other = await ui.open();
 	await other.locator('#message').fill('Unfinished.');
 	await ui.protect(page);
 	await other.locator('#message').fill('');
-	await requestStartOver(page);
-	assert.equal(await page.locator('#start-over-dialog').count(), 0);
+	await goesHomeAtOnce(page, ui.id);
 });
 
 test('another tab reloading restores its draft and warning', async (t) => {
-	const ui = await startOverBrowser(t);
+	const ui = await startOverBrowser(t, { history: 'past' });
 	const page = await ui.open();
 	const other = await ui.open();
 	await other.locator('#message').fill('Other tab, unfinished.');
 	await other.reload();
 	await other.waitForFunction(() => document.querySelector('#message')?.disabled === false);
 	assert.equal(await other.locator('#message').inputValue(), 'Other tab, unfinished.');
-	assert.match(await ui.protect(page), /[Uu]nsent work in your other open tabs/);
+	assert.match(await ui.protect(page), /Text you did not send in your other Socratink tabs/);
 });
 
 test('closing a draft tab removes its work flag', async (t) => {
-	const ui = await startOverBrowser(t);
+	const ui = await startOverBrowser(t, { history: 'past' });
 	const page = await ui.open();
 	const other = await ui.open();
 	await other.locator('#message').fill('Other tab, unfinished.');
 	await other.close();
-	await requestStartOver(page);
-	assert.equal(await page.locator('#start-over-dialog').count(), 0);
+	await goesHomeAtOnce(page, ui.id);
 });
 
 for (const history of ['empty', 'card']) {
@@ -86,34 +77,33 @@ for (const history of ['empty', 'card']) {
 }
 
 test('blocked storage keeps a conservative warning instead of assuming other tabs are empty', async (t) => {
-	const ui = await startOverBrowser(t, { blockedStorage: true });
+	const ui = await startOverBrowser(t, { history: 'past', blockedStorage: true });
 	const page = await ui.open();
 	await requestStartOver(page);
-	assert.match(await page.locator('#start-over-dialog').innerText(), /Unsent work in other open tabs could be deleted/);
+	assert.match(await page.locator('#start-over-dialog').innerText(), /If another Socratink tab holds text you did not send, it will be deleted/);
 });
 
 test('a suspended page keeps its flag and refreshes it on pageshow', async (t) => {
-	const ui = await startOverBrowser(t);
+	const ui = await startOverBrowser(t, { history: 'past' });
 	const page = await ui.open();
 	const other = await ui.open();
 	await other.locator('#message').fill('Other tab, unfinished.');
 	await other.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true })));
-	assert.match(await ui.protect(page), /[Uu]nsent work in your other open tabs/);
+	assert.match(await ui.protect(page), /Text you did not send in your other Socratink tabs/);
 	await other.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
 	assert.equal(await other.locator('#message').inputValue(), 'Other tab, unfinished.');
-	assert.match(await ui.protect(page), /[Uu]nsent work in your other open tabs/);
+	assert.match(await ui.protect(page), /Text you did not send in your other Socratink tabs/);
 });
 
 test('a different learner\'s work flag does not make this learner\'s session nonempty', async (t) => {
-	const ui = await startOverBrowser(t);
+	const ui = await startOverBrowser(t, { history: 'past' });
 	const page = await ui.open();
 	await page.evaluate(() => localStorage.setItem('socratink-unsent-work:guest-someone-else:synthetic', '1'));
-	await requestStartOver(page);
-	assert.equal(await page.locator('#start-over-dialog').count(), 0);
+	await goesHomeAtOnce(page, ui.id);
 });
 
-test('confirmed Start over resets both tabs and clears their work flags', async (t) => {
-	const ui = await startOverBrowser(t);
+test('confirmed Go to Home resets both tabs and clears their work flags', async (t) => {
+	const ui = await startOverBrowser(t, { history: 'past' });
 	const page = await ui.open();
 	const other = await ui.open();
 	const before = await ui.id(page);
@@ -129,39 +119,37 @@ test('confirmed Start over resets both tabs and clears their work flags', async 
 	const flags = await page.evaluate(() => Object.entries(localStorage).filter(([key]) => key.startsWith('socratink-unsent-work:')));
 	assert.equal(flags.length, 2);
 	assert.ok(flags.every(([, value]) => JSON.parse(value).hasWork === false));
-	await requestStartOver(page);
-	assert.equal(await page.locator('#start-over-dialog').count(), 0);
+	await goesHomeAtOnce(page, ui.id);
 });
 
-test('malformed and expired empty flags do not warn on an empty session and are removed', async (t) => {
-	const ui = await startOverBrowser(t);
+test('malformed and expired empty flags do not warn and are removed', async (t) => {
+	const ui = await startOverBrowser(t, { history: 'past' });
 	const page = await ui.open();
 	await page.evaluate(() => {
 		localStorage.setItem('socratink-unsent-work:guest-start-over-risk:crashed', '1');
 		localStorage.setItem('socratink-unsent-work:guest-start-over-risk:expired', JSON.stringify({ hasWork: false, updatedAt: Date.now() - 300_000 }));
 	});
-	await requestStartOver(page);
-	assert.equal(await page.locator('#start-over-dialog').count(), 0);
+	await goesHomeAtOnce(page, ui.id);
 	assert.equal(await page.evaluate(() => localStorage.getItem('socratink-unsent-work:guest-start-over-risk:crashed')), null);
 	assert.equal(await page.evaluate(() => localStorage.getItem('socratink-unsent-work:guest-start-over-risk:expired')), null);
 });
 
 test('an expired flag with work, as from a frozen tab, still warns and is removed only on confirm', async (t) => {
-	const ui = await startOverBrowser(t);
+	const ui = await startOverBrowser(t, { history: 'past' });
 	const page = await ui.open();
 	const frozen = 'socratink-unsent-work:guest-start-over-risk:frozen';
 	await page.evaluate((frozen) => localStorage.setItem(frozen, JSON.stringify({ hasWork: true, updatedAt: Date.now() - 300_000 })), frozen);
 	await requestStartOver(page);
 	await page.locator('#start-over-dialog').waitFor();
-	assert.match(await page.locator('#start-over-dialog').innerText(), /Unsent work in other open tabs could be deleted/);
+	assert.match(await page.locator('#start-over-dialog').innerText(), /If another Socratink tab holds text you did not send, it will be deleted/);
 	assert.notEqual(await page.evaluate((frozen) => localStorage.getItem(frozen), frozen), null);
 	await page.locator('#start-over-confirm').click();
 	await page.waitForFunction(() => document.querySelector('#message')?.disabled === false);
 	assert.equal(await page.evaluate((frozen) => localStorage.getItem(frozen), frozen), null);
 });
 
-test('confirmed Start over removes expired flags without touching another learner', async (t) => {
-	const ui = await startOverBrowser(t);
+test('confirmed Go to Home removes expired flags without touching another learner', async (t) => {
+	const ui = await startOverBrowser(t, { history: 'past' });
 	const page = await ui.open();
 	await page.locator('#message').fill('A synthetic draft.');
 	await requestStartOver(page);

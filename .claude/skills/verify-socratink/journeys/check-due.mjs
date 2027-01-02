@@ -48,8 +48,7 @@ await journey('check-due', async ({ state, newLearner, record, shot }) => {
 		await tab.locator('#history-trigger').click();
 		await tab.locator('#history-list button').first().click();
 		await tab.locator('#history-dialog').waitFor({ state: 'detached' });
-		await tab.locator('#menu-trigger').click();
-		await tab.locator('#map-trigger').click();
+		await tab.locator('.map-rail:visible, .map-strip:visible').first().click(); // the drawer holds no Map since 2027-01-02
 		const dialog = tab.locator('#skill-map-dialog');
 		await dialog.locator('.skill-map-graph').waitFor();
 		await tab.waitForTimeout(500);

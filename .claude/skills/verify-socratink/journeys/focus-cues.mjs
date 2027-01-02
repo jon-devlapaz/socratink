@@ -87,13 +87,16 @@ await journey('focus-cues', async ({ state, newLearner, record, shot }) => {
 		await check('history-rows', '#history-dialog');
 		await tab.keyboard.press('Escape');
 		await tab.locator('#history-dialog').waitFor({ state: 'detached' });
-		await menu();
-		await tab.locator('#start-over').click();
+		// The logo is the one way to start over since the drawer lost New topic (2027-01-02); it asks only with work unsent.
+		await tab.locator('#message').fill('A draft, not sent.');
+		await tab.locator('#home-trigger').click();
 		await check('start-over', '#start-over-dialog');
 		await tab.keyboard.press('Escape');
 		await tab.locator('#start-over-dialog').waitFor({ state: 'detached' });
-		await menu();
-		await tab.locator('#map-trigger').click();
+		await tab.locator('#message').fill('');
+		// Your maps opens from Home now the drawer has no Map.
+		await Promise.all([tab.waitForEvent('domcontentloaded'), tab.locator('#home-trigger').click()]);
+		await tab.getByRole('button', { name: /^Your maps/ }).click();
 		await check('your-maps', '#maps-dialog');
 		await tab.getByRole('button', { name: 'Check Rows and columns' }).click();
 		await check('map', '#skill-map-dialog');

@@ -75,17 +75,9 @@ type MenuProps = {
 	pullDistance: number;
 	onClose: () => void;
 	onCloseFocus: () => void;
+	/** History waits while the tutor replies. */
 	startOverDisabled: boolean;
-	onStartOver: () => void;
 	onHistory: () => void;
-	/** Set only when this conversation has a skill map. */
-	onMap?: () => void;
-	/** The map has not been opened yet. */
-	newMap?: boolean;
-	/** Set only while skill maps are on: opens every map when this conversation has none yet. */
-	onMaps?: () => void;
-	/** Set only when this conversation has a skill map: the learner's own words on it (#395). */
-	onJournal?: () => void;
 	onFeedback?: () => void;
 };
 
@@ -126,14 +118,11 @@ export function MenuSheet(props: MenuProps) {
 	);
 }
 
+/** The drawer holds History and Feedback only (Jon, 2027-01-02: strip Socratink to its core). The logo starts a new
+ * topic, and a map opens from its strip beside the conversation or from Home. */
 export function MenuActions({
 	startOverDisabled,
-	onStartOver,
 	onHistory,
-	onMap,
-	newMap,
-	onMaps,
-	onJournal,
 	onFeedback,
 	onClose,
 }: MenuProps) {
@@ -154,20 +143,6 @@ export function MenuActions({
 					</svg>
 					History
 				</Button>
-				{/* One Map entry (UX dogfood item 5): this conversation's map when there is one, else every map.
-				 * The map page links to the others, so the menu keeps the same orbs in the same places. */}
-				{(onMap || onMaps) && (
-					<Button id="map-trigger" type="button" variant="ghost" aria-haspopup="dialog" data-new-map={newMap || undefined}
-						aria-label={newMap ? 'Map, new' : undefined} onClick={onMap ?? onMaps}>
-						<svg viewBox="0 0 24 24" aria-hidden="true">
-							<circle cx="12" cy="5.5" r="2" />
-							<circle cx="7" cy="18.5" r="2" />
-							<circle cx="17" cy="18.5" r="2" />
-							<path d="M11 7.3 8 16.7M13 7.3l3 9.4" />
-						</svg>
-						Map
-					</Button>
-				)}
 				{onFeedback && (
 					<Button
 						variant="ghost"
@@ -180,29 +155,6 @@ export function MenuActions({
 							<path d="M20 5H4v12h4v3l4-3h8zM8 9h8m-8 4h5" />
 						</svg>
 						Feedback
-					</Button>
-				)}
-				{/* New topic sits after the everyday orbs, so opening the menu never lands on it first (Impeccable critique fix 4).
-				 * The id stays start-over: it still closes this conversation and asks before it does. */}
-				<Button
-					variant="ghost"
-					id="start-over"
-					type="button"
-					disabled={startOverDisabled}
-					onClick={onStartOver}
-				>
-					<svg viewBox="0 0 24 24" aria-hidden="true">
-						<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 5.5v4h4" />
-					</svg>
-					New topic
-				</Button>
-				{/* Last, so the orbs before it keep their places when a conversation has no map (UX dogfood item 5). */}
-				{onJournal && (
-					<Button id="journal-trigger" type="button" variant="ghost" aria-haspopup="dialog" onClick={onJournal}>
-						<svg viewBox="0 0 24 24" aria-hidden="true">
-							<path d="M6 4.5h10.5a1.5 1.5 0 0 1 1.5 1.5v13.5H7.5A1.5 1.5 0 0 1 6 18zM6 18a1.5 1.5 0 0 1 1.5-1.5H18M9.5 8.5h5M9.5 11.5h3" />
-						</svg>
-						Your words
 					</Button>
 				)}
 			</nav>

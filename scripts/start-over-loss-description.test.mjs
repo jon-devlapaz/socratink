@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { startOverBrowser } from './start-over-browser.mjs';
 
-for (const category of ['local', 'other-tab', 'card', 'past']) {
+// The logo leaves a conversation with past turns; past turns alone ask nothing (home-logo.test.mjs).
+for (const category of ['local', 'other-tab', 'card']) {
 	test(`loss description names ${category} work honestly and cancel preserves it`, async (t) => {
-		const ui = await startOverBrowser(t, { history: category === 'card' ? 'card' : category === 'past' ? 'past' : 'empty' });
+		const ui = await startOverBrowser(t, { history: category === 'card' ? 'card' : 'past' });
 		const page = await ui.open();
 		let other;
 		if (category === 'local') await page.locator('#message').fill('Local draft, unfinished.');
@@ -15,11 +16,11 @@ for (const category of ['local', 'other-tab', 'card', 'past']) {
 		if (category === 'card') await page.getByLabel('Your reason', { exact: true }).fill('Card reasoning, unfinished.');
 		const before = await page.locator('#active-turn').innerText();
 		const description = await ui.protect(page);
+		const saved = 'Everything you sent is saved. You can open it again from History.';
 		const expected = {
-			local: 'Your unsent text in this tab will be deleted. Saved conversations are in History.',
-			'other-tab': 'Unsent work in your other open tabs will be deleted. Saved conversations are in History.',
-			card: 'Your question-card work in this tab will be deleted. This conversation will close in your open tabs. Saved conversations are in History.',
-			past: 'This conversation will close in your open tabs. Saved conversations are in History.',
+			local: `Your unsent text in this tab will be deleted. ${saved}`,
+			'other-tab': `Text you did not send in your other Socratink tabs will be deleted. ${saved}`,
+			card: `Your question-card work in this tab will be deleted. ${saved}`,
 		};
 		assert.equal(description, expected[category]);
 		assert.equal(await page.locator('#active-turn').innerText(), before);

@@ -45,8 +45,7 @@ await journey('graded-answer', async ({ state, newLearner, record, shot }) => {
 		return { kicker: await roomState(dialog), answers: await dialog.locator('#skill-map-answers').textContent(),
 			next: await next.count() ? await next.textContent() : null };
 	};
-	await tab.locator('#menu-trigger').click();
-	await tab.locator('#map-trigger').click();
+	await tab.locator('.map-rail:visible, .map-strip:visible').first().click(); // the drawer holds no Map since 2027-01-02
 	const before = await details();
 	await dialog.locator('#skill-map-practice').click();
 	await tab.locator('.room-opening-question, #room-opening-question').first().waitFor();

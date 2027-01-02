@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { expect, openApp } from './home-browser.mjs';
-import { openApp as openMap } from './map-browser.mjs';
+import { openApp as openMap, openWords } from './map-browser.mjs';
 
 // The page's goals written by hand over the empty writing field (hand-goal.tsx), in a real browser. Failure cases: a goal
 // shown twice, in type and by hand; the learner's own words under a goal; an old goal left when the next one comes; a goal
@@ -231,8 +231,7 @@ test('the journal’s handwritten mark rests too, and takes the ink of the page'
 	await page.route('**/journal', (route) => route.fulfill({ json: { journal: { title: 'Recursion', other: [],
 		rooms: [{ id: 'base-case', title: 'Base case', due: false, goal: false, entries: [{ submissionId: '1', words: 'It stops the calls.', question: 'What stops it?', note: { mark: 'own' } }] }] } } }));
 	await countFrames(page);
-	await page.locator('#menu-trigger').click();
-	await page.locator('#journal-trigger').click();
+	await openWords(page);
 	const mark = page.locator('.hand-note-pen canvas');
 	await expect(mark).toHaveCount(1);
 	await resting(page);

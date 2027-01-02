@@ -238,20 +238,6 @@ html:has(.menu-panel[data-state='open']) :is(.skip-link, .peek-handle) {
 	padding: var(--space-2) 0 0.2rem;
 }
 
-/* Four orbs on the narrowest phones: two over two, never one alone. off-scale: under the width where one row fits (below). */
-@media (max-width: 22.24rem) {
-	.menu-orbs:has(> :nth-child(4 of :not([hidden]))):not(:has(> :nth-child(5 of :not([hidden])))) {
-		max-width: calc(2 * 4.4rem + var(--space-5));
-	}
-}
-
-/* Six orbs on a phone: two even rows of three, not four over two. */
-@media (max-width: 39.99rem) {
-	.menu-orbs:has(> :nth-child(6 of :not([hidden]))) {
-		max-width: min(calc(3 * 4.4rem + 2 * 0.85rem), calc(100% - 2rem));
-	}
-}
-
 .menu-orbs a,
 .menu-orbs button {
 	display: flex;

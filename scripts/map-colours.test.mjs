@@ -73,8 +73,8 @@ async function openApp(t, { viewport = { width: 390, height: 844 }, colorScheme 
 }
 
 async function openMap(page) {
-	await page.locator('#menu-trigger').click();
-	await page.locator('#map-trigger').click();
+	// The map opens from its rail or strip beside the conversation: the drawer holds no Map since 2027-01-02.
+	await page.locator('.map-rail, .map-strip').filter({ visible: true }).first().click();
 	await expect(page.locator('#skill-map-dialog')).toBeVisible();
 }
 

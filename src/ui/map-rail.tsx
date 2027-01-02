@@ -4,7 +4,7 @@ import { layoutMap } from './skill-map-layout.ts';
 
 /** `ready` marks a map the learner has not opened yet. On the strip, room news takes the line back. A one-room map is
  * only named: one room is not a map to announce. */
-type MapRailProps = { map: MapView; news?: MapNews; ready?: boolean; onOpen: () => void };
+type MapRailProps = { map: MapView; news?: MapNews; ready?: boolean; onOpen: (event: { currentTarget: EventTarget | null }) => void };
 
 const readyWords = 'Your map is ready';
 

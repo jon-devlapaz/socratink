@@ -5,10 +5,6 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { createElement } from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { JSDOM } from 'jsdom';
-import { MenuActions } from '../src/ui/menu-sheet.tsx';
 
 const ui = new URL('../src/ui/', import.meta.url);
 const sources = readdirSync(ui).filter((name) => name.endsWith('.tsx')).map((name) => [name, readFileSync(new URL(name, ui), 'utf8')]);
@@ -28,9 +24,7 @@ test('every sheet closes with Done', () => {
 	assert.deepEqual(closes.filter(([, label]) => label !== 'Done'), []);
 });
 
-test('the menu names the words page Your words, as its title does', () => {
-	const base = { open: true, pullDistance: 0, onClose() {}, onCloseFocus() {}, startOverDisabled: false, onStartOver() {}, onHistory() {} };
-	const doc = new JSDOM(`<body>${renderToStaticMarkup(createElement(MenuActions, { ...base, onMap() {}, onJournal() {} }))}</body>`).window.document;
-	assert.equal(doc.querySelector('#journal-trigger').textContent.trim(), 'Your words');
+test('the map page names the words page Your words, as its title does', () => {
+	assert.match(readFileSync(new URL('skill-map.tsx', ui), 'utf8'), /id="skill-map-journal".*>Your words</);
 	assert.match(readFileSync(new URL('journal.tsx', ui), 'utf8'), /'Your words'\}<\/DialogTitle>/);
 });

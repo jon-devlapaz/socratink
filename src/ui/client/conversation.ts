@@ -387,7 +387,7 @@ export class ChatRequestCoordinator {
 		return this.releaseCommand(
 			this.recoveryState(
 				pending,
-				'Socratink still cannot tell if your message arrived. Reconnect later, or choose New topic in the menu.',
+				'Socratink still cannot tell if your message arrived. Reconnect later, or go Home with the logo.',
 			),
 		);
 	}

@@ -76,56 +76,35 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const tab = await learner.newTab();
 		await send(tab, 'Teach me how tree walks work');
 		await waitForReply(tab);
-		const ring = tab.locator('#menu-trigger[data-new-map]');
+		// A new map is announced on its rail or strip beside the conversation; the drawer holds no Map since 2027-01-02.
+		const ring = tab.locator('.map-rail-ready:visible, .map-strip-ready:visible');
 		const openMap = async () => {
-			await tab.locator('#menu-trigger').click();
-			await tab.locator('#map-trigger').click();
+			await tab.locator('.map-rail:visible, .map-strip:visible').first().click();
 		};
-		await tab.locator('#menu-trigger').click();
-		await tab.locator('#menu-dialog').waitFor();
-		const beforeMap = await ring.count() + await tab.locator('.map-rail, .map-strip').count();
-		await tab.keyboard.press('Escape');
-		await tab.locator('#menu-dialog').waitFor({ state: 'detached' });
+		const beforeMap = await tab.locator('.map-rail, .map-strip').count();
 		const conversationId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
 		const maps = tab.locator('#maps-dialog');
-		// One Map orb: with no map here it opens every map; with one, the map page links to every map.
+		// The map page's title is a switcher that links to every map.
 		const openYourMaps = async () => {
-			await tab.locator('#menu-trigger').click();
-			await tab.locator('#map-trigger').click();
-			await tab.locator('#maps-dialog, #skill-map-dialog').first().waitFor();
-			if (await tab.locator('#skill-map-dialog').count()) {
-				await tab.locator('#skill-map-switch').click();
-				await tab.locator('#skill-map-all').click();
-			}
-			await maps.locator('#maps-list, #maps-empty').first().waitFor();
+			await openMap();
+			await tab.locator('#skill-map-switch').click();
+			await tab.locator('#skill-map-all').click();
+			await maps.locator('#maps-list').waitFor();
 			await tab.waitForTimeout(400);
 		};
-		await openYourMaps();
-		const emptyMaps = await maps.locator('#maps-empty').textContent();
-		await shot(tab, `${size}-0-maps-empty`);
-		await tab.keyboard.press('Escape');
-		await maps.waitFor({ state: 'detached' });
 		await seed(state, conversationId);
 		// A map drawn two days ago in another conversation of the same learner.
 		await seed(state, `${conversationId.split(':')[0]}:earlier`, other.value, [], new Date(Date.now() - 2 * 86_400_000));
 		await tab.reload();
-		// No Map button in the header: a new map puts an ink dot on the menu's button and marks the menu's Map orb.
-		await ring.waitFor();
+		// No Map button in the header: a new map says it is ready on its rail or strip.
+		await ring.first().waitFor();
 		// The map is also in view beside the conversation (map-rail journey); no ready line under the reply.
 		const readyLine = await tab.locator('#map-ready').count();
 		const headerButtons = await tab.locator('.app-header-row button:not(#settings-trigger)').count();
-		await tab.waitForTimeout(500); // the ring settles in over 240ms
+		await tab.waitForTimeout(500);
 		await shot(tab, `${size}-1-chat`);
-		await tab.locator('#menu-trigger').click();
-		await tab.locator('#map-trigger[data-new-map]').waitFor();
-		await tab.waitForTimeout(400);
-		await shot(tab, `${size}-1b-menu`);
-		// On a phone, open it from the strip under the header; on desktop, from the menu.
-		if (size === '390x844') {
-			await tab.keyboard.press('Escape');
-			await tab.locator('#menu-dialog').waitFor({ state: 'detached' });
-			await tab.locator('.map-strip').click();
-		} else await tab.locator('#map-trigger').click();
+		// On a phone it opens from the strip under the header; on desktop, from the rail beside the conversation.
+		await openMap();
 		const dialog = tab.locator('#skill-map-dialog');
 		await dialog.locator('.skill-map-graph').waitFor();
 		await tab.waitForTimeout(400); // the dialog fades in over 200ms
@@ -158,7 +137,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		await dialog.locator('.skill-map-sheet').waitFor({ state: 'detached' });
 		await tab.keyboard.press('Escape');
 		await dialog.waitFor({ state: 'detached' });
-		const focusBack = await tab.evaluate(() => document.activeElement?.id);
+		const focusBack = await tab.evaluate(() => document.activeElement?.className);
 		const ringAfterOpen = await ring.count();
 		await tab.reload();
 		await tab.locator('#message').waitFor();
@@ -173,7 +152,7 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		// (it was kept by conversation, so every new room and check on a known map announced it; learner audit, 2026-12-14).
 		await tab.locator('.map-rail:visible, .map-strip:visible').first().waitFor();
 		await tab.waitForTimeout(1500);
-		const ringOnPractice = await ring.count() + await tab.locator('.map-rail-ready:visible, .map-strip-ready:visible').count();
+		const ringOnPractice = await ring.count();
 		const practiceId = await tab.evaluate(() => localStorage.getItem('socratink-chat-conversation-id'));
 		const opener = await tab.locator('#message').inputValue();
 		// A drafted room has no authored opening: the room stays on screen and Home stays away (2026-12-14).
@@ -209,9 +188,8 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		const ownTitle = await dialog.locator('h2').first().textContent();
 		await tab.keyboard.press('Escape');
 
-		record(size, { ringOnPractice, marks, readyLine, headerButtons, ringAfterOpen, ringAfterReload, emptyMaps, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
+		record(size, { ringOnPractice, marks, readyLine, headerButtons, ringAfterOpen, ringAfterReload, rows, listedTitle, listedSummary, ownTitle, beforeMap, title, checkedRooms, summary, named, unchecked, unexplored, details, laterDetails, focusBack,
 			practiceId, opener, practiceRoom, practiceOnHome, practiceSummary });
-		assert.equal(emptyMaps, 'Your maps appear here after you keep a goal.');
 		assert.deepEqual(rows, [['Walk a tree recursively', '3 of 9 cleared'], ['Join two tables', '4 rooms']],
 			'one row per map, the practice conversation adds none, latest activity first');
 		assert.equal(listedTitle, 'Join two tables', 'a row opens its own map');
@@ -224,10 +202,10 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.equal(ringOnPractice, 0, 'a map already opened is not announced as ready again in a new room');
 		// Practice opens the room it names: the same map, with the practised room in play until the learner answers (#518).
 		assert.equal(practiceSummary, 'Working on Recursion on lists. 3 of 9 rooms cleared.', 'the new conversation shows the same map, in the room it practises');
-		assert.equal(beforeMap, 0, 'no ring, rail or strip before a map exists');
+		assert.equal(beforeMap, 0, 'no rail or strip before a map exists');
 		assert.equal(headerButtons, 2, 'besides Settings (#344), the header holds only the wordmark (Home) and the menu: no Map button');
 		assert.equal(readyLine, 0, 'the map beside the conversation replaced the ready line');
-		assert.equal(ringAfterOpen, 0, 'opening the map clears the ring');
+		assert.equal(ringAfterOpen, 0, 'opening the map clears its ready note');
 		assert.equal(ringAfterReload, 0, 'and they stay cleared after a reload');
 		assert.equal(summary, 'Working on Recursive case. 3 of 9 rooms cleared.', 'the room in play first, then the count');
 		assert.equal(title, 'Walk a tree recursively', 'the goal room\'s short name, not the goal sentence');
@@ -252,6 +230,6 @@ await journey('skill-map', async ({ state, newLearner, record, shot }) => {
 		assert.match(laterDetails, /Comes after Recursive case\./);
 		assert.equal(laterState, 'Suggested later');
 		assert.equal(laterKey, 'Study this room', 'on the room\'s back the key needs no name: the card gives it');
-		assert.equal(focusBack, 'menu-trigger', 'closing the map returns focus to the menu button, where it opened');
+		assert.match(focusBack, /\bmap-(?:rail|strip)\b/, 'closing the map returns focus to its rail or strip, where it opened');
 	}
 });
