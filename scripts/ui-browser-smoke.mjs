@@ -118,8 +118,8 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await enlargedText.evaluate((style) => style.remove());
 		await page.setViewportSize({ width: 375, height: 320 });
 		await page.locator('#message').fill('I have a follow-up.');
-		// Home scrolls on a short screen: the whole writing field comes into view together.
-		await page.locator('#chat').scrollIntoViewIfNeeded();
+		// Home scrolls on a short screen: at its foot the whole writing field is in view together.
+		await page.locator('.conversation-layout').evaluate((node) => node.scrollTo(0, node.scrollHeight));
 		const send = page.getByRole('button', { name: 'Send message', exact: true });
 		await send.click({ trial: true });
 		for (const control of [page.locator('#message'), send]) {
