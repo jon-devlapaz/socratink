@@ -57,12 +57,9 @@
 	background: color-mix(in oklab, var(--tutor-help) calc(var(--sure) * 8%), var(--deck-face));
 	outline: var(--line-hair) solid color-mix(in oklab, var(--tutor-help) calc(var(--sure) * 30%), var(--rule));
 	outline-offset: calc(-1 * var(--line-hair));
+	/* Focus lands on a face when it turns up; the hairline is its outline, so no focus ring replaces it. */
 	backface-visibility: hidden;
 	-webkit-backface-visibility: hidden;
-}
-
-.question-card-face:focus {
-	outline: none;
 }
 
 .question-card-back {
