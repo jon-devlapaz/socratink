@@ -222,6 +222,25 @@ test('the card\'s I don\'t know is graded wrong and never lowers a level', async
 	await store.close();
 });
 
+test('how sure the learner said they were rides on the check; an "I don\'t know" keeps none', async () => {
+	const store = createSqliteSkillMapStore(':memory:');
+	await drawnMap(store);
+	const sure = snapshot(opener, diagnostic, goOn, practice);
+	sure.submissions[3].confidence = 'sure';
+	assert.deepEqual(await judge(store, fakeModel(), sure, '4'), { grade: 'recorded' });
+	const [check] = (await store.checks(id, owners)).filter((each) => each.submissionId === '4');
+	assert.deepEqual([check.result, check.confidence], ['wrong', 'sure']);
+	await store.close();
+	const other = createSqliteSkillMapStore(':memory:');
+	await drawnMap(other);
+	const gaveUp = snapshot(opener, diagnostic, goOn, ["I don't know.", 'That is fine. Here is a smaller step.']);
+	Object.assign(gaveUp.submissions[3], { confidence: 'unsure', cardHelp: { kind: 'unknown', target: 'factorial(1)' } });
+	await judge(other, fakeModel(), gaveUp, '4');
+	const [dontKnow] = (await other.checks(id, owners)).filter((each) => each.submissionId === '4');
+	assert.deepEqual([dontKnow.dontKnow, dontKnow.confidence], [true, undefined]);
+	await other.close();
+});
+
 test('code stamps its own view of help: a long unmarked explanation is help even when the grader says unaided', async () => {
 	const store = createSqliteSkillMapStore(':memory:');
 	const model = fakeModel(JSON.stringify({ roomId: 'base-case', kind: 'recall', unprompted: true, aided: false, result: 'correct' }));

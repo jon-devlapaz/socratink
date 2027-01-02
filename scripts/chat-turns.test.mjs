@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
 	displayedAssistantTurn,
 	displayedLearnerTurn,
+	foldedHint,
 	groupEarlierSteps,
 	hintRequestText,
 	isHelpAction,
@@ -758,4 +759,20 @@ test('the reply that ends a room offers the map, and no other reply does', () =>
 	assert.equal(roomEnded([]), false);
 	assert.equal(displayedAssistantTurn({ text: ended, submissionId: 's9' }).submissionId, 's9', 'the ending keeps the id of its answer, for its label');
 	assert.equal(displayedAssistantTurn({ text: 'Yes.', submissionId: 's9' }).submissionId, 's9', 'any other reply keeps it too, for the question it answered (ask-again.tsx)');
+});
+
+test('a hint is written on the back of its question card, and stays as turns when it cannot be', () => {
+	const question = { role: 'Assistant', text: 'Would that be enough to trust the requests?', submissionId: 'a' };
+	const asked = displayedLearnerTurn(hintRequestText);
+	const hint = { role: 'Assistant', text: 'Think about where a secret URL ends up.', submissionId: 'b' };
+	const carded = (turn) => turn.text.endsWith('?');
+	assert.deepEqual(foldedHint([question, asked], true, carded), { question: 0, hint: 'waiting', hidden: new Set([1]) });
+	assert.deepEqual(foldedHint([question, asked, hint], false, carded),
+		{ question: 0, hint: { text: hint.text }, hidden: new Set([1, 2]) });
+	// A request that failed leaves its turns, so the failure shows where it happened.
+	assert.equal(foldedHint([question, asked], false, carded), undefined);
+	// A reply that ends on no question has no card to write on.
+	assert.equal(foldedHint([{ ...question, text: 'Here is the idea.' }, asked, hint], false, carded), undefined);
+	// Once the learner writes on, the hint is part of what came before.
+	assert.equal(foldedHint([question, asked, hint, { role: 'You', text: 'No.' }], false, carded), undefined);
 });

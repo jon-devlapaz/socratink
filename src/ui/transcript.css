@@ -413,40 +413,26 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	text-align: left;
 }
 
-/* You always answer on a card (Home, placement, here). The question is the flash card: the tutor's lead-in
- * stays plain conversation above it, and the question alone sits large on ruled lines. The room's opening
- * question (room-opening.tsx) is the same card, so every question in a room is one (Jon, 2026-12-15). The card
- * head stays empty above its rule, kept for a later note such as how hard the question is (Jon, 2026-12-14).
- * The rule is a background layer in the head's padding, so the ruled lines start under it. */
-#active-turn > .turn.assistant > .turn-markdown > .turn-question,
+/* You always answer on a card (Home, placement, here). The question is a notecard: the tutor's lead-in stays plain
+ * conversation above it, and the question sits large on the card's face. A reply's question is the card you can turn
+ * over (question-card.css); the room's opening question (room-opening.tsx) wears the same face, so every question in a
+ * room is one (Jon, 2026-12-15). The ruled lines gave way to the hand-drawn line under the word that matters (Jon,
+ * 2027-01-02: "Signature"). */
 #active-turn > .room-opening > .room-opening-question {
-	--card-rule-step: 2.25rem;
-	--card-head: 1.25rem;
-	--ink-rule: var(--edge-strong);
-	--line: var(--rule);
 	margin-inline: calc(-1 * var(--conversation-text-inset));
-	padding: calc(var(--space-4) + var(--card-head) + var(--space-3)) var(--card-text-inset, var(--conversation-text-inset)) var(--space-5);
-	border-radius: var(--radius-sm);
-	/* One card, one cue (Jon, 2027-01-01, with UI UX Pro Max: elevation-consistent, whitespace-balance): its face and its
-	 * lift, with no border and no second sheet under it. The face is the deck's, so in dark mode a lighter paper sets it
-	 * apart where a shadow barely shows (UI UX Pro Max: edges visible in both themes). */
-	background:
-		repeating-linear-gradient(to bottom, transparent 0 calc(var(--card-rule-step) - 1px),
-			var(--line) calc(var(--card-rule-step) - 1px) var(--card-rule-step)) content-box,
-		linear-gradient(var(--ink-rule), var(--ink-rule)) 0 calc(-0.75rem - 1.5px) / 100% 1.5px no-repeat content-box padding-box,
-		var(--deck-face);
+	padding: var(--space-6) var(--card-text-inset, var(--conversation-text-inset));
+	border-radius: var(--radius-card);
+	/* One card, one cue (Jon, 2027-01-01, with UI UX Pro Max: elevation-consistent, whitespace-balance): its face, a
+	 * hairline and its lift. The face is the deck's, so in dark mode a lighter paper sets it apart where a shadow barely
+	 * shows (UI UX Pro Max: edges visible in both themes). */
+	background: var(--deck-face);
 	/* The conversation scrolls in a box that clips at the card's sides, so the lift falls below, not around. */
+	outline: var(--line-hair) solid var(--rule);
+	outline-offset: calc(-1 * var(--line-hair));
 	box-shadow: var(--shadow-drop);
-	font: 400 calc(var(--serif-md) * var(--type-scale, 1)) / var(--card-rule-step) var(--font-serif);
+	font: 400 calc(var(--serif-md) * var(--type-scale, 1)) / var(--leading-tight) var(--font-serif);
 	letter-spacing: var(--tracking-tight);
-}
-
-#active-turn > .turn.assistant > .turn-markdown > * + .turn-question {
-	margin-top: var(--space-5);
-}
-
-#active-turn > .turn.assistant > .turn-markdown + .turn-hint {
-	margin-top: var(--space-4);
+	text-wrap: balance;
 }
 
 /* One text column (DESIGN.md): the current step already has the text inset, so the opening's own inset
@@ -456,10 +442,8 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 }
 
 @media (min-width: 40rem) {
-	#active-turn > .turn.assistant > .turn-markdown > .turn-question,
 	#active-turn > .room-opening > .room-opening-question {
-		--card-rule-step: 2.75rem;
-		padding: calc(var(--space-5) + var(--card-head) + var(--space-3)) var(--card-text-inset, var(--conversation-text-inset)) var(--space-6);
+		padding-block: var(--space-8);
 		font-size: calc(var(--serif-lg) * var(--type-scale, 1));
 	}
 }

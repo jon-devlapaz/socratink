@@ -1,0 +1,300 @@
+/* The question card (question-card.tsx): a notecard you turn over for the hint, inked in as you say how sure you are
+ * (Jon, 2027-01-02). Its face and lift come from the card it replaces (transcript.css); the ruled lines are gone, and the
+ * word that matters carries a hand-drawn line instead ("Signature"). */
+
+#active-turn > .turn.assistant > .turn-markdown > .question-card {
+	--sure: 0;
+	position: relative;
+	margin-inline: calc(-1 * var(--conversation-text-inset));
+	padding: 0;
+	border: 0;
+	perspective: 1500px;
+	/* Sideways is the card's; up and down stay the page's. */
+	touch-action: pan-y;
+}
+
+#active-turn > .turn.assistant > .turn-markdown > * + .question-card {
+	margin-top: var(--space-5);
+}
+
+/* The shadow lies on the desk and never turns: it narrows as the card goes edge-on, and a second, softer one shows as the
+ * card lifts (--lift, set by the turn). */
+.question-card-bed,
+.question-card-bed::after {
+	position: absolute;
+	inset: 0;
+	border-radius: var(--radius-card);
+	pointer-events: none;
+}
+
+.question-card-bed {
+	box-shadow: var(--shadow-drop);
+}
+
+.question-card-bed::after {
+	content: "";
+	opacity: var(--lift, 0);
+	box-shadow: var(--shadow-drop-high);
+}
+
+.question-card-inner {
+	position: relative;
+	display: grid;
+	min-height: 16rem;
+	transform-style: preserve-3d;
+	will-change: transform;
+}
+
+/* Both faces stack in one cell, so the card keeps one size whichever side shows, and the hint's arrival moves nothing. */
+.question-card-face {
+	grid-area: 1 / 1;
+	display: flex;
+	flex-direction: column;
+	padding: var(--space-5) var(--card-text-inset, var(--conversation-text-inset)) var(--space-2);
+	border-radius: var(--radius-card);
+	/* Inked in with how sure you are: a warmer face at "know it". A hairline keeps the card's shape on paper of its own
+	 * colour, most of all mid-turn (UI UX Pro Max: edges visible in both themes). */
+	background: color-mix(in oklab, var(--tutor-help) calc(var(--sure) * 8%), var(--deck-face));
+	outline: var(--line-hair) solid color-mix(in oklab, var(--tutor-help) calc(var(--sure) * 30%), var(--rule));
+	outline-offset: calc(-1 * var(--line-hair));
+	backface-visibility: hidden;
+	-webkit-backface-visibility: hidden;
+}
+
+.question-card-face:focus {
+	outline: none;
+}
+
+.question-card-back {
+	transform: rotateY(180deg);
+}
+
+.question-card-text {
+	flex: 1;
+	display: flex;
+	align-items: center;
+	margin: 0;
+	color: color-mix(in oklab, var(--ink) calc(var(--sure) * 100%), var(--pencil));
+	font: 400 calc(var(--serif-md) * var(--type-scale, 1)) / var(--leading-tight) var(--font-serif);
+	letter-spacing: var(--tracking-tight);
+	text-wrap: balance;
+	overflow-wrap: anywhere;
+}
+
+/* The word the tutor marked is the card's signature: italic, in ochre as the card inks, over a line drawn by hand. */
+.question-card-text :is(em, strong) {
+	padding-bottom: 0.12em;
+	background: var(--ink-mark-line) 0 100% / 100% 0.32em no-repeat;
+	color: color-mix(in oklab, var(--tutor-help) calc(var(--sure) * 100%), var(--pencil));
+	font-style: italic;
+	font-weight: 400;
+}
+
+@media (min-width: 40rem) {
+	.question-card-text {
+		font-size: calc(var(--serif-lg) * var(--type-scale, 1));
+	}
+}
+
+.question-card-text code {
+	font-size: 0.75em;
+}
+
+.question-card-foot {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: 2.75rem;
+	margin-inline-end: calc(-1 * var(--space-3));
+}
+
+.question-card-key {
+	margin-inline-start: auto;
+}
+
+.question-card-turn-icon {
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.6;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+/* The back: what it is, the question it answers in small italic, then the hint held to four lines' room before it comes. */
+.question-card-label {
+	margin: 0;
+	color: var(--tutor-help);
+	font-size: var(--text-label);
+	font-weight: 500;
+}
+
+.question-card-echo {
+	margin: var(--space-3) 0;
+	padding-bottom: var(--space-3);
+	border-bottom: var(--line-hair) solid var(--rule);
+	color: var(--muted);
+	font: italic 400 calc(var(--text-base) * var(--type-scale, 1)) / var(--leading-snug) var(--font-serif);
+}
+
+.question-card-hint {
+	flex: 1;
+	min-height: calc(4 * var(--leading-snug) * var(--serif-sm));
+	font: 400 calc(var(--serif-sm) * var(--type-scale, 1)) / var(--leading-snug) var(--font-serif);
+	text-wrap: pretty;
+}
+
+.question-card-hint p {
+	margin: 0;
+}
+
+.question-card-hint p + p {
+	margin-top: var(--space-2);
+}
+
+.question-card-hint :is(em, strong) {
+	color: var(--tutor-help);
+	font-style: italic;
+	font-weight: 400;
+}
+
+/* Waiting for the hint: three ruled strokes the height of its lines, so the words that come sit where they were. */
+.question-card-skeleton > i {
+	display: block;
+	height: calc(var(--leading-snug) * var(--serif-sm));
+}
+
+.question-card-skeleton > i::before {
+	content: "";
+	display: block;
+	height: var(--space-2);
+	margin-top: calc(var(--leading-snug) * var(--serif-sm) / 2 - var(--space-1));
+	border-radius: var(--radius-pill);
+	background: color-mix(in oklab, var(--tutor-help) 12%, var(--deck-face));
+	/* long-motion: it shows the tutor writing the hint, and stops when the hint arrives. */
+	animation: question-card-breathe 1.4s ease-in-out infinite;
+}
+
+.question-card-skeleton > i:nth-child(3)::before {
+	width: 64%;
+}
+
+@keyframes question-card-breathe {
+	50% {
+		opacity: 0.45;
+	}
+}
+
+/* How sure: three words, marked as you would on paper. Each word is a whole tap target; the ring is drawn around yours. */
+.question-card-sure {
+	min-width: 0;
+	margin: 0 0 0 calc(-1 * var(--space-3));
+	padding: 0;
+	border: 0;
+}
+
+.question-card-sure-words {
+	display: flex;
+	align-items: center;
+	touch-action: pan-y;
+	user-select: none;
+	-webkit-user-select: none;
+}
+
+.question-card-sure-word {
+	position: relative;
+	display: inline-grid;
+	place-items: center;
+	height: 2.75rem;
+	padding-inline: var(--space-3);
+	color: var(--muted);
+	font: italic 400 calc(var(--text-base) * 1.0625 * var(--type-scale, 1)) / 1 var(--font-serif);
+	white-space: nowrap;
+	cursor: pointer;
+	transition: color 150ms var(--ease-out), transform 160ms var(--ease-out);
+}
+
+.question-card-sure-word:active {
+	transform: scale(0.97);
+}
+
+.question-card-sure-word input {
+	position: absolute;
+	inset: 0;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.question-card-sure-word[data-on] {
+	color: color-mix(in oklab, var(--ink) calc(var(--sure) * 100%), var(--pencil));
+}
+
+.question-card-sure-word:has(input:focus-visible) {
+	outline: var(--line-focus) solid var(--accent);
+	outline-offset: -4px;
+	border-radius: var(--radius-card);
+}
+
+.question-card-ring {
+	position: absolute;
+	top: 0.3rem;
+	left: -1px;
+	width: calc(100% + 2px);
+	height: calc(100% - 0.6rem);
+	overflow: visible;
+	pointer-events: none;
+}
+
+.question-card-ring path {
+	fill: none;
+	stroke: color-mix(in oklab, var(--tutor-help) calc(var(--sure) * 100%), var(--pencil));
+	stroke-width: 1.5;
+	stroke-linecap: round;
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	vector-effect: non-scaling-stroke;
+}
+
+/* Drawn in when you mark a word; gone at once from the one you leave, as a pencil moves with your hand. */
+.question-card-sure-word[data-on] .question-card-ring path {
+	stroke-dashoffset: 0;
+	transition: stroke-dashoffset 300ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.question-card-sure-word:not([data-on]):hover {
+		color: color-mix(in oklab, var(--muted) 70%, var(--ink));
+	}
+}
+
+/* Turning is for the card's keys and a drag; with Reduce Motion the sides swap with a short fade instead. */
+@media (prefers-reduced-motion: reduce) {
+	.question-card-back {
+		transform: none;
+	}
+
+	.question-card-face {
+		transition: opacity 150ms var(--ease-out);
+	}
+
+	.question-card:not([data-back]) .question-card-back,
+	.question-card[data-back] .question-card-front {
+		opacity: 0;
+	}
+
+	.question-card-skeleton > i::before {
+		animation: none;
+	}
+
+	.question-card-sure-word[data-on] .question-card-ring path {
+		transition: none;
+	}
+
+	.question-card-sure-word {
+		transition: none;
+	}
+
+	.question-card-sure-word:active {
+		transform: none;
+	}
+}
