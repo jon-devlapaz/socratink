@@ -67,7 +67,7 @@ function MapsPage({ onClose, onSelect, onChanged }: Pick<YourMapsProps, 'onClose
 		<div className="history-page">
 			<div className="sheet-head">
 				<DialogTitle>Your maps</DialogTitle>
-				<Button id="maps-close" type="button" variant="secondary" onClick={onClose}>Done</Button>
+				<Button id="maps-close" type="button" variant="tint" onClick={onClose}>Done</Button>
 			</div>
 			<div className="maps-news-row">
 				<p id="maps-news" className="maps-news" role="status">{news}</p>
@@ -76,7 +76,7 @@ function MapsPage({ onClose, onSelect, onChanged }: Pick<YourMapsProps, 'onClose
 			{state.kind === 'error' && (
 				<>
 					<p id="maps-status" role="status">Your maps could not load. Check your connection and try again.</p>
-					<Button ref={retry} id="maps-retry" type="button" variant="secondary"
+					<Button ref={retry} id="maps-retry" type="button" variant="tint"
 						onClick={() => { setState({ kind: 'loading' }); setAttempt((value) => value + 1); }}>
 						Try again
 					</Button>
@@ -165,7 +165,7 @@ function Shelf({ parts, heading, busy, onOpen, onRestore }: { parts: Parts; head
 						{parts.archived.map((map) => (
 							<li key={map.id} data-map={map.id} className="maps-archived-row">
 								<span className="maps-title">{map.title}</span>
-								<Button type="button" variant="secondary" className="maps-action" disabled={busy}
+								<Button type="button" variant="tint" size="sm" className="maps-action" disabled={busy}
 									aria-label={`Restore ${map.title}`} onClick={() => onRestore(map)}>
 									Restore
 								</Button>

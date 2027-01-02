@@ -26,33 +26,7 @@
 	align-items: stretch;
 }
 
-.chat-gate-btn {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	gap: var(--space-2);
-	padding: var(--space-3) var(--space-4);
-	border-radius: var(--radius-pill);
-	font-size: var(--text-sm);
-	font-weight: 500;
-	text-decoration: none;
-	transition: background-color 120ms ease;
-	cursor: pointer;
-}
-
-.chat-gate-google,
-.chat-gate-github {
-	background: var(--paper-2);
-	color: var(--ink);
-	border: var(--line-hair) solid var(--rule);
-}
-
-@media (hover: hover) and (pointer: fine) {
-	.chat-gate-google:hover,
-	.chat-gate-github:hover {
-		background: var(--path-hover);
-	}
-}
+/* The two sign-in ways are tint keys (buttons.css). */
 
 @media (min-width: 40rem) {
 	.chat-gate-actions {

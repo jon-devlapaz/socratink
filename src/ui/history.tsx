@@ -92,7 +92,7 @@ function HistoryList({
 		<div className="history-page">
 			<div className="sheet-head">
 				<DialogTitle>{empty ? 'No conversations yet' : 'History'}</DialogTitle>
-				<Button id="history-close" type="button" variant="secondary" onClick={onClose}>
+				<Button id="history-close" type="button" variant="tint" onClick={onClose}>
 					Done
 				</Button>
 			</div>
@@ -115,7 +115,7 @@ function HistoryList({
 						ref={retry}
 						id="history-retry"
 						type="button"
-						variant="secondary"
+						variant="tint"
 						onClick={() => {
 							setState({ kind: 'loading' });
 							setAttempt((value) => value + 1);

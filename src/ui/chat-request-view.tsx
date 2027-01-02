@@ -63,7 +63,7 @@ export function RequestStateTurn({ state, onAction }: { state: ActionState; onAc
 			{label && <span className="turn-label">{label}</span>}
 			<p>{outcome === 'failed' ? failedReplyLine(state.detail) : state.detail}</p>
 			{onAction && <div className="request-actions">
-				<Button type="button" variant="outline" className="request-action" disabled={attempt === state}
+				<Button type="button" variant={outcome === 'failed' ? 'text' : 'tint'} size="sm" className="request-action" disabled={attempt === state}
 					// A press that came to nothing, as when the words changed while it waited, leaves the key ready for the next.
 					onClick={() => { setAttempt(state); void onAction().finally(() => setAttempt((latest) => latest === state ? undefined : latest)); }}>
 					{state.kind === 'terminal' ? 'Send again' : 'Reconnect'}

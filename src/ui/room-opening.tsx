@@ -66,7 +66,7 @@ export function RoomOpening({ room, opening, said, skipped, earlier = false, set
 			<p className="room-opening-hint"><span className="room-opening-help">With help.</span> {helpLine} Later, try without it.</p>
 		)}
 		{!opening && failed && !earlier && <p className="room-opening-failed" role="alert">
-			The question did not load. <Button variant="ghost" className="discovery-quiet" type="button" onClick={onRetry}>Try again</Button>
+			The question did not load. <Button variant="text" className="discovery-quiet" type="button" onClick={onRetry}>Try again</Button>
 		</p>}
 	</>;
 	return earlier

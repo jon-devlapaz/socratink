@@ -91,7 +91,7 @@ export function LoginPage() {
 								<div className="login-oauth-slot">
 									<Button
 										type="button"
-										variant="outline"
+										variant="tint"
 										id="login-google"
 										className="login-oauth-btn"
 										onClick={() => start('google')}
@@ -114,7 +114,7 @@ export function LoginPage() {
 								<div className="login-oauth-slot">
 									<Button
 										type="button"
-										variant="outline"
+										variant="tint"
 										className="login-oauth-btn"
 										onClick={() => start('github')}
 										data-provider="github"

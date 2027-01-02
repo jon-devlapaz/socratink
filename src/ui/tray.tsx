@@ -222,14 +222,14 @@ export function Tray() {
 					<div className="tray-head" {...usePullDown(dialog, close, short)}>
 						{short && <span className="tray-head-label" aria-hidden="true">Add pages</span>}
 						<h2 id="tray-title" ref={title} tabIndex={-1}>Your pages</h2>
-						<button type="button" className="tray-key" onClick={() => { if (pasting && !covered && draft.trim() && !takenOut.current) addWords(); else close(); }}>Done</button>
+						<Button type="button" variant="tint" className="tray-key" onClick={() => { if (pasting && !covered && draft.trim() && !takenOut.current) addWords(); else close(); }}>Done</Button>
 					</div>
 					{covered ? (
 						<>
 							<div className="tray-well">
 								<p role="status">{covered === 'failed' ? 'Socratink couldn’t check who’s here. Your pages are safe.' : 'One moment.'}</p>
 							</div>
-							{covered === 'failed' && <div className="tray-actions"><button type="button" className="tray-key" onClick={() => void checkTrayOwner()}>Try again</button></div>}
+							{covered === 'failed' && <div className="tray-actions"><Button type="button" variant="tint" className="tray-key" onClick={() => void checkTrayOwner()}>Try again</Button></div>}
 						</>
 					) : short ? (
 						<div className="tray-lines">
@@ -250,11 +250,11 @@ export function Tray() {
 							<textarea autoFocus className="tray-words" aria-label="The words you’re studying" placeholder="Paste a page or a section here"
 								value={draft} onChange={(event) => { takenOut.current = false; tray.write(event.target.value); }} />
 							<div className="tray-actions">
-								<button type="button" className="discovery-primary" disabled={!draft.trim()}
+								<Button type="button" className="discovery-primary" disabled={!draft.trim()}
 									onClick={addWords}>
 									Add text
-								</button>
-								<button type="button" className="discovery-quiet" onClick={() => setWriting(false)}>Back</button>
+								</Button>
+								<Button type="button" variant="text" className="discovery-quiet" onClick={() => setWriting(false)}>Back</Button>
 							</div>
 						</>
 					) : (
@@ -263,7 +263,7 @@ export function Tray() {
 								{thing ? <Sheet thing={thing} /> : <p>Let go to lay it here.</p>}
 							</div>
 							{thing && isPartial(thing) && <Part thing={thing} onStart={(from) => { if (thing.kind === 'file') void put(thing.file, from); }} />}
-							{thing && <div className="tray-actions"><button type="button" className="tray-key" onClick={takeOut}>Take it out</button></div>}
+							{thing && <div className="tray-actions"><Button type="button" variant="tint" className="tray-key" onClick={takeOut}>Take it out</Button></div>}
 						</>
 					)}
 					<p className="tray-error" role="alert">{error}</p>
@@ -296,7 +296,7 @@ function Part({ thing, onStart }: { thing: TrayThing; onStart: (from: number) =>
 			{scans}
 			<label htmlFor="tray-from">Start at page</label>
 			<input key={pages.from} id="tray-from" name="from" type="number" inputMode="numeric" required min={1} max={pages.total} defaultValue={pages.from} />
-			<button type="submit" className="tray-key">Set</button>
+			<Button type="submit" variant="tint" className="tray-key">Set</Button>
 		</form>
 	);
 }

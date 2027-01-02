@@ -422,7 +422,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await openHistory();
 			await page.getByText('Your conversations appear here after you send a message.').waitFor();
 			await page.getByRole('heading', { name: 'No conversations yet', exact: true }).waitFor();
-			assert.equal(await page.locator('#history-dialog button[data-variant="default"]').count(), 1);
+			assert.equal(await page.locator('#history-dialog button[data-variant="ink"]').count(), 1);
 			assert.equal(await page.locator('#history-start').evaluate((button) => {
 				const style = getComputedStyle(button);
 				return style.borderRadius === '999px' && button.getBoundingClientRect().height >= 44;

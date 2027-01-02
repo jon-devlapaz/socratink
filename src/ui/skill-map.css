@@ -99,6 +99,13 @@
 	}
 }
 
+.skill-map-all:active {
+	translate: 0 1px;
+	color: var(--ink);
+	text-decoration-color: currentColor;
+	transition-duration: 100ms;
+}
+
 /* The map's card (map cards build, 2026-12-14): a card of paper, held
  * straight. The same face, edge and lift; its head gives the field and size over an ink rule; its question sits on
  * ruled lines. The card sets the map's face, so doors, the paper behind names and the stones all match it. */

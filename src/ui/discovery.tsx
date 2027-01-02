@@ -101,7 +101,7 @@ export function Discovery({ next, maps }: DiscoveryProps) {
 				<>
 					{next}
 					{maps && <div className="begin-shelf-head">
-						<Button variant="ghost" className="discovery-quiet begin-maps" type="button" onClick={(event) => maps.onOpen(event.currentTarget)}>
+						<Button variant="text" className="discovery-quiet begin-maps" type="button" onClick={(event) => maps.onOpen(event.currentTarget)}>
 							Your maps{maps.ready > 1 && ` · ${maps.ready} ready`}
 						</Button>
 					</div>}

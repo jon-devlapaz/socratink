@@ -23,7 +23,7 @@ function assertEmpty(view) {
 	assertStart(view);
 }
 function assertStart(view) {
-	const primary = view.querySelectorAll('button[data-variant="default"]');
+	const primary = view.querySelectorAll('button[data-variant="ink"]');
 	assert.equal(primary.length, 1, 'one primary start action');
 	assert.equal(primary[0].textContent, 'Start a conversation');
 }

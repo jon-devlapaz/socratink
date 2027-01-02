@@ -7,13 +7,14 @@ const buttonVariants = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-md text-sm font-medium whitespace-nowrap transition-all outline-none disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
+      // Socratink's three keys (Jon, 2027-01-01: "Ink, tint, text"). buttons.css draws them from data-variant, so a
+      // key's kind is chosen here and nowhere else. ghost is a bare control that its own file draws (the header keys,
+      // History's rows); link is a word in running text.
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        outline:
-          "border bg-background shadow-xs hover:bg-accent hover:text-accent-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
-        ghost:
-          "hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50",
+        ink: "",
+        tint: "",
+        text: "",
+        ghost: "",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
@@ -23,7 +24,7 @@ const buttonVariants = cva(
       },
     },
     defaultVariants: {
-      variant: "default",
+      variant: "ink",
       size: "default",
     },
   }
@@ -31,7 +32,7 @@ const buttonVariants = cva(
 
 function Button({
   className,
-  variant = "default",
+  variant = "ink",
   size = "default",
   asChild = false,
   ...props

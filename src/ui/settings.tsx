@@ -42,7 +42,7 @@ export function SettingsDialog({ open, registered, tutorModels, onForget, onFeed
 				<DrawerGrab label="Close settings" onClose={onClose} />
 				<div className="sheet-head settings-head">
 					<DialogTitle>Settings</DialogTitle>
-					<Button id="settings-close" type="button" variant="secondary" onClick={onClose}>
+					<Button id="settings-close" type="button" variant="tint" onClick={onClose}>
 						Done
 					</Button>
 				</div>
@@ -78,7 +78,7 @@ function SettingsRows({ registered, tutorModels, onForget, onFeedback }: Pick<Se
 			<ul className="settings-rows" aria-label="Feedback">
 				<li>
 					<span className="settings-label">Feedback</span>
-					<Button id="feedback-trigger" type="button" variant="secondary" className="settings-account" aria-label="Send feedback" aria-haspopup="dialog" onClick={onFeedback}>
+					<Button id="feedback-trigger" type="button" variant="tint" className="settings-account" aria-label="Send feedback" aria-haspopup="dialog" onClick={onFeedback}>
 						Send
 					</Button>
 				</li>
@@ -87,7 +87,7 @@ function SettingsRows({ registered, tutorModels, onForget, onFeedback }: Pick<Se
 		<ul className="settings-rows" aria-label="Account">
 			<li>
 				<span className="settings-label">{registered ? 'Signed in' : 'Guest'}</span>
-				<Button asChild variant="secondary">
+				<Button asChild variant={registered ? 'tint' : 'ink'}>
 					<a id="auth-link" className="settings-account" href={registered ? '/api/session/logout' : '/login.html'}
 						onClick={registered ? undefined : () => keepDraftsForSignIn('settings')}>
 						<span id="auth-link-label">{registered ? 'Sign out' : 'Sign in'}</span>
@@ -106,7 +106,7 @@ function ForgetGuest({ onForget }: { onForget: () => Promise<void> }) {
 	/** `kept`: the learner looked and kept it, so the key they pressed has focus again. */
 	const [step, setStep] = useState<'closed' | 'asking' | 'clearing' | 'failed' | 'kept'>('closed');
 	if (step === 'closed' || step === 'kept') return (
-		<Button id="forget-guest" type="button" variant="ghost" className="maps-manage" autoFocus={step === 'kept'} onClick={() => setStep('asking')}>
+		<Button id="forget-guest" type="button" variant="text" size="sm" data-tone="danger" autoFocus={step === 'kept'} onClick={() => setStep('asking')}>
 			Clear my work from this browser
 		</Button>
 	);
@@ -116,10 +116,10 @@ function ForgetGuest({ onForget }: { onForget: () => Promise<void> }) {
 			<p id="forget-guest-warning">You can’t get it back. Sign in first to keep it.</p>
 			{step === 'failed' && <p className="settings-forget-failed" role="alert">That did not clear. Check your connection and try again.</p>}
 			<div className="start-over-actions">
-				<Button type="button" variant="secondary" autoFocus aria-describedby="forget-guest-warning" onClick={() => { if (!clearing) setStep('kept'); }}>
+				<Button type="button" variant="tint" autoFocus aria-describedby="forget-guest-warning" onClick={() => { if (!clearing) setStep('kept'); }}>
 					Keep my work
 				</Button>
-				<Button id="forget-guest-confirm" type="button" variant="secondary" aria-busy={clearing} onClick={() => {
+				<Button id="forget-guest-confirm" type="button" variant="tint" data-tone="danger" aria-busy={clearing} onClick={() => {
 					if (clearing) return;
 					setStep('clearing');
 					onForget().catch(() => setStep('failed'));
