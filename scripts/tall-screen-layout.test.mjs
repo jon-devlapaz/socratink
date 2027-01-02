@@ -111,10 +111,9 @@ for (const viewport of [{ width: 1920, height: 1000 }, { width: 756, height: 900
 		const page = await openApp(t, viewport, []);
 		const heading = await page.getByRole('heading', { name: 'What do you want to learn?' }).boundingBox();
 		const composer = await page.locator('#chat').boundingBox();
-		const starters = await page.getByRole('list', { name: 'Ways to start' }).boundingBox();
 		assert.ok(heading.y / viewport.height <= 0.4, `heading starts ${Math.round(heading.y)}px down a ${viewport.height}px screen`);
 		assert.ok(heading.y >= 48, 'heading stays below the header');
-		assert.ok(composer.y + composer.height <= viewport.height && starters.y + starters.height <= viewport.height, 'writing field and starters are on screen');
+		assert.ok(composer.y + composer.height <= viewport.height, 'the writing field is on screen');
 		// Home text shares the composer's text edge, and the boxes share the column edge.
 		const edges = await page.evaluate(() => {
 			const textStart = (node) => {
@@ -127,21 +126,17 @@ for (const viewport of [{ width: 1920, height: 1000 }, { width: 756, height: 900
 				heading: textStart(document.querySelector('#intro-title')),
 				invitation: textStart(document.querySelector('.intro p')),
 				composerText: field.getBoundingClientRect().left + parseFloat(getComputedStyle(field).paddingLeft),
-				composerBox: document.querySelector('#chat').getBoundingClientRect().left,
-				startersBox: document.querySelector('ul[aria-label="Ways to start"] button').getBoundingClientRect().left,
 			};
 		});
 		for (const name of ['heading', 'invitation']) {
 			assert.ok(Math.abs(edges[name] - edges.composerText) <= 1, `${name} text starts at ${edges[name]}px, composer text at ${edges.composerText}px`);
 		}
-		assert.ok(Math.abs(edges.startersBox - edges.composerBox) <= 1, `starters start at ${edges.startersBox}px, writing field at ${edges.composerBox}px`);
-		// Words, then the writing field with its starters: tight inside a group, wider between.
+		// The words, then the writing field: tight between heading and line, wider before the field.
 		const box = (selector) => page.locator(selector).evaluate((node) => node.getBoundingClientRect().toJSON());
-		const [title, invitation, field, list] = await Promise.all(['#intro-title', '.intro p', '#chat', 'ul[aria-label="Ways to start"]'].map(box));
-		const inside = [invitation.top - title.bottom, list.top - field.bottom];
+		const [title, invitation, field] = await Promise.all(['#intro-title', '.intro p', '#chat'].map(box));
+		const inside = invitation.top - title.bottom;
 		const between = field.top - invitation.bottom;
-		for (const gap of inside) assert.ok(Math.abs(gap - inside[0]) <= 1, `gaps inside the groups are ${inside.join(' and ')}px`);
-		assert.ok(between >= 2 * inside[0], `gap between the groups is ${between}px, inside them ${inside[0]}px`);
+		assert.ok(between >= 2 * inside, `gap before the field is ${between}px, between the words ${inside}px`);
 	});
 }
 

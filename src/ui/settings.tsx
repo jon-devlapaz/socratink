@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 
-import type { mountSoundCues } from './sound-cues.ts';
 import { initTypeSize, setTypeSize, typeSizes, type TypeSize } from './type-size.ts';
 import { appearancePicks, chosenAppearance, setAppearance, type AppearancePick } from './theme.ts';
 import { keepDraftsForSignIn } from './client/chat-draft.ts';
@@ -14,7 +13,6 @@ type SettingsProps = {
 	registered: boolean;
 	/** Tutor "a" and "b" model ids when the server offers both; the pick shows only after ?models=1. */
 	tutorModels?: readonly [string, string];
-	sound?: ReturnType<typeof mountSoundCues>;
 	/** Clears a guest's work from this browser. Only a guest has it. */
 	onForget?: () => Promise<void>;
 	onClose: () => void;
@@ -22,7 +20,7 @@ type SettingsProps = {
 };
 
 /** Every setting in one place: a sheet from the bottom on a phone, a card in the middle on a wide screen. */
-export function SettingsDialog({ open, registered, tutorModels, sound, onForget, onClose, onCloseFocus }: SettingsProps) {
+export function SettingsDialog({ open, registered, tutorModels, onForget, onClose, onCloseFocus }: SettingsProps) {
 	return (
 		<Dialog open={open} onOpenChange={(value) => { if (!value) onClose(); }}>
 			<DialogContent
@@ -44,8 +42,8 @@ export function SettingsDialog({ open, registered, tutorModels, sound, onForget,
 						Done
 					</Button>
 				</div>
-				<DialogDescription className="sr-only">Appearance, text size, sound and your account.</DialogDescription>
-				<SettingsRows registered={registered} tutorModels={tutorModels} sound={sound} onForget={onForget} />
+				<DialogDescription className="sr-only">Appearance, text size and your account.</DialogDescription>
+				<SettingsRows registered={registered} tutorModels={tutorModels} onForget={onForget} />
 			</DialogContent>
 		</Dialog>
 	);
@@ -108,8 +106,7 @@ function DrawerGrab({ onClose }: { onClose: () => void }) {
 	);
 }
 
-function SettingsRows({ registered, tutorModels, sound, onForget }: Pick<SettingsProps, 'registered' | 'tutorModels' | 'sound' | 'onForget'>) {
-	const [soundOn, setSoundOn] = useState(sound?.enabled ?? false);
+function SettingsRows({ registered, tutorModels, onForget }: Pick<SettingsProps, 'registered' | 'tutorModels' | 'onForget'>) {
 	return (
 		<div className="settings-groups">
 		<ul className="settings-rows" aria-label="Display">
@@ -120,22 +117,6 @@ function SettingsRows({ registered, tutorModels, sound, onForget }: Pick<Setting
 			<li>
 				<span className="settings-label" id="type-size-heading">Text size</span>
 				<TypeSizeControl />
-			</li>
-		</ul>
-		<ul className="settings-rows" aria-label="Sound">
-			<li>
-				<span className="settings-label" aria-hidden="true">Sound</span>
-				<button
-					id="sound-toggle"
-					className="settings-switch"
-					type="button"
-					aria-pressed={soundOn}
-					onClick={(event) => {
-						if (sound) setSoundOn(sound.toggle(event.nativeEvent));
-					}}
-				>
-					<span id="sound-label" className="sr-only">{soundOn ? 'Sound: on' : 'Sound: off'}</span>
-				</button>
 			</li>
 		</ul>
 		{tutorModels && tutorPickUnlocked() && (

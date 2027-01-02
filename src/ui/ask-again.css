@@ -179,8 +179,7 @@ body.from-memory {
 }
 
 .from-memory .composer-shell::before,
-.from-memory .composer-hint,
-.from-memory .intro-starters {
+.from-memory .composer-hint {
 	display: none;
 }
 

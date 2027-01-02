@@ -1,6 +1,5 @@
 export const appConfig = {
 	chatAgentPath: '/api/agents/chat',
-	soundStorageKey: 'socratink-sound',
 	sessionPath: '/api/session',
 	conversationsPath: '/api/conversations',
 	mapsPath: '/api/maps',

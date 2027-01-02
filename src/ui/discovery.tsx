@@ -48,8 +48,6 @@ export function Discovery({ next, maps }: DiscoveryProps) {
 	useLayoutEffect(() => {
 		const input = document.querySelector<HTMLTextAreaElement>('#message');
 		if (!input || !goal) return;
-		// The same goal by hand (hand-goal.tsx) can take more lines than it does in type.
-		const hand = document.querySelector<HTMLElement>('.hand-goal');
 		const fit = () => {
 			input.style.minHeight = '';
 			if (input.value) return;
@@ -58,8 +56,7 @@ export function Discovery({ next, maps }: DiscoveryProps) {
 			// Goals can't be scrolled to, so the field's own limit doesn't hold for them.
 			twin.style.maxHeight = 'none';
 			input.after(twin);
-			const { paddingTop, paddingBottom } = getComputedStyle(input);
-			const height = Math.max(twin.getBoundingClientRect().height, (hand?.offsetHeight ?? 0) + parseFloat(paddingTop) + parseFloat(paddingBottom));
+			const height = twin.getBoundingClientRect().height;
 			twin.remove();
 			if (height > input.getBoundingClientRect().height) input.style.minHeight = `${height}px`;
 		};
@@ -74,7 +71,6 @@ export function Discovery({ next, maps }: DiscoveryProps) {
 			frame = requestAnimationFrame(fit);
 		});
 		if (controls) larger.observe(controls);
-		if (hand) larger.observe(hand);
 		return () => {
 			larger.disconnect();
 			cancelAnimationFrame(frame);

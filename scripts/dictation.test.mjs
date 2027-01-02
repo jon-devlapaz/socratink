@@ -515,7 +515,7 @@ test('trusted typing, paste, and composition edits preserve their value and inva
 	}
 });
 
-test('a starter change takes precedence over a late dictation result', () => {
+test('the learner\'s own edit takes precedence over a late dictation result', () => {
 	const harness = setup();
 	const initial = 'I want to understand ';
 	const edited = 'I’m stuck on ';

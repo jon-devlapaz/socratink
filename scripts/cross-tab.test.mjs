@@ -213,7 +213,6 @@ test('a guest clears their work from a shared browser: it asks once, every tab s
 		localStorage.setItem('socratink-room-start:guest-one:room', '{"roomTitle":"Tides","canDo":"","said":"mine"}');
 		localStorage.setItem('socratink-theme', 'dark');
 		localStorage.setItem('socratink-type-size', 'big');
-		localStorage.setItem('socratink-sound', 'on');
 		localStorage.setItem('socratink-card-draft:learner-x:card', '{"words":"another learner"}');
 	});
 	// Kept in the other tab alone, where the first tab cannot reach it.
@@ -243,7 +242,7 @@ test('a guest clears their work from a shared browser: it asks once, every tab s
 		assert.doesNotMatch(kept, /guest-one|half a thought|another thought|from Home/);
 		const [local] = JSON.parse(kept);
 		assert.match(local['socratink-chat-conversation-id'], /^guest-two:/);
-		assert.deepEqual(['theme', 'type-size', 'sound'].map((name) => local[`socratink-${name}`]), ['dark', 'big', 'on']);
+		assert.deepEqual(['theme', 'type-size'].map((name) => local[`socratink-${name}`]), ['dark', 'big']);
 		assert.equal(local['socratink-card-draft:learner-x:card'], '{"words":"another learner"}');
 	}
 	assert.deepEqual(server.calls, ['GET /api/session/logout', 'POST /api/session'], 'the session ends, and nothing is deleted');

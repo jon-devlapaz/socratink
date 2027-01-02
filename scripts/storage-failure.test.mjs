@@ -30,7 +30,6 @@ async function assertNoticeLayout(page, reply) {
 				? [[...document.querySelectorAll('#active-turn p')].find((p) => p.textContent === reply)]
 				: [document.querySelector('h1#intro-title'), document.querySelector('.intro p')];
 			const elements = [...content, document.querySelector('#storage-notice'), document.querySelector('#chat')];
-			if (!reply) elements.push(document.querySelector('ul[aria-label="Ways to start"]'));
 			if (!elements.every((element) => element?.checkVisibility())) return false;
 			const boxes = elements.map((element) => element.getBoundingClientRect());
 			return boxes.every((box, index) => box.height > 0 && box.top >= 0 && box.bottom <= innerHeight
@@ -108,13 +107,10 @@ for (const [mode, description] of [
 			const appearance = page.getByRole('radiogroup', { name: 'Appearance' });
 			assert.equal(await appearance.getByRole('radio', { name: 'System' }).getAttribute('aria-checked'), 'true');
 			assert.equal(await page.locator('html').getAttribute('data-type-size'), 'medium');
-			assert.equal(await page.locator('#sound-toggle').getAttribute('aria-pressed'), 'false');
 			await page.getByRole('radio', { name: 'Small' }).click();
-			await page.locator('#sound-toggle').click();
 			await appearance.getByRole('radio', { name: 'Dark' }).click();
 			await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark');
 			assert.equal(await page.locator('html').getAttribute('data-type-size'), 'small');
-			assert.equal(await page.locator('#sound-toggle').getAttribute('aria-pressed'), 'true');
 			await page.keyboard.press('Escape');
 		}
 		for (const text of ['Why do tides happen?', 'What changes at night?']) {

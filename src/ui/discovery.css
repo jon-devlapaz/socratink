@@ -16,7 +16,7 @@ html[data-home-waits] .conversation-empty:not(.discovery-on) .conversation-layou
 	to { visibility: visible; }
 }
 
-.conversation-empty.discovery-on :is(.intro, .intro-starters) {
+.conversation-empty.discovery-on .intro {
 	display: none;
 }
 

@@ -81,105 +81,13 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		});
 	}
 
-	await check('intro-starters-375', async (page, fixture) => {
-		await page.setViewportSize({ width: 375, height: 667 });
-		await page.goto(origin);
-		const input = page.locator('#message:enabled');
-		const starters = page.getByRole('list', { name: 'Ways to start' });
-		const choices = starters.getByRole('button');
-		await input.waitFor();
-		await skipToMain(page);
-		await page.keyboard.press('Tab');
-		assert.equal(await input.evaluate((node) => node === document.activeElement), true);
-		await starters.waitFor();
-		assert.equal(await choices.count(), 3);
-		const requests = [];
-		page.on('request', (request) => {
-			if (new URL(request.url()).pathname.startsWith('/api/')) requests.push(request.method() + ' ' + request.url());
-		});
-		// #248: a starter ends with one space, swaps the opener already there,
-		// and leaves every starter on Home.
-		for (let index = 0; index < 3; index++) {
-			const button = choices.nth(index);
-			const label = (await button.getAttribute('aria-label')).replace(/…$/, '').trimEnd();
-			if (index === 0) await button.press('Enter');
-			else await button.click();
-			const value = await input.inputValue();
-			assert.equal(value, index < 2 ? `${label} ` : `${label} why ice floats.`);
-			assert.deepEqual(await input.evaluate((node) =>
-				[node === document.activeElement, node.selectionStart, node.selectionEnd]), [true, value.length, value.length]);
-			await expect(starters).toBeVisible();
-			await expect(choices).toHaveCount(3);
-			if (index === 1) await page.keyboard.type('why ice floats.');
-		}
-		assert.deepEqual(requests, []);
-		const question = await input.inputValue();
-		assert.equal(question, 'I’m teaching why ice floats.');
-		await page.getByRole('button', { name: 'Send message', exact: true }).click();
-		await page.getByText('Fresh reply', { exact: true }).waitFor();
-		assert.deepEqual(fixture.sent, [question]);
-		assert.equal(await page.locator('#intro-title').isVisible(), false);
-		assert.equal(await starters.isVisible(), false);
-	});
-
-	for (const width of [375, 1280]) {
-		await check(`intro-starter-tapped-${width}`, async (page) => {
-			await page.setViewportSize({ width, height: 667 });
-			await page.goto(origin);
-			await page.locator('#message:enabled').waitFor();
-			await page.getByRole('button', { name: 'I want to understand…', exact: true }).click();
-			assert.equal(await page.locator('#message').inputValue(), 'I want to understand ');
-			await expect(page.getByRole('list', { name: 'Ways to start' }).getByRole('button')).toHaveCount(3);
-			await expect(page.getByRole('list', { name: 'Ways to start' })).toBeVisible();
-		});
-	}
-
-	// #248: the starters stay on Home through the learner's own draft, a reload,
-	// dictation, a blank submit, and the menu, until a lesson starts.
-	await check('intro-drafts-375', async (page, fixture) => {
-		await page.setViewportSize({ width: 375, height: 667 });
-		await page.goto(origin);
-		const input = page.locator('#message:enabled');
-		const starters = page.getByRole('list', { name: 'Ways to start' });
-		await starters.waitFor();
-		await input.pressSequentially('My own question');
-		await expect(starters).toBeVisible();
-		await page.reload();
-		await input.waitFor();
-		assert.equal(await input.inputValue(), 'My own question');
-		await expect(starters).toBeVisible();
-
-		// Dictation writes the transcript and emits input without a keyboard event.
-		await input.evaluate((node) => {
-			node.value = 'Spoken question';
-			node.dispatchEvent(new Event('input', { bubbles: true }));
-		});
-		assert.equal(await input.inputValue(), 'Spoken question');
-		await expect(starters).toBeVisible();
-
-		// A blank draft rests Send, and a blank keyboard submit still sends nothing.
-		await input.fill('   ');
-		await expect(page.getByRole('button', { name: 'Send message', exact: true })).toBeDisabled();
-		await input.press('ControlOrMeta+Enter');
-		await expect(starters).toBeVisible();
-		await page.getByRole('button', { name: 'I’m stuck on…', exact: true }).click();
-		assert.equal(await input.inputValue(), 'I’m stuck on ');
-
-		await page.locator('#menu-trigger').click();
-		await page.keyboard.press('Escape');
-		await expect(starters).toBeVisible();
-		await expect(starters.getByRole('button')).toHaveCount(3);
-		assert.deepEqual(fixture.sent, []);
-	});
-
 	await check('intro-layout-375', async (page) => {
 		await page.setViewportSize({ width: 375, height: 667 });
 		await page.goto(origin);
 		await page.locator('#message:enabled').waitFor();
-		const starters = page.getByRole('list', { name: 'Ways to start' });
-		await starters.waitFor();
+		await page.locator('#intro-title').waitFor();
 		await page.evaluate(() => document.fonts.ready);
-		const text = page.locator('h1#intro-title, .intro p, ul[aria-label="Ways to start"] button');
+		const text = page.locator('h1#intro-title, .intro p');
 		const fontSizes = () => text.evaluateAll((nodes) => nodes.map((node) => parseFloat(getComputedStyle(node).fontSize)));
 		const medium = await fontSizes();
 		const heading = page.getByRole('heading', { level: 1 });
@@ -201,22 +109,17 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await page.keyboard.press('Escape');
 		await page.locator('html[data-type-size=big]').waitFor();
 		const big = await fontSizes();
-		assert.equal(big.length, 5);
-		assert.ok(big.every((value, index) => value > medium[index]), 'Big enlarges the heading, explanation, and starters');
+		assert.equal(big.length, 2);
+		assert.ok(big.every((value, index) => value > medium[index]), 'Big enlarges the heading and explanation');
 		assert.ok(await headingLines() > 1, 'The enlarged heading wraps inside the phone width');
 		await assertIntroLayout(page);
 		const enlargedText = await page.addStyleTag({ content: 'html { font-size: 200% }' });
 		await assertIntroLayout(page);
-		// Starters are one or two words, so at double size the row wraps between them, not inside one.
-		const starterRows = await starters.getByRole('button').evaluateAll((buttons) =>
-			new Set(buttons.map((button) => Math.round(button.getBoundingClientRect().top))).size);
-		assert.ok(starterRows > 1, 'The starters move onto more rows when the browser text size is doubled');
 		await enlargedText.evaluate((style) => style.remove());
 		await page.setViewportSize({ width: 375, height: 320 });
-		for (const button of await starters.getByRole('button').all()) {
-			await button.click({ trial: true });
-		}
 		await page.locator('#message').fill('I have a follow-up.');
+		// Home scrolls on a short screen: at its foot the whole writing field is in view together.
+		await page.locator('.conversation-layout').evaluate((node) => node.scrollTo(0, node.scrollHeight));
 		const send = page.getByRole('button', { name: 'Send message', exact: true });
 		await send.click({ trial: true });
 		for (const control of [page.locator('#message'), send]) {
@@ -846,19 +749,12 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 }
 
 async function assertIntroLayout(page) {
-	const selectors = ['h1#intro-title', '.intro p', '#chat', 'ul[aria-label="Ways to start"]'];
+	const selectors = ['h1#intro-title', '.intro p', '#chat'];
 	const ordered = await Promise.all(selectors.map((selector) =>
 		page.locator(selector).evaluate((node) => node.getBoundingClientRect().toJSON())));
 	for (const [index, box] of ordered.entries()) {
 		assert.ok(box && box.height > 0 && box.left >= 0 && box.right <= 375);
-		if (index > 0) assert.ok(ordered[index - 1].bottom <= box.top + 1, 'Heading, explanation, composer, and starters appear in order without overlap');
-	}
-	const choices = page.getByRole('list', { name: 'Ways to start' }).getByRole('button');
-	assert.equal(await choices.count(), 3);
-	for (const button of await choices.all()) {
-		await button.click({ trial: true });
-		assert.ok(await button.evaluate((node) =>
-			node.scrollWidth <= node.clientWidth + 1 && node.scrollHeight <= node.clientHeight + 1), 'Starter text fits its button');
+		if (index > 0) assert.ok(ordered[index - 1].bottom <= box.top + 1, 'Heading, explanation and composer appear in order without overlap');
 	}
 	assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Page fits the phone width');
 }

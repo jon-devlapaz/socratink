@@ -33,7 +33,6 @@
 	.feedback-actions button,
 	.start-over-actions button,
 	.login-oauth-btn,
-	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
 	.code-block-copy,
@@ -75,7 +74,6 @@
 	.feedback-actions button,
 	.start-over-actions button,
 	.login-oauth-btn,
-	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
 	.code-block-copy,
@@ -169,7 +167,6 @@
 	.feedback-actions button:not(#feedback-send),
 	.start-over-actions button,
 	.login-oauth-btn,
-	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
 	.code-block-copy {
@@ -245,7 +242,6 @@
 		.feedback-actions button:not(#feedback-send),
 		.start-over-actions button,
 		.login-oauth-btn,
-		.intro-starter,
 		.jump-latest,
 		.turn-map-open,
 		.code-block-copy
@@ -302,7 +298,6 @@
 	.feedback-actions button:not(#feedback-send),
 	.start-over-actions button,
 	.login-oauth-btn,
-	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
 	.code-block-copy
@@ -336,7 +331,6 @@
 	.feedback-actions button:not(#feedback-send),
 	.start-over-actions button,
 	.login-oauth-btn,
-	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
 	.code-block-copy
@@ -381,7 +375,6 @@
 	.feedback-actions button:not(#feedback-send),
 	.start-over-actions button,
 	.login-oauth-btn,
-	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
 	.code-block-copy
@@ -421,7 +414,6 @@
 	.feedback-actions button:not(#feedback-send),
 	.start-over-actions button,
 	.login-oauth-btn,
-	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
 	.code-block-copy
@@ -489,7 +481,6 @@
 	.settings-account,
 	.feedback-actions button,
 	.start-over-actions button,
-	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
 	.code-block-copy,
@@ -531,7 +522,6 @@
 	.feedback-actions button:not(#feedback-send),
 	.start-over-actions button,
 	.login-oauth-btn,
-	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
 	.code-block-copy
@@ -599,7 +589,6 @@
 	.feedback-actions button,
 	.start-over-actions button,
 	.login-oauth-btn,
-	.intro-starter,
 	.jump-latest,
 	.turn-map-open,
 	.code-block-copy,
