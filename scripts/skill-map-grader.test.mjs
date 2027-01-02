@@ -299,6 +299,13 @@ describe('skill map grader', () => {
 		assert.deepEqual(deriveMap(drafted.map, [], []).rooms.filter((room) => !room.open).map((room) => room.id), [last], 'only the goal waits on the rest');
 	});
 
+	// The prompt asks why each door is there, so a reviewer can tell a real need from a guessed teaching order.
+	it('keeps the reason the drafter gives for a door', async () => {
+		const doors = map.doors.map((door) => ({ ...door, why: `Uses ${door.from}.` }));
+		const drafted = await draftMap(async () => JSON.stringify({ goal: map.goal, rooms: map.rooms, doors }), [{ learner: 'I want to learn recursion.' }]);
+		assert.deepEqual(drafted.map.doors.map((door) => door.why), doors.map((door) => door.why));
+	});
+
 	it('keeps only placements on an answered turn and a room on the map', async () => {
 		const input = { goal: map.goal, rooms: map.rooms, doors: map.doors };
 		const placements = [{ turn: 2, roomId: 'base-case', result: 'partial' }, { turn: 3, roomId: 'call-stack', result: 'correct' },
