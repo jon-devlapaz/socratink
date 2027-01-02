@@ -148,7 +148,7 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--paper-2); font-si
 <script>
 const qs = new URLSearchParams(location.search);
 if (qs.has('dark')) document.documentElement.setAttribute('data-dark', '');
-if (qs.has('slow')) document.head.insertAdjacentHTML('beforeend', '<style>.flip-inner{transition-duration:8s!important}.flip .face{transition-delay:4s!important}</style>');
+if (qs.has('slow')) document.head.insertAdjacentHTML('beforeend', '<style>.flip-inner{transition-duration:'+(qs.get('slow')||8)+'s!important}.flip .face{transition-delay:'+(qs.get('slow')||8)/2+'s!important}</style>');
 </script>
 </head>
 <body>
