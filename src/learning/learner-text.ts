@@ -288,8 +288,25 @@ const bestTry = 'Give it your best try, in your own words: ';
 /** The frame in maps and replies stored before that. */
 const fromMemory = 'Write it from memory, in your own words: ';
 
-/** The written question of a room drawn from the learner's own goal: the goal's words in one fixed frame. The map stores the result. */
-export const explainQuestion = (goal: string) => `${bestTry}${goal.trim().replace(/[.?!\s]+$/u, '')}.`;
+/** How a goal the learner typed may say what they want before its subject: "I want to", "I'm trying to", "help me", then "be able to". */
+const wantsTo = String.raw`(?:(?:i\s+(?:really\s+)?(?:want|need|would\s+like|'d\s+like|wanna)\s+to|i'?m\s+trying\s+to|i\s+am\s+trying\s+to|(?:can\s+you\s+|please\s+)?help\s+me)\s+(?:be\s+able\s+to\s+)?)`;
+/** A question word that opens a clause ("why a cell shrinks"), not a question put straight ("why does a cell shrink" or "Why?"), which keeps its words. */
+const question = String.raw`(?:why|how|what|when|where|which|who|whether)(?=\s+(?!(?:do|does|did|is|are|was|were|can|could|would|will|should|has|have|had)\b)\w)`;
+/** Words that give way to "Explain": "understand" or "explain" with or without that lead, and "get" or "know" only before a question word,
+ * so "I want to get better at chess" keeps its words. */
+const explainLead = new RegExp(String.raw`^(?:${wantsTo}?(?:understand|explain|grasp)\s+|${wantsTo}(?:get|know|see|learn|figure\s+out)\s+(?=${question})|(?=${question}))`, 'iu');
+const opensOnQuestion = new RegExp(`^${question}`, 'iu');
+
+/** The written question of a room drawn from the learner's own goal: the goal's words in one fixed frame. The map stores the result.
+ * A typed goal often says what the learner wants ("I want to get why a cell shrinks"), which reads oddly as a task, so those words give
+ * way to "Explain" (Jon's dogfood, 2027-01-02). Words that open any other way are kept as they are. */
+export const explainQuestion = (goal: string) => {
+	const words = goal.trim().replace(/[.?!\s]+$/u, '');
+	const lead = words.replace(/[\u2018\u2019]/gu, "'").match(explainLead);
+	if (!lead) return `${bestTry}${words}.`;
+	const subject = words.slice(lead[0].length);
+	return `${bestTry}Explain ${opensOnQuestion.test(subject) ? subject[0]!.toLowerCase() + subject.slice(1) : subject}.`;
+};
 
 /** A reply, or its last paragraph, that ends on that question. It closes with a full stop, so the page knows it by its frame. */
 export const endsOnExplain = (text: string) => {

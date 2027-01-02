@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { replyFrom } from '../src/config/chat-wire.ts';
-import { hidesToolCallJson, instructionBeforeQuestion, learnerVisibleText, onlyTutorNote, splitReasoning, withoutQuestionBesideCard, withoutTutorNote } from '../src/learning/learner-text.ts';
+import { endsOnExplain, explainQuestion, hidesToolCallJson, instructionBeforeQuestion, learnerVisibleText, onlyTutorNote, splitReasoning, withoutQuestionBesideCard, withoutTutorNote } from '../src/learning/learner-text.ts';
 import { initialProgress, progressEvents } from '../src/server/durable/browser-events.ts';
 import { project } from '../src/server/durable/browser-projection.ts';
 import { displayedAssistantTurn } from '../src/ui/chat-turns.ts';
@@ -169,5 +169,29 @@ test('nothing written around a note lets it through, live or settled', () => {
 		assert.doesNotMatch(withoutTutorNote(raw), /never end/, `settled: ${raw}`);
 		assert.match(learnerVisibleText(withoutTutorNote(raw)), /Try that part once more\.$/);
 		for (let end = 1; end <= raw.length; end += 1) assert.doesNotMatch(withoutTutorNote(raw.slice(0, end), true), /never end/, `live: ${raw.slice(0, end)}`);
+	}
+});
+
+// Failure case (Jon's dogfood, 2027-01-02): a goal typed as "I want to get why a cell in salty water shrinks" was asked back as
+// "Give it your best try, in your own words: I want to get why a cell in salty water shrinks."
+test('the explain question turns what the learner wants into a task, and keeps any other words as they are', () => {
+	const asked = (goal) => explainQuestion(goal).replace('Give it your best try, in your own words: ', '');
+	for (const [goal, task] of [
+		['I want to get why a cell in salty water shrinks', 'Explain why a cell in salty water shrinks.'],
+		['I’m trying to understand how vaccines work', 'Explain how vaccines work.'],
+		['help me understand recursion', 'Explain recursion.'],
+		['I want to be able to explain osmosis', 'Explain osmosis.'],
+		['I need to know what a base case is?', 'Explain what a base case is.'],
+		['Understand inflation', 'Explain inflation.'],
+		['Whether tariffs raise prices', 'Explain whether tariffs raise prices.'],
+		['why prices rise', 'Explain why prices rise.'],
+		['Explain why water moves toward the saltier side of a membrane', 'Explain why water moves toward the saltier side of a membrane.'],
+		['  Say which side is saltier.  ', 'Say which side is saltier.'],
+		['How do vaccines work?', 'How do vaccines work.'],
+		['I want to get better at chess', 'I want to get better at chess.'],
+		['Explainable AI basics', 'Explainable AI basics.'],
+	]) {
+		assert.equal(asked(goal), task, goal);
+		assert.ok(endsOnExplain(explainQuestion(goal)), `the page still knows it: ${goal}`);
 	}
 });
