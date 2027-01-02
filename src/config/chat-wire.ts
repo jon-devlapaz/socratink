@@ -46,7 +46,7 @@ export type WireMessage = {
 	metadata?: Record<string, unknown> & { noLine?: true; cardHelp?: CardHelpAction; cardAnswer?: CardAnswer; page?: { id: string; name: string } };
 };
 
-export type WireSettlement = {
+type WireSettlement = {
 	submissionId: string;
 	outcome: 'completed' | 'failed' | 'aborted';
 	error?: unknown;
