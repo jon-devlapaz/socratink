@@ -91,6 +91,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [homeReady, setHomeReady] = useState(false);
 	// The learner's maps in use, for Home's next step; empty for a first visit.
 	const [myMaps, setMyMaps] = useState<MapListing[]>([]);
+	/** The learner keeps a map, in use or archived: Home's Your maps is the way to every map, Restore included, now the drawer has no Map. */
+	const [keepsMaps, setKeepsMaps] = useState(false);
 	/** The page goal the learner left before its written question, so it has no map: Home's way back to its chat. */
 	const [openGoal, setOpenGoal] = useState<OpenGoal>();
 	/** The question the learner kept longest ago that is back today. */
@@ -132,8 +134,10 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const mapsRead = useRef(0);
 	/** Puts the learner's maps in use, and what else waits for them, on Home. No answer shows Home without them. */
 	const takeHomeMaps = (listed: HomeMaps | undefined) => {
-		const inUse = (listed?.maps ?? []).filter((each) => !each.archived);
-		if (inUse.length) setMapsOn(true);
+		const kept = listed?.maps ?? [];
+		const inUse = kept.filter((each) => !each.archived);
+		if (kept.length) setMapsOn(true);
+		setKeepsMaps(kept.length > 0);
 		setMyMaps(inUse);
 		setOpenGoal(listed?.open);
 		setWaiting(listed?.waiting?.find(({ back }) => returnsToday(back, Date.now())));
@@ -422,7 +426,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 						mapAnswer={content.mapAsks && session ? <MapAnswer key={content.mapAsks} conversationId={session.conversationId} hasMap={hasMap} onRead={(found) => takeMap(session.conversationId, found)} onOpen={openMap} /> : undefined}
 						discovery={session && homeReady ? <Discovery key={homeVisit}
 							next={myMaps.length > 0 || openGoal || waiting ? <HomeNext away={awayFromHome} maps={myMaps} open={openGoal} waiting={waiting} onAgain={openAgain} onDrop={dropAgain} onOpenGoal={goTo} now={Date.now()} onCheck={checkRoom} onContinue={continueMap} /> : undefined}
-							maps={myMaps.length > 0 ? { ready: readyToCheck(myMaps).length, onOpen: (link) => { shelfLink.current = link; openDialog('maps'); } } : undefined} /> : undefined} />
+							maps={keepsMaps ? { ready: readyToCheck(myMaps).length, onOpen: (link) => { shelfLink.current = link; openDialog('maps'); } } : undefined} /> : undefined} />
 					</Keep.Provider>
 					</PageRoom.Provider>
 					</RoomCheck.Provider>

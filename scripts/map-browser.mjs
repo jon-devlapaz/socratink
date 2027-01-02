@@ -93,9 +93,10 @@ export async function openMap(page) {
 	await expect(page.locator('#skill-map-dialog')).toBeVisible();
 }
 
-/** Every room's words: from the map page's Your words, since the drawer holds no Your words (2027-01-02). */
+/** Every room's words: from Your words in the map page's tools, since the drawer holds no Your words (2027-01-02). */
 export async function openWords(page) {
 	await openMap(page);
+	await page.getByRole('button', { name: 'Manage map' }).click();
 	await page.locator('#skill-map-journal').click();
 	await expect(page.locator('#journal-dialog')).toBeVisible();
 }

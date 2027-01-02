@@ -25,6 +25,6 @@ test('every sheet closes with Done', () => {
 });
 
 test('the map page names the words page Your words, as its title does', () => {
-	assert.match(readFileSync(new URL('skill-map.tsx', ui), 'utf8'), /id="skill-map-journal"[^>]*>Your words</);
+	assert.match(readFileSync(new URL('skill-map.tsx', ui), 'utf8'), /id="skill-map-journal".*>Your words</);
 	assert.match(readFileSync(new URL('journal.tsx', ui), 'utf8'), /'Your words'\}<\/DialogTitle>/);
 });

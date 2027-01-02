@@ -57,8 +57,8 @@ test('Restore in Your maps puts the check back on Home', async (t) => {
 	const { page, check } = await archived(t);
 	await page.getByRole('button', { name: 'Done' }).click();
 	expect(await offered(page, check)).toBe(0);
-	await page.locator('#menu-trigger').click();
-	await page.getByRole('button', { name: 'Map', exact: true }).click();
+	// Home's Your maps still leads to a map that is only archived: the drawer has no Map since 2027-01-02.
+	await page.getByRole('button', { name: /^Your maps/ }).click();
 	await page.locator('#maps-archived').getByRole('button', { name: /Restore/ }).click();
 	await expect(page.locator('#maps-news')).toHaveText(`${goal} is back in Your maps.`);
 	await page.locator('#maps-close').click();
