@@ -51,7 +51,7 @@ code { padding: 1px 5px; border-radius: 4px; background: var(--paper-2); font-si
 .k svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 
 /* ---------- The card: a notecard with a fixed shape, so nothing under it moves. ---------- */
-.card { position: relative; perspective: 1200px; touch-action: pan-y; }
+.card { position: relative; perspective: 1500px; touch-action: pan-y; }
 /* The shadow lies on the desk and never turns: it narrows as the card goes edge-on and spreads as the card lifts. */
 .bed { position: absolute; inset: 0; border-radius: 16px; box-shadow: var(--shadow-drop); pointer-events: none; }
 .inner { position: relative; display: grid; min-height: 300px; transform-style: preserve-3d; will-change: transform; }
@@ -94,7 +94,7 @@ em path { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: r
 .proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
 .proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1); }
 @media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
-.proto-picker-item { position: relative; display: flex; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; transition: color 150ms ease-out, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.proto-picker-item { position: relative; display: flex; white-space: nowrap; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; transition: color 150ms ease-out, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
 @media (hover: hover) and (pointer: fine) { .proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); } }
 .proto-picker-item:active { transform: scale(0.97); }
 .proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
@@ -181,7 +181,7 @@ function setup(card) {
 		const a = state.angle;
 		const rad = (Math.min(Math.max(a, 0), 180) * Math.PI) / 180;
 		const lift = Math.sin(rad) + (state.held ? 0.35 : 0);
-		const scale = 1 + 0.045 * Math.min(lift, 1);
+		const scale = 1 + 0.03 * Math.min(lift, 1);
 		if (reduced.matches) {
 			inner.style.transform = '';
 			front.style.opacity = a < 90 ? 1 : 0; back.style.opacity = a < 90 ? 0 : 1;
