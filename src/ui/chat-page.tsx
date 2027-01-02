@@ -10,7 +10,6 @@ import { HomeNext, type HomeRoom } from './home-next.tsx';
 import { FeedbackDialog } from './feedback.tsx';
 import { HistoryDialog } from './history.tsx';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
-import { MenuSheet, useSheetGesture } from './menu-sheet.tsx';
 import { SettingsDialog } from './settings.tsx';
 import { MapAnswer } from './map-ask.tsx';
 import { MapRail } from './map-rail.tsx';
@@ -65,8 +64,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		questionActive: false,
 	});
 	const [session, setSession] = useState<ChatSession>();
-	const [pullDistance, setPullDistance] = useState(0);
-	const [layer, setLayer] = useState<'menu' | DialogPage>();
+	const [layer, setLayer] = useState<DialogPage>();
 	const [startOverDisabled, setStartOverDisabled] = useState(true);
 	const [startOverDescription, setStartOverDescription] = useState('');
 	const [navigationError, setNavigationError] = useState(false);
@@ -98,7 +96,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	/** The question the learner kept longest ago that is back today. */
 	const [waiting, setWaiting] = useState<WaitingQuestion | 'dropped'>();
 	const brand = useRef<HTMLButtonElement>(null);
-	const menuTrigger = useRef<HTMLButtonElement>(null);
+	const historyTrigger = useRef<HTMLButtonElement>(null);
 	/** Going Home deletes nothing that is known to be there, so its key is not red. */
 	const [leavePlain, setLeavePlain] = useState(false);
 	/** Counts the logo's taps on a blank Home: each one brings Home back to its first screen. */
@@ -106,7 +104,6 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const settingsTrigger = useRef<HTMLButtonElement>(null);
 	/** The shelf's "Your maps", while the page it opened is up: focus goes back to it. */
 	const shelfLink = useRef<HTMLElement>(null);
-	const skipMenuFocus = useRef(false);
 	const focusHistoryComposer = useRef(false);
 	useEffect(() => {
 		let active = true;
@@ -208,13 +205,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	useEffect(() => {
 		if (startOverDisabled) setRailMap((before) => railAfterSend(before, content.endedBy));
 	}, [startOverDisabled, content.endedBy]);
-	const openMenu = () => {
-		if (!session) return;
-		skipMenuFocus.current = false;
-		setLayer('menu');
-	};
 	const openDialog = (page: DialogPage) => {
-		skipMenuFocus.current = true;
 		setNavigationError(false);
 		setLayer(page);
 	};
@@ -249,12 +240,10 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		if (sheet) openDialog(sheet);
 	}, [session]);
 	const closeDialog = () => setLayer(undefined);
-	/** The page over the conversation. The menu alone is not one: the learner has not gone anywhere yet. */
-	const page = layer === 'menu' ? undefined : layer;
 	/** Something newer than Home's lines and keys: a page over it, or words just sent from it. A room still opening is
 	 * called off, so it never takes the learner out of the conversation they started meanwhile (Astra, PR 724). */
-	const awayFromHome = Boolean(page) || (startOverDisabled && Boolean(session?.hasConversation()));
-	const { stillWanted } = useStillWanted(page);
+	const awayFromHome = Boolean(layer) || (startOverDisabled && Boolean(session?.hasConversation()));
+	const { stillWanted } = useStillWanted(layer);
 	// Browser Back closes the open sheet or dialog instead of leaving Socratink.
 	useBackSteps(layer ? 1 : 0, closeDialog);
 	/** Every way into another conversation. Words left in Home's composer wait for the next Home: under the blank Home
@@ -322,9 +311,8 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		await undoQuestion(conversationId, submissionId);
 		setWaiting('dropped');
 	};
-	const restoreFocus = () => menuTrigger.current?.focus();
-	/** Back to the key that opened the map, or the menu's when that key is gone. */
-	const focusMapOpener = () => (mapOpener.current?.isConnected ? mapOpener.current : menuTrigger.current)?.focus();
+	/** Back to the key that opened the map, or the logo when that key is gone. */
+	const focusMapOpener = () => (mapOpener.current?.isConnected ? mapOpener.current : brand.current)?.focus();
 	/** The logo leaves this conversation for a new, empty one: Home. The conversation stays in History. It asks only
 	 * when unsent work would be lost (Jon 2026-12-13). On a blank Home there is nothing to leave. */
 	const leaveConversation = () => {
@@ -351,15 +339,6 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		if (!session.hasConversation() && !session.showsRoom()) { setHomeVisit((visit) => visit + 1); return; }
 		leaveConversation();
 	};
-	const peekGesture = useSheetGesture('open', openMenu, setPullDistance);
-	const menuButton = {
-		type: 'button',
-		'aria-expanded': layer === 'menu',
-		'aria-haspopup': 'dialog',
-		'aria-controls': 'menu-dialog',
-		disabled: !session,
-	} as const;
-
 	return (
 		<>
 			<Button asChild variant="link">
@@ -367,12 +346,6 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					Skip to main content
 				</a>
 			</Button>
-			<div
-				{...(session ? peekGesture : {})}
-				className="peek-handle"
-				id="peek-handle"
-				aria-hidden="true"
-			/>
 			<div className="app-canvas">
 				<header className="app-header">
 					<div className="app-header-row">
@@ -389,17 +362,22 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 							<img className="brand-name" src={wordmark} alt="" />
 							<span className="sr-only">Home</span>
 						</Button>
+						{/* History waits while the tutor replies. Feedback is in Settings: the drawer that held the two is gone
+						 * (Jon, 2027-01-02: Emil review, cut the drawer). */}
 						<Button
-							{...menuButton}
-							ref={menuTrigger}
+							ref={historyTrigger}
 							variant="ghost"
-							className="menu-trigger"
-							id="menu-trigger"
-							aria-label="Open menu"
-							onClick={openMenu}
+							className="history-trigger"
+							id="history-trigger"
+							type="button"
+							aria-label="History"
+							aria-haspopup="dialog"
+							aria-expanded={layer === 'history'}
+							disabled={!session || startOverDisabled}
+							onClick={() => openDialog('history')}
 						>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
-								<path d="M4 7h16M4 12h16M4 17h16" />
+								<path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3M4.5 4.5v3.2h3.2M12 8v4.2l2.8 1.8" />
 							</svg>
 						</Button>
 						<Button
@@ -437,22 +415,12 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					</RoomCheck.Provider>
 				</OpenSkillMap.Provider>
 			</div>
-			<MenuSheet
-				open={layer === 'menu'}
-				pullDistance={pullDistance}
-				onClose={() => setLayer(undefined)}
-				onCloseFocus={() => {
-					if (!skipMenuFocus.current) restoreFocus();
-				}}
-				startOverDisabled={startOverDisabled}
-				onHistory={() => openDialog('history')}
-				onFeedback={feedbackToken ? () => openDialog('feedback') : undefined}
-			/>
 			<SettingsDialog
 				open={layer === 'settings'}
 				registered={session?.user.kind === 'registered'}
 				tutorModels={session?.user.tutorModels}
 				onForget={session?.user.kind === 'guest' ? session.forgetGuest : undefined}
+				onFeedback={feedbackToken && session ? () => openDialog('feedback') : undefined}
 				onClose={closeDialog}
 				onCloseFocus={() => settingsTrigger.current?.focus()}
 			/>
@@ -472,7 +440,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					onClose={closeDialog}
 					onCloseFocus={() => {
 						if (focusHistoryComposer.current) session.focusComposer();
-						else restoreFocus();
+						else historyTrigger.current?.focus();
 						focusHistoryComposer.current = false;
 					}}
 				/>
@@ -516,7 +484,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					onChanged={rereadHomeMaps}
 					onClose={closeDialog}
 					onCloseFocus={() => {
-						if (layer !== 'map') (shelfLink.current ?? menuTrigger.current)?.focus();
+						if (layer !== 'map') (shelfLink.current ?? brand.current)?.focus();
 						shelfLink.current = null;
 					}}
 					onSelect={(id, offeredRoomId) => {
@@ -578,7 +546,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					token={feedbackToken}
 					registered={session.user.kind === 'registered'}
 					onClose={closeDialog}
-					onCloseFocus={restoreFocus}
+					onCloseFocus={() => settingsTrigger.current?.focus()}
 				/>
 			)}
 		</>

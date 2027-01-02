@@ -23,8 +23,9 @@ export async function verifySignInBrowser({ browser, app, fixture }) {
 		await page.goto(app.origin);
 		const composer = page.getByRole('textbox', { name: 'Message Socratink' });
 		await expect(composer).toBeEnabled();
-		await page.locator('#menu-trigger').click();
-		const feedback = page.getByRole('button', { name: 'Feedback', exact: true });
+		await page.locator('#settings-trigger').click();
+		await page.getByRole('dialog', { name: 'Settings' }).waitFor();
+		const feedback = page.getByRole('button', { name: 'Send feedback', exact: true });
 		if (process.env.VITE_MODEM_FEEDBACK_TOKEN?.trim()) await expect(feedback).toBeVisible();
 		const feedbackAvailable = await feedback.isVisible();
 		if (feedbackAvailable) {

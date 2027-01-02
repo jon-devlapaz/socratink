@@ -29,7 +29,6 @@ for (const [key, rooms] of [['Start', undefined], ['Ready to check', ['base-case
 		const start = page.getByRole('region', { name: 'Your next step' }).getByRole('button', { name: new RegExp(`^${key}`) });
 		const history = page.locator('#history-dialog');
 		await (await holdLinks(page))(() => start.click(), async () => {
-			await page.locator('#menu-trigger').click();
 			await page.locator('#history-trigger').click();
 			await expect(history).toBeVisible();
 		});

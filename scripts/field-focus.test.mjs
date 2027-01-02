@@ -4,7 +4,7 @@ import { openApp, showsFocus } from './home-browser.mjs';
 
 // A field a learner types in shows that it has focus: a 2px ink line around it, ink because a tap focuses it too
 // (DESIGN-SYSTEM.md, Accessibility). Failure cases: the focused edge is fainter than the resting one, or the caret is
-// the only sign (PR 661 review). The feedback form needs a build with its token, so menu-orbs.test.mjs checks it.
+// the only sign (PR 661 review). The feedback form needs a build with its token, so header-keys.test.mjs checks it.
 
 test('the field for pasted words shows focus', async (t) => {
 	const { page } = await openApp(t, { fresh: true });
