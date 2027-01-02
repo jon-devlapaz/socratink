@@ -2,5 +2,5 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": ["src/ui/pages.tsx", "src/ui/not-found.css", "api/*.ts", "scripts/*.mjs", ".claude/skills/verify-socratink/**/*.mjs"],
   "ignore": [".claude/skills/impeccable/**", ".agents/skills/impeccable/**"],
-  "ignoreBinaries": ["java", "pmset"]
+  "ignoreBinaries": ["java"]
 }

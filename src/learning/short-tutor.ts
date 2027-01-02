@@ -35,7 +35,7 @@ export function markedStep(step: Step, mark: RoomMark | undefined): Step {
 	return (step.kind === 'room-start' || step.kind === 'room-next') && step.repair === 'offer' && mark?.result === 'partial' ? { ...step, repair: 'asked' } : step;
 }
 
-export type AnswerMark = 'right' | 'half right' | 'not right' | 'not tried';
+type AnswerMark = 'right' | 'half right' | 'not right' | 'not tried';
 const words = { correct: 'right', partial: 'half right', wrong: 'not right' } as const;
 
 function answerMark(sent: Sent): AnswerMark | undefined {
@@ -50,7 +50,7 @@ export function helpOf(sent: Sent): RevealDefinition | undefined {
 }
 
 /** The plain facts of the moment. `opened`: the visit's first question. `mark`: undefined when the message answers no question. */
-export function shortFacts({ room, opened, step, mark }: { room: { title: string; canDo: string }; opened: string; step: Step; mark?: AnswerMark }): string {
+function shortFacts({ room, opened, step, mark }: { room: { title: string; canDo: string }; opened: string; step: Step; mark?: AnswerMark }): string {
 	const about = writtenQuestion(step);
 	const ownPage = about !== undefined && endsOnExplain(about.question);
 	const lines = [`Room: ${room.title}. The goal: ${room.canDo}.`];

@@ -59,10 +59,6 @@ export async function goalLinesFrom(complete: Complete, text: string): Promise<{
 	return [...found].slice(0, maxGoals).map(([goal, line]) => ({ goal, line }));
 }
 
-export async function goalsFrom(complete: Complete, text: string): Promise<string[]> {
-	return (await goalLinesFrom(complete, text)).map((each) => each.goal);
-}
-
 /** The passage of the page that a goal the learner typed rests on, asked for in one call. */
 const pickPrompt = (text: string, goal: string) => `<document>
 ${text}

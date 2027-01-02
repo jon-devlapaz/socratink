@@ -15,8 +15,8 @@ Each part has its own measure. Read the number where it lives, and give its date
 |---|---|---|---|
 | Learning loop | Missed ideas asked again within 14 days | Garden "The learning loop", "The score and the shared ideas" | It measures what the code asks, not what anyone learned |
 | Honest credit | Judgments that credit an answer the learner didn't give alone, or credit it to the wrong room | Newest grader run in [the experiment log](../../../experiments/LOG.md) | Read the live model's side, not the rejected candidate's |
-| Tutor | Guard scenarios that hold, against `main` in the same run | Latest run in [the experiment log](../../../experiments/LOG.md). For a new one in an agreed plan: `pnpm eval:tutor:guards --ref <branch> --compare main` | Three guard runs don't prove a teaching change. That needs [the template](../../../experiments/TEMPLATE.md) |
-| Maps | Questions confirmed unfair by a reader | Unknown. `evals/map-quality/known-flags.json` lists what a checker flagged, fair questions included | Never remove a question to shorten that list |
+| Tutor | Not measured: the tutor evals were removed on Jan 1, 2027, to start fresh | None yet | A new measure needs a plan Jon agrees |
+| Maps | Questions confirmed unfair by a reader | Unknown. `scripts/map-quality/known-flags.json` lists what a checker flagged, fair questions included | Never remove a question to shorten that list |
 | First visit | Opening questions a careful reader would accept | [The experiment log](../../../experiments/LOG.md), "first question about an added document" | A model marked those, not a person |
 | The app | The whole loop, run after run, with no failure | `pnpm loop`, then `pnpm check:fast` and `pnpm smoke` | It uses a scripted tutor |
 

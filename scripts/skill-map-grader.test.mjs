@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { createHash } from 'node:crypto';
-import { asksOwnQuestion, draftMap, offQuestion, gradeAnswer, graderPrompt, graderVersion, isNonAnswer, pageGraderVersion, parseGrade, saysDontKnow, showsSkillMap } from '../src/learning/skill-map-grader.ts';
-import { deriveMap, drawMap, drawPageRoom } from '../src/learning/skill-map.ts';
+import { asksOwnQuestion, offQuestion, gradeAnswer, graderPrompt, graderVersion, isNonAnswer, pageGraderVersion, parseGrade, saysDontKnow } from '../src/learning/skill-map-grader.ts';
+import { drawMap, drawPageRoom } from '../src/learning/skill-map.ts';
 import { questionnaireAnswerPrefix } from '../src/questionnaire.ts';
 import { steeringPrefix } from '../src/config/chat-message.ts';
 
@@ -33,11 +33,6 @@ describe('skill map grader', () => {
 	it('keeps learner text inside its fence in the grade prompt', () => {
 		assert.equal(fences(graderPrompt(map, 'What makes a recursion stop?', escape)), 4);
 		assert.equal(fences(graderPrompt(map, escape, 'It stops.')), 4);
-	});
-	it('keeps every turn inside the fence in the map prompt', async () => {
-		const prompts = [];
-		await draftMap(async (prompt) => { prompts.push(prompt); return '{"skip": true}'; }, [{ learner: escape, tutor: escape }]);
-		assert.equal(fences(prompts[0]), 2);
 	});
 	// Failure case (grader check run 49741871205, 2026-12-16): Sonnet wrote a misconception of 143 to 149 characters on both
 	// attempts in 4 of 336 grades. Code rejected the whole grade twice, so a wrong answer was stored ungraded after two paid calls.
@@ -275,59 +270,5 @@ describe('skill map grader', () => {
 		assert.equal(missing.ok, false, 'no room, then a room not on the map');
 		assert.match(retried[1], /helpRoomId must name the room/);
 		assert.match(missing.problems.join(' '), /"nowhere" is not a room on the map/);
-	});
-
-	it('drafts a first map, retrying once on a map the rules reject', async () => {
-		const input = { goal: map.goal, rooms: map.rooms, doors: map.doors };
-		const replies = [JSON.stringify({ ...input, doors: [...input.doors, { from: 'write-recursion', to: 'base-case' }] }), JSON.stringify(input)];
-		const prompts = [];
-		const drafted = await draftMap(async (prompt) => { prompts.push(prompt); return replies.shift(); }, [{ learner: 'I want to learn recursion.' }]);
-		assert.ok(drafted.ok && 'map' in drafted);
-		assert.equal(drafted.map.version, 1);
-		assert.equal(drafted.attempts, 2);
-		assert.match(prompts[1], /cycle/);
-		assert.deepEqual(await draftMap(async () => '{"skip": true}', [{ learner: 'hi' }]), { ok: true, skipped: true, attempts: 1 });
-	});
-
-	// Failure case: a drafted door had no kind, so the app read the model's guess as "cannot be done without it" and a room
-	// with its right answers never cleared (map spike, 2026-12-27: 21 to 45 of 91 drafted doors were not true prerequisites).
-	it('the doors of a drafted map suggest an order and shut no room, whatever kind the model names', async () => {
-		const doors = map.doors.map((door, at) => at === 0 ? { ...door, kind: 'hard' } : door);
-		const drafted = await draftMap(async () => JSON.stringify({ goal: map.goal, rooms: map.rooms, doors }), [{ learner: 'I want to learn recursion.' }]);
-		assert.deepEqual(drafted.map.doors.map((door) => door.kind), map.doors.map(() => 'soft'));
-		const last = map.rooms.find((room) => room.goal).id;
-		assert.deepEqual(deriveMap(drafted.map, [], []).rooms.filter((room) => !room.open).map((room) => room.id), [last], 'only the goal waits on the rest');
-	});
-
-	it('keeps only placements on an answered turn and a room on the map', async () => {
-		const input = { goal: map.goal, rooms: map.rooms, doors: map.doors };
-		const placements = [{ turn: 2, roomId: 'base-case', result: 'partial' }, { turn: 3, roomId: 'call-stack', result: 'correct' },
-			{ turn: 2, roomId: 'no-such-room', result: 'wrong' }, { turn: 2, roomId: 'call-stack', result: 'sure' }, { turn: 1.5, roomId: 'base-case', result: 'wrong' }];
-		const prompts = [];
-		const drafted = await draftMap(async (prompt) => { prompts.push(prompt); return JSON.stringify({ ...input, placements }); },
-			[{ learner: 'Recursion please.', tutor: 'What stops it?' }, { learner: 'A base case?', tutor: '```text\na 1/5\nb 2/5\n```' }]);
-		assert.deepEqual(drafted.placements, [{ turn: 2, roomId: 'base-case', result: 'partial' }], 'turn 3 was never answered');
-		assert.match(prompts[0], /Turn 2\nLearner: A base case\?\nTutor: /, 'the draft reads both sides of the diagnostic');
-		assert.match(prompts[0], /Never place a room that no answer tested/);
-	});
-
-	it('re-draws keep the earlier ids where they can and bump the version', async () => {
-		const input = { goal: map.goal, rooms: map.rooms, doors: map.doors };
-		const prompts = [];
-		const drafted = await draftMap(async (prompt) => { prompts.push(prompt); return JSON.stringify({ ...input, goal: 'Write and trace recursion' }); },
-			[{ learner: 'Change it' }], map);
-		assert.equal(drafted.map.version, map.version + 1);
-		assert.match(prompts[0], /Keep these ids for rooms that stay the same: base-case, /);
-	});
-
-	it('recognises the tutor skill map only in a fenced block with level bars', () => {
-		const map = '```text\nTopic: recursion\nbase case   [####......]  2/5\ncall stack  [##........]  1/5  <- current focus\n```';
-		assert.equal(showsSkillMap(`Here is where you stand.\n\n${map}\n\nWant to start with the base case?`), true);
-		assert.equal(showsSkillMap('You got 3/5 right, and 4/5 on the last set.'), false, 'scores in prose are not a map');
-		const live = 'Topic: **Why ice floats on water**\n\n```\nTopic: Why ice floats on water     overall: ######.... 50%\n---------\n'
-			+ 'Subskill 1: Density & buoyancy basics   [####........]  2/5\nSubskill 2: Density change on melting   [########....]  4/5\n---------\n```';
-		assert.equal(showsSkillMap(live), true, 'the live tutor\'s untagged fence, from a production eval transcript');
-		assert.equal(showsSkillMap('```text\nbase case  2/5\n```'), false, 'one bar is not a map');
-		assert.equal(showsSkillMap('```js\nconst x = 1;\n```'), false);
 	});
 });
