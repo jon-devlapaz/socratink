@@ -4,7 +4,8 @@ import { chromium } from 'playwright';
 import { listenOnFreePort } from './vite-test-server.mjs';
 import { curatedLibrary } from '../src/learning/curated-maps.ts';
 
-export async function menuHarness() {
+/** A guest on a blank Home, for the header's keys and the dialogs they open. */
+export async function headerHarness() {
 	const server = await startStaticServer();
 	let browser;
 	try {
@@ -29,7 +30,7 @@ export async function menuHarness() {
 				const url = new URL(route.request().url());
 				if (url.origin !== origin) return route.abort();
 				if (url.pathname === '/api/session') return route.fulfill({ json: {
-					userId: 'guest-menu-test', aliases: [], kind: 'guest', ...(library && { library: true }),
+					userId: 'guest-header-test', aliases: [], kind: 'guest', ...(library && { library: true }),
 				} });
 				if (library && url.pathname === '/api/library') return route.fulfill({ json: { library: curatedLibrary() } });
 				// A learner with no maps: Home names no next step (discovery.tsx).
@@ -50,18 +51,4 @@ export async function menuHarness() {
 			await server.close();
 		},
 	};
-}
-
-export async function pullMenu(page) {
-	await page.emulateMedia({ reducedMotion: 'no-preference' });
-	const touch = await page.context().newCDPSession(page);
-	try {
-		for (const [type, y] of [['touchStart', 10], ['touchMove', 90], ['touchEnd']]) {
-			await touch.send('Input.dispatchTouchEvent', {
-				type, touchPoints: y === undefined ? [] : [{ x: 195, y }],
-			});
-		}
-	} finally {
-		await touch.detach();
-	}
 }

@@ -38,9 +38,7 @@
 	.code-block-copy,
 	.dictation-toggle:not([hidden]),
 	.composer-send .composer-stop,
-	.composer-send button[type='submit'],
-	.menu-orbs > a > svg,
-	.menu-orbs > button > svg
+	.composer-send button[type='submit']
 ) {
 	--key-rest: var(--shadow-key);
 	--key-lift: var(--shadow-key-lift);
@@ -533,33 +531,6 @@
 	content: none;
 }
 
-/* Menu orbs: the glyph sits on a small plain card. Five orbs on one screen, so none is stamped (one stamp per screen). */
-.menu-orbs > a > svg,
-.menu-orbs > button > svg {
-	--key-rest: none;
-	--key-lift: none;
-	--key-down: none;
-	--key-travel: 1px;
-	border: var(--line-hair) solid var(--edge-firm);
-	border-radius: var(--key-radius);
-	background: var(--card-face);
-	box-shadow: var(--key-rest);
-	transition: translate 180ms var(--ease-out), box-shadow 180ms var(--ease-out);
-}
-
-@media (hover: hover) and (pointer: fine) {
-	:is(.menu-orbs a, .menu-orbs button):hover > svg {
-		translate: 0 -1px;
-		box-shadow: var(--key-lift);
-	}
-}
-
-:is(.menu-orbs a, .menu-orbs button):active > svg {
-	translate: 0 var(--key-travel);
-	box-shadow: var(--key-down);
-	transition-duration: 100ms;
-}
-
 /* Reduced motion: the key changes colour and shadow but does not travel. */
 @media (prefers-reduced-motion: reduce) {
 	:is(
@@ -596,9 +567,7 @@
 	.composer-send .composer-stop,
 	.composer-send button[type='submit']
 	),
-	.skill-map-all,
-	.menu-orbs > a > svg,
-	.menu-orbs > button > svg {
+	.skill-map-all {
 		transition-property: background-color, color, border-color, box-shadow;
 		translate: none !important;
 	}

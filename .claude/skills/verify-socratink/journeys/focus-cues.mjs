@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Feature: focus-cues. Origin: My maps dogfood, 2026-12-08: eleven new controls and four old ones showed nothing on
 // keyboard focus, because styles.css hides the browser's ring and lists by hand which controls get the underline.
-// Every control in every page a learner opens from the menu shows keyboard focus: menu, Settings, History (empty, and
+// Every control in every page a learner opens from the header shows keyboard focus: Settings, History (empty, and
 // with its row after a reply), Start over (after one message), Your maps, a map and its room's Your words. A map with one
 // answer two days ago is seeded, so the map page offers Check and Your words. Home and its library too, for a second
 // learner whose only map has every room cleared, so Home's way to it is "Your maps" (press-and-focus pass,
@@ -69,19 +69,16 @@ await journey('focus-cues', async ({ state, newLearner, record, shot }) => {
 			missing[name] = await controlsWithoutFocusCue(page, scope);
 			await shot(page, `${size}-${name}`);
 		};
-		const menu = async () => { await tab.locator('#menu-trigger').click(); await check('menu', '#menu-dialog'); };
 
 		await tab.locator('#settings-trigger').click();
 		await check('settings', '#settings-dialog');
 		await tab.keyboard.press('Escape');
-		await menu();
 		await tab.locator('#history-trigger').click();
 		await check('history', '#history-dialog');
 		await tab.keyboard.press('Escape');
 		await tab.locator('#history-dialog').waitFor({ state: 'detached' });
 		await send(tab, 'Why is the sky blue?'); // Start over opens only once something was said
 		await waitForReply(tab, { after: 'Why is the sky blue?' });
-		await menu();
 		await tab.locator('#history-trigger').click();
 		await tab.locator('#history-list button').first().waitFor(); // the conversation has its row now
 		await check('history-rows', '#history-dialog');

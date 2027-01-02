@@ -222,12 +222,6 @@
 	background: var(--scrim-deep);
 }
 
-/* One grab bar at a time: the page's pull handle steps back while Settings is open. */
-html:has(#settings-dialog[data-state='open']) .peek-handle {
-	visibility: hidden;
-	pointer-events: none;
-}
-
 .segmented[data-still]::before {
 	transition: none;
 }

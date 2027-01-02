@@ -1,63 +1,15 @@
-/* The tray at the foot of Home (tray.tsx): shut, a little bevel; open, a shallow tray of paper over the desk
+/* The tray at the foot of Home (tray.tsx): shut, out of sight; open, a shallow tray of paper over the desk
  * with a well the learner's page lies in. Motion follows Emil Kowalski's drawer: transitions, so a press part-way
  * turns it round from where it is, and out is quicker than in. */
 
-.tray-lip,
 .tray-open {
 	display: none;
 }
 
-/* Begin: the lip stands at the page's foot, as the menu's bar stands at the top. */
-.conversation-empty.discovery-begin .tray-lip {
-	position: fixed;
-	inset: auto 0 0;
-	z-index: 6;
-	display: block;
-	width: min(100%, 640px);
-	margin-inline: auto;
-}
-
-.tray-lip button {
-	position: relative;
-	display: grid;
-	align-content: start;
-	width: 100%;
-	isolation: isolate;
-	height: calc(48px + env(safe-area-inset-bottom, 0px));
-	padding: var(--space-5) var(--space-6) 0;
-	border: 0;
-	background: none;
-	color: var(--muted);
-	font: inherit;
-	font-size: calc(var(--text-sm) * var(--type-scale, 1));
-	font-weight: 500;
-	line-height: var(--leading-normal);
-	cursor: pointer;
-	touch-action: none;
-	user-select: none;
-	-webkit-user-select: none;
-	-webkit-tap-highlight-color: transparent;
-}
-
-.tray-lip button::after {
-	position: absolute;
-	/* It runs on under the browser's own bar, and has no side lines to stop short there. */
-	inset: 0 0 -8rem;
-	border-top: var(--line-hair) solid var(--rule);
-	/* free-shape: a sheet that stands on the foot of the page, square where it meets it. */
-	border-radius: var(--radius-card) var(--radius-card) 0 0;
-	background: var(--card-face);
-	box-shadow: var(--shadow-foot);
-	z-index: -1;
-	content: '';
-	transition: translate 200ms var(--ease-out);
-}
-
-.tray-lip button::before,
 .tray-head::before {
 	position: absolute;
 	z-index: 1;
-	top: 0.5rem;
+	top: calc(0.5rem - 1px);
 	left: 50%;
 	width: var(--grab-bar-width);
 	height: var(--grab-bar-height);
@@ -69,54 +21,6 @@
 	transition: background-color 150ms var(--ease-out), opacity 150ms var(--ease-out);
 }
 
-.tray-head::before {
-	top: calc(0.5rem - 1px);
-}
-
-.tray-lip button > span {
-	display: block;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-.tray-lip button:active::before,
-.tray-lip button:focus-visible:not([data-tapped])::before {
-	background: var(--ink);
-	opacity: 1;
-}
-
-.tray-lip button:focus-visible:not([data-tapped]) {
-	outline: var(--line-focus) solid var(--accent);
-	outline-offset: -3px;
-}
-
-/* With a page in, the folder names it: the lip is down to its bar. A finger still has 44px of it. */
-.tray-lip span {
-	transition: opacity 160ms var(--ease-out);
-}
-
-.tray-lip[data-full] button {
-	height: calc(var(--tap) + env(safe-area-inset-bottom, 0px));
-}
-
-.tray-lip[data-full] button::after {
-	top: 16px;
-}
-
-.tray-lip[data-full] button::before {
-	top: calc(16px + 0.5rem);
-}
-
-.tray-lip[data-full] span {
-	opacity: 0;
-}
-
-/* Room for the shelf to rest above the lip. */
-.conversation-empty.discovery-begin .dock {
-	padding-bottom: calc(var(--space-12) + var(--space-1) + env(safe-area-inset-bottom, 0px));
-}
-
 /* The folder stands clear of the heading. */
 .conversation-empty.discovery-begin .discovery-begin {
 	padding-bottom: var(--space-3);
@@ -125,11 +29,6 @@
 /* Room under the field for the edges of the pages beneath it. */
 .conversation-empty.discovery-begin #home-shelf {
 	margin-top: var(--space-12);
-}
-
-/* The lip takes the foot's free space on a laptop, so the heading keeps its own air under the header. */
-.conversation-empty.discovery-begin .stage {
-	padding-top: var(--space-6);
 }
 
 /* The + in the writing field, on every Home. Its mark starts on the words' own edge. */
@@ -404,23 +303,13 @@
 	border: 0;
 	color: var(--ink);
 	background: transparent;
-	/* On Begin the tray sinks only until its top is the lip, so the two are one sheet. */
-	--tray-shut: translateY(100%);
-	transform: var(--tray-shut);
+	transform: translateY(100%);
 	/* Shut, it is hidden and not gone: Safari would drop it before it had slid away. A press on the page goes through it. */
 	z-index: 31;
 	display: block;
 	visibility: hidden;
 	pointer-events: none;
 	transition: transform 200ms cubic-bezier(0.32, 0.72, 0, 1), visibility 200ms;
-}
-
-.conversation-empty.discovery-begin .tray {
-	--tray-shut: translateY(calc(100% - 48px - env(safe-area-inset-bottom, 0px)));
-}
-
-.conversation-empty.discovery-begin .tray-lip[data-full] ~ .tray {
-	--tray-shut: translateY(calc(100% - 28px - env(safe-area-inset-bottom, 0px)));
 }
 
 .tray[open] {
@@ -430,7 +319,7 @@
 	transition-duration: 300ms, 0s;
 }
 
-/* While a finger holds the lip or the head, the tray is the finger. */
+/* While a finger holds the head, the tray is the finger. */
 .tray[data-dragging] {
 	visibility: visible;
 	transition: none;
@@ -454,11 +343,6 @@
 
 .tray-shade:has(~ .tray[data-dragging]) {
 	transition: none;
-}
-
-/* The lip has the finger's pointer already, so the pull itself goes on. */
-.tray-shade[data-held] {
-	pointer-events: auto;
 }
 
 .tray::backdrop {
@@ -513,35 +397,15 @@
 	-webkit-user-select: none;
 }
 
-/* Shut, its head says what the lip says, in the same place; as it rises those words give way to the tray's own. */
 .tray-head > * {
 	opacity: 1;
 	transition: opacity 180ms var(--ease-out);
 }
 
-.tray-head > .tray-head-lip,
-.tray:not([open]) .tray-head > :not(.tray-head-lip) {
-	opacity: 0;
-}
-
-.tray:not([open]) .tray-head > .tray-head-lip {
-	opacity: 1;
-}
-
-.tray[data-dragging] .tray-head > :not(.tray-head-lip) {
-	opacity: var(--risen);
-	transition: none;
-}
-
-.tray[data-dragging] .tray-head > .tray-head-lip {
-	opacity: calc(1 - 2 * var(--risen));
-	transition: none;
-}
-
-.tray-head-lip {
+.tray-head-label {
 	display: none;
 	position: absolute;
-	/* Under the sheet's own edge line, these stand just where the lip's do. */
+	/* Under the sheet's own edge line. */
 	inset: calc(1.25rem - 1px) 0 auto;
 	letter-spacing: normal;
 	color: var(--muted);
@@ -552,29 +416,25 @@
 	pointer-events: none;
 }
 
-.conversation-empty.discovery-begin .tray-head-lip {
-	display: block;
-}
-
-/* With nothing in it the sheet is the lip and two ruled lines (Jon's pick, 2026-12-22): the lip's words stay as its heading,
-   a tap on them shuts it, and Done waits unseen for a keyboard. */
+/* With nothing in it the sheet is two words and two ruled lines (Jon's pick, 2026-12-22): "Add pages" is its heading,
+   a tap on it shuts it, and Done waits unseen for a keyboard. */
 .tray[data-short] .tray-head {
 	height: calc(1.75rem + 1.25rem * var(--type-scale, 1));
 	padding: 0;
 }
 
-.tray[data-short] .tray-head > :not(.tray-head-lip),
-.tray[data-short][data-dragging] .tray-head > :not(.tray-head-lip) {
+.tray[data-short] .tray-head > :not(.tray-head-label),
+.tray[data-short][data-dragging] .tray-head > :not(.tray-head-label) {
 	opacity: 0;
 }
 
-.tray[data-short] .tray-head > .tray-head-lip,
-.tray[data-short][data-dragging] .tray-head > .tray-head-lip {
+.tray[data-short] .tray-head > .tray-head-label,
+.tray[data-short][data-dragging] .tray-head > .tray-head-label {
 	display: block;
 	opacity: 1;
 }
 
-.tray[data-short][open] .tray-head > .tray-head-lip {
+.tray[data-short][open] .tray-head > .tray-head-label {
 	color: var(--ink);
 }
 
@@ -800,19 +660,6 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-	.tray-lip button:hover {
-		color: var(--ink);
-	}
-
-	.tray-lip button:hover::before {
-		background: var(--ink);
-		opacity: 1;
-	}
-
-	.tray-lip button:hover::after {
-		translate: 0 -3px;
-	}
-
 	.tray-tab:hover {
 		translate: 0 -2px;
 	}
@@ -867,7 +714,6 @@
 		opacity: 1;
 	}
 
-	.tray-lip button::after,
 	.tray-tab,
 	.tray-more span,
 	.conversation-empty.discovery-on .tray-chip {

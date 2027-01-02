@@ -80,8 +80,7 @@ test('History through the production caller and chat surface', async (t) => {
 					const drafts = { ...sessionStorage };
 					assert.equal(session.conversationId, currentId);
 					const id = session.conversationId;
-					await click('#menu-trigger');
-					const history = [...document.querySelectorAll('#menu-dialog button')].find((button) => button.textContent.trim() === 'History');
+					const history = document.querySelector('#history-trigger');
 					assert.ok(history);
 					await act(async () => history.click());
 					await settle();

@@ -91,16 +91,11 @@ async function run(t, mode, action) {
 			assert.equal(copy, `Your unsent text in this tab will be deleted. ${otherWork}Everything you sent is saved. You can open it again from History.`);
 			await page.locator('#start-over-confirm').click();
 		} else {
-			await page.locator('#menu-trigger').click();
 			await page.locator('#history-trigger').click();
 			await page.getByRole('button', { name: /Why do tides happen\?/ }).click();
 			await page.locator('#history-dialog').waitFor({ state: 'detached' });
 			assert.equal(reloads, 0, 'current entry only closes History');
 			assert.equal(await page.locator('#message').inputValue(), draft);
-			// The menu closes with the History dialog. A press on its trigger while it is still closing shuts it instead,
-			// and the History key never shows (CI run 50420932863, under load).
-			await page.locator('#history-trigger').waitFor({ state: 'hidden' });
-			await page.locator('#menu-trigger').click();
 			await page.locator('#history-trigger').click();
 			await page.getByRole('button', { name: /Why is Mars red\?/ }).click();
 		}

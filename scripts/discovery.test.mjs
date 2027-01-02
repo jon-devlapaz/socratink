@@ -19,17 +19,17 @@ test('a learner sees the plain Home, not a blank page, when the session does not
 	await expect(page.locator('#message')).toBeVisible();
 	assert.equal(await page.locator('.discovery').count(), 0);
 });
-test('the menu washes the page with ink, not black, so light paper stays warm; dark keeps black', async (t) => {
+test('Settings washes the page with ink, not black, so light paper stays warm; dark goes black', async (t) => {
 	const { page } = await openApp(t, { library: false });
-	const overlay = page.locator('[data-slot="sheet-overlay"]');
-	await page.locator('#menu-trigger').click();
+	const overlay = page.locator('[data-slot="dialog-overlay"]');
+	await page.locator('#settings-trigger').click();
 	await expect(overlay).toBeVisible();
 	const light = await overlay.evaluate((node) => getComputedStyle(node).backgroundColor);
 	assert.notEqual(light, 'rgba(0, 0, 0, 0.5)', 'no black at 50% over the cream');
 	assert.match(light, /\/ 0\.2\)$/, `ink at 20%, got ${light}`);
 	await page.emulateMedia({ colorScheme: 'dark' });
 	// The new scheme lands on a later frame; wait for it rather than read the first one.
-	await expect.poll(() => overlay.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe('rgba(0, 0, 0, 0.5)');
+	await expect.poll(() => overlay.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe('rgba(0, 0, 0, 0.72)');
 });
 // Slow-4G audit, 2026-12-14: on a slow phone the first visit showed the plain Home and then swapped the whole page
 // (layout shift 0.45), and Home slid 18px up after it showed.
@@ -91,7 +91,6 @@ test('with skill maps off, Home shows before the composer mounts, so it never tu
 });
 test('History opens as a page on paper: a fade with no zoom and no dark overlay', async (t) => {
 	const { page } = await openApp(t, { library: false, motion: true, viewport: { width: 1440, height: 900 } });
-	await page.locator('#menu-trigger').click();
 	await page.locator('#history-trigger').click();
 	const dialog = page.locator('#history-dialog');
 	await expect(dialog).toBeVisible();

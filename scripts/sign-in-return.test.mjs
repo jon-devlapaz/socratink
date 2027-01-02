@@ -137,10 +137,7 @@ for (const from of ['Settings', 'History']) {
 		await expect(page.locator('#message')).toBeEnabled();
 		await page.locator('#message').fill(unsentText);
 		if (from === 'Settings') await page.locator('#settings-trigger').click();
-		else {
-			await page.locator('#menu-trigger').click();
-			await page.locator('#menu-dialog').getByRole('button', { name: 'History', exact: true }).click();
-		}
+		else await page.locator('#history-trigger').click();
 		const sheet = page.getByRole('dialog');
 		await sheet.getByRole('link', { name: 'Sign in', exact: true }).click();
 		await expect(page).toHaveURL(`${origin}/login.html`);

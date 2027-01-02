@@ -82,8 +82,7 @@ Give the writing field a paper fill and a hairline edge. A form field with a lab
 only the ink key, the one forward action, is filled: one flat face of solid ink
 on a soft shadow, with no ring, gap or sheet, and a press puts it 1px down onto
 the paper (Jon, 2026-12-15). A second way on is a plain outlined paper pill with
-no shadow, and the same plain key made round for icons (the menu orbs,
-close, the mic). Pencil (an underlined word, no box) is for skip, back and tools. Send is an ink key; empty, it is a dashed cut line. While a reply runs, an ink
+no shadow, and the same plain key made round for icons (close, the mic). Pencil (an underlined word, no box) is for skip, back and tools. Send is an ink key; empty, it is a dashed cut line. While a reply runs, an ink
 Stop key takes Send's place. A disabled key is
 a cut line, and a selected one stays pressed. An answer is a bubble on an
 answer sheet: rows on the card's ruled lines, filled with ink when chosen. A
@@ -96,8 +95,8 @@ In Settings, the pick in a set of choices (appearance, text size) is an
 ink thumb that slides to the new pick. No glass anywhere (Jon, 2026-12-14).
 [Buttons](src/ui/buttons.css)
 
-Give each thing one name everywhere: the menu, the map and the page title.
-The wordmark goes Home. The menu opens from its own key beside Settings; on a touch phone that key hides, and the pull-down handle opens the menu.
+Give each thing one name everywhere: the key, the map and the page title.
+The wordmark goes Home. History has its own key beside Settings, and Feedback is a row in Settings: there is no menu drawer (Jon, 2027-01-02).
 The learner's answers are Your words, and the shelf of maps is Your maps.
 Every sheet closes with Done in its header. A form's own Close, beside Send,
 stays. Give every sheet the same header: a Newsreader title that wraps in its own
@@ -108,8 +107,8 @@ column, Done at 44px in the trailing slot, and on a full-page sheet a fine rule 
 Home is a desk, and the tray sits at its foot. It is where a learner's own material comes in: a PDF, a text file or
 pasted words (Jon, 2026-12-21). Nothing else goes in it, and nowhere else takes a document.
 
-Its name on screen is Your pages. Shut, it is a little bevel along the foot of Home, with a grab bar and two words, Add pages
-(Jon, 2026-12-22). A tap, a pull up, a dropped file or the + in the writing field opens it over the desk.
+Its name on screen is Your pages. Shut, it is out of sight: the + in the writing field or a dropped file opens it over the
+desk. The bevel that also opened it from the foot of Home is gone, so there is one way in (Jon, 2027-01-02).
 
 Home has one shape, the First Encounter: the writing field under "What would you like to understand?". A learner with maps has their next step as one quiet line under the writing box, in place of the line under the heading.
 
@@ -121,11 +120,9 @@ stores none of it until Send: until then words are kept in the tab as an unsent 
 It holds one thing at a time, and a second never replaces the first. A page that can be read shuts the tray by itself and
 turns the writing field into a file folder (Jon, 2026-12-22): the field is its manila front, a deeper manila back stands up behind it (at night the card keeps its manila and the field is dark paper),
 and the page's name is on the back's cut tab. Nothing else on Home names it: the + steps away while a page is
-in, and the bevel keeps only its grab bar. The tab or the bevel opens the tray, where the page can be taken out. The
-bevel is the top of the tray, in the same paper: a pull brings the tray up with the finger, its words in the same place, and
-the desk dims by as much as the tray is up. A finger can catch it part-way, and nothing behind it answers until it is let go.
-Empty, the tray is only as tall as what it asks: Add pages, two ruled lines to press and where the words go. The words Add
-pages shut it as they opened it. It slides to its new height when more comes in. The folder takes the place of the line under the heading, so
+in. The tab opens the tray, where the page can be taken out. A pull down on its head carries the tray with the finger,
+and the desk dims by as much as the tray is up. Empty, the tray is only as tall as what it asks: Add pages, two ruled
+lines to press and where the words go. A tap on the words Add pages shuts it. It slides to its new height when more comes in. The folder takes the place of the line under the heading, so
 the field never moves. No label or icon explains it. Until goals come, the field asks what doesn't make sense yet. One the tutor can't read whole keeps the tray open: it says which
 pages the tutor gets and how many had little or no text, and a long PDF can start at another page. The rest of a long paste stays
 in the tray. A photo, a scan or another kind of file is refused in plain

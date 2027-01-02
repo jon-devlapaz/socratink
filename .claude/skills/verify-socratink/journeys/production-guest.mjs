@@ -14,8 +14,8 @@ async function questionOn(page) {
 	return { prompt: await card(page).locator('legend').innerText(), choices: await rows.allTextContents() };
 }
 
-async function openSignInMenu(page) {
-	await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+async function openSignInSettings(page) {
+	await page.getByRole('button', { name: 'Settings', exact: true }).click();
 	const link = page.getByRole('link', { name: 'Sign in', exact: true });
 	await link.waitFor();
 	return link;
@@ -24,8 +24,8 @@ async function openSignInMenu(page) {
 await journey('production-guest', async ({ learner, record, shot }) => {
 	const page = await learner.newTab();
 	await page.getByRole('heading', { name: 'What do you want to learn?', exact: true }).waitFor();
-	await openSignInMenu(page);
-	await shot(page, 'fresh-guest-menu');
+	await openSignInSettings(page);
+	await shot(page, 'fresh-guest-settings');
 	await page.keyboard.press('Escape');
 
 	await send(page, lesson);
@@ -34,8 +34,8 @@ await journey('production-guest', async ({ learner, record, shot }) => {
 	await shot(page, 'original-card');
 	const returnTab = await learner.newTab();
 	assert.deepEqual(await questionOn(returnTab), original, 'a new tab resumes the same card');
-	const signIn = await openSignInMenu(returnTab);
-	await shot(returnTab, 'returning-guest-menu');
+	const signIn = await openSignInSettings(returnTab);
+	await shot(returnTab, 'returning-guest-settings');
 	await signIn.click();
 	await returnTab.getByRole('heading', { name: 'Sign in', exact: true }).waitFor();
 	await returnTab.close();

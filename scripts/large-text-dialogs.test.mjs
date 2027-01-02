@@ -174,7 +174,6 @@ test('32 px browser font: History return stays visible and works', async t => {
 	const open = await harness(t);
 	for (const keyboard of [false, true]) {
 		const page = await open(true);
-		await page.locator('#menu-trigger').click();
 		await page.locator('#history-trigger').click();
 		await page.getByText('Synthetic tides', { exact: true }).waitFor();
 		assert.equal(await page.locator('#history-close').innerText(), 'Done');

@@ -29,7 +29,7 @@ set it on the Socratink project and build a new deployment. This channel token
 is public and included in the browser build. Manage it in Modem under
 Settings → Integrations → In-app feedback.
 
-Open **Feedback** from the main menu. Guests can include a name and email.
+Open **Feedback** from Settings. Guests can include a name and email.
 For a signed-in user, Socratink uses the account email. The tutor can offer
 to send a report through Modem and waits for the learner to approve the draft.
 
