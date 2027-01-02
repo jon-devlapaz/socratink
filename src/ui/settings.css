@@ -1,7 +1,4 @@
-/* Settings: shadcn's responsive dialog, drawn in paper and ink.
- * On a phone it is a drawer from the bottom in Emil Kowalski's Vaul manner:
- * a grab bar, a drag down to dismiss, and the page behind it settles back.
- * On a wide screen it is a small card that scales in from 96%. */
+/* Settings: a drawer dialog (drawer.css) with its own rows. */
 
 .settings-trigger {
 	display: inline-grid;
@@ -40,38 +37,6 @@
 
 #settings-dialog {
 	--well: color-mix(in srgb, var(--ink) 6%, var(--sheet-face));
-	display: flex;
-	flex-direction: column;
-	gap: 0;
-	width: min(26rem, calc(100% - 2rem));
-	max-width: none;
-	padding: var(--space-5) var(--space-5) var(--space-2);
-	border: var(--line-hair) solid var(--rule);
-	border-radius: var(--radius-card);
-	background: var(--sheet-face);
-	color: var(--ink);
-	box-shadow: var(--shadow-float);
-	transform-origin: 50% 50%;
-}
-
-#settings-dialog[data-state='open'] {
-	animation: settings-card-in 200ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-#settings-dialog[data-state='closed'] {
-	animation: settings-card-out 150ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
-}
-
-@keyframes settings-card-in {
-	from { opacity: 0; scale: 0.96; }
-}
-
-@keyframes settings-card-out {
-	to { opacity: 0; scale: 0.96; }
-}
-
-.settings-grab {
-	display: none;
 }
 
 /* The head is the shared sheet head (styles.css); the drawer keeps its own frame. */
@@ -217,11 +182,6 @@
 	z-index: 20;
 }
 
-/* The page dims further behind Settings at night, so the drawer reads as its own surface. */
-[data-slot='dialog-overlay']:has(+ #settings-dialog) {
-	background: var(--scrim-deep);
-}
-
 .segmented[data-still]::before {
 	transition: none;
 }
@@ -234,64 +194,6 @@
 }
 
 @media (max-width: 39.99rem) {
-	#settings-dialog {
-		inset: auto 0 0 0;
-		width: 100%;
-		max-height: calc(100dvh - 2rem);
-		overflow-y: auto;
-		padding: 0 var(--space-5) max(var(--space-6), calc(env(safe-area-inset-bottom) + var(--space-3)));
-		border-width: 1px 0 0;
-		border-radius: var(--radius-card) var(--radius-card) 0 0;
-		--tw-translate-x: 0;
-		--tw-translate-y: 0;
-		translate: 0 0;
-		touch-action: pan-y;
-	}
-
-	#settings-dialog[data-state='open'] {
-		animation: settings-drawer-in 300ms var(--drawer);
-	}
-
-	#settings-dialog[data-state='closed'] {
-		animation: settings-drawer-out 260ms var(--drawer) forwards;
-	}
-
-	#settings-dialog[data-dragging] {
-		transition: none;
-	}
-
-	#settings-dialog[data-settling] {
-		transition: transform 300ms var(--drawer);
-	}
-
-	.settings-grab {
-		display: block;
-		position: relative;
-		width: 100%;
-		height: 28px;
-		margin-bottom: var(--space-1);
-		padding: 0;
-		border: 0;
-		background: transparent;
-		touch-action: none;
-		cursor: grab;
-	}
-
-	.settings-grab::after {
-		content: '';
-		position: absolute;
-		top: 12px;
-		left: calc(50% - var(--grab-bar-width) / 2);
-		width: var(--grab-bar-width);
-		height: 4px;
-		border-radius: var(--radius-pill);
-		background: var(--edge);
-	}
-
-	.settings-grab:focus-visible::after {
-		background: var(--ink);
-	}
-
 	.settings-rows li:has(.segmented) {
 		flex-direction: column;
 		align-items: stretch;
@@ -306,49 +208,12 @@
 		flex: 1 1 auto;
 		padding-inline: clamp(var(--space-2), 2.5vw, var(--space-4));
 	}
-
-	html:has(#settings-dialog[data-state='open']) .app-canvas {
-		overflow: hidden;
-		border-radius: var(--radius-card);
-		transform: scale(calc((100vw - 26px) / 100vw));
-		transition: transform 300ms var(--drawer), border-radius 300ms var(--drawer);
-	}
-}
-
-@keyframes settings-drawer-in {
-	from { transform: translateY(100%); }
-}
-
-@keyframes settings-drawer-out {
-	to { transform: translateY(100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-	#settings-dialog[data-state='open'] {
-		animation: settings-fade-in 150ms ease-out;
-	}
-
-	#settings-dialog[data-state='closed'] {
-		animation: settings-fade-out 150ms ease-out forwards;
-	}
-
-	.settings-trigger,
-	html:has(#settings-dialog[data-state='open']) .app-canvas {
+	.settings-trigger {
 		transition: none;
 	}
-
-	html:has(#settings-dialog[data-state='open']) .app-canvas {
-		transform: none;
-		border-radius: 0;
-	}
-}
-
-@keyframes settings-fade-in {
-	from { opacity: 0; }
-}
-
-@keyframes settings-fade-out {
-	to { opacity: 0; }
 }
 
 #settings-dialog .settings-account {

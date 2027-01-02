@@ -57,8 +57,7 @@
 	"home-bar-lost": {
 		"src/ui/begin.css": 1,
 		"src/ui/intro.css": 1,
-		"src/ui/not-found.css": 1,
-		"src/ui/settings.css": 1
+		"src/ui/not-found.css": 1
 	},
 	"impatient-test": {
 		"scripts/storage-navigation-failure.test.mjs": 1
@@ -95,7 +94,6 @@
 	},
 	"motion-not-reduced": {
 		"src/ui/hand.css": 1,
-		"src/ui/settings.css": 1,
 		"src/ui/skill-map.css": 1,
 		"src/ui/tray.css": 1
 	},

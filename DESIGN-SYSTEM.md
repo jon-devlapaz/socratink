@@ -72,8 +72,9 @@ Keep the current map visible. Use a left rail from 70rem and a strip below the h
 on smaller screens. Both open the full map. Show due work for this map without
 hiding fresh feedback. The count is a reminder of available checks, not a score.
 
-Use the bookmark beside “Earlier steps” to reopen earlier work. In History,
-give each conversation a row with a fine divider. On sign-in, place the
+Use the bookmark beside “Earlier steps” to reopen earlier work. History is a
+drawer like Settings, over the conversation (Jon, 2027-01-01): rows fall under
+Today, Yesterday and Earlier, each conversation a row with a fine divider. On sign-in, place the
 provider buttons side by side at equal widths when space allows.
 
 ## Controls
