@@ -86,7 +86,9 @@ face of solid ink on a soft shadow (Jon, 2026-12-15). Tint is a second way on: a
 same well as the Settings switches. Text is a word that is easy to pass (skip, back, undo), with no box until a pointer
 rests on it. Icons use the same keys made round (the mic, Send). A press squeezes a key to 97%. Send is an ink key;
 empty, it is the same key faded. While a reply runs, an ink Stop key takes Send's place. A disabled key is faded, and
-a selected tint key holds the deeper tint. No key has a border or an underline. An answer is a bubble on an
+a selected tint key holds the deeper tint. No key has a border or an underline. Surfaces follow the same rule: the
+question card is its face and one lift, with no border or second sheet, the Settings switches have no edge, and the
+header's line shows only once the conversation scrolls under it (Jon, 2027-01-01). An answer is a bubble on an
 answer sheet: rows on the card's ruled lines, filled with ink when chosen. A
 press that counts as help (Hint, “See it”) is lettered in ochre. For the
 choice to reveal an answer, “Try once more” is ink and “See it” is a tint key.

@@ -426,19 +426,17 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 	--line: var(--rule);
 	margin-inline: calc(-1 * var(--conversation-text-inset));
 	padding: calc(var(--space-4) + var(--card-head) + var(--space-3)) var(--card-text-inset, var(--conversation-text-inset)) var(--space-5);
-	border: var(--line-hair) solid var(--rule);
 	border-radius: var(--radius-sm);
+	/* One card, one cue (Jon, 2027-01-01, with UI UX Pro Max: elevation-consistent, whitespace-balance): its face and its
+	 * lift, with no border and no second sheet under it. The face is the deck's, so in dark mode a lighter paper sets it
+	 * apart where a shadow barely shows (UI UX Pro Max: edges visible in both themes). */
 	background:
 		repeating-linear-gradient(to bottom, transparent 0 calc(var(--card-rule-step) - 1px),
 			var(--line) calc(var(--card-rule-step) - 1px) var(--card-rule-step)) content-box,
 		linear-gradient(var(--ink-rule), var(--ink-rule)) 0 calc(-0.75rem - 1.5px) / 100% 1.5px no-repeat content-box padding-box,
-		var(--paper);
-	/* The conversation scrolls in a box that clips at the card's sides, so every shadow stays within the
-	 * card's width: the second sheet lies straight under it, and the lift falls below, not around. */
-	box-shadow:
-		var(--shadow-drop),
-		0 6px 0 -1px var(--paper-2),
-		0 6px 0 0 var(--rule);
+		var(--deck-face);
+	/* The conversation scrolls in a box that clips at the card's sides, so the lift falls below, not around. */
+	box-shadow: var(--shadow-drop);
 	font: 400 calc(var(--serif-md) * var(--type-scale, 1)) / var(--card-rule-step) var(--font-serif);
 	letter-spacing: var(--tracking-tight);
 }
@@ -467,7 +465,7 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 }
 
 /* Set down like a card: a reply that lands live sets its question card on the desk. It starts a touch large,
- * lifted and soft, and settles flat onto its second sheet as its lift eases away. The streamed words it
+ * lifted and soft, and settles flat as its lift eases away. The streamed words it
  * replaces vanish at once, so a 2px blur bridges the swap instead of showing two states. A reply lands tens of
  * times a session, so the move stays small and quick (Emil: frequent motion is reduced, not removed). It scales
  * from its bottom edge, so nothing below it moves (composer-rest), and a reload sets nothing down (reload-jump).
@@ -482,10 +480,7 @@ body:not(.questionnaire-active) .active-scroll.is-fading-top.is-fading-bottom {
 		opacity: 0;
 		filter: blur(2px);
 		transform: scale(1.02);
-		box-shadow:
-			var(--shadow-drop-high),
-			0 0 0 -1px var(--paper-2),
-			0 0 0 0 transparent;
+		box-shadow: var(--shadow-drop-high);
 	}
 
 	40% {
