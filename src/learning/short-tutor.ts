@@ -1,5 +1,5 @@
 import { endsOnExplain } from './learner-text.ts';
-import { goalMessage } from './page-room.ts';
+import { goalMessage, goalWords } from './page-room.ts';
 import { shownReply } from './shown-reply.ts';
 import { writtenDue, writtenQuestion, type Step } from './step.ts';
 import type { RevealDefinition } from '../reveal.ts';
@@ -54,6 +54,11 @@ function shortFacts({ room, opened, step, mark }: { room: { title: string; canDo
 	const about = writtenQuestion(step);
 	const ownPage = about !== undefined && endsOnExplain(about.question);
 	const lines = [`Room: ${room.title}. The goal: ${room.canDo}.`];
+	// The explain question of a page goal comes under this reply: the learner has not seen it, so nothing is said about it yet.
+	if (step.kind === 'room-ask') {
+		lines.push(`Under your reply the app asks them to explain their goal: "${step.ask.question}" Their first try will show what they already know, so do not answer it, teach it or hint at it. Reply to their message in a sentence or two, and ask nothing.`);
+		return lines.join('\n');
+	}
 	if (opened !== about?.question) lines.push(`The room opened on this question: "${opened}"`);
 	if (about) lines.push(`The question on their screen: "${about.question}"`, `${ownPage ? 'The line of their page behind it, which may say more or less than a good answer needs' : 'A full answer'}: ${about.keyIdeas.join('; ').replace(/\.$/u, '')}.`);
 	if (step.kind === 'room-help') lines.push('They have not answered it yet.');
@@ -108,7 +113,9 @@ export function visitRequest(chat: Chat, earlier?: string): ReturnType<typeof sh
 
 /** The room and the first written question: of a visit from its first message, of a page goal's own chat from the reply that asked its explain question. */
 function openingOf(chat: Chat): { room: { title: string; canDo: string }; opened: string } {
-	const goal = goalMessage(chat);
+	// Until the reply to the goal has finished, the goal is the message it answers: that reply asks the explain question (engine.ts).
+	const sent = chat.submissions.find(({ goalLine }) => goalLine);
+	const goal = goalMessage(chat) ?? (sent?.goalLine ? { goal: goalWords(sent.text), line: sent.goalLine } : undefined);
 	const asked = goal && chat.submissions.find(({ step }) => step?.kind === 'room-ask')?.step;
 	if (goal && asked?.kind === 'room-ask') return { room: { title: asked.roomTitle, canDo: goal.goal }, opened: asked.ask.question };
 	const first = chat.submissions[0]!.step!;

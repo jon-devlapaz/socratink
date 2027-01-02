@@ -1,7 +1,7 @@
 import { userIdFromConversationId } from '../config/session.ts';
 import { curatedAtHome, laterQuestion, missedQuestions, placementRooms, sittingChecks, type Reading } from '../learning/curated-maps.ts';
 import { endsOnExplain, explainQuestion } from '../learning/learner-text.ts';
-import { asksExplain, goalMessage, guessStep } from '../learning/page-room.ts';
+import { asksExplain, goalMessage } from '../learning/page-room.ts';
 import { practiceQueue } from '../learning/practice-queue.ts';
 import { drawPageRoom, pageRoomOf } from '../learning/skill-map.ts';
 import { asksOwnQuestion, isNonAnswer, offQuestion } from '../learning/skill-map-grader.ts';
@@ -223,25 +223,29 @@ export async function roomOpeningStep(store: SkillMapStore, conversationId: stri
 
 /** The reply that ends on the explain question of the learner's own page goal (page-room.ts). Its one-room map is written
  * now, from the goal message, so the answer has a key to be graded on. It stays off every list, with no check to come, until the
- * learner keeps it (keep-route.ts). A chat that is a visit to another room,
- * or that already has another map, keeps to that. Before that reply, a learner who does not know is asked for a guess and
- * taught (guessStep): that writes no map. */
+ * learner keeps it (keep-route.ts). A chat that is a visit to another room, or that already has another map, keeps to that. */
 async function pageAskStep(store: SkillMapStore, conversationId: string, state: StepState, input: StepInput): Promise<Step | undefined> {
-	const guess = guessStep(state, input);
-	const goal = guess || asksExplain(state, input) ? goalMessage(state) : undefined;
+	const goal = asksExplain(state, input) ? goalMessage(state) : undefined;
+	return goal && pageAsk(store, conversationId, goal);
+}
+
+/** The explain question of a page goal, asked under the reply to the goal message itself (engine.ts) or, in a chat begun before that, under
+ * the next reply (pageAskStep). */
+export async function pageAsk(store: SkillMapStore, conversationId: string, goal: { goal: string; line: string }): Promise<Step | undefined> {
 	const owner = userIdFromConversationId(conversationId);
-	if (!goal || !owner || await store.linkedRoom(conversationId, [owner])) return undefined;
+	if (!owner || await store.linkedRoom(conversationId, [owner])) return undefined;
 	let map = await store.latestMap(conversationId, [owner]);
-	// The map is there already when the reply that asked the question failed or was stopped.
-	if (guess) return !map || (pageRoomOf(map) && map.goal === goal.goal) ? guess : undefined;
-	if (!map) {
+	// The room of a goal whose reply was stopped or failed, never kept or answered, gives way to the goal sent after it.
+	const lost = map && map.goal !== goal.goal && map.kept === null && pageRoomOf(map) && !(await store.mapChecks(conversationId, [owner])).length;
+	if (!map || lost) {
 		const drawn = drawPageRoom({ ...goal, question: explainQuestion(goal.goal) });
 		if (!drawn.ok) return undefined;
-		await store.saveMap(conversationId, { ...drawn.value, kept: null });
+		await store.saveMap(conversationId, { ...drawn.value, version: (map?.version ?? 0) + 1, kept: null });
 		// Another send may have saved a map first: the stored one is the chat's map.
 		map = await store.latestMap(conversationId, [owner]);
 	}
 	const page = pageRoomOf(map);
+	// The map is there already when the reply that asked the question failed or was stopped, or when another send saved one first.
 	if (!page || map?.goal !== goal.goal) return undefined;
 	// The reply that asked the question here failed or was stopped, and the learner answered it in a visit from Home since.
 	if ((await store.mapChecks(conversationId, [owner])).length) return { kind: 'room-over', roomTitle: page.title, ownPage: true };

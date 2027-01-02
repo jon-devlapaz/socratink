@@ -96,8 +96,9 @@ export async function judgeSubmission(options: JudgeOptions): Promise<Judged> {
 	const linked = home !== conversationId;
 	// A typed topic's chat walks its first room with no link: its room steps are judged as a room's.
 	const typed = linked ? undefined : typedRoom(snapshot);
-	// The chat of a goal from the learner's own page: one written question, and every reply before it is about that goal.
-	const sitting = !linked && goalMessage(snapshot) !== undefined;
+	// The chat of a goal from the learner's own page: one written question, and every reply before it is about that goal. A goal whose
+	// reply was stopped left its room (room-start.ts pageAsk) but asked nothing: no message after it is graded against that room either.
+	const sitting = !linked && (goalMessage(snapshot) !== undefined || snapshot.submissions.some(({ goalLine }) => goalLine !== undefined));
 	if (options.catchUp && !linked && !(typed && submission.step?.kind === 'room-next')) return {};
 	const previousMap = await store.latestMap(home, mapOwners(owner, home));
 	// Practice never changes the schedule, the level or the credit (Jon, 2026-12-18). The visit's mode was stored when
