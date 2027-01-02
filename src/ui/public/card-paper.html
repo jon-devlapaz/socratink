@@ -126,17 +126,17 @@ em path { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: r
 .sure legend { float: left; margin-right: 6px; color: var(--muted); font-size: 13px; font-weight: 500; white-space: nowrap; }
 .words { display: flex; align-items: center; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .words label { position: relative; display: inline-grid; place-items: center; height: 44px; padding: 0 12px; color: var(--muted); font: italic 400 18px/1 var(--serif); cursor: pointer; transition: color 180ms var(--ease-out); }
-.words label + label::before { content: "·"; position: absolute; left: -3px; color: var(--rule); font-style: normal; }
+.words label + label::before { content: "·" / ""; position: absolute; left: -3px; color: var(--rule); font-style: normal; }
 .words input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .words label[data-on] { color: color-mix(in oklab, var(--ink) calc(var(--sure) * 100%), var(--pencil)); }
 .words svg { position: absolute; overflow: visible; pointer-events: none; }
-.circle svg { inset: 6px 2px; width: calc(100% - 4px); height: calc(100% - 12px); }
+.circle svg { left: -1px; top: 5px; width: calc(100% + 2px); height: calc(100% - 10px); }
 .underline svg { left: 10px; right: 10px; bottom: 8px; width: calc(100% - 20px); height: 6px; }
 .words path { fill: none; stroke: color-mix(in oklab, var(--ochre) calc(var(--sure) * 100%), var(--pencil)); stroke-width: 1.5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; vector-effect: non-scaling-stroke; }
 /* Drawn in when you mark it; gone at once when you mark another, as a pencil mark moves with your hand. */
 .words label[data-on] path { stroke-dashoffset: 0; transition: stroke-dashoffset 380ms var(--ease-out); }
 .words label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 12px; }
-@media (hover: hover) and (pointer: fine) { .words label:not([data-on]):hover { color: var(--ink); } }
+@media (hover: hover) and (pointer: fine) { .words label:not([data-on]):hover { color: color-mix(in oklab, var(--muted) 70%, var(--ink)); } }
 @media (prefers-reduced-motion: reduce) { .words label[data-on] path { transition: none; } }
 
 
@@ -145,6 +145,7 @@ em path { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: r
 .line { position: relative; flex: 1; min-width: 220px; display: grid; grid-template-columns: repeat(3, 1fr); }
 .line label { height: 52px; place-items: end center; padding: 0 0 6px; font-size: 15px; }
 .line label + label::before { content: none; }
+.line label[data-on] { color: var(--ink); }
 .line .rule { position: absolute; left: 16.667%; width: 66.667%; top: 10px; height: 12px; overflow: visible; pointer-events: none; }
 .line .rule path { fill: none; stroke: var(--pencil); stroke-width: 1.2; stroke-linecap: round; stroke-dasharray: none; stroke-dashoffset: 0; vector-effect: non-scaling-stroke; opacity: 0.7; }
 .line .thumb { position: absolute; top: 10px; left: 0; width: 12px; height: 12px; margin-left: -6px; border-radius: 99px; background: color-mix(in oklab, var(--ink) calc(var(--sure) * 100%), var(--pencil)); box-shadow: 0 0 0 3px var(--paper); opacity: 0; transform: translateX(var(--x, 0px)); transition: transform 200ms var(--ease-out), opacity 150ms var(--ease-out); pointer-events: none; }
