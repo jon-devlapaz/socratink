@@ -261,9 +261,9 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			await page.locator('#menu-trigger').press('Enter');
 			const history = page.locator('#history-trigger');
 			const icon = history.locator(':scope > svg');
-			// History is the first orb and takes focus as the menu opens; read its rest paint from New topic, the
-			// orb after the everyday ones, then come back to History with the keyboard.
-			await page.locator('#start-over').focus();
+			// History is the first orb and takes focus as the menu opens; read its rest paint from the drawer's close
+			// handle, then come back to History with the keyboard.
+			await page.locator('#menu-handle').focus();
 			const iconBefore = await readFocusPaint(icon);
 			for (let step = 0; step < 6 && !(await history.evaluate((node) => node === document.activeElement)); step += 1) {
 				await page.keyboard.press('Shift+Tab');
@@ -507,10 +507,10 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		]);
 		await ready(draftTab);
 		await draftTab.locator('#message').fill('A sentence in another tab');
-		await page.locator('#menu-trigger').click();
-		await page.getByRole('button', { name: 'New topic' }).click();
+		// The logo is the one way to start over since the drawer lost New topic (2027-01-02).
+		await page.locator('#home-trigger').click();
 		assert.equal(await page.locator('#start-over-dialog[data-state=open] p').innerText(),
-			'Unsent work in your other open tabs will be deleted. This conversation will close in your open tabs. Saved conversations are in History.');
+			'Text you did not send in your other Socratink tabs will be deleted. Everything you sent is saved. You can open it again from History.');
 		await page.keyboard.press('Escape');
 		await page.getByRole('button', { name: 'Keep this conversation' }).waitFor({ state: 'hidden' });
 		assert.equal(await draftTab.locator('#message').inputValue(), 'A sentence in another tab');
@@ -518,26 +518,23 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 
 		await input.fill('A draft for the old conversation');
 		const initialId = await page.evaluate((key) => localStorage.getItem(key), appConfig.chatConversationStorageKey);
-		await page.locator('#menu-trigger').click();
-		await page.getByRole('button', { name: 'New topic' }).click();
+		await page.locator('#home-trigger').click();
 		const confirm = page.locator('#start-over-dialog[data-state=open]');
-		assert.equal(await confirm.locator('h2').innerText(), 'Start a new topic?');
+		assert.equal(await confirm.locator('h2').innerText(), 'Go to Home?');
 		assert.equal(await confirm.locator('p').innerText(),
-			'Your unsent text in this tab will be deleted. This conversation will close in your open tabs. Saved conversations are in History.');
+			'Your unsent text in this tab will be deleted. Everything you sent is saved. You can open it again from History.');
 		await page.keyboard.press('Escape');
 		await page.getByRole('button', { name: 'Keep this conversation' }).waitFor({ state: 'hidden' });
 		assert.equal(await page.evaluate((key) => localStorage.getItem(key), appConfig.chatConversationStorageKey), initialId);
 		assert.equal(await input.inputValue(), 'A draft for the old conversation');
-		await page.locator('#menu-trigger').click();
-		await page.getByRole('button', { name: 'New topic' }).click();
+		await page.locator('#home-trigger').click();
 		await page.getByRole('button', { name: 'Keep this conversation' }).click();
 		assert.equal(await page.evaluate((key) => localStorage.getItem(key), appConfig.chatConversationStorageKey), initialId);
 		await page.reload();
 		await ready(page);
 		assert.equal(await input.inputValue(), 'A draft for the old conversation');
-		await page.locator('#menu-trigger').click();
-		await page.getByRole('button', { name: 'New topic' }).click();
-		await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Start new topic' }).click()]);
+		await page.locator('#home-trigger').click();
+		await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Go to Home' }).click()]);
 		await ready(page);
 		assert.equal(await input.inputValue(), '');
 		const newId = await page.evaluate((key) => localStorage.getItem(key), appConfig.chatConversationStorageKey);
@@ -594,9 +591,8 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 			// The fixture's history read repeats the last reply in every conversation.
 			await page.locator('#active-turn').getByText('Fresh reply', { exact: true }).waitFor();
 			const firstId = await storedId();
-			await page.locator('#menu-trigger').click();
-			await page.getByRole('button', { name: 'New topic' }).click();
-			await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Start new topic' }).click()]);
+			// Nothing is unsent, so the logo goes Home at once.
+			await Promise.all([page.waitForEvent('load'), page.locator('#home-trigger').click()]);
 			await ready();
 			await send(page, 'How do tides\nwork  in a bay?');
 			// The fixture's history read repeats the last reply in every conversation.
@@ -681,7 +677,6 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await page.locator('.turn.pending').waitFor();
 		await page.locator('#menu-trigger').click();
 		assert.equal(await page.locator('#history-trigger').isDisabled(), true);
-		assert.equal(await page.locator('#start-over').isDisabled(), true);
 		await page.keyboard.press('Escape');
 		await page.getByRole('button', { name: 'Stop reply', exact: true }).click();
 		await page.getByText('You stopped this reply.', { exact: true }).waitFor();
@@ -765,7 +760,7 @@ export async function verifyUiBrowser({ browser, origin, session, out }) {
 		await expect(recheck).toBeFocused();
 		await expect(page.locator('#message')).toBeDisabled();
 		await page.locator('#menu-trigger').click();
-		await expect(page.locator('#start-over')).toBeEnabled();
+		await expect(page.locator('#history-trigger')).toBeEnabled();
 		await page.keyboard.press('Escape');
 		await recheck.click();
 		await page.getByRole('button', { name: 'Send again', exact: true }).waitFor();

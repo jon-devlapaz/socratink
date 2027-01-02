@@ -10,15 +10,15 @@ import { mapView } from '../src/learning/skill-map-view.ts';
 import { showsFocus } from './home-browser.mjs';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
-// The menu's orbs in a real browser. Expensive pass item 4 (2026-12-14): on a phone the fifth orb (Your words) sat
-// alone on a second row under four, and keyboard focus on an orb drew an ink underline where a key draws its teal
-// ring (DESIGN.md: keys get the teal line, words get underlines). Failure cases: five orbs wrap from 360px to 430px;
-// the row is not evenly spaced; an orb gets under 44px or its label overflows; 320px leaves one orb alone; focus on
-// an orb is not the 2px teal ring around its face, or still draws the underline.
+// The menu's orbs in a real browser. Since 2027-01-02 the drawer holds History and Feedback only (Jon: strip
+// Socratink to its core). Keyboard focus on an orb once drew an ink underline where a key draws its teal ring
+// (DESIGN.md: keys get the teal line, words get underlines). Failure cases: the two orbs wrap, even at 320px; an
+// orb gets under 44px or its label overflows; a map here brings an orb back; focus on an orb is not the 2px teal
+// ring around its face, or still draws the underline.
 const userId = 'menu-orbs-test';
 const view = { ...mapView(curatedById('recursion').map, []), id: `${userId}:curated-recursion`, title: 'Recursion' };
 
-/** A conversation with one finished exchange; with `map`, it has a map, so the menu adds Your words. With `feedback`,
+/** A conversation with one finished exchange; with `map`, it has a map. With `feedback`,
  * the build has a feedback token, as a deployment with Modem does, so the menu adds Feedback. */
 async function openApp(t, { map = true, feedback = false } = {}) {
 	// CI builds with a feedback token of its own, so a build without Feedback must clear it, then put it back.
@@ -94,52 +94,27 @@ function orbRows(page) {
 }
 
 const gapsOf = (row) => row.slice(1).map((orb, index) => orb.left - row[index].right);
-const centreOf = (row) => (row[0].left + row.at(-1).right) / 2;
 
-test('four orbs share one evenly spaced row on a phone, and 320px sets them two over two', async (t) => {
-	const page = await openApp(t);
-	for (const width of [360, 390, 430, 1440]) {
+test('History and Feedback share one evenly spaced row at every width, 320px too', async (t) => {
+	const page = await openApp(t, { feedback: true });
+	for (const width of [320, 360, 390, 430, 1440]) {
 		await page.setViewportSize({ width, height: 844 });
 		await openMenu(page);
 		const rows = await orbRows(page);
-		const names = rows.map((row) => row.map((orb) => orb.name));
-		assert.deepEqual(names, [['History', 'Map', 'New topic', 'Your words']], `one row at ${width}px`);
-		const gaps = gapsOf(rows[0]);
-		assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 1, `even gaps at ${width}px: ${gaps.map(Math.round)}`);
-		assert.ok(Math.min(...gaps) >= 8, `the faces keep apart at ${width}px: ${gaps.map(Math.round)}`);
+		assert.deepEqual(rows.map((row) => row.map((orb) => orb.name)), [['History', 'Feedback']], `one row at ${width}px`);
+		assert.ok(gapsOf(rows[0])[0] >= 8, `the faces keep apart at ${width}px`);
 		for (const orb of rows[0]) {
 			assert.ok(orb.width >= 44 && orb.height >= 44, `${orb.name} keeps a 44px target at ${width}px`);
 			assert.equal(orb.overflows, false, `${orb.name}'s label stays inside its orb at ${width}px`);
 		}
 		await closeMenu(page);
 	}
-	await page.setViewportSize({ width: 320, height: 844 });
+});
+
+test('a build without Feedback shows History alone, even with a map here', async (t) => {
+	const page = await openApp(t);
 	await openMenu(page);
-	const rows = await orbRows(page);
-	assert.deepEqual(rows.map((row) => row.length), [2, 2], 'two over two at 320px, never one alone');
-	assert.ok(Math.abs(centreOf(rows[0]) - centreOf(rows[1])) <= 1, 'the rows are centred');
-});
-
-test('three orbs, with no map here, keep one row too', async (t) => {
-	const page = await openApp(t, { map: false });
-	for (const width of [360, 1440]) {
-		await page.setViewportSize({ width, height: 844 });
-		await openMenu(page);
-		const rows = await orbRows(page);
-		assert.deepEqual(rows.map((row) => row.map((orb) => orb.name)), [['History', 'Map', 'New topic']], `one row at ${width}px`);
-		await closeMenu(page);
-	}
-});
-
-test('five orbs, with Feedback built in, share one row, and 320px sets them three over two', async (t) => {
-	const page = await openApp(t, { feedback: true });
-	for (const width of [320, 390, 430, 1440]) {
-		await page.setViewportSize({ width, height: 844 });
-		await openMenu(page);
-		const rows = await orbRows(page);
-		assert.deepEqual(rows.map((row) => row.length), width === 320 ? [3, 2] : [5], `rows at ${width}px: ${JSON.stringify(rows.map((row) => row.map((orb) => orb.name)))}`);
-		await closeMenu(page);
-	}
+	assert.deepEqual((await orbRows(page)).map((row) => row.map((orb) => orb.name)), [['History']]);
 });
 
 test('the feedback fields show focus', async (t) => {
@@ -179,7 +154,7 @@ test('editing feedback while the service asks for a wait keeps the wait, then se
 });
 
 test('keyboard focus on an orb is the 2px teal ring around its face, not an underline', async (t) => {
-	const page = await openApp(t);
+	const page = await openApp(t, { feedback: true });
 	await page.locator('#menu-trigger').focus();
 	await page.keyboard.press('Enter');
 	await page.locator('#menu-dialog:not([data-preview])').waitFor();

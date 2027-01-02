@@ -207,7 +207,7 @@ test('a tab that left while its answer was on its way does not offer the sent an
 	}
 });
 
-test('a new topic deletes the unsent words for good, and someone else who signs in never sees them', async (t) => {
+test('going Home deletes the unsent words for good, and someone else who signs in never sees them', async (t) => {
 	const { page, origin, seen } = await open(t);
 	await page.goto(origin);
 	await ready(page);
@@ -229,9 +229,8 @@ test('a new topic deletes the unsent words for good, and someone else who signs 
 	};
 	await openFirst();
 	await expect(composer(page)).toHaveValue(words);
-	await page.locator('#menu-trigger').click();
-	await page.getByRole('button', { name: 'New topic' }).click();
-	await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Start new topic' }).click()]);
+	await page.locator('#home-trigger').click();
+	await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Go to Home' }).click()]);
 	await ready(page);
 	await expect(composer(page)).toHaveValue('');
 	await openFirst();

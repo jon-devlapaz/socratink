@@ -19,7 +19,8 @@ after(async () => {
 	await server?.close();
 });
 
-async function emptyTabs(t) {
+/** Two tabs on one conversation: empty, or with `past` one finished exchange, so the logo has a conversation to leave. */
+async function emptyTabs(t, { past = false } = {}) {
 	const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
 	t.after(() => context.close());
 	const errors = [];
@@ -39,7 +40,10 @@ async function emptyTabs(t) {
 			return route.abort();
 		}
 		if (url.pathname.startsWith('/api/agents/chat/')) {
-			return route.fulfill({ json: { v: 1, conversationId: 'synthetic', messages: [], settlements: [] } });
+			return route.fulfill({ json: past ? { v: 1, conversationId: 'synthetic', settlements: [{ submissionId: 's1', outcome: 'completed' }], messages: [
+				{ role: 'user', display: 'visible', submissionId: 's1', parts: [{ type: 'text', text: 'Why do tides happen?', state: 'done' }] },
+				{ role: 'assistant', display: 'visible', submissionId: 's1', parts: [{ type: 'text', text: 'The Moon pulls on the oceans.', state: 'done' }] },
+			] } : { v: 1, conversationId: 'synthetic', messages: [], settlements: [] } });
 		}
 		if (url.pathname === '/api/auth/providers') {
 			return route.fulfill({ json: { google: false, github: false } });
@@ -71,13 +75,13 @@ async function emptyTabs(t) {
 	};
 }
 
+/** The logo goes Home: the one way to start over since the drawer lost New topic (2027-01-02). */
 async function startOver(page) {
-	await page.locator('#menu-trigger').click();
-	assert.equal(await page.locator('#history-trigger').isEnabled(), true, 'History stays available');
-	await page.locator('#start-over').click();
+	assert.equal(await page.locator('#home-trigger').isEnabled(), true, 'the logo is available');
+	await page.locator('#home-trigger').click();
 }
 
-test('Start over does nothing when both tabs and the conversation are empty', async (t) => {
+test('the logo does nothing when both tabs and the conversation are empty', async (t) => {
 	const ui = await emptyTabs(t);
 	for (const page of ui.pages) assert.equal(await page.locator('#message').inputValue(), '');
 	await startOver(ui.pages[0]);
@@ -86,8 +90,8 @@ test('Start over does nothing when both tabs and the conversation are empty', as
 	assert.equal(await ui.pages[0].locator('#start-over-dialog').count(), 0, 'an empty session needs no loss warning');
 });
 
-test('Start over still warns about a real composer draft and cancel keeps it', async (t) => {
-	const ui = await emptyTabs(t);
+test('the logo still warns about a real composer draft and cancel keeps it', async (t) => {
+	const ui = await emptyTabs(t, { past: true });
 	const page = ui.pages[0];
 	await page.locator('#message').fill('A draft, not sent.');
 	await startOver(page);
@@ -95,7 +99,7 @@ test('Start over still warns about a real composer draft and cancel keeps it', a
 	await dialog.waitFor();
 	const description = await dialog.locator('[data-slot="dialog-description"]').innerText();
 	assert.match(description, /(?:unsent|haven.t sent)/i);
-	assert.ok(description.includes('Saved conversations are in History.'));
+	assert.ok(description.includes('Everything you sent is saved. You can open it again from History.'));
 	await ui.unchanged();
 	await dialog.getByRole('button', { name: 'Keep this conversation', exact: true }).click();
 	await dialog.waitFor({ state: 'detached' });
@@ -105,8 +109,8 @@ test('Start over still warns about a real composer draft and cancel keeps it', a
 
 // Final dogfood of the map cards (2026-12-15): on a phone the two keys wrapped to two rows of different widths, each as
 // wide as its words and pushed right. Stacked or side by side, they are one width and fill the row.
-test('Start over\'s two keys are one width, stacked on a phone and side by side when they fit', async (t) => {
-	const ui = await emptyTabs(t);
+test('Go to Home\'s two keys are one width, stacked on a phone and side by side when they fit', async (t) => {
+	const ui = await emptyTabs(t, { past: true });
 	const page = ui.pages[0];
 	await page.locator('#message').fill('A draft, not sent.');
 	await startOver(page);

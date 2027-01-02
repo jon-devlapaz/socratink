@@ -8,8 +8,9 @@ import { requestStartOver } from './start-over-browser.mjs';
 import { listenOnFreePort } from './vite-test-server.mjs';
 
 const draft = 'Local draft, unfinished.';
-const localWarning = 'Your unsent text in this tab will be deleted. Saved conversations are in History.';
-const cardWarning = 'Your question-card work in this tab will be deleted. This conversation will close in your open tabs. Saved conversations are in History.';
+const saved = 'Everything you sent is saved. You can open it again from History.';
+const localWarning = `Your unsent text in this tab will be deleted. ${saved}`;
+const cardWarning = `Your question-card work in this tab will be deleted. ${saved}`;
 
 async function harness(t) {
 	await mkdir('.cache', { recursive: true });
@@ -34,8 +35,12 @@ async function harness(t) {
 		if (url.pathname === '/api/conversations') return route.fulfill({ json: { conversations: [
 			{ id: 'synthetic', title: 'Synthetic tides', updatedAt: '2026-11-27T10:00:00Z' },
 		] } });
+		// One finished exchange, so the logo has a conversation to leave (it is the one way to start over since 2027-01-02).
 		if (url.pathname.startsWith('/api/agents/chat/')) return route.fulfill({ json: {
-			v: 1, conversationId: 'synthetic', messages: [], settlements: [],
+			v: 1, conversationId: 'synthetic', settlements: [{ submissionId: 's1', outcome: 'completed' }], messages: [
+				{ role: 'user', display: 'visible', submissionId: 's1', parts: [{ type: 'text', text: 'Why do tides happen?', state: 'done' }] },
+				{ role: 'assistant', display: 'visible', submissionId: 's1', parts: [{ type: 'text', text: 'The Moon pulls on the oceans.', state: 'done' }] },
+			],
 		} });
 		if (url.pathname === '/api/auth/providers') return route.fulfill({ json: { google: false, github: false } });
 		if (url.pathname.startsWith('/api/')) return route.abort();
@@ -117,7 +122,7 @@ async function dialogGeometry(page, warning) {
 	}
 	assert.equal(await page.locator('#start-over-dialog p').innerText(), warning);
 	assert.equal(await page.locator('.start-over-actions button').nth(0).innerText(), 'Keep this conversation');
-	assert.equal(await page.locator('#start-over-confirm').innerText(), 'Start new topic');
+	assert.equal(await page.locator('#start-over-confirm').innerText(), 'Go to Home');
 	for (const selector of ['#start-over-dialog p', '.start-over-actions button:first-child', '#start-over-confirm']) {
 		await contained(page, selector, '#start-over-dialog');
 		if (selector.endsWith(' p')) {

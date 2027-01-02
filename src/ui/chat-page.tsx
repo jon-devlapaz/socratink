@@ -97,8 +97,6 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 	const [waiting, setWaiting] = useState<WaitingQuestion | 'dropped'>();
 	const brand = useRef<HTMLButtonElement>(null);
 	const menuTrigger = useRef<HTMLButtonElement>(null);
-	/** Which control asked to leave this conversation: the logo goes Home, the menu's New topic starts one. */
-	const [leaveFrom, setLeaveFrom] = useState<'home' | 'new-topic'>('new-topic');
 	/** Going Home deletes nothing that is known to be there, so its key is not red. */
 	const [leavePlain, setLeavePlain] = useState(false);
 	/** Counts the logo's taps on a blank Home: each one brings Home back to its first screen. */
@@ -318,18 +316,15 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		setWaiting('dropped');
 	};
 	const restoreFocus = () => menuTrigger.current?.focus();
-	/** New topic and the logo both leave this conversation for a new, empty one: Home. The conversation stays in
-	 * History. New topic asks first whenever something would close; the logo asks only when unsent work would be
-	 * lost (Jon 2026-12-13). On a blank Home there is nothing to leave. */
-	const leaveConversation = (from: 'home' | 'new-topic') => {
+	/** The logo leaves this conversation for a new, empty one: Home. The conversation stays in History. It asks only
+	 * when unsent work would be lost (Jon 2026-12-13). On a blank Home there is nothing to leave. */
+	const leaveConversation = () => {
 		if (!session) return;
-		setLeaveFrom(from);
-		const description = session.startOverDescription(from === 'home');
-		setLeavePlain(from === 'home' && !session.leaveDeletesWork());
-		// Nothing would be lost. On a room, or after past turns when the logo goes Home, it goes at once;
-		// on a blank Home there is nothing to start over.
+		const description = session.startOverDescription();
+		setLeavePlain(!session.leaveDeletesWork());
+		// Nothing would be lost. On a room, or after past turns, it goes at once; on a blank Home there is nothing to start over.
 		if (!description) {
-			const leaves = session.showsRoom() || (from === 'home' && session.hasConversation());
+			const leaves = session.showsRoom() || session.hasConversation();
 			if (leaves && !session.startOver()) {
 				setStartOverDescription('');
 				setNavigationError(true);
@@ -340,12 +335,12 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 		setStartOverDescription(description);
 		openDialog('start-over');
 	};
-	/** The logo goes Home (Jon 2026-12-13). While the tutor replies, as New topic does, it waits. On Home itself
+	/** The logo goes Home (Jon 2026-12-13). While the tutor replies, it waits. On Home itself
 	 * it goes back to the first screen; a draft in the composer stays. */
 	const goHome = () => {
 		if (!session || startOverDisabled) return;
 		if (!session.hasConversation() && !session.showsRoom()) { setHomeVisit((visit) => visit + 1); return; }
-		leaveConversation('home');
+		leaveConversation();
 	};
 	const peekGesture = useSheetGesture('open', openMenu, setPullDistance);
 	const menuButton = {
@@ -391,8 +386,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 							variant="ghost"
 							className="menu-trigger"
 							id="menu-trigger"
-							aria-label={newMap && !(railMap && loneRoom(railMap.view)) ? 'Open menu. Your map is ready.' : 'Open menu'}
-							data-new-map={newMap || undefined}
+							aria-label="Open menu"
 							onClick={openMenu}
 						>
 							<svg viewBox="0 0 24 24" aria-hidden="true">
@@ -442,12 +436,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					if (!skipMenuFocus.current) restoreFocus();
 				}}
 				startOverDisabled={startOverDisabled}
-				onStartOver={() => leaveConversation('new-topic')}
 				onHistory={() => openDialog('history')}
-				onMap={hasMap ? openMap : undefined}
-				newMap={newMap}
-				onMaps={mapsOn ? () => openDialog('maps') : undefined}
-				onJournal={hasMap ? () => { setJournalRoom(undefined); openDialog('journal'); } : undefined}
 				onFeedback={feedbackToken ? () => openDialog('feedback') : undefined}
 			/>
 			<SettingsDialog
@@ -490,16 +479,14 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 					id="start-over-dialog"
 					onCloseAutoFocus={(event) => {
 						event.preventDefault();
-						if (leaveFrom === 'home') brand.current?.focus();
-						else restoreFocus();
+						brand.current?.focus();
 					}}
 				>
 					<div className="start-over-content">
-						<DialogTitle>{leaveFrom === 'home' ? 'Go to Home?' : 'Start a new topic?'}</DialogTitle>
+						<DialogTitle>Go to Home?</DialogTitle>
 						<DialogDescription>
 							{startOverDescription}{' '}
-							{leaveFrom === 'new-topic' ? 'Saved conversations are in History.'
-								: session?.hasReply() && 'Everything you sent is saved. You can open it again from History.'}
+							{session?.hasReply() && 'Everything you sent is saved. You can open it again from History.'}
 						</DialogDescription>
 						{navigationError && <p role="alert">{conversationSwitchGuidance}</p>}
 						<div className="start-over-actions">
@@ -509,7 +496,7 @@ export function ChatPage({ startChat }: ChatPageProps = {}) {
 							<Button variant="secondary" id="start-over-confirm" data-plain={leavePlain || undefined} onClick={() => {
 								if (!session?.startOver()) setNavigationError(true);
 							}}>
-								{leaveFrom === 'home' ? 'Go to Home' : 'Start new topic'}
+								Go to Home
 							</Button>
 						</div>
 					</div>

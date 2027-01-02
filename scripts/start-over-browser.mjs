@@ -91,7 +91,6 @@ export async function startOverBrowser(t, { history = 'empty', blockedStorage = 
 			await requestStartOver(page);
 			assert.equal(await page.locator('#start-over-dialog').count(), 1, 'work at risk needs confirmation');
 			const description = await page.locator('#start-over-dialog [data-slot="dialog-description"]').innerText();
-			assert.ok(description.includes('Saved conversations are in History.'));
 			await page.getByRole('button', { name: 'Keep this conversation', exact: true }).click();
 			await page.locator('#start-over-dialog').waitFor({ state: 'detached' });
 			assert.deepEqual(await Promise.all(pages.map(id)), before);
@@ -103,9 +102,21 @@ export async function startOverBrowser(t, { history = 'empty', blockedStorage = 
 	};
 }
 
+/** The logo goes Home: the one way to start over since the drawer lost New topic (2027-01-02). It asks only when
+ * unsent work would be lost, and on a blank Home it leaves nothing. */
 export async function requestStartOver(page) {
-	await page.locator('#menu-trigger').click();
-	assert.equal(await page.locator('#history-trigger').isEnabled(), true);
-	await page.locator('#start-over').click();
+	assert.equal(await page.locator('#home-trigger').isEnabled(), true);
+	await page.locator('#home-trigger').click();
 	await page.waitForTimeout(150);
+}
+
+/** The logo with nothing at risk: this tab goes Home at once, to a new conversation, and asks nothing. */
+export async function goesHomeAtOnce(page, id) {
+	const before = await id(page);
+	const reload = page.waitForEvent('domcontentloaded');
+	await page.locator('#home-trigger').click();
+	await reload;
+	await page.waitForFunction(() => document.querySelector('#message')?.disabled === false);
+	assert.notEqual(await id(page), before, 'a new, empty conversation is Home');
+	assert.equal(await page.locator('#start-over-dialog').count(), 0, 'nothing was at risk, so nothing was asked');
 }

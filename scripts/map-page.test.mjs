@@ -4,7 +4,7 @@ import { appConfig } from '../src/config/app.config.ts';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { listingOf } from '../src/learning/skill-map-view.ts';
 import { drawPageRoom } from '../src/learning/skill-map.ts';
-import { expect, home, openApp, openMap, placedRooms, recursion, userId } from './map-browser.mjs';
+import { expect, home, openApp, openMap, openWords, placedRooms, recursion, userId } from './map-browser.mjs';
 
 // The map page and "Your maps" in a real browser, with the server's routes scripted (map consolidation,
 // 2026-12-11: "The maps and the views of the maps need to be consolidated", founder). Failure cases: a cover
@@ -439,11 +439,7 @@ test('Your words with no room yet shows what the learner wrote, open, and says w
 	const words = { submissionId: 'room-1', words: 'It stops when n is zero, which is the base case.', question: 'When does it stop?' };
 	let journal = { title: 'Recursion', rooms: [], other: [words] };
 	await page.route('**/journal', (route) => route.fulfill({ json: { journal } }));
-	const open = async () => {
-		await page.locator('#menu-trigger').click();
-		await page.locator('#journal-trigger').click();
-		await expect(page.locator('#journal-dialog')).toBeVisible();
-	};
+	const open = () => openWords(page);
 	await open();
 	const sheet = page.locator('#journal-dialog');
 	await expect(sheet.locator('#journal-summary')).toHaveText('What you wrote on your map for Recursion. It shows room by room once Socratink has read it.');
@@ -459,25 +455,6 @@ test('Your words with no room yet shows what the learner wrote, open, and says w
 	await expect(sheet.getByText(room.entries[0].words)).toBeVisible();
 	await expect(sheet.locator('details.journal-other')).not.toHaveAttribute('open');
 	await expect(sheet.getByText(words.words)).toBeHidden();
-});
-
-// Simulated guests, 2026-12-26 (S084): on a map with nothing written yet, Your words said it was waiting for the map to
-// be drawn. It waits for the learner's words then; only with no map does it wait for the map.
-test('Your words with nothing written yet waits for words on a map, and for the map before there is one', async (t) => {
-	const { page } = await openApp(t);
-	let journal = { title: 'Recursion', rooms: [], other: [] };
-	await page.route('**/journal', (route) => route.fulfill({ json: { journal } }));
-	const open = async () => {
-		await page.locator('#menu-trigger').click();
-		await page.locator('#journal-trigger').click();
-	};
-	const summary = page.locator('#journal-dialog #journal-summary');
-	await open();
-	await expect(summary).toHaveText('Nothing here yet. What you write on your map for Recursion appears here.');
-	await closeSheet(page, '#journal-dialog');
-	journal = null;
-	await open();
-	await expect(summary).toHaveText('What you write appears here, room by room, once Socratink has drawn your map.');
 });
 
 /** A computed box-shadow as its layers, each with its inset flag and its x, y, blur and spread in px. */
@@ -621,6 +598,9 @@ async function closeSheet(page, dialog) {
 test('every sheet wears one header: a long map name wraps beside Done, and Done keeps one place and one height', async (t) => {
 	const long = 'Base rates and test results';
 	const { page } = await openApp(t, { title: long });
+	// Your words opens from the map page, which offers it only with something written.
+	await page.route('**/journal', (route) => route.fulfill({ json: { journal: { title: long, rooms: [],
+		other: [{ submissionId: 'words-1', words: 'It stops when n is zero.', question: 'When does it stop?' }] } } }));
 	const heads = {};
 	await openMap(page);
 	await expect(page.locator('#skill-map-dialog h2')).toHaveText(long);
@@ -641,9 +621,7 @@ test('every sheet wears one header: a long map name wraps beside Done, and Done 
 	await expect(page.locator('#history-dialog')).toBeVisible();
 	heads.history = await sheetHead(page, '#history-dialog');
 	await closeSheet(page, '#history-dialog');
-	await page.locator('#menu-trigger').click();
-	await page.locator('#journal-trigger').click();
-	await expect(page.locator('#journal-dialog')).toBeVisible();
+	await openWords(page);
 	heads.words = await sheetHead(page, '#journal-dialog');
 	await closeSheet(page, '#journal-dialog');
 	await page.locator('#settings-trigger').click();
@@ -674,8 +652,7 @@ test('every sheet wears one header: a long map name wraps beside Done, and Done 
 	await page.locator('#history-trigger').click();
 	tops.history = (await sheetHead(page, '#history-dialog')).top;
 	await closeSheet(page, '#history-dialog');
-	await page.locator('#menu-trigger').click();
-	await page.locator('#journal-trigger').click();
+	await openWords(page);
 	tops.words = (await sheetHead(page, '#journal-dialog')).top;
 	await closeSheet(page, '#journal-dialog');
 	await openMap(page);

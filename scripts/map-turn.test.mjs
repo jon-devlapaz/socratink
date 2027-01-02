@@ -54,8 +54,8 @@ async function openApp(t, { reducedMotion = 'reduce', hasTouch = false } = {}) {
 }
 
 async function openMap(page) {
-	await page.locator('#menu-trigger').click();
-	await page.locator('#map-trigger').click();
+	// The map opens from its rail or strip beside the conversation: the drawer holds no Map since 2027-01-02.
+	await page.locator('.map-rail, .map-strip').filter({ visible: true }).first().click();
 	await expect(page.locator('#skill-map-dialog')).toBeVisible();
 }
 
@@ -379,8 +379,7 @@ test('a room opens with the card still under its sheet, and Done puts the sheet 
 test('a second finger or a cancelled touch puts a dragged sheet back to rest, never away', async (t) => {
 	const page = await openApp(t, { reducedMotion: 'no-preference', hasTouch: true });
 	// On a touch phone the home mark lies over the menu key's edge, so the keys are pressed as a screen reader would.
-	await page.locator('#menu-trigger').evaluate((button) => button.click());
-	await page.locator('#map-trigger').evaluate((button) => button.click());
+	await page.locator('.map-rail, .map-strip').filter({ visible: true }).first().evaluate((button) => button.click());
 	const dialog = page.locator('#skill-map-dialog');
 	await expect(dialog).toBeVisible();
 	await dialog.locator('.skill-map-graph button[aria-pressed="true"]').evaluate((button) => button.click());

@@ -83,14 +83,15 @@ async function run(t, mode, action) {
 		let reloads = 0;
 		// A reload loads a new document. Back steps add history entries in the same document (back-steps.ts), so they do not count.
 		page.on('domcontentloaded', () => { reloads++; });
-		await page.locator('#menu-trigger').click();
 		if (action === 'start') {
-			await page.locator('#start-over').click();
+			// The logo is the one way to start over since the drawer lost New topic (2027-01-02).
+			await page.locator('#home-trigger').click();
 			const copy = await page.locator('#start-over-dialog [data-slot="dialog-description"]').innerText();
-			const otherWork = mode === 'read' ? '' : 'Unsent work in other open tabs could be deleted. ';
-			assert.equal(copy, `Your unsent text in this tab will be deleted. ${otherWork}This conversation will close in your open tabs. Saved conversations are in History.`);
+			const otherWork = mode === 'read' ? '' : 'If another Socratink tab holds text you did not send, it will be deleted. ';
+			assert.equal(copy, `Your unsent text in this tab will be deleted. ${otherWork}Everything you sent is saved. You can open it again from History.`);
 			await page.locator('#start-over-confirm').click();
 		} else {
+			await page.locator('#menu-trigger').click();
 			await page.locator('#history-trigger').click();
 			await page.getByRole('button', { name: /Why do tides happen\?/ }).click();
 			await page.locator('#history-dialog').waitFor({ state: 'detached' });
