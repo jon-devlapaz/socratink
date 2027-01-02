@@ -29,9 +29,11 @@ function chat(run) {
 	return engineFixture({ judge: () => grade }, async ({ options, settle }) => {
 		const store = createSqliteSkillMapStore(':memory:');
 		const fail = {};
+		/** `fail.skip` reads of that name still work first. */
 		const once = (name, read) => (...args) => {
-			if (fail.at !== name) return read(...args);
+			if (fail.at !== name || fail.skip-- > 0) return read(...args);
 			delete fail.at;
+			delete fail.skip;
 			return fail.how();
 		};
 		const reports = [];
@@ -63,7 +65,7 @@ function chat(run) {
 			assert.deepEqual(await submissions(), before, 'nothing was stored');
 			assert.deepEqual(reports.filter((category) => category === 'due_lookup_failed'), ['due_lookup_failed']);
 		};
-		try { await run({ store, send, sendWhile, refused, submissions }); }
+		try { await run({ store, fail, send, sendWhile, refused, submissions }); }
 		finally { await engine.close(); await store.close(); }
 	});
 }
@@ -105,10 +107,14 @@ describe('a map read that fails while a written question is open', () => {
 	}));
 });
 
-/** A chat on a goal from the learner's page, whose reply asked its written question. `answered`: and its one answer, so no question is open. */
-const goalChat = (run, { answered = false } = {}) => chat(async (rest) => {
+/** A chat on a goal from the learner's page, whose reply asked its written question. `unasked`: the room read failed as the goal was sent,
+ * so its reply asked nothing and no question is open yet: the next message asks it (room-start.ts pageAskStep). */
+const goalChat = (run, { unasked = false } = {}) => chat(async (rest) => {
+	// The due check and the opening read first (due-check.ts, room-start.ts findOpening), then the goal's own room (pageAsk).
+	if (unasked) Object.assign(rest.fail, { at: 'linkedRoom', how: failures.rejects, skip: 2 });
 	await rest.send(pageGoal, { page: { id: '0b8f4f6e-6f0e-4b7e-9a55-1d6a3f0c2b11', name: 'Osmosis.txt', text: pageText }, goalLine: pageLine });
-	if (answered) await rest.send('The water goes in, I think.');
+	assert.equal(rest.fail.at, undefined);
+	assert.equal((await rest.submissions())[0].step?.kind, unasked ? undefined : 'room-ask');
 	await run(rest);
 });
 
@@ -118,7 +124,7 @@ describe('a map read that fails while no written question is open', () => {
 			assert.equal(await sendWhile(at, how, 'Because the salt pulls it.'), 202);
 			assert.equal((await submissions()).at(-1).outcome, 'completed');
 			assert.equal((await send('It pushes back later.')).status, 202);
-		}, { answered: true }));
+		}, { unasked: true }));
 	}
 
 	// Failure case: the room's written questions ran out, and the page says that replies here are not graded. The chat alone
