@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Socratink question card</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+:root {
+	--paper: #fffcf0; --paper-2: #f2f0e9; --deck: #fffcf0; --ink: #100f0f; --muted: #575653;
+	--rule: color-mix(in srgb, var(--ink) 10%, transparent);
+	--edge-strong: color-mix(in srgb, var(--ink) 55%, transparent);
+	--tint: color-mix(in srgb, var(--ink) 7%, var(--paper));
+	--tint-hover: color-mix(in srgb, var(--ink) 12%, var(--paper));
+	--ochre: #82571f; --ochre-wash: color-mix(in srgb, #82571f 9%, var(--paper)); --accent: #1f7a72;
+	--shadow-drop: 0 1px 1px rgb(0 0 0 / 0.05), 0 14px 14px -14px rgb(0 0 0 / 0.3);
+	--shadow-lift: 0 2px 4px rgb(0 0 0 / 0.06), 0 22px 28px -16px rgb(0 0 0 / 0.32);
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+	--sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+	--serif: "Newsreader", ui-serif, Georgia, serif;
+	color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-light]) { --paper: #100f0f; --paper-2: #1c1b1a; --deck: #292825; --ink: #cecdc3; --muted: #aaa69e; --ochre: #dfb477; --ochre-wash: color-mix(in srgb, #dfb477 10%, #292825); --accent: #3aa99f; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
+#stage { max-width: 440px; margin: 0 auto; padding: 24px 16px 120px; }
+.title { margin: 8px 0 4px; font-family: var(--serif); font-size: 26px; line-height: 1.2; }
+.title em { font-style: italic; }
+.note { margin: 0 0 24px; color: var(--muted); font-size: 14px; }
+.lead p { margin: 0 0 14px; }
+.you { margin: 0 0 18px 52px; }
+code { padding: 1px 5px; border-radius: 4px; background: var(--paper-2); font-size: 0.86em; }
+.composer { margin-top: 28px; padding: 14px 16px 12px; border: 1px solid var(--rule); border-radius: 12px; color: var(--muted); }
+.composer .tools { display: flex; justify-content: flex-end; }
+.composer .send { width: 44px; height: 44px; border-radius: 99px; background: var(--ink); opacity: 0.35; }
+
+
+:root { --edge: color-mix(in srgb, var(--ink) 11%, transparent); }
+:root[data-dark] { --paper: #100f0f; --paper-2: #1c1b1a; --deck: #292825; --ink: #cecdc3; --muted: #aaa69e; --ochre: #dfb477; --ochre-wash: color-mix(in srgb, #dfb477 12%, #292825); --accent: #3aa99f; color-scheme: dark; }
+
+/* Keys: ink, tint, text (PR 781). The help tone hovers in its own ochre, not grey. */
+.k { display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 14px; border: 0; border-radius: 99px; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 500; cursor: pointer; transition: transform 160ms var(--ease-out), background-color 150ms var(--ease-out), color 150ms var(--ease-out); }
+.k:active { transform: scale(0.97); }
+.k.help { color: var(--ochre); }
+@media (hover: hover) and (pointer: fine) { .k:hover { background: var(--tint-hover); } .k.help:hover { background: var(--ochre-wash); } }
+.k:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.k svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- The card: a notecard with a fixed shape, so nothing under it moves. ---------- */
+.card { position: relative; perspective: 1500px; touch-action: pan-y; }
+/* The shadow lies on the desk and never turns: it narrows as the card goes edge-on and spreads as the card lifts. */
+.bed { position: absolute; inset: 0; border-radius: 16px; box-shadow: var(--shadow-drop); pointer-events: none; }
+.inner { position: relative; display: grid; min-height: 300px; transform-style: preserve-3d; will-change: transform; }
+.face { grid-area: 1 / 1; display: flex; flex-direction: column; padding: 22px 24px 12px; border-radius: 16px; background: var(--deck);
+	/* A hairline edge, so the card keeps its shape on paper the same colour, above all mid-turn. */
+	box-shadow: inset 0 0 0 1px var(--edge);
+	backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+:root[data-dark] .face { box-shadow: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-light]) .face { box-shadow: none; } }
+.face:focus { outline: none; }
+/* A drag turns the card; it should not select the words on it. */
+.card[data-drag] { user-select: none; -webkit-user-select: none; }
+.y .back { transform: rotateY(180deg); }
+.x .back { transform: rotateX(180deg); }
+.eyebrow { margin: 0; color: var(--muted); font-size: 13px; font-weight: 500; letter-spacing: 0.01em; }
+.back .eyebrow { color: var(--ochre); }
+.middle { flex: 1; display: flex; align-items: center; }
+.q { margin: 0; font: 400 28px/1.22 var(--serif); letter-spacing: -0.015em; text-wrap: balance; overflow-wrap: anywhere; }
+.q em, .h em { position: relative; font-style: italic; white-space: nowrap; }
+.q em svg, .h em svg { position: absolute; left: 0; bottom: -6px; width: 100%; height: 8px; overflow: visible; }
+em path { fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.front em path { animation: draw 700ms var(--ease-out) 250ms forwards; }
+.h[data-loaded] em path { animation: draw 600ms var(--ease-out) 150ms forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.echo { margin: 12px 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); color: var(--muted); font: italic 400 15px/1.35 var(--serif); }
+/* Four lines are held for the hint before it comes, so its arrival moves nothing. */
+.h { margin: 0; min-height: calc(4 * 1.4em); font: 400 21px/1.4 var(--serif); text-wrap: pretty; }
+.h em { color: var(--ochre); }
+.skeleton { display: block; }
+.skeleton i { display: block; height: 1.4em; }
+.skeleton i::before { content: ""; display: block; height: 10px; margin-top: calc(0.7em - 5px); border-radius: 99px; background: var(--ochre-wash); animation: breathe 1.4s ease-in-out infinite; }
+.skeleton i:nth-child(2)::before { animation-delay: 0.15s; } .skeleton i:nth-child(3)::before { width: 64%; animation-delay: 0.3s; }
+@keyframes breathe { 50% { opacity: 0.45; } }
+.foot { display: flex; justify-content: flex-end; margin: 0 -10px 0 0; padding-top: 8px; }
+.drag-note { margin: 10px 0 0; color: var(--muted); font-size: 13px; text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+	.skeleton i::before { animation: none; }
+	em path { animation: none !important; stroke-dashoffset: 0; }
+}
+
+
+/* ---------- How sure: one value, --sure from 0 to 1, inks the card from pencil to full ink. ---------- */
+:root { --pencil: #6f6b63; }
+:root[data-dark] { --pencil: #8f8b82; }
+@media (prefers-color-scheme: dark) { :root:not([data-light]) { --pencil: #8f8b82; } }
+.card { --sure: 0; }
+.face { background: color-mix(in oklab, var(--ochre) calc(var(--sure) * 8%), var(--deck)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ochre) calc(var(--sure) * 30%), var(--edge)); }
+.front .q { color: color-mix(in oklab, var(--ink) calc(var(--sure) * 100%), var(--pencil)); }
+.front .q em { color: color-mix(in oklab, var(--ochre) calc(var(--sure) * 100%), var(--pencil)); }
+.front .q em path { stroke-width: calc(1px + var(--sure) * 1.4px); }
+.sure { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.sure label { min-width: 5em; color: color-mix(in oklab, var(--ochre) calc(var(--sure) * 100%), var(--muted)); font-size: 13px; font-weight: 500; white-space: nowrap; }
+/* A native range: keyboard, screen readers and touch for free. The track fills with ink up to the thumb. */
+.sure input { flex: 1; min-width: 60px; height: 44px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; touch-action: pan-y; }
+.sure input::-webkit-slider-runnable-track { height: 4px; border-radius: 99px; background: linear-gradient(to right, color-mix(in oklab, var(--ochre) calc(var(--sure) * 100%), var(--pencil)) calc(var(--sure) * 100%), var(--rule) 0); }
+.sure input::-moz-range-track { height: 4px; border-radius: 99px; background: linear-gradient(to right, color-mix(in oklab, var(--ochre) calc(var(--sure) * 100%), var(--pencil)) calc(var(--sure) * 100%), var(--rule) 0); }
+.sure input::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -9px; border-radius: 99px; background: color-mix(in oklab, var(--ink) calc(var(--sure) * 100%), var(--pencil)); box-shadow: 0 0 0 3px var(--deck), var(--shadow-drop); transition: transform 160ms var(--ease-out); }
+.sure input::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 99px; background: color-mix(in oklab, var(--ink) calc(var(--sure) * 100%), var(--pencil)); box-shadow: 0 0 0 3px var(--deck), var(--shadow-drop); }
+.sure input:active::-webkit-slider-thumb { transform: scale(1.12); }
+.sure input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+.front .foot { align-items: center; gap: 8px; padding-top: 0; }
+.front .verdict { flex: none; display: flex; align-items: center; min-height: 44px; margin: 4px 0 0; }
+.composer .sure { margin: 6px 0 0; }
+
+
+/* Pencil to ink: how sure you are inks the card while you answer; the tutor's verdict decides what stays. */
+@property --sure { syntax: '<number>'; inherits: true; initial-value: 0; }
+.card[data-settled] { transition: --sure 600ms var(--ease-in-out); }
+.verdict { flex: 1; margin: 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.verdict b { color: var(--ochre); font-weight: 500; }
+.try { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 0; padding: 10px 12px; border: 1px dashed var(--rule); border-radius: 12px; color: var(--muted); font-size: 13px; }
+.try .k { height: 36px; font-size: 14px; background: var(--tint); }
+@media (prefers-reduced-motion: reduce) { .card[data-settled] { transition: none; } }
+
+/* ---------- Picker (Emil's prototype skill, verbatim) ---------- */
+.proto-picker { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 2147483647; display: flex; align-items: center; gap: 2px; padding: 4px; border-radius: 999px; background: rgba(10, 10, 10, 0.82); -webkit-backdrop-filter: blur(12px) saturate(1.4); backdrop-filter: blur(12px) saturate(1.4); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08) inset, 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12); font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-size: 13px; line-height: 1; -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none; }
+.proto-picker-highlight { position: absolute; top: 4px; left: 0; height: 28px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
+.proto-picker[data-ready] .proto-picker-highlight { transition: transform 250ms cubic-bezier(0.23, 1, 0.32, 1), width 250ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (prefers-reduced-motion: reduce) { .proto-picker[data-ready] .proto-picker-highlight { transition: none; } }
+.proto-picker-item { position: relative; display: flex; white-space: nowrap; align-items: center; height: 28px; padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: rgba(255, 255, 255, 0.55); font: inherit; cursor: pointer; transition: color 150ms ease-out, transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+@media (hover: hover) and (pointer: fine) { .proto-picker-item:hover { color: rgba(255, 255, 255, 0.85); } }
+.proto-picker-item:active { transform: scale(0.97); }
+.proto-picker-item:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.4); outline-offset: 2px; }
+.proto-picker-item[data-active] { color: #fff; }
+.proto-picker-divider { width: 1px; height: 16px; margin: 0 4px; background: rgba(255, 255, 255, 0.12); }
+.proto-picker-replay { padding: 0 10px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<nav class="proto-picker" aria-label="Prototype variants">
+	<span class="proto-picker-highlight" aria-hidden="true"></span>
+	<button class="proto-picker-item" data-active aria-current="true">The card</button>
+	<span class="proto-picker-divider" aria-hidden="true"></span>
+	<button class="proto-picker-item proto-picker-replay" aria-label="Replay animation (R)">↻</button>
+</nav>
+<script>
+const qs = new URLSearchParams(location.search);
+if (qs.has('dark')) document.documentElement.setAttribute('data-dark', '');
+if (qs.has('light')) document.documentElement.setAttribute('data-light', '');
+const SLOW = Number(qs.get('slow')) || 1;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+
+const turn = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 4v4h-4M20 12a8 8 0 0 1-14 5.3M4 20v-4h4"/></svg>';
+const lead = `<div class="lead">
+	<p class="you">Anyone could POST a fake event to that URL and get an order marked paid.</p>
+	<p>That's the core risk. The URL is public, so nothing in the JSON body proves Stripe sent it.</p>
+	<p>Here's a fix someone might propose: keep the endpoint URL secret, like <code>/stripe/webhook/8f3a9c…</code>.</p>
+</div>`;
+const composer = `<div class="composer">Your reply<div class="tools"><span class="send"></span></div></div>`;
+const hintText = 'Think about where a secret URL ends up: server logs, a proxy, a teammate’s Slack paste. Would Stripe still be the only one who knows it?';
+const underline = '<svg viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M1 6Q35 1 99 4"/></svg>';
+
+const sureHtml = () => `<div class="sure">
+	<label for="sure" data-word>How sure?</label>
+	<input id="sure" type="range" min="0" max="100" step="1" value="0" data-sure aria-valuetext="Not set">
+</div>`;
+const cardHtml = (axis, drag, onCard, steps) => `<div class="card ${axis}" role="group" aria-label="Question card"${drag ? ' data-drag' : ''}>
+	<div class="bed" aria-hidden="true"></div>
+	<div class="inner">
+		<section class="face front" aria-label="Question">
+			<div class="middle"><p class="q">Would that be enough to <em>trust${underline}</em> the requests?</p></div>
+			<div class="foot"><button class="k help" data-turn aria-label="Hint: turn the card over">Hint ${turn}</button></div>
+		</section>
+		<section class="face back" aria-label="Hint" tabindex="-1" inert>
+			<p class="eyebrow">Hint</p>
+			<p class="echo">Would that be enough to trust the requests?</p>
+			<p class="h" data-hint aria-live="polite"></p>
+			<div class="foot"><button class="k" data-turn aria-label="Turn back to the question">Back to the question ${turn}</button></div>
+		</section>
+	</div>
+</div>`;
+
+const screen = (name, note, place) => `<div>
+	<p class="title">${name}</p><p class="note">${note}</p>
+	${lead}${cardHtml('y', true, place !== 'composer', place === 'steps')}${place === 'composer'
+		? `<div class="composer">Your reply${sureHtml()}<div class="tools"><span class="send"></span></div></div>` : composer}
+	<div class="try" role="group" aria-label="Prototype only: pretend the tutor answered">Prototype only, after you send:
+		<button class="k" data-verdict="right">Tutor: got it</button><button class="k" data-verdict="wrong">Tutor: not yet</button></div>
+</div>`;
+
+const variants = [
+	() => screen('The question <em>card</em>', 'Drag or press Hint to turn it. Say how sure you are as you answer: the card inks in with you, and settles once the tutor replies.', 'composer'),
+];
+
+// ---------- Motion: one angle drives the turn, the lift and the shadow, so they never drift apart (Emil: linked values). ----------
+const bezier = (x1, y1, x2, y2) => (t) => {
+	const bx = (s) => 3 * x1 * s * (1 - s) ** 2 + 3 * x2 * s * s * (1 - s) + s ** 3;
+	const by = (s) => 3 * y1 * s * (1 - s) ** 2 + 3 * y2 * s * s * (1 - s) + s ** 3;
+	let lo = 0, hi = 1, s = t;
+	for (let i = 0; i < 24; i++) { s = (lo + hi) / 2; if (bx(s) < t) lo = s; else hi = s; }
+	return by(s);
+};
+const easeInOut = bezier(0.77, 0, 0.175, 1);
+const TURN_MS = 480;
+
+function setup(card) {
+	const inner = card.querySelector('.inner');
+	const bed = card.querySelector('.bed');
+	const front = card.querySelector('.front');
+	const back = card.querySelector('.back');
+	const axis = card.classList.contains('x') ? 'x' : 'y';
+	const state = { angle: 0, target: 0, raf: 0, held: false };
+
+	function render() {
+		const a = state.angle;
+		const rad = (Math.min(Math.max(a, 0), 180) * Math.PI) / 180;
+		const lift = Math.sin(rad) + (state.held ? 0.35 : 0);
+		const scale = 1 + 0.03 * Math.min(lift, 1);
+		if (reduced.matches) {
+			inner.style.transform = '';
+			front.style.opacity = a < 90 ? 1 : 0; back.style.opacity = a < 90 ? 0 : 1;
+			back.style.transform = 'none';
+			return;
+		}
+		inner.style.transform = `scale(${scale}) rotate${axis.toUpperCase()}(${axis === 'x' ? -a : a}deg)`;
+		const edge = Math.max(Math.abs(Math.cos(rad)), 0.04);
+		const l = Math.min(lift, 1);
+		bed.style.transform = `translateY(${l * 6}px) ${axis === 'x' ? `scaleY(${edge})` : `scaleX(${edge})`} scale(${scale})`;
+		bed.style.boxShadow = `0 ${1 + 4 * l}px ${1 + 8 * l}px rgb(0 0 0 / ${0.05 + 0.03 * l}), 0 ${14 + 16 * l}px ${14 + 22 * l}px -14px rgb(0 0 0 / ${0.3 - 0.06 * l})`;
+	}
+
+	function settleFaces(toBack) {
+		front.inert = toBack; back.inert = !toBack;
+	}
+
+	function stop() { cancelAnimationFrame(state.raf); state.raf = 0; }
+
+	// A press turns the card on a fixed curve with no bounce: no force was applied (Emil: bounce only at the end of a drag).
+	function tweenTo(target) {
+		stop();
+		const from = state.angle;
+		const dist = Math.abs(target - from);
+		if (!dist) return;
+		const dur = TURN_MS * SLOW * Math.max(dist / 180, 0.4);
+		const t0 = performance.now();
+		const step = (now) => {
+			const p = Math.min((now - t0) / dur, 1);
+			state.angle = from + (target - from) * easeInOut(p);
+			render();
+			if (p < 1) state.raf = requestAnimationFrame(step); else state.raf = 0;
+		};
+		state.raf = requestAnimationFrame(step);
+	}
+
+	// Let go: a spring seeded with the finger's speed, so a flick lands at the speed it left.
+	function springTo(target, velocity, bounce) {
+		stop();
+		const omega = (2 * Math.PI) / 0.5, zeta = 1 - bounce;
+		let v = velocity, last = performance.now();
+		const step = (now) => {
+			let dt = Math.min((now - last) / 1000, 1 / 30) / SLOW; last = now;
+			while (dt > 0) {
+				const h = Math.min(dt, 1 / 240);
+				const a = -omega * omega * (state.angle - target) - 2 * zeta * omega * v;
+				v += a * h; state.angle += v * h; dt -= h;
+			}
+			render();
+			if (Math.abs(state.angle - target) < 0.2 && Math.abs(v) < 4) { state.angle = target; render(); state.raf = 0; return; }
+			state.raf = requestAnimationFrame(step);
+		};
+		state.raf = requestAnimationFrame(step);
+	}
+
+	function loadHint() {
+		const hint = back.querySelector('[data-hint]');
+		if (hint.dataset.loading) return;
+		hint.dataset.loading = '1';
+		hint.innerHTML = '<span class="skeleton" aria-label="Loading the hint"><i></i><i></i><i></i></span>';
+		setTimeout(() => {
+			hint.dataset.loaded = '1';
+			hint.innerHTML = hintText.replace('the only one', `<em>the only one${underline}</em>`);
+		}, 900 * SLOW);
+	}
+
+	function turnTo(toBack, how) {
+		state.target = toBack ? 180 : 0;
+		settleFaces(toBack);
+		if (toBack) loadHint();
+		if (how === 'press') tweenTo(state.target);
+		(toBack ? back : front.querySelector('[data-turn]')).focus({ preventScroll: true });
+	}
+
+	card.addEventListener('click', (e) => {
+		const key = e.target.closest('[data-turn]');
+		if (!key || card.dataset.dragged) return;
+		turnTo(state.target === 0, 'press');
+	});
+
+	if (card.hasAttribute('data-drag')) {
+		let start = null, lastMove = { t: 0, v: 0, x: 0 };
+		card.addEventListener('pointerdown', (e) => {
+			if (e.button !== 0 || reduced.matches || e.target.closest('input, label')) return;
+			stop();
+			start = { x: e.clientX, angle: state.angle, moved: false, w: card.offsetWidth };
+			lastMove = { t: performance.now(), v: 0, x: e.clientX };
+			delete card.dataset.dragged;
+		});
+		card.addEventListener('pointermove', (e) => {
+			if (!start) return;
+			const dx = e.clientX - start.x;
+			if (!start.moved) {
+				if (Math.abs(dx) < 6) return;
+				start.moved = true; card.setPointerCapture(e.pointerId); state.held = true;
+			}
+			// 1:1: the card is the finger. Past either face it gives way a fifth as much (rubber band).
+			let a = start.angle - (dx / start.w) * 180;
+			if (a < 0) a *= 0.2; else if (a > 180) a = 180 + (a - 180) * 0.2;
+			state.angle = a; render();
+			const now = performance.now();
+			const dt = Math.max(now - lastMove.t, 8);
+			lastMove = { t: now, v: (-(e.clientX - lastMove.x) / start.w) * 180 / (dt / 1000), x: e.clientX };
+		});
+		const release = (e) => {
+			if (!start) return;
+			const s = start; start = null; state.held = false;
+			if (!s.moved) { render(); return; }
+			card.dataset.dragged = '1';
+			setTimeout(() => delete card.dataset.dragged, 0);
+			const cancelled = e.type === 'pointercancel';
+			const rested = performance.now() - lastMove.t > 50;
+			const v = cancelled || rested ? 0 : lastMove.v;
+			const fromBack = s.angle >= 90;
+			let toBack = fromBack;
+			if (!cancelled) {
+				if (Math.abs(v) > 360) toBack = v > 0;
+				else toBack = state.angle >= 90;
+			}
+			const changed = toBack !== fromBack;
+			state.target = toBack ? 180 : 0;
+			settleFaces(toBack);
+			if (toBack) loadHint();
+			springTo(state.target, v, changed ? 0.22 : 0);
+			if (changed) (toBack ? back : front.querySelector('[data-turn]')).focus({ preventScroll: true });
+		};
+		card.addEventListener('pointerup', release);
+		card.addEventListener('pointercancel', release);
+	}
+	render();
+}
+
+// Three levels, as certainty-based marking uses, so each answer says one clear thing. The ink follows the finger
+// continuously while it moves, then settles on the nearest level when it lets go (Emil: track 1:1, then finish the motion).
+const LEVELS = [{ at: 0, word: 'Guess' }, { at: 50, word: 'Think so' }, { at: 100, word: 'Know it' }];
+const nearest = (v) => LEVELS.reduce((a, b) => (Math.abs(b.at - v) < Math.abs(a.at - v) ? b : a));
+function setupSure(root) {
+	const card = root.querySelector('.card');
+	const input = root.querySelector('[data-sure]');
+	if (!card || !input) return;
+	const label = root.querySelector('[data-word]');
+	const composer = input.closest('.composer');
+	let touched = false, raf = 0;
+	const paint = (v) => {
+		card.style.setProperty('--sure', v / 100);
+		composer?.style.setProperty('--sure', v / 100);
+	};
+	const name = () => {
+		const level = nearest(Number(input.value));
+		input.setAttribute('aria-valuetext', level.word);
+		label.textContent = level.word;
+	};
+	const settle = () => {
+		cancelAnimationFrame(raf);
+		const from = Number(input.value), to = nearest(from).at, t0 = performance.now(), dur = reduced.matches ? 0 : 180;
+		const step = (now) => {
+			const p = dur ? Math.min((now - t0) / dur, 1) : 1;
+			const v = from + (to - from) * (1 - (1 - p) ** 3);
+			input.value = v; paint(v);
+			if (p < 1) raf = requestAnimationFrame(step);
+		};
+		raf = requestAnimationFrame(step);
+	};
+	input.addEventListener('input', () => { cancelAnimationFrame(raf); touched = true; paint(Number(input.value)); name(); });
+	input.addEventListener('change', settle);
+	// A key moves a whole level, not one step of a hundred.
+	input.addEventListener('keydown', (e) => {
+		const i = LEVELS.indexOf(nearest(Number(input.value)));
+		const next = { ArrowRight: i + 1, ArrowUp: i + 1, ArrowLeft: i - 1, ArrowDown: i - 1, Home: 0, End: 2, PageUp: 2, PageDown: 0 }[e.key];
+		if (next === undefined) return;
+		e.preventDefault();
+		touched = true;
+		input.value = LEVELS[Math.max(0, Math.min(2, next))].at; paint(Number(input.value)); name();
+	});
+	root.querySelectorAll('[data-verdict]').forEach((key) => key.addEventListener('click', () => {
+		if (card.hasAttribute('data-settled')) return;
+		const right = key.dataset.verdict === 'right';
+		const word = touched ? nearest(Number(input.value)).word : '';
+		card.setAttribute('data-settled', '');
+		requestAnimationFrame(() => card.style.setProperty('--sure', right ? 1 : 0));
+		const note = !word ? (right ? '<b>Got it.</b> Inked.' : '<b>Not yet.</b> It stays in pencil for now.')
+			: right ? (word === 'Know it' ? 'You knew it. <b>Inked.</b>' : `You said ${word.toLowerCase()}, and you <b>got it</b>. Trust yourself more here.`)
+			: word === 'Know it' ? 'You were sure, but it’s <b>not yet</b>. Worth a second look.' : `You said ${word.toLowerCase()}, and it’s <b>not yet</b>. Good read on yourself.`;
+		const verdict = document.createElement('p');
+		verdict.className = 'verdict'; verdict.setAttribute('role', 'status'); verdict.innerHTML = `<span>${note}</span>`;
+		input.closest('.sure').remove();
+		card.querySelector('.front .foot').before(verdict);
+	}));
+}
+
+
+const stage = document.getElementById('stage');
+const picker = document.querySelector('.proto-picker');
+const highlight = picker.querySelector('.proto-picker-highlight');
+const items = [...picker.querySelectorAll('.proto-picker-item:not(.proto-picker-replay)')];
+const replay = picker.querySelector('.proto-picker-replay');
+let current = 0;
+
+function moveHighlight() {
+  const el = items[current];
+  highlight.style.width = el.offsetWidth + 'px';
+  highlight.style.transform = `translateX(${el.offsetLeft}px)`;
+}
+
+function mount(i) {
+  stage.innerHTML = '';
+  requestAnimationFrame(() => { stage.innerHTML = variants[i](); stage.querySelectorAll('.card').forEach(setup); setupSure(stage); });
+}
+
+function setActive(i) {
+  if (i < 0 || i >= variants.length) return;
+  current = i;
+  items.forEach((el, j) => {
+    el.toggleAttribute('data-active', j === i);
+    if (j === i) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  });
+  moveHighlight();
+  const url = new URL(location);
+  url.searchParams.set('v', i + 1);
+  history.replaceState(null, '', url);
+  mount(i);
+}
+
+items.forEach((el, i) => el.addEventListener('click', () => setActive(i)));
+replay?.addEventListener('click', () => mount(current));
+window.addEventListener('resize', moveHighlight);
+
+document.addEventListener('keydown', (e) => {
+  if (e.defaultPrevented) return;
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const num = parseInt(e.key, 10);
+  if (num >= 1 && num <= variants.length) setActive(num - 1);
+  else if (e.key === 'ArrowRight') setActive((current + 1) % variants.length);
+  else if (e.key === 'ArrowLeft') setActive((current - 1 + variants.length) % variants.length);
+  else if (e.key === 'r' || e.key === 'R') mount(current);
+});
+
+const requested = parseInt(new URLSearchParams(location.search).get('v'), 10);
+setActive(requested >= 1 && requested <= variants.length ? requested - 1 : 0);
+requestAnimationFrame(() => requestAnimationFrame(() => picker.setAttribute('data-ready', '')));
+</script>
+</body>
+</html>
