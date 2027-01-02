@@ -35,7 +35,7 @@ export type WirePart =
 		| { state: 'output-available'; input: unknown; output: unknown }
 		| { state: 'output-error'; input: unknown; errorText: string }));
 
-export type WireMessage = {
+type WireMessage = {
 	id: string;
 	role: 'user' | 'assistant';
 	// Nothing current reads it: a tab still running an older bundle hides a message without it.

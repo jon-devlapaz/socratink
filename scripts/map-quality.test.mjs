@@ -92,7 +92,7 @@ const closedBySubject = [
 ];
 async function reviewedOpenSet() {
 	const { readFileSync } = await import('node:fs');
-	const cases = JSON.parse(readFileSync(new URL('../evals/map-quality/open-set-cases.json', import.meta.url), 'utf8'));
+	const cases = JSON.parse(readFileSync(new URL('./map-quality/open-set-cases.json', import.meta.url), 'utf8'));
 	return [...Object.values(cases.frozen), ...closedBySubject];
 }
 const isReviewed = (item, reviewed) => reviewed.some((entry) => entry.prompt === item.prompt && JSON.stringify(entry.keyIdeas) === JSON.stringify(item.keyIdeas));
@@ -127,7 +127,7 @@ test('a count prompt is flagged whatever else it says, and a changed key needs a
 // the pairs it flagged on 2026-12-27 are kept as they stood. A new flag, or a flagged pair whose words change, needs a person to read it.
 test('no curated question starts asking for less than its key holds, or has its answer told before it is asked', () => {
 	const unfair = /^(?:asks-fewer|(?:prompt|lesson|earlier-prompt)-states-key)$/u;
-	const known = JSON.parse(readFileSync(new URL('../evals/map-quality/known-flags.json', import.meta.url), 'utf8'));
+	const known = JSON.parse(readFileSync(new URL('./map-quality/known-flags.json', import.meta.url), 'utf8'));
 	const dir = new URL('../src/learning/curated-maps/', import.meta.url);
 	const flagged = readdirSync(dir).filter((name) => name.endsWith('.json')).flatMap((name) => checkMap(JSON.parse(readFileSync(new URL(name, dir), 'utf8'))).flatMap((item) => {
 		const flags = item.flags.filter((flag) => unfair.test(flag.rule));
@@ -135,7 +135,7 @@ test('no curated question starts asking for less than its key holds, or has its 
 		return flags.length ? [{ id: `${name.replace('.json', '')} ${item.id}`, mark: `${[...new Set(flags.map((flag) => flag.rule))].join(' ')} ${words}`, flags }] : [];
 	}));
 	const fresh = flagged.filter(({ id, mark }) => known[id] !== mark);
-	assert.equal(fresh.length, 0, `Reword the question or its key. If a full answer to these words does get full marks, add the line to evals/map-quality/known-flags.json:\n${
+	assert.equal(fresh.length, 0, `Reword the question or its key. If a full answer to these words does get full marks, add the line to scripts/map-quality/known-flags.json:\n${
 		fresh.map(({ id, mark, flags }) => `"${id}": "${mark}"\n${flags.map((flag) => `    ${flag.rule}: ${flag.detail}`).join('\n')}`).join('\n')}`);
 	assert.deepEqual(Object.keys(known).filter((id) => !flagged.some((item) => item.id === id)), [], 'a question that is no longer flagged leaves the list');
 });

@@ -24,5 +24,5 @@
 		"incremental": true,
 		"preserveWatchOutput": true
 	},
-	"include": ["api", "src", "evals", "vite.config.ts", "vite.config.ui.ts"]
+	"include": ["api", "src", "vite.config.ts", "vite.config.ui.ts"]
 }

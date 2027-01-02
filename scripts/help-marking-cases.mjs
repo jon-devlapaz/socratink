@@ -1,4 +1,4 @@
-// Standalone offline experiment. No model, network or persistent database.
+// The help-marking cases, once experiment 1 (2026-12-12). Offline: no model, network or persistent database.
 import assert from 'node:assert/strict';
 import { curatedAtHome } from '../src/learning/curated-maps.ts';
 import { curatedHomeId } from '../src/learning/placement-view.ts';

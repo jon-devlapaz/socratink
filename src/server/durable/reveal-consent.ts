@@ -37,7 +37,7 @@ function isTryOnceMoreQuestion(text: string): boolean {
 const roomTryOnceMoreCorrection = 'The learner chose Try once more on the written question. Socratink shows that question again under your reply. Reply with one short sentence that invites them to try it again. Give no facts, hints, options or answer, and ask no question. Do not use tools.';
 
 /** Shown in place of a room reply that still breaks the rule after its correction, so the key never ends in a failure. */
-export const roomTryOnceMoreLine = 'Try it once more.';
+const roomTryOnceMoreLine = 'Try it once more.';
 
 function isRoomTryOnceMoreInvitation(text: string): boolean {
 	const line = text.trim();

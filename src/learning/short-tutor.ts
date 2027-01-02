@@ -7,7 +7,7 @@ import type { RevealDefinition } from '../reveal.ts';
 /** The tutor of a room with a written question, from the library or from the learner's own page, and of the chat of a page goal from the answer to its
  * explain question on: one plain call with this prompt, the facts of the moment and the chat as text. It has no tools, no step
  * notes and no corrections: code picks the questions, has each answer marked before the reply, and decides what the reply leaves open.
- * Tested against the other tutor in experiments/2026-12-29-short-tutor.md. The eval reads it from here, so a change here needs a new test. */
+ * It was tested against the other tutor on 2026-12-29, with evals since removed. */
 export const shortPrompt = `You are a tutor in Socratink, one to one with a learner. You want them to understand the idea well enough to explain it on their own on a later day, without you.
 
 Reply to what they wrote. Say plainly what is right in it and what is not, and why. While a question is still open, help them finish the thought themselves: one clue, never the answer. Once it has closed, explain simply what they missed, with one concrete example. If they ask you something, answer it.
@@ -35,7 +35,7 @@ export function markedStep(step: Step, mark: RoomMark | undefined): Step {
 	return (step.kind === 'room-start' || step.kind === 'room-next') && step.repair === 'offer' && mark?.result === 'partial' ? { ...step, repair: 'asked' } : step;
 }
 
-export type AnswerMark = 'right' | 'half right' | 'not right' | 'not tried';
+type AnswerMark = 'right' | 'half right' | 'not right' | 'not tried';
 const words = { correct: 'right', partial: 'half right', wrong: 'not right' } as const;
 
 function answerMark(sent: Sent): AnswerMark | undefined {
@@ -50,7 +50,7 @@ export function helpOf(sent: Sent): RevealDefinition | undefined {
 }
 
 /** The plain facts of the moment. `opened`: the visit's first question. `mark`: undefined when the message answers no question. */
-export function shortFacts({ room, opened, step, mark }: { room: { title: string; canDo: string }; opened: string; step: Step; mark?: AnswerMark }): string {
+function shortFacts({ room, opened, step, mark }: { room: { title: string; canDo: string }; opened: string; step: Step; mark?: AnswerMark }): string {
 	const about = writtenQuestion(step);
 	const ownPage = about !== undefined && endsOnExplain(about.question);
 	const lines = [`Room: ${room.title}. The goal: ${room.canDo}.`];

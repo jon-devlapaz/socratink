@@ -7,7 +7,7 @@ description: Socratink's seven principles, in the order they win. Use to weigh o
 
 Use these to weigh a choice and write one clear recommendation. When two clash, the higher one wins.
 
-The order ranks what you recommend. It gives no permission. Scope, approvals and merges stay with [AGENTS.md](../../../AGENTS.md) and the project instructions, and review rounds with [REVIEW.md](../../../REVIEW.md). An earlier draft of ten principles showed no gain in guessing Jon's answers ([the test](../../../experiments/2026-12-29-decision-skills.md)).
+The order ranks what you recommend. It gives no permission. Scope, approvals and merges stay with [AGENTS.md](../../../AGENTS.md) and the project instructions, and review rounds with [REVIEW.md](../../../REVIEW.md).
 
 ## The principles
 
