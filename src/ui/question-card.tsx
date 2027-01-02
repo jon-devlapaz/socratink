@@ -25,7 +25,7 @@ const ring = <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="t
  * you are inks the card in: a guess stays in pencil, "know it" is full ink. The turn is one angle that drives the card, its
  * lift and its shadow on the desk, so they never drift apart (Emil: linked values). A press turns it on a fixed curve with no
  * bounce; a drag follows the finger and lands with a little, since only a drag applies force (Emil: gestures). */
-export function QuestionCard({ question, asked, slot }: { question: ReactNode; asked: string; slot: QuestionCardSlot }) {
+export function QuestionCard({ question, slot }: { question: ReactNode; slot: QuestionCardSlot }) {
 	const cardRef = useRef<HTMLDivElement>(null);
 	const turn = useCardTurn(cardRef, slot.hint !== undefined, () => slot.onHint?.());
 	// The ink answers the finger at once: the pick is the card's own until the answer goes (chat-surface.tsx sends it).
@@ -48,7 +48,6 @@ export function QuestionCard({ question, asked, slot }: { question: ReactNode; a
 			</section>
 			{slot.hint !== undefined && <section className="question-card-face question-card-back" aria-label="Hint" tabIndex={-1}>
 				<p className="question-card-label">Hint</p>
-				<p className="question-card-echo">{asked}</p>
 				<div className="question-card-hint" aria-live="polite">
 					{slot.hint === 'waiting' ? <span className="question-card-skeleton" role="status" aria-label="Writing your hint"><i /><i /><i /></span> : slot.hint.text}
 				</div>

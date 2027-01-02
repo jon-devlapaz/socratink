@@ -5,7 +5,7 @@ import { endsOnExplain } from '../learning/learner-text.ts';
 import type { RevealDefinition } from '../reveal.ts';
 import { QuestionCard, QuestionCardSlot } from './question-card.tsx';
 import { RevealMark } from './reveal-mark.tsx';
-import { compactMarkdownText, isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref, splitQuestion, tutorMapIdeas, type InlineNode, type MarkdownBlock } from './chat-markdown-parse.ts';
+import { isTutorSkillMap, parseInline, parseMarkdownBlocks, safeHref, splitQuestion, tutorMapIdeas, type InlineNode, type MarkdownBlock } from './chat-markdown-parse.ts';
 
 /** Opens this conversation's skill map. Set once the app has drawn one: the tutor's own text map then
  * gives way to a link to it, so the learner sees one map, not two that disagree (#290 decision 3).
@@ -29,7 +29,7 @@ export function Markdown({ text, reveal, streaming, asks }: { text: string; reve
 		hidden={!text} aria-hidden={streaming || undefined}>
 		{text && reveal && <RevealMark reveal={reveal} />}
 		{body.map((block, index) => <Block key={index} block={block} />)}
-		{split && (card ? <QuestionCard question={inline(split.question)} asked={compactMarkdownText(split.question)} slot={card} />
+		{split && (card ? <QuestionCard question={inline(split.question)} slot={card} />
 			: <p className="turn-question">{inline(split.question)}</p>)}
 	</div>;
 }

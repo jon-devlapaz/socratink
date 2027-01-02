@@ -112,6 +112,18 @@
 	margin-inline-start: auto;
 }
 
+/* On the card a key is lettering: a pointer over it darkens the letters, with no tint pill on the card's face. */
+@media (hover: hover) and (pointer: fine) {
+	.question-card .question-card-key:hover:not(:disabled) {
+		background: transparent;
+		color: var(--ink);
+	}
+
+	.question-card .question-card-key[data-tone='help']:hover:not(:disabled) {
+		color: color-mix(in oklab, var(--tutor-help), var(--ink) 35%);
+	}
+}
+
 .question-card-turn-icon {
 	fill: none;
 	stroke: currentColor;
@@ -120,7 +132,8 @@
 	stroke-linejoin: round;
 }
 
-/* The back: what it is, the question it answers in small italic, then the hint held to four lines' room before it comes. */
+/* The back: what it is, then the hint, held to four lines' room before it comes. The hint re-asks the question in its
+ * own words, so the back does not repeat it. */
 .question-card-label {
 	margin: 0;
 	color: var(--tutor-help);
@@ -128,16 +141,9 @@
 	font-weight: 500;
 }
 
-.question-card-echo {
-	margin: var(--space-3) 0;
-	padding-bottom: var(--space-3);
-	border-bottom: var(--line-hair) solid var(--rule);
-	color: var(--muted);
-	font: italic 400 calc(var(--text-base) * var(--type-scale, 1)) / var(--leading-snug) var(--font-serif);
-}
-
 .question-card-hint {
 	flex: 1;
+	margin-top: var(--space-3);
 	min-height: calc(4 * var(--leading-snug) * var(--serif-sm));
 	font: 400 calc(var(--serif-sm) * var(--type-scale, 1)) / var(--leading-snug) var(--font-serif);
 	text-wrap: pretty;
