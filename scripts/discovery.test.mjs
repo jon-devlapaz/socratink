@@ -111,9 +111,3 @@ test('History opens like Settings: a card that scales in over the washed page, a
 	const drawer = await dialog.boundingBox();
 	assert.ok(drawer && drawer.width === 390 && Math.abs(drawer.y + drawer.height - 844) < 1, 'a drawer on the foot of the screen, edge to edge');
 });
-	await page.locator('#history-trigger').click();
-	const dialog = page.locator('#history-dialog');
-	await expect(dialog).toBeVisible();
-	assert.equal(await dialog.evaluate((node) => getComputedStyle(node).getPropertyValue('--tw-enter-scale').trim()), '1');
-	assert.equal(await page.locator('[data-slot="dialog-overlay"]').evaluate((node) => getComputedStyle(node).backgroundColor), 'rgba(0, 0, 0, 0)');
-});
