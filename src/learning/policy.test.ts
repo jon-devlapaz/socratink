@@ -10,17 +10,17 @@ import { executeLearningTool } from './tools.ts';
 
 test('the teaching policy is the Socratink-owned tutor text followed by Socratink bindings', () => {
 	assert.ok(systemPrompt.startsWith(socraticTutorSkill));
-	for (const binding of ['present_question', 'mark_reveal', 'Skip the intent guard', steeringPrefix, questionnaireAnswerPrefix, 'retention is untested']) {
+	for (const binding of ['present_question', 'mark_reveal', 'never draw a map, give levels', steeringPrefix, questionnaireAnswerPrefix, 'retention is untested']) {
 		assert.ok(systemPrompt.includes(binding), binding);
 	}
 });
 
 // Every prompt edit is a teaching change. Update this hash in the same commit as the edit, so the
 // change is visible in review and gets its paired eval. Taking ownership on 2026-12-01 kept main's prompt
-// (1fb0764) byte for byte.
+// (1fb0764) byte for byte. Cut to its teaching core and tool contract on 2027-01-02 (Jon).
 test('the system prompt changes only on purpose', () => {
 	assert.equal(createHash('sha256').update(systemPrompt).digest('hex'),
-		'fd0293f586281950c5cfe6262c6ed2e852bc4ab1013154fd436686b767f8a4da');
+		'9da8c85494f8381d78358e6271c1e69dfb12a081f4659e9130a63a7cafde72be');
 });
 
 test('only an explicit answer request in the learner own last message bypasses consent', () => {
